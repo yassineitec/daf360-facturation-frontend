@@ -39,7 +39,7 @@
 
         <!-- COLONNE GAUCHE (30 %, sticky) — identité. -->
         <div style="flex:0 1 30%; min-width:320px">
-          <div style="position:sticky; top:1.5rem; display:flex; flex-direction:column; gap:1.5rem">
+          <div style="position:sticky; top:var(--shell-sticky-top, 1.5rem); display:flex; flex-direction:column; gap:1.5rem">
             <ng-container [ngTemplateOutlet]="identityCard" />
           </div>
         </div>

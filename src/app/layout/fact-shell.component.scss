@@ -1,6 +1,9 @@
 :host {
   --shell-header-h:  64px;
   --shell-sidebar-w: 256px;
+  /* Où s'arrête une colonne `sticky` : sous l'en-tête fixe du shell, plus la gouttière.
+     C'est la fenêtre qui défile (plus .shell-content) : un `top: 1.5rem` nu passerait dessous. */
+  --shell-sticky-top: calc(var(--shell-header-h) + 1.5rem);
   display: block;
 }
 
@@ -20,10 +23,15 @@
 // plus à gauche : les 3,5 rem de padding gauche gardaient une place pour un bouton
 // hamburger qui n'existe plus dans ce shell, tout en laissant la dernière ligne de la page
 // passer sous la barre du bas.
+// Même modèle que les shells RH et timesheet : c'est la FENÊTRE qui défile, cette zone ne
+// fait que remplir la hauteur. Elle était sa propre boîte de défilement (`height` +
+// `overflow-y: auto`) — la seule différence de mise en page avec RH / timesheet.
+// `overflow-x: clip` et non `hidden` : `hidden` en referait un conteneur de défilement
+// (overflow-y passe alors à auto) et casserait tous les `position: sticky` de l'intérieur.
 .shell-content {
   margin-left: var(--shell-sidebar-w);
-  height:      calc(100vh - var(--shell-header-h));
-  overflow-y:  auto;
+  min-height:  calc(100vh - var(--shell-header-h));
+  overflow-x:  clip;
   padding:     2rem;
   background:  #f8f9fb;
   box-sizing:  border-box;
