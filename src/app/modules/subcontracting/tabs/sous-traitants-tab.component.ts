@@ -25,9 +25,10 @@ function toIsoDay(d: Date): string {
 
 import { SelectComponent, SelectOption } from '@khalilrebhiitec/daf360';
 import { SupplierService } from '../../suppliers/supplier.service';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 @Component({
   selector: 'app-sous-traitants-tab',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective, ButtonComponent, MetricCardComponent,
     SearchToolbarComponent, FormFieldComponent, StCardsSectionComponent, StTableSectionComponent, SelectComponent,
   ],

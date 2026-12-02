@@ -1,3 +1,4 @@
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -67,6 +68,11 @@ export class ReconciliationService {
     fd.append('format', format);
     // Content-Type intentionally not set — browser sets multipart boundary automatically
     return this.http.post<ImportSummary>(`${this.base}/import`, fd, { params: this.paysParams() });
+  }
+
+  /** Fil « Activité » du rapprochement (imports, rapprochements, rejets, acomptes). */
+  getHistory(): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/historique`, { params: this.listParams() });
   }
 
   getImports(): Observable<ImportSummary[]> {

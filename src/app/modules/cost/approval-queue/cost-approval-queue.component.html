@@ -42,10 +42,11 @@
     (viewChange)="viewMode.set($any($event))"
     [table]="tableSection()?.table() ?? null">
     <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-    <daf-button data-guide="cost-approval-export"
-      [options]="{ variant: 'ghost', label: ('COST.APPROVAL_QUEUE.EXPORT_EXCEL' | translate), iconStart: 'download',
-                   disabled: !visibleItems().length, loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button data-guide="cost-approval-export"
+      [title]="'COST.APPROVAL_QUEUE.EXPORT_EXCEL' | translate"
+      [disabled]="!visibleItems().length"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
 
   @if (hiringError()) {

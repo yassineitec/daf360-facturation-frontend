@@ -6,13 +6,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import {
-  ButtonComponent, ButtonOptions, DafCellDirective, DataTableComponent,
+  ButtonComponent, ButtonOptions, DafCellDirective, DataTableComponent, DrawerComponent,
   FormFieldComponent, MetricCardComponent, ModalService, MultiDatePickerComponent, PageComponent,
   PageHeaderComponent, SearchToolbarComponent, SectionCardComponent, TabsComponent,
   tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BreadcrumbItem, MetricCardOptions, MetricDelta, MultiDatePickerConfig, PageHeaderBadge,
+  BreadcrumbItem, DrawerConfig, MetricCardOptions, MetricDelta, MultiDatePickerConfig, PageHeaderBadge,
   TabItem, TableColumn, TableConfig,
 } from '@khalilrebhiitec/daf360';
 
@@ -29,10 +29,10 @@ import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { UserStore } from '../../../core/user.store';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { InvoiceTypeLabels } from '../../../core/invoice-type-labels.service';
-import { EntityAuditLogDto } from '../../affaires/billing/billing.service';
 import { AffaireService } from '../../affaires/affaire.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { InvoiceHistoryTabComponent } from './invoice-history-tab.component';
 
 /** Guide de la fiche — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -47,8 +47,7 @@ const GUIDE_STEPS: GuideStep[] = [
   step('TABS',      'tab',             'invoice-tabs'),
   step('LINES',     'list',            'invoice-panel', 'lines'),
   step('REMINDERS', 'notifications',   'invoice-panel', 'reminders'),
-  step('AUDIT',     'history',         'invoice-panel', 'audit'),
-  step('TRACE',     'event',           'invoice-panel', 'trace'),
+  step('TRACE',     'event',           'invoice-panel', 'audit'),
   step('END',       'help'),
 ];
 /** `yyyy-MM-dd` en heure locale — `toISOString()` décalerait d'un jour avant minuit UTC. */
@@ -94,6 +93,7 @@ interface PrimaryAction {
     MetricCardComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent,
     PaymentModalComponent, CreditNoteModalComponent, RemindersPanelComponent, PageGuideComponent,
+    InvoiceHistoryTabComponent, DrawerComponent,
   ],
   providers: [DisplayCurrencyPipe],
   templateUrl: './invoice-detail.component.html',
@@ -125,11 +125,33 @@ export class InvoiceDetailComponent implements OnInit {
 
   /** Before/after diff history — fetched alongside the invoice itself (see `load()`), so
    * its count is ready for the `audit` tab label from the very first render. */
-  readonly auditHistory = signal<EntityAuditLogDto[]>([]);
 
   showCreditNote   = signal(false);
 
   /** Adossé au paramètre d'URL — voir tabParam : survit au rechargement et au précédent. */
+  /** Panneau « Activité » (dates clés + journal de la facture, ex-onglet « Historique »). */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('INVOICING.DETAIL.ACTIONS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('INVOICING.DETAIL.ACTIONS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  /** Facture liée cliquée dans le fil d'activité (avoir, remplacement) : ouvre sa fiche.
+   *  Même route, autre id : le composant est réutilisé, d'où le rechargement explicite. */
+  openActivityLink(e: { linkType?: string | null; linkId?: number | null }): void {
+    if (e.linkType !== 'INVOICE' || e.linkId == null) return;
+    const id = e.linkId;
+    this.activityLogOpen.set(false);
+    this.router.navigate(['..', id], { relativeTo: this.route }).then(ok => { if (ok) this.load(id); });
+  }
+
   activeTab = tabParam(computed(() => this.tabs().map(t => t.id)), 'lines');
 
   readonly guideSteps = GUIDE_STEPS;
@@ -410,8 +432,9 @@ export class InvoiceDetailComponent implements OnInit {
     return [
       { id: 'lines',     label: t('INVOICING.DETAIL.LINES.TITLE'), count: this.invoice()?.lines.length ?? 0 },
       { id: 'reminders', label: t('INVOICING.DETAIL.TABS.REMINDERS') },
-      { id: 'audit',     label: t('INVOICING.DETAIL.TABS.AUDIT_HISTORY'), count: this.auditHistory().length },
-      { id: 'trace',     label: t('INVOICING.DETAIL.TABS.TRACE') },
+      // « Suivi » : les dates clés de la facture. Id `audit` gardé (liens déjà partagés).
+      // Le journal détaillé (ex-« Historique ») est le panneau « Activité » (activityLogOpen).
+      { id: 'audit',     label: t('INVOICING.DETAIL.TABS.TRACE') },
     ];
   });
 
@@ -708,11 +731,6 @@ export class InvoiceDetailComponent implements OnInit {
         this.loading.set(false);
       },
     });
-    // Reminders/payments are fetched by their own tab's child component on first render
-    // (see RemindersPanelComponent.ngOnInit) — but the audit tab's label needs a count
-    // up front, so it's loaded here instead, alongside the invoice itself. This also
-    // means a post-amend `refresh()` picks up the new entry immediately.
-    this.svc.getAuditHistory(id).subscribe(h => this.auditHistory.set(h));
   }
 
   refresh(): void {
@@ -843,90 +861,5 @@ export class InvoiceDetailComponent implements OnInit {
 
   conditionLabel(code: string): string {
     return CONDITIONS_PAIEMENT[code as keyof typeof CONDITIONS_PAIEMENT] ?? code;
-  }
-
-  /** Field labels for the diff view — extend as new amendable fields are added. Keys must
-   * stay in sync with the backend's `InvoiceService.snapshotInvoice()` (daf360-facturation-service),
-   * the source of truth for which top-level fields get captured in the before/after metadata. */
-  private static readonly AMEND_FIELD_LABELS: Record<string, string> = {
-    emittedAt: 'INVOICING.DETAIL.AUDIT.FIELD.EMITTED_AT',
-    dueDate: 'INVOICING.DETAIL.AUDIT.FIELD.DUE_DATE',
-    periodFrom: 'INVOICING.DETAIL.AUDIT.FIELD.PERIOD_FROM',
-    periodTo: 'INVOICING.DETAIL.AUDIT.FIELD.PERIOD_TO',
-    progressPct: 'INVOICING.DETAIL.AUDIT.FIELD.PROGRESS_PCT',
-    notes: 'INVOICING.DETAIL.AUDIT.FIELD.NOTES',
-    bonDeCommande: 'INVOICING.DETAIL.AUDIT.FIELD.BON_COMMANDE',
-    clientValidationDocUrl: 'INVOICING.DETAIL.AUDIT.FIELD.CLIENT_VALIDATION_DOC_URL',
-    clientValidationType: 'INVOICING.DETAIL.AUDIT.FIELD.CLIENT_VALIDATION_TYPE',
-    deductionLabel1: 'INVOICING.DETAIL.AUDIT.FIELD.DEDUCTION_LABEL_1',
-    deductionTotal1Local: 'INVOICING.DETAIL.AUDIT.FIELD.DEDUCTION_TOTAL_1',
-    deductionLabel2: 'INVOICING.DETAIL.AUDIT.FIELD.DEDUCTION_LABEL_2',
-    deductionTotal2Local: 'INVOICING.DETAIL.AUDIT.FIELD.DEDUCTION_TOTAL_2',
-    deductionLabel3: 'INVOICING.DETAIL.AUDIT.FIELD.DEDUCTION_LABEL_3',
-    deductionTotal3Local: 'INVOICING.DETAIL.AUDIT.FIELD.DEDUCTION_TOTAL_3',
-    subtotalLocal: 'INVOICING.DETAIL.AUDIT.FIELD.SUBTOTAL',
-    vatAmountLocal: 'INVOICING.DETAIL.AUDIT.FIELD.VAT',
-    totalLocal: 'INVOICING.DETAIL.AUDIT.FIELD.TOTAL',
-    netPayableLocal: 'INVOICING.DETAIL.AUDIT.FIELD.NET_PAYABLE',
-    lines: 'INVOICING.DETAIL.AUDIT.FIELD.LINES',
-  };
-
-  /** Date-valued fields among the amendable set — their raw metadata value is an ISO
-   * `yyyy-MM-dd` string, shown through `formatDate()` rather than verbatim. */
-  private static readonly AMEND_DATE_FIELDS = new Set(['emittedAt', 'dueDate', 'periodFrom', 'periodTo']);
-
-  /** Translated label for an audit entry's `action` code — extend as new actions start
-   * logging against entityType "INVOICE" (today, only AMEND_EMITTED_INVOICE does). */
-  actionLabel(action: string): string {
-    const key = `INVOICING.DETAIL.AUDIT.ACTION.${action}`;
-    const translated = this.translate.instant(key);
-    return translated === key ? action : translated;
-  }
-
-  /** Full date + time for an audit entry's own timestamp — unlike `formatDate()`, which is
-   * used for the amendable fields themselves (plain calendar dates with no time component). */
-  formatDateTime(d: string | null): string {
-    if (!d) return '—';
-    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
-    return new Date(d).toLocaleString(locale, {
-      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    });
-  }
-
-  /** Parses one audit entry's `metadata` JSON and returns only the top-level keys that
-   * actually changed, each with its before/after value — entries with unparseable or null
-   * metadata return an empty list rather than throwing. Date fields are pre-formatted here
-   * (via `formatDate`) since `diffFor` is the only place that still knows the field's key;
-   * `formatDiffValue` downstream only ever sees a scalar or an array at that point. */
-  diffFor(entry: EntityAuditLogDto): { label: string; before: unknown; after: unknown }[] {
-    if (!entry.metadata) return [];
-    try {
-      const { before, after } = JSON.parse(entry.metadata) as { before: Record<string, unknown>; after: Record<string, unknown> };
-      return Object.keys(after)
-        .filter(key => JSON.stringify(before?.[key]) !== JSON.stringify(after[key]))
-        .map(key => {
-          const isDate = InvoiceDetailComponent.AMEND_DATE_FIELDS.has(key);
-          const toValue = (v: unknown): unknown => isDate ? this.formatDate((v as string | null) ?? null) : v;
-          return {
-            label: this.translate.instant(
-              InvoiceDetailComponent.AMEND_FIELD_LABELS[key] ?? key),
-            before: toValue(before?.[key]),
-            after: toValue(after[key]),
-          };
-        });
-    } catch {
-      return [];
-    }
-  }
-
-  /** Renders one diff value for display — the one non-scalar field (`lines`, an array of
-   * line snapshots) would otherwise print as `[object Object]` via default `toString()`,
-   * which is exactly the case most likely to bring someone to this tab (correcting a
-   * billed amount on an emitted invoice). Every other field is a scalar shown as-is. */
-  formatDiffValue(value: unknown): string {
-    if (Array.isArray(value)) {
-      return this.translate.instant('INVOICING.DETAIL.AUDIT.LINES_COUNT', { count: value.length });
-    }
-    return value == null ? '—' : String(value);
   }
 }

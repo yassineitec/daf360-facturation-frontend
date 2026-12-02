@@ -5,9 +5,11 @@ import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import {
-  ButtonComponent, FormFieldComponent, PageComponent, PageHeaderComponent,
+  ButtonComponent, DrawerComponent, FormFieldComponent, PageComponent, PageHeaderComponent,
   SelectComponent, SelectOption,
 } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
+import { BudgetActivityComponent } from './budget-activity.component';
 import { ClientService } from '../../clients/client.service';
 import { AffaireService } from '../../affaires/affaire.service';
 import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
@@ -64,7 +66,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     ReactiveFormsModule, TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent,
     FormFieldComponent, SelectComponent,
-    PageGuideComponent,
+    PageGuideComponent, DrawerComponent, BudgetActivityComponent,
   ],
   host: { class: 'block' },
   templateUrl: './budget-entry.component.html',
@@ -78,6 +80,20 @@ export class BudgetEntryComponent implements OnInit {
   private readonly affaireSvc = inject(AffaireService);
   private readonly userStore = inject(UserStore);
   private readonly translate = inject(TranslateService);
+
+  /** Panneau « Activité » du budget affiché. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('REPORTING.BUDGET.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('REPORTING.BUDGET.ACTIVITY'),
+      showToggle: false,
+    };
+  });
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
 

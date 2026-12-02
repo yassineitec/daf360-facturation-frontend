@@ -1013,16 +1013,42 @@ export class AdminListComponent implements OnInit {
     ];
   });
 
-  readonly filteredListTypes = computed<ListTypeDto[]>(() => {
+  /**
+   * Cartes des listes après filtre de catégorie et recherche par mots-clés, comme /rh/admin.
+   *
+   * Chaque carte cherche dans son titre, sa description et ses mots-clés
+   * (`ADMIN.LISTS.TYPE_KEYWORDS.<code>`, séparés par des virgules : « retenue à la source »
+   * mène aux Taux de RAS, « TVA » aux Types de facture…). Sans accents ni casse, au pluriel
+   * près : chaque mot de 3 lettres et plus de la saisie doit figurer quelque part. `match` =
+   * le mot-clé trouvé, affiché sous le titre quand ce n'est pas le titre qui correspond.
+   */
+  readonly filteredListTypes = computed<{ type: ListTypeDto; match: string }[]>(() => {
+    this.translate.currentLang();
     const cat = this.listCategoryFilter();
     const byCat = cat === 'all'
       ? this.listTypes()
       : this.listTypes().filter(t => (AdminListComponent.TYPE_CATEGORY[t.code] ?? 'general') === cat);
-    const q = this.listSearch().trim().toLowerCase();
-    if (!q) return byCat;
-    return byCat.filter(t =>
-      this.listTypeLabel(t).toLowerCase().includes(q)
-      || this.listTypeDescription(t.code).toLowerCase().includes(q));
+    const norm = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const stem = (w: string) => w.length > 3 ? w.replace(/(s|x)$/, '') : w;
+    const words = norm(this.listSearch().trim()).split(/[^a-z0-9؀-ۿ]+/)
+      .filter(w => w.length >= 3).map(stem);
+    if (!words.length) return byCat.map(type => ({ type, match: '' }));
+
+    const hits = (text: string) => { const n = norm(text); return words.every(w => n.includes(w)); };
+    const out: { type: ListTypeDto; match: string }[] = [];
+    for (const type of byCat) {
+      const title = this.listTypeLabel(type);
+      if (hits(title)) { out.push({ type, match: '' }); continue; }
+      const kwKey = 'ADMIN.LISTS.TYPE_KEYWORDS.' + type.code;
+      const raw = this.translate.instant(kwKey) as string;
+      const keywords = raw === kwKey ? [] : raw.split(',').map(k => k.trim()).filter(Boolean);
+      const kw = keywords.find(hits);
+      if (kw) { out.push({ type, match: kw }); continue; }
+      if (hits([title, this.listTypeDescription(type.code), ...keywords].join(' '))) {
+        out.push({ type, match: keywords.find(k => words.some(w => norm(k).includes(w))) ?? '' });
+      }
+    }
+    return out;
   });
 
   /** Short "what this list is for" line under the card title — falls back to the

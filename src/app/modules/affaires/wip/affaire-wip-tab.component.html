@@ -211,9 +211,12 @@
         [filterFields]="tauxHistoryFilterFields()"
         [filterConfig]="tauxHistoryFilterConfig()"
         (filterApply)="onTauxHistoryFilterApply($event)"
-        [actions]="tauxHistoryActions()"
-        (action)="onTauxHistoryAction($event)"
-        [table]="tauxHistoryTable" />
+        [table]="tauxHistoryTable">
+        <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+          [disabled]="!filteredTauxHistoryRows().length || exporting() !== null"
+          [loading]="exporting() === 'av'"
+          (pressed)="onTauxHistoryAction('export')" />
+      </daf-search-toolbar>
       <daf-data-table #tauxHistoryTable [columns]="tauxHistoryColumns()" [rows]="filteredTauxHistoryRows()" [config]="tauxHistoryConfig()"
         (sortChange)="onTauxHistorySort($event)">
         <ng-template dafCell="mtClient" let-row>
@@ -429,9 +432,11 @@
                      le texte n'apparaît qu'au survol (comme le bouton (i) juste au-dessus).
                      `title` documente déjà le nom de l'action à l'écran lecteur (voir
                      ButtonOptions), donc aucun `ariaLabel` distinct requis. -->
-                <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'download', title: ('AFFAIRES.WIP.EXPORT_EXCEL' | translate), loading: exporting() === 'tm',
-                                          disabled: !tmPreview()!.hours.length }"
-                  (onClick)="exportWipExcel()" />
+                <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+                  [disabled]="!tmPreview()!.hours.length"
+                  [loading]="exporting() === 'tm'"
+                  size="sm"
+                  (pressed)="exportWipExcel()" />
                 <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'visibility', title: ('AFFAIRES.WIP.DETAILS' | translate) }"
                   (onClick)="toggleTmDetails()" />
                 <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'check', title: ('AFFAIRES.WIP.VALIDATE' | translate),
@@ -495,10 +500,12 @@
           [filterFields]="historyFilterFields()"
           [filterConfig]="tmHistoryCardFilterConfig()"
           (filterApply)="onTmHistoryCardFilterApply($event)"
-          [actions]="[{ id: 'export', icon: 'download', label: ('AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate),
-                        position: 'right', disabled: !tmHistory().length || exporting() === 'history' }]"
-          (action)="$event === 'export' && exportHistoryExcel(tmHistory())"
-          [table]="tmHistoryTable" />
+          [table]="tmHistoryTable">
+          <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+            [disabled]="!tmHistory().length"
+            [loading]="exporting() === 'history'"
+            (pressed)="exportHistoryExcel(tmHistory())" />
+        </daf-search-toolbar>
         <daf-data-table #tmHistoryTable [columns]="tmHistoryColumns()" [rows]="filteredTmHistoryRows()" [config]="tmHistoryConfig()" />
         @if (cancelLineError()) {
           <p class="mt-2 text-[12px] text-danger">{{ cancelLineError() }}</p>
@@ -588,10 +595,11 @@
                 [table]="tmHistoryPopupTable" />
               <!-- Même bibliothèque (daf-button + xlsx) que la carte — exporte ici la
                    sélection filtrée plutôt que tout l'historique. -->
-              <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'download',
-                                        label: ('AFFAIRES.WIP.EXPORT_EXCEL' | translate), loading: exporting() === 'history',
-                                        disabled: !filteredHistoryLines().length }"
-                (onClick)="exportHistoryExcel(filteredHistoryLines())" />
+              <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+                [disabled]="!filteredHistoryLines().length"
+                [loading]="exporting() === 'history'"
+                size="sm"
+                (pressed)="exportHistoryExcel(filteredHistoryLines())" />
             </div>
             <daf-data-table #tmHistoryPopupTable [columns]="tmHistoryColumns()" [rows]="paginatedHistoryRows()" [config]="tmHistoryPopupConfig()"
               (sortChange)="onHistoryPopupSort($event)" (resetClick)="onHistoryPopupSort(null)" />
@@ -858,10 +866,12 @@
         [filterFields]="livrableHistoryCardFilterFields()"
         [filterConfig]="livrableHistoryCardFilterConfig()"
         (filterApply)="onLivrableHistoryCardFilterApply($event)"
-        [actions]="[{ id: 'export', icon: 'download', label: ('AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate),
-                      position: 'right', disabled: !livrableHistory().length || exporting() === 'livrables' }]"
-        (action)="$event === 'export' && exportLivrableHistoryExcel(livrableHistory())"
-        [table]="livrableHistoryTable" />
+        [table]="livrableHistoryTable">
+        <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+          [disabled]="!livrableHistory().length"
+          [loading]="exporting() === 'livrables'"
+          (pressed)="exportLivrableHistoryExcel(livrableHistory())" />
+      </daf-search-toolbar>
       <daf-data-table #livrableHistoryTable [columns]="livrableHistoryColumns()" [rows]="searchedLivrableHistoryCardRows()" [config]="livrableHistoryConfig()" />
     </daf-card>
     }
@@ -881,10 +891,11 @@
                 (filterApply)="onLivrableHistoryFilterApply($event)"
                 (filterReset)="onHistoryStatutReset()"
                 [table]="livrableHistoryPopupTable" />
-              <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'download',
-                                        label: ('AFFAIRES.WIP.EXPORT_EXCEL' | translate), loading: exporting() === 'livrables',
-                                        disabled: !filteredLivrableHistory().length }"
-                (onClick)="exportLivrableHistoryExcel(filteredLivrableHistory())" />
+              <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+                [disabled]="!filteredLivrableHistory().length"
+                [loading]="exporting() === 'livrables'"
+                size="sm"
+                (pressed)="exportLivrableHistoryExcel(filteredLivrableHistory())" />
             </div>
             <daf-data-table #livrableHistoryPopupTable [columns]="livrableHistoryColumns()" [rows]="paginatedLivrableHistoryRows()" [config]="livrableHistoryPopupConfig()"
               (sortChange)="onLivrableHistoryPopupSort($event)" (resetClick)="onLivrableHistoryPopupSort(null)" />

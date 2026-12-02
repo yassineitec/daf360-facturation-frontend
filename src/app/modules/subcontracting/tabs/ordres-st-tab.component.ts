@@ -27,9 +27,10 @@ import { ExportService } from '../../../core/export.service';
 type ViewMode = 'grid' | 'list';
 
 import { StInvoicePickerComponent } from '../components/st-invoice-picker.component';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 @Component({
   selector: 'app-ordres-st-tab',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective, ButtonComponent, CardComponent, DrawerComponent, StInvoicePickerComponent,
     FormFieldComponent, MetricCardComponent, SearchToolbarComponent, SelectComponent,
     SkeletonComponent, DisplayCurrencyPipe, TableActionComponent,

@@ -150,9 +150,11 @@
         (viewChange)="onViewChange($event)"
         [table]="tableSection()?.table() ?? null">
         <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-        <daf-button data-guide="invoices-export"
-          [options]="{ variant: 'ghost', label: ('INVOICING.LIST.EXPORT_EXCEL' | translate), iconStart: 'download', disabled: !totalElements(), loading: exporting() }"
-          (onClick)="exportExcel()" />
+        <app-excel-export-button data-guide="invoices-export"
+          [title]="'INVOICING.LIST.EXPORT_EXCEL' | translate"
+          [disabled]="!totalElements()"
+          [loading]="exporting()"
+          (pressed)="exportExcel()" />
       </daf-search-toolbar>
     }
   </ng-template>

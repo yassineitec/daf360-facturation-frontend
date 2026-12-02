@@ -10,7 +10,7 @@ import { InvoiceService } from '../../../invoicing/invoice.service';
 import { FinancePaths } from '../../../../core/finance-paths';
 import type {
   BadgeCell, FilterField, FilterResult, SearchToolbarFilterConfig,
-  TableColumn, TableConfig, TableRow, ToolbarAction,
+  TableColumn, TableConfig, TableRow, 
 } from '@khalilrebhiitec/daf360';
 import { ExportService } from '../../../../core/export.service';
 
@@ -23,6 +23,7 @@ import { ListValueDto, localizedLabel } from '../../../cost/cost.model';
 import { DisplayCurrencyPipe } from '../../../../shared/display-currency.pipe';
 import { EXPENSE_STATUT_BADGE, humanise } from '../../../../shared/enum-labels';
 import { tableTools } from '../../../../shared/table-tools';
+import { ExcelExportButtonComponent } from '../../../../shared/excel-export-button.component';
 
 /** Jour local 'YYYY-MM-DD' — jamais `toISOString()`, qui décale d'un jour en UTC. */
 function toIsoDay(d: Date): string {
@@ -45,7 +46,7 @@ function toIsoDay(d: Date): string {
   selector: 'app-expense-history',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, SearchToolbarComponent, DataTableComponent, DafCellDirective, FormFieldComponent],
+  imports: [ExcelExportButtonComponent, TranslatePipe, SearchToolbarComponent, DataTableComponent, DafCellDirective, FormFieldComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -58,9 +59,12 @@ function toIsoDay(d: Date): string {
         [filterFields]="filterFields()"
         [filterConfig]="filterConfig()"
         (filterApply)="onFilter($event)"
-        [actions]="exportActions()"
-        (action)="onToolbarAction($event)"
-        [table]="expenseTable" />
+        [table]="expenseTable">
+        <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+          [disabled]="filtered().length === 0"
+          [loading]="exporting()"
+          (pressed)="onToolbarAction('export')" />
+      </daf-search-toolbar>
 
       <daf-data-table #expenseTable [columns]="columns()" [rows]="rows()" [config]="config()">
         <!-- Colonne « Facture » : même rendu que celle du WIP ; clic → fiche facture. -->
@@ -255,7 +259,7 @@ export class ExpenseHistoryComponent implements OnInit {
     ];
   });
 
-  private readonly filtered = computed(() => {
+  protected readonly filtered = computed(() => {
     const q  = this.search().trim().toLowerCase();
     const st  = this.statut();
     const catId = this.categorie();
@@ -334,15 +338,6 @@ export class ExpenseHistoryComponent implements OnInit {
   // ── Export Excel (généré par le backend, AffaireExportController) ───────────
 
   readonly exporting = signal(false);
-
-  readonly exportActions = computed<ToolbarAction[]>(() => {
-    this.translate.currentLang();
-    return [{
-      id: 'export', icon: 'download', position: 'right',
-      label: this.translate.instant('AFFAIRES.DETAIL.TOOLBAR.EXPORT'),
-      disabled: this.filtered().length === 0 || this.exporting(),
-    }];
-  });
 
   onToolbarAction(id: string): void {
     if (id !== 'export') return;

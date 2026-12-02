@@ -109,7 +109,10 @@ export class OstTableSectionComponent {
         sortAccessor: row => (row['_raw'] as OSTDto).montantRealise },
       { key: 'consumption', label: t('SUBCONTRACTING.OST.CARD.CONSUMED'),    type: 'custom', sortable: true,
         sortAccessor: row => row['_pct'] as number },
-      { key: 'statut',      label: t('SUBCONTRACTING.OST.TABLE.STATUS'),     type: 'badge',  sortable: true },
+      // Seuil d'alerte (ou « Dépassement » une fois franchi), comme sur les cartes.
+      { key: 'threshold',   label: t('SUBCONTRACTING.OST.CARD.THRESHOLD'),   type: 'text', align: 'right', sortable: true,
+        sortAccessor: row => (row['_raw'] as OSTDto).alerteDepassementPct },
+      { key: 'statut',     label: t('SUBCONTRACTING.OST.TABLE.STATUS'),     type: 'badge',  sortable: true },
       // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
       // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
       { key: '_actions',    label: '', align: 'right', width: '12rem' }, // jusqu'à 4 boutons
@@ -132,6 +135,9 @@ export class OstTableSectionComponent {
         } satisfies AvatarCell,
         budget:   this.currency.transform(o.montantBudget, o.devise),
         realized: this.currency.transform(o.montantRealise, o.devise),
+        threshold: isOver(o)
+          ? `${o.alerteDepassementPct} % · ${t('SUBCONTRACTING.OST.OVERRUN_PLAIN')}`
+          : `${o.alerteDepassementPct} %`,
         statut: {
           label:   t(ostStatutKey(o.statut)),
           options: { variant: OST_BADGE_VARIANT[o.statut] ?? 'neutral', dot: true, size: 'sm' },

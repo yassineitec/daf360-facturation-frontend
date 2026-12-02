@@ -1539,6 +1539,8 @@
       "PAYMENTS_TEXT": "The payments received on the project’s invoices (date, invoice, method, reference, amount), read only. A payment is recorded from the invoice, with « Record a payment »; « Edit » opens « Collections ».",
       "EXPENSES_TITLE": "Expenses",
       "EXPENSES_TEXT": "The project’s reimbursable expenses, whatever its billing mode. They are entered with « Add expenses »; those with the right validate or reject them here.",
+      "HISTORY_TITLE": "History",
+      "HISTORY_TEXT": "Everything that happened to the project, newest first: creation, activation, changes (value before → after), status, budget, billing mode, managers, resources and change orders. Who did it, and when.",
       "DRAWER_TITLE": "Deadlines & activity",
       "DRAWER_TEXT": "This button opens the panel of upcoming deadlines, alerts (remaining-to-invoice threshold) and recent activity of the project. A dot on the button signals an alert.",
       "END_TITLE": "Need help?",
@@ -1638,8 +1640,8 @@
       "OVERVIEW_TEXT": "The KYC approval card (date and author, or a reminder if missing), the related projects (Total, In progress, Completed) with « View projects », which opens the project list filtered on this client, and collection: the collected and outstanding shares of the total invoiced, with the observed average payment delay.",
       "CONTACTS_TITLE": "Contacts",
       "CONTACTS_TEXT": "The client’s contacts: the « Primary » one, the e-mail address (without it, the contact receives no invoice) and the number of projects it is attached to. « Add a contact », edit or deactivate a contact; deactivated contacts are listed below, with « Reactivate ».",
-      "TRACE_TITLE": "Audit trail",
-      "TRACE_TEXT": "The client’s dates: creation, last change, KYC approval (date and author) and last activity.",
+      "TRACE_TITLE": "Timeline",
+      "TRACE_TEXT": "The client's key dates: creation, last change and other milestones. Every event in detail (before / after changes, KYC, contacts) is in “Activity”, under the quick actions.",
       "END_TITLE": "Need help?",
       "END_TEXT": "Restart this guide at any time from « Help & guides » at the bottom of the menu, or ask the assistant."
     },
@@ -1708,8 +1710,8 @@
       "LINES_TEXT": "The lines, with search, then the total excl. tax, any deductions and the net payable.",
       "REMINDERS_TITLE": "Reminders",
       "REMINDERS_TEXT": "The payment reminders scheduled from the due date (before, on the day, then after). They go out automatically every morning; « Suspend » pauses them, « Reactivate » resumes them. A dispute suspends them; full payment or a credit note stops them.",
-      "AUDIT_TITLE": "Modification history",
-      "AUDIT_TEXT": "Every event of the invoice, with its author, its comment and the changed fields (before / after), notably on a change after issue.",
+      "AUDIT_TITLE": "History",
+      "AUDIT_TEXT": "The invoice's key dates at a glance, then every event: creation, submission, approval or rejection, issue, sending, changes (before / after), payments, disputes, credit notes and reminders, with their author. Search, filters, Excel export, and “View” for the full details of a row.",
       "TRACE_TITLE": "Timeline",
       "TRACE_TEXT": "The key dates: creation, last change, issue, due date and full payment.",
       "END_TITLE": "Need help?",
@@ -2503,7 +2505,8 @@
       "TABS": {
         "REMINDERS": "Reminders",
         "AUDIT_HISTORY": "Modification history",
-        "TRACE": "Timeline"
+        "TRACE": "Timeline",
+        "HISTORY": "History"
       },
       "AUDIT": {
         "EMPTY": "No modifications recorded.",
@@ -2539,7 +2542,9 @@
       "ACTIONS": {
         "SEE_AFFAIRE": "View project",
         "EXPORT_PDF": "Export as PDF",
-        "EXPORTING_PDF": "Exporting…"
+        "EXPORTING_PDF": "Exporting…",
+        "ACTIVITY": "Activity",
+        "ACTIVITY_TITLE": "Invoice activity"
       }
     },
     "NEW": {
@@ -2886,6 +2891,62 @@
     "PLACEHOLDER": {
       "TITLE": "Invoices",
       "SUBTITLE": "Module under development."
+    },
+    "HISTORY": {
+      "SEARCH": "Search the invoice activity…",
+      "ERROR": "Unable to load the invoice activity.",
+      "EMPTY": "No event recorded for this invoice.",
+      "COL_REFERENCE": "Reference",
+      "CATEGORIES": {
+        "CYCLE": "Lifecycle",
+        "MODIFICATIONS": "Changes",
+        "PAIEMENTS": "Payments",
+        "LITIGES": "Disputes",
+        "AVOIRS": "Credit notes",
+        "RELANCES": "Reminders"
+      },
+      "EVENTS": {
+        "CREATE_INVOICE_DRAFT": "Draft created",
+        "UPDATE_INVOICE_DRAFT": "Draft changed",
+        "SUBMIT_INVOICE": "Submission",
+        "APPROVE_INVOICE": "Approval decision",
+        "EMIT_INVOICE": "Issue",
+        "MARK_SENT": "Sent to client",
+        "AMEND_EMITTED_INVOICE": "Changed after issue",
+        "RECORD_PAYMENT": "Payment recorded",
+        "OPEN_DISPUTE": "Dispute opened",
+        "RESOLVE_DISPUTE": "Dispute resolved",
+        "CREATE_CREDIT_NOTE": "Credit note created",
+        "CREDIT_NOTE_APPLIED": "Credit note applied",
+        "SUSPEND_REMINDERS": "Reminders suspended",
+        "REACTIVATE_REMINDERS": "Reminders reactivated",
+        "REMINDER_SENT": "Reminder sent"
+      },
+      "FIELDS": {
+        "emittedAt": "Issue date",
+        "dueDate": "Due date",
+        "periodFrom": "Period (from)",
+        "periodTo": "Period (to)",
+        "progressPct": "Progress percentage",
+        "notes": "Notes",
+        "bonDeCommande": "Purchase order",
+        "clientValidationDocUrl": "Client validation document",
+        "clientValidationType": "Client validation type",
+        "deductionLabel1": "Deduction 1 label",
+        "deductionTotal1Local": "Deduction 1 amount",
+        "deductionLabel2": "Deduction 2 label",
+        "deductionTotal2Local": "Deduction 2 amount",
+        "deductionLabel3": "Deduction 3 label",
+        "deductionTotal3Local": "Deduction 3 amount",
+        "subtotalLocal": "Subtotal",
+        "vatAmountLocal": "VAT",
+        "totalLocal": "Total",
+        "netPayableLocal": "Net payable",
+        "lines": "Invoice lines",
+        "typeRelance": "Reminder type",
+        "destinataires": "Recipients",
+        "objet": "Subject"
+      }
     }
   },
   "CLIENTS": {
@@ -3066,7 +3127,9 @@
         "DEACTIVATE": "Block client",
         "REACTIVATE": "Reactivate client",
         "EXPORT": "Export client sheet (Excel)",
-        "EXPORTING": "Exporting…"
+        "EXPORTING": "Exporting…",
+        "ACTIVITY": "Activity",
+        "ACTIVITY_TITLE": "Client activity"
       },
       "CREATED_AT": "Created on",
       "UPDATED_AT": "Modified on",
@@ -3082,7 +3145,7 @@
       "TABS": {
         "OVERVIEW": "Overview",
         "CONTACT": "Contacts",
-        "TRACE": "Audit trail"
+        "TRACE": "Timeline"
       },
       "COLLECTION": {
         "TITLE": "Collection",
@@ -3197,6 +3260,49 @@
       "SUMMARY_CURRENCY": "Currency",
       "BREADCRUMB_ARIA": "Breadcrumb",
       "SUBTITLE": "Fill in the client details, step by step."
+    },
+    "HISTORY": {
+      "SEARCH": "Search the client activity…",
+      "ERROR": "Unable to load the client activity.",
+      "EMPTY": "No event recorded for this client.",
+      "COL_REFERENCE": "Contact",
+      "CATEGORIES": {
+        "CLIENT": "Client",
+        "KYC": "KYC",
+        "CONTACTS": "Contacts"
+      },
+      "EVENTS": {
+        "CREATE_CLIENT": "Client created",
+        "UPDATE_CLIENT": "Client updated",
+        "VALIDATE_KYC": "KYC validated",
+        "REVOKE_KYC": "KYC revoked",
+        "DEACTIVATE_CLIENT": "Client deactivated",
+        "REACTIVATE_CLIENT": "Client reactivated",
+        "CREATE_CONTACT": "Contact added",
+        "UPDATE_CONTACT": "Contact updated",
+        "DEACTIVATE_CONTACT": "Contact deactivated",
+        "REACTIVATE_CONTACT": "Contact reactivated"
+      },
+      "FIELDS": {
+        "clientCode": "Client code",
+        "clientName": "Company name",
+        "pays": "Country",
+        "taxId": "Tax ID",
+        "address": "Address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "website": "Website",
+        "clientType": "Client type",
+        "secteur": "Sector",
+        "paymentTermsDays": "Payment terms (days)",
+        "defaultCurrency": "Currency",
+        "notes": "Notes",
+        "fullName": "Name",
+        "fonction": "Position",
+        "email": "Email",
+        "phone": "Phone",
+        "isPrimary": "Primary contact"
+      }
     }
   },
   "AFFAIRES": {
@@ -3274,6 +3380,7 @@
       "CLIENT_FILTER_CLEAR": "Show all projects",
       "FILTER_ALL_CLIENTS": "All clients",
       "FILTER_ALL_PAYS": "All countries",
+      "COUNTRIES_SELECTED": "{{n}} countries",
       "FILTER_ALL_MANAGERS": "All managers",
       "FILTER_DATE_DEBUT": "Start date"
     },
@@ -3335,11 +3442,14 @@
         "WIP": "WIP",
         "RESSOURCES": "Resources",
         "DEPENSE": "Expense",
-        "SOUS_TRAITANCE": "Subcontracting"
+        "SOUS_TRAITANCE": "Subcontracting",
+        "HISTORY": "History"
       },
       "ACTIONS": {
         "QUICK_TITLE": "Quick actions",
         "EXPENSES_TITLE": "Add expenses",
+        "ACTIVITY": "Activity",
+        "ACTIVITY_TITLE": "Project activity",
         "STATUS_CHANGE": "Change the project status",
         "EDIT_LONG": "Edit project",
         "NEW_TS": "New VO",
@@ -4535,6 +4645,217 @@
         }
       }
     },
+    "HISTORY": {
+      "SEARCH": "Search the activity…",
+      "ERROR": "Unable to load the project activity.",
+      "EMPTY": "No event recorded for this project.",
+      "COL_DATE": "Date",
+      "COL_EVENT": "Event",
+      "COL_USER": "By",
+      "COL_DETAILS": "Details",
+      "VIEW": "View",
+      "DETAIL_TITLE": "Event details",
+      "COL_REFERENCE": "Reference",
+      "COL_COMMENT": "Comment",
+      "CHANGES": "Changes",
+      "COL_FIELD": "Field",
+      "COL_BEFORE": "Before",
+      "COL_AFTER": "After",
+      "NO_CHANGES": "No detailed field for this event.",
+      "CREATED": "Added",
+      "ALL_EVENTS": "All events",
+      "FILTER_PERIOD": "Period",
+      "FILTERS": "Filters",
+      "APPLY": "Apply",
+      "CANCEL": "Cancel",
+      "RESET": "Reset",
+      "SYSTEM": "System",
+      "YES": "Yes",
+      "NO": "No",
+      "COL_CATEGORY": "Area",
+      "ALL_CATEGORIES": "All areas",
+      "ALL": "All",
+      "TODAY": "Today",
+      "YESTERDAY": "Yesterday",
+      "SHOW_MORE": "Show more",
+      "MORE_CHANGES": "more change(s)",
+      "LESS": "Show less",
+      "VIEW_DETAIL": "View details",
+      "OPEN": "Open",
+      "CATEGORIES": {
+        "AFFAIRE": "Project",
+        "CONFIGURATION": "Setup",
+        "RESSOURCES": "Resources",
+        "TS": "Change orders",
+        "WIP": "WIP",
+        "LIVRABLES": "Deliverables",
+        "FRAIS": "Expenses",
+        "FACTURES": "Invoices",
+        "PAIEMENTS": "Payments",
+        "SOUS_TRAITANCE": "Subcontracting"
+      },
+      "ENTITIES": {
+        "BILLING_LINE": "WIP line",
+        "BILLING_LOT": "Hours batch",
+        "TAUX_AVANCEMENT": "Progress rate",
+        "TS_TAUX_AVANCEMENT": "Change order progress rate",
+        "TIMESHEET_HOURS": "Timesheet hours",
+        "EXPENSE_ITEM": "Expense",
+        "INVOICE": "Invoice",
+        "OST": "Subcontracting order"
+      },
+      "ACTIONS": {
+        "CREATE": "Creation",
+        "UPDATE": "Change",
+        "DELETE": "Deletion",
+        "SUBMIT": "Submission",
+        "VALIDATE": "Validation",
+        "REJECT": "Rejection",
+        "CANCEL": "Cancellation",
+        "LOCK": "Lock",
+        "CREATE_WIP_TM": "Creation (T&M)",
+        "SUBMIT_TS": "Change order submission",
+        "SUBMIT_TS_CARRY_FORWARD": "Carried to change order",
+        "SUBMIT_LIVRABLE": "Deliverables submission",
+        "CLIENT_APPROVE_AV": "Amount approved by client",
+        "CLIENT_APPROVE_TS": "Change order amount approved by client",
+        "CLIENT_APPROVE_WIP_TM": "T&M amount approved by client",
+        "CLIENT_APPROVE_LIVRABLE": "Deliverables amount approved by client",
+        "VALIDATE_DF": "Finance validation",
+        "CANCEL_VALIDATE_DF": "Finance validation cancelled",
+        "RETURN_DF": "Returned by finance",
+        "VALIDATE_MANAGER": "Manager validation",
+        "VALIDATE_RF": "RF validation",
+        "RETURN_RF": "Returned by RF",
+        "STATUS_NORMALIZED": "Status normalised",
+        "AMEND_EMITTED_INVOICE": "Changed after issue",
+        "CREATE_INVOICE_DRAFT": "Draft created",
+        "UPDATE_INVOICE_DRAFT": "Draft changed",
+        "SUBMIT_INVOICE": "Submission",
+        "APPROVE_INVOICE": "Approval",
+        "EMIT_INVOICE": "Issue",
+        "MARK_SENT": "Sent to client",
+        "RECORD_PAYMENT": "Payment recorded",
+        "OPEN_DISPUTE": "Dispute opened",
+        "RESOLVE_DISPUTE": "Dispute resolved",
+        "CREATE_CREDIT_NOTE": "Credit note created",
+        "CREDIT_NOTE_APPLIED": "Credit note applied",
+        "SUSPEND_REMINDERS": "Reminders suspended",
+        "CREATE_OST": "Creation",
+        "UPDATE_OST": "Change",
+        "CHANGER_STATUT_OST": "Status change",
+        "ADD_COUT_ST": "Cost added",
+        "REMOVE_COUT_ST": "Cost removed",
+        "REACTIVATE_REMINDERS": "Reminders reactivated"
+      },
+      "EVENTS": {
+        "PLANNING_CONFIG": "Schedule",
+        "CONTACTS_CONFIG": "Contacts",
+        "RAF_ALERT": "Remaining-to-bill alert",
+        "CREATION": "Creation",
+        "ACTIVATION": "Activation",
+        "MODIFICATION": "Change",
+        "STATUT_CHANGE": "Status change",
+        "VALIDATION_BUDGET": "Budget validation",
+        "BILLING_MODE_CHANGE": "Billing mode change",
+        "OWNER_ENTITY_CHANGE": "Owner entity change",
+        "FORFAIT_CONFIG": "Fixed-price setup",
+        "REGIE_CONFIG": "Time & materials setup",
+        "RESPONSABLES_CONFIG": "Managers",
+        "LIVRABLE_BUDGET_AUTO": "Deliverables budget (automatic)",
+        "LIVRABLE_BUDGET_MANUEL": "Deliverables budget (manual)",
+        "RESSOURCE_AJOUTEE": "Resource added",
+        "RESSOURCE_DESACTIVEE": "Resource deactivated",
+        "RESSOURCE_TAUX_MODIFIE": "Resource rate changed",
+        "RESSOURCES_TAUX_VERROUILLES": "Resource rates locked",
+        "TS_CREATED": "Change order created",
+        "TS_MODIFIE": "Change order modified",
+        "TS_VALIDE_TECHNIQUE": "Change order validated (technical)",
+        "TS_VALIDE_COMMERCIALE": "Change order validated (commercial)",
+        "TS_ANNULE": "Change order cancelled",
+        "SUPPRESSION": "Deletion"
+      },
+      "FIELDS": {
+        "statut": "Status",
+        "reference": "Reference",
+        "referenceTs": "Change order ref.",
+        "motif": "Reason",
+        "billingMode": "Billing mode",
+        "budget_valide": "Budget validated",
+        "intitule": "Title",
+        "client": "Client",
+        "responsable": "Manager",
+        "dateDebut": "Start date",
+        "dateFin": "End date",
+        "budgetPrevisionnel": "Planned budget",
+        "rafAlerteSeuilPct": "Remaining-to-bill alert (%)",
+        "notes": "Notes",
+        "doc360Ref": "Doc360 reference",
+        "erpReference": "ERP reference",
+        "contractCurrency": "Contract currency",
+        "billingPeriod": "Billing period",
+        "entitesVendeuses": "Selling entities",
+        "entite": "Owner entity",
+        "items": "Fixed-price lines",
+        "ressources": "Resources",
+        "responsables": "Managers",
+        "collaborateur": "Employee",
+        "ressourceId": "Resource no.",
+        "newRate": "New rate",
+        "discipline": "Discipline",
+        "docs": "Documents",
+        "budget": "Budget",
+        "perimetre": "Scope",
+        "intituleTs": "Change order title",
+        "montantEstime": "Estimated amount",
+        "deleted": "Deleted",
+        "valeur": "Value",
+        "repartition": "Split",
+        "taux": "Rate",
+        "contacts": "Contacts",
+        "dateDebutFacturation": "Billing start",
+        "dureeMois": "Duration (months)",
+        "dateFinContractuelle": "Contract end",
+        "datePremiereEcheance": "First due date",
+        "statutLigne": "Status",
+        "statutLot": "Status",
+        "statutTaux": "Status",
+        "statutFrais": "Status",
+        "statutFacture": "Status",
+        "statutOst": "Status",
+        "detail": "Details",
+        "approved": "Approved amount",
+        "carriedForward": "Carried forward",
+        "hours": "Hours",
+        "montant": "Amount",
+        "montantPaye": "Total paid",
+        "montantBudget": "Budget",
+        "alerteDepassementPct": "Overrun alert (%)",
+        "factureLiee": "Linked invoice",
+        "lignes": "Number of lines",
+        "invoiceNumber": "Invoice no.",
+        "emittedAt": "Issued on",
+        "dueDate": "Due date",
+        "periodFrom": "Period from",
+        "periodTo": "Period to",
+        "progressPct": "Progress (%)",
+        "conditionsPaiement": "Payment terms",
+        "bonDeCommande": "Purchase order",
+        "clientValidationDocUrl": "Client validation document",
+        "clientValidationType": "Client validation type",
+        "deductionLabel1": "Deduction 1",
+        "deductionTotal1Local": "Deduction 1 amount",
+        "deductionLabel2": "Deduction 2",
+        "deductionTotal2Local": "Deduction 2 amount",
+        "deductionLabel3": "Deduction 3",
+        "deductionTotal3Local": "Deduction 3 amount",
+        "subtotalLocal": "Subtotal",
+        "vatAmountLocal": "VAT",
+        "totalLocal": "Total",
+        "netPayableLocal": "Net payable",
+        "invoiceType": "Invoice type"
+      }
+    },
     "EXPENSES": {
       "TAB": "Expenses",
       "FORM": {
@@ -5171,6 +5492,7 @@
       "REFERENCE": "Reference",
       "VIEW_CANDIDATE": "View the candidate's simulation",
       "VIEW_SIMULATION": "View simulation",
+      "DETAILS": "Details",
       "VIEW_DETAILS": "View details",
       "FILTER_ALL": "All",
       "SPLIT": "{{costs}} billing · {{hiring}} recruitment",
@@ -5564,7 +5886,35 @@
       "HISTORY_COL_FIELD": "Field",
       "HISTORY_COL_BEFORE": "Before value",
       "HISTORY_COL_AFTER": "After value",
-      "HISTORY_COL_DETAILS": "Details"
+      "HISTORY_COL_DETAILS": "Details",
+      "ACTIVITY_TITLE": "Cost activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the activity…",
+        "ERROR": "Unable to load this cost activity.",
+        "EMPTY": "No event recorded for this cost.",
+        "CATEGORIES": {
+          "CREATION": "Creation",
+          "MODIFICATION": "Change",
+          "STATUT": "Status",
+          "SUPPRESSION": "Deletion"
+        },
+        "EVENTS": {
+          "CREATE": "Created",
+          "UPDATE": "Updated",
+          "DELETE": "Deleted",
+          "STATUS_NORMALIZED": "Status recalculated"
+        },
+        "FIELDS": {
+          "employeeEmail": "Collaborator",
+          "basicCost": "Basic cost",
+          "internalSellingCost": "Internal selling cost",
+          "externalSellingCost": "External selling cost",
+          "currency": "Currency",
+          "dateDebut": "Start date",
+          "dateFin": "Expiration date",
+          "sourceStatus": "Status"
+        }
+      }
     },
     "QUEUE": {
       "LOAD_ERROR": "Unable to load the approval queue.",
@@ -5928,6 +6278,81 @@
         "OTHER_TAXES": "Other taxes",
         "TOTAL_OTHER_TAXES": "Total other taxes"
       }
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activity",
+      "TITLE": "Costs activity",
+      "INVOICE_TITLE": "Invoice activity",
+      "APPROVALS_TITLE": "Approvals activity",
+      "SUPPLIER_TITLE": "Supplier's invoices activity"
+    },
+    "ACTIVITY_LOG": {
+      "SEARCH": "Search the costs activity…",
+      "ERROR": "Unable to load the costs activity.",
+      "EMPTY": "No event recorded for these entities.",
+      "COL_REFERENCE": "Invoice",
+      "CATEGORIES": {
+        "CREATION": "Creation",
+        "MODIFICATIONS": "Changes",
+        "APPROBATIONS": "Approvals",
+        "REGLEMENTS": "Payments",
+        "PIECES_JOINTES": "Attachments",
+        "IMPORTS": "Imports"
+      },
+      "EVENTS": {
+        "CREATE_COST_INVOICE": "Invoice created",
+        "UPDATE_COST_INVOICE": "Draft updated",
+        "VALIDATED_EDIT": "Edited after validation",
+        "SUBMIT_COST_INVOICE": "Submitted for approval",
+        "APPROVE_COST_INVOICE": "Approved",
+        "AUTO_APPROVE_COST_INVOICE": "Auto-approved",
+        "RETURN_COST_INVOICE": "Returned",
+        "REJECT_COST_INVOICE": "Rejected",
+        "CREATE_REGLEMENT": "Payment recorded",
+        "UPDATE_REGLEMENT": "Payment updated",
+        "DELETE_REGLEMENT": "Payment deleted",
+        "ADD_ATTACHMENT": "Attachment added",
+        "DELETE_ATTACHMENT": "Attachment deleted",
+        "IMPORT_COST_INVOICES": "Invoices imported"
+      },
+      "FIELDS": {
+        "SUPPLIER": "Supplier",
+        "SUPPLIER_INVOICE_NUMBER": "Supplier invoice number",
+        "INVOICE_DATE": "Invoice date",
+        "DUE_DATE": "Due date",
+        "CURRENCY": "Currency",
+        "STAMP_DUTY": "Stamp duty",
+        "RS_RATE": "Withholding tax rate",
+        "NOTES": "Notes",
+        "CATEGORY": "Category",
+        "SUB_CATEGORY": "Sub-category",
+        "DESCRIPTION": "Description",
+        "NET_AMOUNT": "Net amount",
+        "VAT_BASE": "VAT base",
+        "FODEC_RATE": "FODEC",
+        "VAT_RATE": "VAT rate",
+        "VAT_AMOUNT": "VAT",
+        "AFFAIRE": "Project",
+        "COST_TYPE": "Cost type",
+        "LINE_ADDED": "Line added",
+        "LINE_REMOVED": "Line removed",
+        "TOTAL_NET": "Total net",
+        "TOTAL_VAT": "Total VAT",
+        "TOTAL_GROSS": "Total gross",
+        "RS_AMOUNT": "Withholding tax",
+        "OTHER_TAXES": "Other taxes",
+        "TOTAL_OTHER_TAXES": "Total other taxes",
+        "fournisseur": "Supplier",
+        "origine": "Origin",
+        "niveau": "Approval level",
+        "fichier": "File",
+        "montant": "Amount",
+        "datePaiement": "Payment date",
+        "commentaire": "Comment",
+        "lignes": "Imported lines",
+        "format": "Format",
+        "SUMMARY": "Summary"
+      }
     }
   },
   "REPORTING": {
@@ -6046,7 +6471,30 @@
       "APPROVED_CD": "Approved (Country Director) on {{date}} by user #{{id}}.",
       "NOT_APPROVED_CD": "Not approved (Country Director).",
       "APPROVED_GROUP": "Approved (Group) on {{date}} by user #{{id}}.",
-      "NOT_APPROVED_GROUP": "Not approved (Group)."
+      "NOT_APPROVED_GROUP": "Not approved (Group).",
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Budget activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the budget activity…",
+        "ERROR": "Unable to load the budget activity.",
+        "EMPTY": "No event recorded for this budget.",
+        "CATEGORIES": {
+          "CREATION": "Creation",
+          "SAISIE": "Entry",
+          "APPROBATIONS": "Approvals"
+        },
+        "EVENTS": {
+          "CREATE_BUDGET_REFERENCE_DRAFT": "Budget created",
+          "UPSERT_BUDGET_LINES": "Budget saved",
+          "APPROVE_BUDGET_CD": "Approved by the CD",
+          "APPROVE_BUDGET_GROUP": "Approved by the Group"
+        },
+        "FIELDS": {
+          "annee": "Year",
+          "version": "Version",
+          "cellules": "Cells saved"
+        }
+      }
     },
     "CALENDAR": {
       "TITLE": "Submission calendar",
@@ -6481,7 +6929,10 @@
         "REACTIVATE_REMINDERS": "Resume reminders",
         "SEE_INVOICE": "View invoice",
         "SEE_AFFAIRE": "View project",
-        "EXPORT": "Export to Excel"
+        "EXPORT": "Export record (Excel)",
+        "EXPORTING": "Exporting…",
+        "ACTIVITY": "Activity",
+        "ACTIVITY_TITLE": "Collection activity"
       },
       "TABS": {
         "REMINDERS": "Reminder schedule",
@@ -6534,6 +6985,46 @@
         "B31_60": "31 – 60 d",
         "B61_90": "61 – 90 d",
         "B90_PLUS": "> 90 d"
+      },
+      "ACTIVITY": "Activity",
+      "ACTIVITY_TITLE": "Reconciliation activity",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Search the reconciliation activity…",
+        "ERROR": "Unable to load the reconciliation activity.",
+        "EMPTY": "No event recorded for these entities.",
+        "COL_REFERENCE": "Reference",
+        "CATEGORIES": {
+          "IMPORTS": "Imports",
+          "SAISIES": "Manual entries",
+          "RAPPROCHEMENTS": "Matches",
+          "ACOMPTES": "Advance payments",
+          "REJETS": "Rejections"
+        },
+        "EVENTS": {
+          "IMPORT_BANK_FILE": "Bank statement imported",
+          "CREATE_MANUAL_TX": "Transaction entered manually",
+          "CONFIRM_MATCH": "Match confirmed",
+          "CONFIRM_PARTIAL_MATCH": "Partial match",
+          "REJECT_MATCH": "Proposal rejected",
+          "RECORD_ACOMPTE": "Recorded as advance payment"
+        },
+        "FIELDS": {
+          "fichier": "File",
+          "format": "Format",
+          "transactions": "Transactions",
+          "proposees": "Automatic proposals",
+          "montant": "Amount",
+          "dateOperation": "Transaction date",
+          "referenceBancaire": "Bank reference",
+          "libelle": "Label",
+          "facture": "Invoice",
+          "factureProposee": "Proposed invoice",
+          "montantAffecte": "Allocated amount",
+          "reliquat": "Remaining",
+          "client": "Client",
+          "commentaire": "Comment",
+          "statutTransaction": "Status"
+        }
       }
     },
     "STATUT": {
@@ -6957,7 +7448,9 @@
         "QUICK_TITLE": "Quick actions",
         "NEW_COST_LINE": "New supplier invoice",
         "EDIT": "Edit",
-        "COST_VIEW": "View costs"
+        "COST_VIEW": "View costs",
+        "ACTIVITY": "Activity",
+        "ACTIVITY_TITLE": "Supplier activity"
       },
       "DEACTIVATING": "Deactivating…",
       "TOOLBAR": {
@@ -7070,6 +7563,30 @@
       "ERROR_CREATE": "Error while creating the supplier.",
       "SUPPLIER_TYPE": "Supplier type",
       "SUPPLIER_TYPE_SELECT": "Select a type…"
+    },
+    "HISTORY": {
+      "SEARCH": "Search the supplier activity…",
+      "ERROR": "Unable to load the supplier activity.",
+      "EMPTY": "No event recorded for this supplier.",
+      "CATEGORIES": {
+        "FOURNISSEUR": "Supplier",
+        "STATUT": "Status"
+      },
+      "EVENTS": {
+        "CREATE_SUPPLIER": "Supplier created",
+        "UPDATE_SUPPLIER": "Supplier updated",
+        "DEACTIVATE_SUPPLIER": "Supplier deactivated"
+      },
+      "FIELDS": {
+        "code": "Code",
+        "name": "Name",
+        "taxId": "Tax ID",
+        "numeroTva": "VAT number",
+        "iban": "IBAN",
+        "type": "Type",
+        "costCalcProfile": "Calculation profile",
+        "isActive": "Active"
+      }
     }
   },
   "ADMIN": {
@@ -7241,6 +7758,29 @@
     "LISTS": {
       "LOADING_TYPES": "Loading types…",
       "MANAGE": "Manage",
+      "MATCHED_KEYWORD": "Contains: {{keyword}}",
+      "NO_MATCH": "No list matches the search.",
+      "TYPE_KEYWORDS": {
+        "COST_TYPE": "cost types, costs, expenses, charges, cost nature",
+        "COST_CATEGORY": "cost categories, costs, classification, direct, overhead, capex",
+        "COST_SUB_CATEGORY": "cost sub-categories, costs, detail, charges",
+        "COST_LINE_ORIGIN": "origins, manual entry, import, external module, line source",
+        "RECURRENCE_FREQUENCY": "recurrence, frequency, monthly, quarterly, yearly, periodic, subscription",
+        "WITHHOLDING_RATE": "withholding tax, rate, tax, VAT, excl. tax, incl. tax, FODEC, suppliers",
+        "OTHER_TAX_TYPE": "taxes, duties, stamp duty, other taxes",
+        "BILLING_PERIOD": "billing periods, month, due date, billing",
+        "INVOICE_TYPE": "invoice types, invoices, credit note, down payment, advance invoice, issuing",
+        "AFFAIRE_REPARTITION_TYPE": "allocation, split, projects, contract, share",
+        "EXPENSE_CATEGORY": "expenses, expense reports, reimbursement, receipt, travel, mission",
+        "BILLING_PERMISSION": "permissions, rights, access, billing",
+        "SUPPLIER_TYPE": "supplier types, suppliers, vendors, partners, subcontractors",
+        "SUPPLIER_CATEGORY": "supplier categories, suppliers, vendors, classification",
+        "CURRENCY": "currencies, money, EUR, USD, TND, exchange rate",
+        "PAYMENT_METHOD": "payment methods, payment, transfer, cheque, cash, card",
+        "ACTIVITE": "activities, business lines, projects, project setup",
+        "CLIENT_SECTOR": "business sectors, clients, customers, industry, market",
+        "AFFAIRE_DISCIPLINE": "disciplines, managers, projects, specialities"
+      },
       "SEARCH_PLACEHOLDER": "Search a list…",
       "CAT_ALL": "All",
       "CAT_TABS_LABEL": "Filter by category",
@@ -7696,6 +8236,14 @@
     "MODE_AFFECTATION": {
       "MANUEL": "Manual",
       "AUTO": "Automatic"
+    },
+    "BANK_MATCH_STATUT": {
+      "UNMATCHED": "Unmatched",
+      "PROPOSED": "Proposed",
+      "CONFIRMED": "Confirmed",
+      "REJECTED": "Rejected",
+      "PARTIALLY_MATCHED": "Partial",
+      "ACOMPTE": "Advance"
     }
   },
   "TREASURY": {

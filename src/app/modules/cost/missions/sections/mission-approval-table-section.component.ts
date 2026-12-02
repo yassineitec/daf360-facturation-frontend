@@ -82,6 +82,9 @@ export class MissionApprovalTableSectionComponent {
       { key: 'destination', label: t('FACTURATION.MISSIONS.COL_DESTINATION'), sortable: true },
       { key: 'period',      label: t('FACTURATION.MISSIONS.COL_PERIOD'), sortable: true,
         sortAccessor: row => item(row).mission.startDate },
+      // Durée en jours, affichée sur les cartes.
+      { key: 'duration',    label: t('FACTURATION.MISSIONS.DURATION'), align: 'right', sortable: true,
+        sortAccessor: row => item(row).mission.durationDays ?? 0 },
       { key: 'validatedBy', label: t('FACTURATION.MISSIONS.COL_HR'), sortable: true },
       { key: 'amount',      label: t('FACTURATION.MISSIONS.COL_TOTAL'), align: 'right', sortable: true,
         sortAccessor: row => item(row).amount },
@@ -111,6 +114,7 @@ export class MissionApprovalTableSectionComponent {
       } satisfies BadgeCell,
       destination: item.destination,
       period: item.periodLabel,
+      duration: this.translate.instant('FACTURATION.MISSIONS.DAYS', { days: item.mission.durationDays }),
       validatedBy: item.validatedBy,
       amount: item.amountLabel,
       urgency: {

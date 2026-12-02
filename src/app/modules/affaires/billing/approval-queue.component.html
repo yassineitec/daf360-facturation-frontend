@@ -12,11 +12,11 @@
        comme sur les autres pages. Exporte l'onglet affiché : DF → une feuille par tableau
        (avec la recherche et les filtres de chacun), Historique → les entrées filtrées. -->
   <ng-template #exportBtn>
-    <daf-button data-guide="approval-export"
-      [options]="{ variant: 'ghost', iconStart: 'download',
-                   label: ((activeTab() === 'history' ? 'AFFAIRES.billing.approval.export_history' : 'AFFAIRES.billing.approval.export_df') | translate),
-                   disabled: exportDisabled(), loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button data-guide="approval-export"
+      [title]="(activeTab() === 'history' ? 'AFFAIRES.billing.approval.export_history' : 'AFFAIRES.billing.approval.export_df') | translate"
+      [disabled]="exportDisabled()"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </ng-template>
 
   <!-- ── KPI Stats ─────────────────────────────────────────────────────────── -->

@@ -107,10 +107,29 @@
 
               <daf-button
                 style="flex:1 1 100%"
-                [options]="{ variant: 'ghost', size: 'sm', fullWidth: true, iconStart: 'download',
-                             loading: exporting(),
-                             label: 'PAYMENTS.DETAIL.ACTIONS.EXPORT' | translate }"
+                [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'download',
+                             loading: exporting(), disabled: exporting(),
+                             label: ((exporting() ? 'PAYMENTS.DETAIL.ACTIONS.EXPORTING' : 'PAYMENTS.DETAIL.ACTIONS.EXPORT') | translate) }"
                 (onClick)="exportExcel()" />
+
+              <!-- Activité : paiements, relances envoyées / suspendues / reprises, litiges —
+                   qui, quand. Lecture seule, donc sans garde de permission. -->
+              <div style="flex:1 1 100%" class="border-t border-outline-variant/30 pt-2">
+          <button type="button"
+                  class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-body-sm
+                         font-semibold text-on-surface-variant transition-colors
+                         hover:bg-surface-container-high hover:text-on-surface
+                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  data-guide="collection-activity"
+                  (click)="activityLogOpen.set(true)">
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-base">history</span>
+              {{ 'PAYMENTS.DETAIL.ACTIONS.ACTIVITY' | translate }}
+            </span>
+            <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                         group-hover:translate-x-0.5">chevron_right</span>
+          </button>
+              </div>
 
               <!-- Le motif de suspension : un champ en pied de carte plutôt qu'une
                    modale, parce qu'il est facultatif et que la confirmation est le
@@ -305,6 +324,13 @@
      par onglet : le guide ouvre l'onglet expliqué, puis rend celui de l'utilisateur en se fermant. -->
 <app-page-guide storageKey="collection-detail" [steps]="guideSteps"
                 (tabChange)="onGuideTab($event)" (closed)="onGuideClosed()" />
+
+<!-- ══ Drawer : Activité du dossier (le fil de la facture). `@if` : rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && invoice(); as inv) {
+    <app-invoice-history-tab [invoice]="inv" />
+  }
+</daf-drawer>
 
 <!-- ══ Modales — à la racine de la page (§10e) ══ -->
 <!-- Monté sans @if : le dialogue appartient à ModalService, on l'ouvre par .open(). -->

@@ -21,6 +21,12 @@
           [selected]="[year().toString()]"
           [ariaLabel]="'REPORTING.BUDGET.YEAR' | translate"
           (selectedChange)="onYearSelected($event)" />
+        <!-- Activité : qui a saisi, modifié ou approuvé ce budget — en panneau latéral. -->
+        @if (budgetRef()) {
+          <daf-button data-guide="budget-activity"
+            [options]="{ variant: 'secondary', iconStart: 'history', label: 'REPORTING.BUDGET.ACTIVITY' | translate }"
+            (onClick)="activityLogOpen.set(true)" />
+        }
       </div>
     </ng-container>
   </daf-page-header>
@@ -123,3 +129,10 @@
 
 <!-- Guide de la page, lancé par « Aide & guides » ou la bulle « Première visite ? ». -->
 <app-page-guide storageKey="reporting-budget" [steps]="guideSteps" />
+
+<!-- ══ Drawer : Activité du budget. `@if` : rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && budgetRef(); as b) {
+    <app-budget-activity [budgetReferenceId]="b.id" [year]="b.year" />
+  }
+</daf-drawer>

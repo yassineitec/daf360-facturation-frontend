@@ -35,10 +35,11 @@
     (viewChange)="setViewMode($any($event))"
     [table]="tableSection()?.table() ?? null">
     <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-    <daf-button data-guide="cost-export"
-      [options]="{ variant: 'ghost', label: ('COST.LINES.EXPORT_EXCEL' | translate), iconStart: 'download',
-                   disabled: exportDisabled(), loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button data-guide="cost-export"
+      [title]="'COST.LINES.EXPORT_EXCEL' | translate"
+      [disabled]="exportDisabled()"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
 
   <!-- Boutons de la page, affichés par cost.component dans son en-tête (à droite du titre),

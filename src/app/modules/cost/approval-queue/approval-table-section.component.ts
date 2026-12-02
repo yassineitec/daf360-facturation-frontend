@@ -34,8 +34,24 @@ const URGENCY_RANK: Record<string, number> = { low: 0, normal: 1, urgent: 2 };
       [rows]="rows()"
       [config]="config()">
 
+      <!-- Les indicateurs de la carte, tels quels (libellé : valeur) : chaque type de
+           demande a les siens, une colonne par indicateur laisserait le tableau à trous. -->
+      <ng-template dafCell="details" let-row>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[12px] leading-5">
+          @for (m of row['_item'].metrics; track m.label) {
+            <dt class="text-on-surface-variant whitespace-nowrap">{{ m.label }}</dt>
+            <dd class="font-semibold text-on-surface truncate">{{ m.value }}</dd>
+          }
+        </dl>
+      </ng-template>
+
       <ng-template dafCell="_actions" let-row>
         <div class="flex items-center justify-end gap-2">
+          @if (row['_kind'] === 'hiring') {
+            <!-- Même lien que « Voir la simulation » au pied de la carte. -->
+            <fact-table-action icon="calculate" [tooltip]="tips().simulation"
+                               (action)="emit(row, 'simulation')" />
+          }
           @if (row['_kind'] === 'cost') {
             <fact-table-action icon="visibility" [tooltip]="tips().view"
                                (action)="emit(row, 'view')" />
@@ -87,6 +103,7 @@ export class ApprovalTableSectionComponent {
       complement: t('COST.APPROVAL_QUEUE.COMPLEMENT'),
       reject:     t('COST.APPROVAL_QUEUE.REJECT'),
       candidate:  t('COST.APPROVAL_QUEUE.VIEW_CANDIDATE'),
+      simulation: t('COST.APPROVAL_QUEUE.VIEW_SIMULATION'),
     };
   });
 
@@ -105,9 +122,11 @@ export class ApprovalTableSectionComponent {
         sortAccessor: row => item(row).sortAmount },
       { key: 'priority',  label: t('COST.APPROVAL_QUEUE.PRIORITY'),     type: 'badge', sortable: true,
         sortAccessor: row => URGENCY_RANK[item(row).urgency] },
+      // Les indicateurs de la carte (item.metrics), propres à chaque type de demande.
+      { key: 'details',   label: t('COST.APPROVAL_QUEUE.DETAILS'),      type: 'custom', width: '22rem' },
       // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
       // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
-      { key: '_actions',  label: '', align: 'right', width: '12rem' }, // jusqu'à 4 boutons
+      { key: '_actions',  label: '', align: 'right', width: '14rem' }, // jusqu'à 5 boutons
     ];
   });
 
@@ -129,7 +148,7 @@ export class ApprovalTableSectionComponent {
         label:   item.kind === 'cost' ? t(urgencyKey(item.level))
                : item.kind === 'advance' ? t(`FACTURATION.ADVANCES.STATUS.${item.advance!.status}`)
                : item.kind === 'salary' ? t('COST.APPROVAL_QUEUE.SALARY_PENDING')
-               : '—',
+               : t('COST.APPROVAL_QUEUE.KIND_HIRING'), // même libellé que la puce de la carte
         options: { variant: URGENCY_BADGE_VARIANT[item.urgency], dot: true, size: 'sm' },
       } satisfies BadgeCell,
 

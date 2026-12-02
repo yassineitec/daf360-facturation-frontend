@@ -12,6 +12,7 @@ import { ExportService } from '../../../core/export.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /**
  * "Dépense" preview, aggregated one row per collaborator — same reasoning as
@@ -24,7 +25,7 @@ import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from
 @Component({
   selector: 'app-depense-summary-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, SearchToolbarComponent, ButtonComponent, PaginationComponent, TranslatePipe, DafModalComponent],
+  imports: [ExcelExportButtonComponent, DataTableComponent, SearchToolbarComponent, ButtonComponent, PaginationComponent, TranslatePipe, DafModalComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   templateUrl: './depense-summary-table.component.html',

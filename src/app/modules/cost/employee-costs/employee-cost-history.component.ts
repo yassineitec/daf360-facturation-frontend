@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal, untracked, viewChild } fro
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AvatarComponent, ButtonComponent, CardComponent, DataTableComponent, FilterField,
+  AvatarComponent, CardComponent, DataTableComponent, FilterField,
   FilterResult, PageComponent, PaginationComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, TableColumn, TableConfig, TableRow, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
@@ -95,6 +95,7 @@ type HistoryViewMode = 'timeline' | 'table';
  */
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -111,8 +112,8 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-employee-cost-history',
   standalone: true,
-  imports: [
-    TranslatePipe, AvatarComponent, ButtonComponent, CardComponent, DataTableComponent,
+  imports: [ExcelExportButtonComponent, 
+    TranslatePipe, AvatarComponent, CardComponent, DataTableComponent,
     PageComponent, PaginationComponent, RouterLink, SearchToolbarComponent,
     PageGuideComponent,
   ],

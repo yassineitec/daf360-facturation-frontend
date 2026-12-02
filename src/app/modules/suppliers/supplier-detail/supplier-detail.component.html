@@ -175,6 +175,23 @@
                   (onClick)="goToCostView()" />
               </div>
 
+              <!-- Activité : création, modifications (IBAN compris) et désactivation, en
+                   panneau latéral. Lecture seule, donc sans garde de permission. -->
+              <button type="button"
+                      class="group flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-body-sm
+                             font-semibold text-on-surface-variant transition-colors
+                             hover:bg-surface-container-high hover:text-on-surface
+                             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      data-guide="supplier-activity"
+                      (click)="activityLogOpen.set(true)">
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base">history</span>
+                  {{ 'SUPPLIERS.DETAIL.ACTIONS.ACTIVITY' | translate }}
+                </span>
+                <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                             group-hover:translate-x-0.5">chevron_right</span>
+              </button>
+
               <!-- 3. Rangée de pied sous un filet. Pas de fond, pas de bordure : ce
                    sont les actions qu'on cherche quand on les cherche. `py-2` garantit
                    une cible tactile d'au moins 40 px malgré la petite typographie. -->
@@ -283,9 +300,12 @@
               [filterConfig]="filterConfig()"
               (filterApply)="onCostFilter($event)"
               (filterReset)="onCostFilterReset()"
-              [actions]="costToolbarActions()"
-              (action)="onCostToolbarAction($event)"
-              [table]="costTable" />
+              [table]="costTable">
+              <app-excel-export-button [title]="'SUPPLIERS.DETAIL.TOOLBAR.EXPORT' | translate"
+                [disabled]="filteredCostInvoices().length === 0"
+                [loading]="exporting()"
+                (pressed)="exportCostInvoices()" />
+            </daf-search-toolbar>
 
             <daf-section-card>
               <daf-data-table #costTable
@@ -330,9 +350,12 @@
               [filterConfig]="filterConfig()"
               (filterApply)="onLedgerFilter($event)"
               (filterReset)="onLedgerFilterReset()"
-              [actions]="ledgerToolbarActions()"
-              (action)="onLedgerToolbarAction($event)"
-              [table]="ledgerTable" />
+              [table]="ledgerTable">
+              <app-excel-export-button [title]="'SUPPLIERS.DETAIL.TOOLBAR.EXPORT' | translate"
+                [disabled]="filteredLedgerRows().length === 0"
+                [loading]="exporting()"
+                (pressed)="exportLedger()" />
+            </daf-search-toolbar>
 
             <daf-section-card>
               <daf-data-table #ledgerTable
@@ -375,6 +398,14 @@
     </div>
   }
 </daf-page>
+
+<!-- ══ Drawer : Activité du fournisseur — ouvert depuis « Actions rapides ».
+     `@if` : le journal est rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && supplier(); as s) {
+    <app-supplier-history [supplier]="s" />
+  }
+</daf-drawer>
 
 <!-- Guide de la page, lancé par « Aide & guides » ou la bulle « Première visite ? ». -->
 <app-page-guide storageKey="supplier-detail" [steps]="guideSteps"

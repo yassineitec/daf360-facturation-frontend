@@ -116,8 +116,27 @@
               <!-- Export Excel de la fiche (identité, indicateurs, contacts) — lecture,
                    donc sans garde de permission : qui voit la fiche peut l'exporter. -->
               <daf-button
-                [options]="exportButtonOptions()"
+                [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'download',
+                             loading: exporting(), disabled: exporting(),
+                             label: ((exporting() ? 'CLIENTS.DETAIL.ACTIONS.EXPORTING' : 'CLIENTS.DETAIL.ACTIONS.EXPORT') | translate) }"
                 (onClick)="exportClient()" />
+
+              <!-- Activité (ex-onglet « Historique ») : journal du client en
+                   panneau latéral. Lecture seule, donc sans garde de permission. -->
+              <button type="button"
+                      class="group flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-body-sm
+                             font-semibold text-on-surface-variant transition-colors
+                             hover:bg-surface-container-high hover:text-on-surface
+                             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      data-guide="client-activity"
+                      (click)="activityLogOpen.set(true)">
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base">history</span>
+                  {{ 'CLIENTS.DETAIL.ACTIONS.ACTIVITY' | translate }}
+                </span>
+                <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                             group-hover:translate-x-0.5">chevron_right</span>
+              </button>
 
               <!-- 3. Actions de gestion — rangée de pied. Les deux actions sont NOMMÉES :
                    la pastille d'état qui occupait la place à droite disait « KYC en
@@ -379,12 +398,12 @@
             </div>
           }
 
-          <!-- ── Traçabilité ──────────────────────────────────────────── -->
+          <!-- ── Suivi : les dates clés du client (le journal est dans « Activité ») ── -->
           @if (activeTab() === 'trace') {
             <daf-section-card>
-              <div class="flex flex-col gap-4 p-6">
+              <div class="grid grid-cols-1 gap-x-6 gap-y-3 p-6 sm:grid-cols-2 lg:grid-cols-3">
                 @for (f of traceFields(); track f.label) {
-                  <div class="flex items-baseline justify-between gap-3">
+                  <div class="flex flex-col gap-0.5">
                     <span class="text-body-sm text-on-surface-variant">{{ f.label | translate }}</span>
                     <span class="text-body-md font-bold text-on-surface">{{ f.value }}</span>
                   </div>
@@ -399,6 +418,14 @@
   }
 
 </daf-page>
+
+<!-- ══ Drawer : Activité (journal du client) — ouvert depuis « Actions rapides ».
+     `@if` : le journal est rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && client(); as c) {
+    <app-client-history-tab [client]="c" (openLink)="openActivityLink($event)" />
+  }
+</daf-drawer>
 
 <!-- Guide de la fiche, lancé par « Aide & guides » ou la bulle « Première visite ? ». Une étape
      par onglet : le guide ouvre l'onglet expliqué, puis rend celui de l'utilisateur en se fermant. -->

@@ -10,7 +10,7 @@ import {
   InvoiceListSummary, InvoiceAffaireGroup,
 } from './invoice.model';
 import { AffaireListItem, AffaireDetail } from '../affaires/affaire.model';
-import { EntityAuditLogDto } from '../affaires/billing/billing.service';
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 
 @Injectable({ providedIn: 'root' })
 export class InvoiceService {
@@ -129,11 +129,9 @@ export class InvoiceService {
     );
   }
 
-  /** Before/after diff history for an invoice — populated only by amendEmittedInvoice. */
-  getAuditHistory(id: number): Observable<EntityAuditLogDto[]> {
-    return this.http.get<EntityAuditLogDto[]>(`${this.base}/invoices/${id}/audit-history`).pipe(
-      catchError(() => of([] as EntityAuditLogDto[])),
-    );
+  /** Historique de la fiche : cycle, modifications, paiements, litiges, avoirs, relances. */
+  getInvoiceHistory(id: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/invoices/${id}/historique`);
   }
 
   /** Aperçu PDF non officiel d'un brouillon AV (voir étape Récapitulatif). */

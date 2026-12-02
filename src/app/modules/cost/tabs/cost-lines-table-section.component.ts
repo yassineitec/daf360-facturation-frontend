@@ -176,7 +176,10 @@ export class CostLinesTableSectionComponent {
         sortAccessor: row => raw(row).netAmountLocal },
       { key: 'ttc',           label: t('COST.LINES.COL_TTC'),            type: 'text',   sortable: sortable('ttc'),
         sortAccessor: row => raw(row).grossAmountLocal },
-      { key: 'status',        label: t('COST.LINES.COL_STATUS'),         type: 'badge',  sortable: sortable('status') },
+      // Montant en EUR, affiché sur les cartes. Pas dans SERVER_SORT_FIELD : triable en tri local seulement.
+      { key: 'eur',           label: t('COST.LINES.COL_EUR'),            type: 'text',   sortable: sortable('eur'),
+        sortAccessor: row => raw(row).grossAmountEur },
+      { key: 'status',       label: t('COST.LINES.COL_STATUS'),         type: 'badge',  sortable: sortable('status') },
       { key: 'approval',      label: t('COST.LINES.COL_APPROVAL'),       type: 'badge',  sortable: sortable('approval') },
       // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
       // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
@@ -206,6 +209,7 @@ export class CostLinesTableSectionComponent {
         category:      invoiceCategorySummary(inv, lang, tp),
         net:           this.currency.transform(inv.netAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR'),
         ttc:           this.currency.transform(inv.grossAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR'),
+        eur:           this.currency.transform(inv.grossAmountEur, 'EUR'),
         status: {
           label:   t(statusKey(inv.status)),
           options: { variant: STATUS_BADGE_VARIANT[inv.status] ?? 'neutral', dot: true, size: 'sm' },

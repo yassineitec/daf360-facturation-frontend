@@ -25,6 +25,7 @@ import { ExportService } from '../../../core/export.service';
 import {
   TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort,
 } from '../../../shared/table-tools';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Valeurs à plat du panneau Filtres : texte pour un select/montant, dates pour une plage. */
 type TsFilterValues = Record<string, string | Date[] | null>;
@@ -44,7 +45,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 @Component({
   selector: 'app-affaire-ts-wip-tab',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, DisplayCurrencyPipe,
     ButtonComponent, CardComponent, CheckboxComponent, FormFieldComponent, StatusBadgeComponent,
     DataTableComponent, DafCellDirective, TabsComponent, LoadingComponent, AccordionCardComponent,
@@ -232,10 +233,12 @@ type TsFilterValues = Record<string, string | Date[] | null>;
               [filterFields]="historyFilterFields()"
               [filterConfig]="historyFilterConfig()"
               (filterApply)="onHistoryFilterApply($event)"
-              [actions]="[{ id: 'export', icon: 'download', label: ('AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate),
-                            position: 'right', disabled: !filteredHistoryRows().length || exporting() }]"
-              (action)="$event === 'export' && exportHistoryExcel(filteredHistoryRows())"
-              [table]="historyTable" />
+              [table]="historyTable">
+              <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+                [disabled]="!filteredHistoryRows().length"
+                [loading]="exporting()"
+                (pressed)="exportHistoryExcel(filteredHistoryRows())" />
+            </daf-search-toolbar>
             <!-- Le tableau dans la même carte que le titre et la Recherche/Filtres. -->
             <div class="ts-history-body flex flex-col gap-2">
               <daf-data-table #historyTable [columns]="historyColumns()" [rows]="filteredHistoryRows()" [config]="historyConfig()">
@@ -339,10 +342,11 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                   [filterConfig]="historyFilterConfig()"
                   (filterApply)="onHistoryFilterApply($event)"
                   [table]="historyPopupTable" />
-                <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'download',
-                                          label: ('AFFAIRES.WIP.EXPORT_EXCEL' | translate),
-                                          disabled: !filteredHistoryRows().length, loading: exporting() }"
-                  (onClick)="exportHistoryExcel(sortedHistoryRows())" />
+                <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+                  [disabled]="!filteredHistoryRows().length"
+                  [loading]="exporting()"
+                  size="sm"
+                  (pressed)="exportHistoryExcel(sortedHistoryRows())" />
               </div>
               <daf-data-table #historyPopupTable [columns]="historyPopupColumns()" [rows]="paginatedHistoryRows()" [config]="historyPopupConfig()"
                 (sortChange)="onHistoryPopupSort($event)" (resetClick)="onHistoryPopupSort(null)">

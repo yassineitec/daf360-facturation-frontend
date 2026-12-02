@@ -145,6 +145,23 @@
                                disabled: exportingPdf() }"
                   (onClick)="exportPdf()" />
               }
+
+              <!-- Activité (ex-onglet « Historique ») : journal de la facture en
+                   panneau latéral. Lecture seule, donc toujours visible. -->
+              <button type="button" style="flex:1 1 100%"
+                      class="group mt-1 flex items-center justify-between gap-2 rounded-lg border-t border-outline-variant/30
+                             px-2 py-2 pt-3 text-body-sm font-semibold text-on-surface-variant transition-colors
+                             hover:bg-surface-container-high hover:text-on-surface
+                             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      data-guide="invoice-activity"
+                      (click)="activityLogOpen.set(true)">
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base">history</span>
+                  {{ 'INVOICING.DETAIL.ACTIONS.ACTIVITY' | translate }}
+                </span>
+                <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                             group-hover:translate-x-0.5">chevron_right</span>
+              </button>
             </div>
 
           </daf-section-card>
@@ -282,60 +299,20 @@
               [remindersActive]="inv.remindersActive" />
           }
 
-          <!-- ── Historique des modifications ─────────────────────────── -->
+          <!-- ── Suivi : les dates clés de la facture (le journal est dans « Activité ») ── -->
           @if (activeTab() === 'audit') {
-            <div class="flex flex-col gap-3 p-6">
-              @if (auditHistory().length === 0) {
-                <p class="text-on-surface-variant">{{ 'INVOICING.DETAIL.AUDIT.EMPTY' | translate }}</p>
-              }
-              @for (entry of auditHistory(); track entry.id) {
-                <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/30 bg-surface px-5 py-4">
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <span class="material-symbols-outlined text-[18px] text-primary">edit_note</span>
-                      <span class="text-body-md font-medium text-on-surface">{{ actionLabel(entry.action) }}</span>
+            <div class="p-6">
+              <daf-section-card>
+                <div class="grid grid-cols-1 gap-x-6 gap-y-3 p-6 sm:grid-cols-2 lg:grid-cols-3">
+                  @for (f of traceFields(); track f.label) {
+                    <div class="flex flex-col gap-0.5">
+                      <span class="text-body-sm text-on-surface-variant">{{ f.label | translate }}</span>
+                      <span class="text-body-md font-bold text-on-surface">{{ f.value }}</span>
                     </div>
-                    <span class="text-body-sm text-on-surface-variant">{{ formatDateTime(entry.timestampUtc) }}</span>
-                  </div>
-                  <div class="flex flex-wrap items-center justify-between gap-2 text-body-sm text-on-surface-variant">
-                    @if (entry.commentaire) {
-                      <span>{{ entry.commentaire }}</span>
-                    }
-                    <span class="ml-auto whitespace-nowrap">{{ entry.actorRole ?? ('INVOICING.DETAIL.AUDIT.UNKNOWN_ACTOR' | translate) }}</span>
-                  </div>
-                  @if (diffFor(entry).length > 0) {
-                    <ul class="flex flex-col gap-1.5 border-t border-outline-variant/20 pt-3">
-                      @for (diff of diffFor(entry); track diff.label) {
-                        <li class="flex flex-wrap items-baseline gap-x-2 text-body-sm">
-                          <span class="font-medium text-on-surface">{{ diff.label }} :</span>
-                          <span class="text-on-surface-variant line-through opacity-60">{{ formatDiffValue(diff.before) }}</span>
-                          <span class="material-symbols-outlined text-[14px] text-on-surface-variant">arrow_forward</span>
-                          <span class="text-on-surface">{{ formatDiffValue(diff.after) }}</span>
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="border-t border-outline-variant/20 pt-3 text-body-sm italic text-on-surface-variant">
-                      {{ 'INVOICING.DETAIL.AUDIT.NO_FIELD_CHANGES' | translate }}
-                    </p>
                   }
                 </div>
-              }
+              </daf-section-card>
             </div>
-          }
-
-          <!-- ── Suivi ────────────────────────────────────────────────── -->
-          @if (activeTab() === 'trace') {
-            <daf-section-card>
-              <div class="flex flex-col gap-4 p-6">
-                @for (f of traceFields(); track f.label) {
-                  <div class="flex items-baseline justify-between gap-3">
-                    <span class="text-body-sm text-on-surface-variant">{{ f.label | translate }}</span>
-                    <span class="text-body-md font-bold text-on-surface">{{ f.value }}</span>
-                  </div>
-                }
-              </div>
-            </daf-section-card>
           }
 
         </div>
@@ -344,6 +321,14 @@
   }
 
 </daf-page>
+
+<!-- ══ Drawer : Activité (journal de la facture) — ouvert depuis le bloc
+     d'actions. `@if` : le journal est rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && invoice(); as inv) {
+    <app-invoice-history-tab [invoice]="inv" (openLink)="openActivityLink($event)" />
+  }
+</daf-drawer>
 
 <!-- Guide de la fiche, lancé par « Aide & guides » ou la bulle « Première visite ? ». Une étape
      par onglet : le guide ouvre l'onglet expliqué, puis rend celui de l'utilisateur en se fermant. -->

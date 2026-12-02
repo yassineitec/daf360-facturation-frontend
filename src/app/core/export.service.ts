@@ -52,6 +52,19 @@ export class ExportService {
     return this.post(`/affaires/${affaireId}/export/expenses.xlsx`, { ids });
   }
 
+  /**
+   * Onglet Historique : exception au contrat « ids seuls » — les lignes partent avec leurs
+   * libellés déjà traduits (plus de 150 codes d'événements et de champs, traduits côté
+   * front). Le serveur n'écrit que les lignes qui appartiennent bien à l'historique de
+   * l'affaire, dans l'ordre reçu.
+   */
+  affaireHistory(affaireId: number, rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[]): Observable<Blob> {
+    return this.post(`/affaires/${affaireId}/export/history.xlsx`, { rows });
+  }
+
   /** Historique des taux d'avancement (onglet WIP d'une affaire au forfait). */
   /** Tableau sous l'histogramme de la vue d'ensemble : filtres du graphique + ce que montre
    *  le tableau (graphique, séries, cumulé, ligne pointillée, ordre des lignes). */
@@ -200,7 +213,55 @@ export class ExportService {
     return this.post(`/clients/${clientId}/export.xlsx`, {});
   }
 
+  /** Onglet Historique de la fiche facture : lignes affichées, libellés traduits. */
+  invoiceHistory(invoiceId: number, rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[]): Observable<Blob> {
+    return this.post(`/invoices/${invoiceId}/export/history.xlsx`, { rows });
+  }
+
+  /** Onglet Historique de la fiche client : lignes affichées, libellés traduits. */
+  clientHistory(clientId: number, rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[]): Observable<Blob> {
+    return this.post(`/clients/${clientId}/export/history.xlsx`, { rows });
+  }
+
   // ── Coûts / Fournisseurs ────────────────────────────────────────────────────────
+
+  /** Fil « Activité » d'une fiche fournisseur (lignes affichées, libellés traduits). */
+  supplierHistory(supplierId: number, rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[]): Observable<Blob> {
+    return this.post(`/suppliers/${supplierId}/export/history.xlsx`, { rows });
+  }
+
+  /** Fil « Activité » d'un budget (saisie du budget). */
+  budgetHistory(budgetReferenceId: number, rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[]): Observable<Blob> {
+    return this.post(`/budget-references/${budgetReferenceId}/export/history.xlsx`, { rows });
+  }
+
+  /** Fil « Activité » de la liste des coûts, pour les entités de la barre. */
+  costActivity(rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[], paysList: string | null): Observable<Blob> {
+    return this.post('/cost-invoices/export/activity.xlsx', { rows }, paysList ? { paysId: paysList } : {});
+  }
+
+  /** Fil « Activité » du rapprochement bancaire, pour les entités de la barre. */
+  reconciliationHistory(rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[], paysList: string | null): Observable<Blob> {
+    return this.post('/bank-reconciliation/export/history.xlsx', { rows }, paysList ? { paysId: paysList } : {});
+  }
 
   /** Page /finance/cost : TOUTES les factures de l'entité, le serveur rejoue les filtres de
    *  l'écran (statut, recherche, catégorie, période, montants) et le tri. `paysId` en URL

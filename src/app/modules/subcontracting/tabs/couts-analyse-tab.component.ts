@@ -10,10 +10,11 @@ import { SubcontractingService } from '../subcontracting.service';
 import { MarginDto } from '../subcontracting.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { ExportService } from '../../../core/export.service';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 @Component({
   selector: 'app-couts-analyse-tab',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, ButtonComponent, CardComponent, MetricCardComponent,
     ProgressBarComponent, SkeletonComponent, DisplayCurrencyPipe,
   ],

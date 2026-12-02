@@ -1,3 +1,4 @@
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 import { Injectable, inject }          from '@angular/core';
 import { HttpClient, HttpParams }        from '@angular/common/http';
 import { Observable, map, catchError, of } from 'rxjs';
@@ -74,6 +75,11 @@ export class SupplierService {
 
   getSupplier(id: number): Observable<SupplierDto> {
     return this.http.get<SupplierDto>(`${this.base}/${id}`);
+  }
+
+  /** Fil « Activité » de la fiche : création, modifications (IBAN compris), désactivation. */
+  getSupplierHistory(id: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/${id}/historique`);
   }
 
   create(dto: CreateSupplierRequest): Observable<SupplierDto> {

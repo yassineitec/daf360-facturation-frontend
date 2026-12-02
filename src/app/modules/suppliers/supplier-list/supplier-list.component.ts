@@ -62,6 +62,7 @@ function toPresence(raw: unknown): PresenceFilter {
  */
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -79,7 +80,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-supplier-list',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective,
     PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent,
     SearchToolbarComponent, PaginationComponent, FieldMessageComponent,

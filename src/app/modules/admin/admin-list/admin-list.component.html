@@ -62,17 +62,23 @@
                Même carte que l'accueil de /rh/admin : icône pleine teintée par
                catégorie, titre seul. -->
           <div class="list-type-grid">
-            @for (t of filteredListTypes(); track t.code) {
+            @for (item of filteredListTypes(); track item.type.code) {
+              <!-- `description` : le mot-clé qui a fait remonter la carte (recherche), vide sinon. -->
               <daf-card
                 class="list-type-card"
                 [options]="{
                   variant: 'glass', padding: 'lg', radius: 'xl',
                   hoverable: true, clickable: true, fullHeight: true,
-                  icon: listTypeIcon(t.code), iconFilled: true,
-                  iconBg: listTypeTone(t.code).iconBg, iconColor: listTypeTone(t.code).iconColor,
-                  title: listTypeLabel(t)
+                  icon: listTypeIcon(item.type.code), iconFilled: true,
+                  iconBg: listTypeTone(item.type.code).iconBg, iconColor: listTypeTone(item.type.code).iconColor,
+                  title: listTypeLabel(item.type),
+                  description: item.match ? ('ADMIN.LISTS.MATCHED_KEYWORD' | translate:{ keyword: item.match }) : undefined
                 }"
-                (cardClick)="selectListType(t.code)" />
+                (cardClick)="selectListType(item.type.code)" />
+            } @empty {
+              @if (listTypes().length > 0) {
+                <span class="loading-inline">{{ 'ADMIN.LISTS.NO_MATCH' | translate }}</span>
+              }
             }
             @if (listTypes().length === 0) {
               <span class="loading-inline">{{ 'ADMIN.LISTS.LOADING_TYPES' | translate }}</span>

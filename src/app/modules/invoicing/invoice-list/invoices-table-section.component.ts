@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
@@ -6,6 +6,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { INVOICE_STATUT_CONFIG, InvoiceListItem } from '../invoice.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { InvoiceTypeLabels } from '../../../core/invoice-type-labels.service';
 import { TableActionComponent } from '../../../shared/table-action.component';
 import {
   STATUT_BADGE_VARIANT, canApprove, canEmit, canMarkSent, canRecordPayment,
@@ -77,6 +78,12 @@ export class InvoicesTableSectionComponent {
    *  réinitialiser + choix des colonnes à droite de Filtres, au lieu d'au-dessus de la carte. */
   readonly table = viewChild(DataTableComponent);
   private readonly currency  = inject(DisplayCurrencyPipe);
+  private readonly typeLabels = inject(InvoiceTypeLabels);
+
+  constructor() {
+    // Libellés de type par pays, comme la vue cartes (invoices-cards-section).
+    effect(() => this.typeLabels.ensure(this.invoices().map(i => i.paysId)));
+  }
 
   invoices     = input.required<InvoiceListItem[]>();
   loading      = input(false);
@@ -115,6 +122,10 @@ export class InvoicesTableSectionComponent {
       { key: 'reference', label: t('INVOICING.LIST.TABLE.REF'),    type: 'text',   sortable: true },
       { key: 'client',    label: t('INVOICING.LIST.TABLE.CLIENT'), type: 'avatar', sortable: true },
       { key: 'amount',    label: t('INVOICING.LIST.TABLE.AMOUNT'), type: 'text',   sortable: true },
+      // Montant HT et type : affichés sur les cartes. Pas de tri serveur pour ces deux
+      // clés (InvoiceService.LIST_SORT_COLUMNS), d'où l'absence de sortable.
+      { key: 'amountHt',  label: t('INVOICING.LIST.CARD.HT'),      type: 'text' },
+      { key: 'type',      label: t('INVOICING.LIST.CARD.TYPE'),    type: 'text' },
       { key: 'statut',    label: t('INVOICING.LIST.TABLE.STATUS'), type: 'badge',  sortable: true },
       { key: 'date',      label: t('INVOICING.LIST.TABLE.DATE'),   type: 'custom', sortable: true },
       // Never `clickable: true` on a projected actions column — that styles the cell as
@@ -143,6 +154,8 @@ export class InvoicesTableSectionComponent {
           subtitle: inv.affaireRef ?? undefined,
         } satisfies AvatarCell,
         amount: this.currency.transform(inv.montantTtc, inv.devise),
+        amountHt: this.currency.transform(inv.montantHt, inv.devise),
+        type:     this.typeLabels.label(inv.invoiceType, inv.paysId),
         statut: {
           // Label key from INVOICE_STATUT_CONFIG, not an interpolated one: an unmapped
           // status then renders its raw code instead of a bare translation key.

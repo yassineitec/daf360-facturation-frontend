@@ -67,6 +67,8 @@ export class ClientsTableSectionComponent {
     return [
       { key: 'code',     label: t('CLIENTS.LIST.TABLE.CODE'),     type: 'text',   sortable: true },
       { key: 'client',   label: t('CLIENTS.LIST.TABLE.NAME'),     type: 'avatar', sortable: true },
+      // Pastille 3rd / Interco des cartes. Pas de clé de tri serveur pour le type.
+      { key: 'type',     label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'), type: 'badge' },
       { key: 'pays',     label: t('CLIENTS.LIST.CARD.COUNTRY'),   type: 'text',   sortable: true },
       { key: 'adresse',  label: t('CLIENTS.LIST.TABLE.ADDRESS'),  type: 'text',   sortable: true },
       { key: 'secteur',  label: t('CLIENTS.LIST.TABLE.SECTOR'),   type: 'text',   sortable: true },
@@ -91,6 +93,13 @@ export class ClientsTableSectionComponent {
           initials: initials(c.clientName),
           subtitle: c.defaultCurrency ?? undefined,
         } satisfies AvatarCell,
+        // Même règle que la carte : tout ce qui n'est pas INTER_COMPANY est « 3rd ».
+        type: {
+          label:   this.translate.instant(c.clientType === 'INTER_COMPANY'
+            ? 'CLIENTS.FORM.CLIENT_TYPE_INTER_COMPANY'
+            : 'CLIENTS.FORM.CLIENT_TYPE_THIRD_PARTY'),
+          options: { variant: c.clientType === 'INTER_COMPANY' ? 'secondary' : 'neutral', size: 'sm' },
+        } satisfies BadgeCell,
         pays:    c.countryLabel ?? '—',
         adresse: clientLocation(c),
         secteur: c.sector ?? '—',

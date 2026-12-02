@@ -10,7 +10,7 @@ import {
   StepperComponent, StepperStep, StepperConfig,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow, BadgeCell,
   SearchToolbarComponent, SearchToolbarFilterConfig, StatusBadgeComponent, FilterField, FilterResult,
-  AccordionCardComponent, PaginationComponent, TabsComponent, TabItem, ToolbarAction,
+  AccordionCardComponent, PaginationComponent, TabsComponent, TabItem, 
 } from '@khalilrebhiitec/daf360';
 import { ExportService } from '../../../core/export.service';
 import { Router } from '@angular/router';
@@ -33,6 +33,7 @@ import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, t
 import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE, LIVRABLE_BATCH_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from './wip-tm-collaborator-detail.component';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Valeurs d'un panneau Filtres, à plat : select → code (`''` = tous), plage de dates →
  *  `Date[] | null`, champ texte → texte saisi. Forme gardée par les tableaux de l'onglet WIP. */
@@ -41,7 +42,7 @@ type WipFilterValues = Record<string, string | Date[] | null>;
 @Component({
   selector: 'app-affaire-wip-tab',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent, StepperComponent,
     DataTableComponent, DafCellDirective, DisplayCurrencyPipe, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent,
     SearchToolbarComponent, StatusBadgeComponent, AccordionCardComponent, PaginationComponent, TabsComponent,
@@ -1770,17 +1771,6 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       return true;
     });
     return searchTableRows(rows, this.tauxHistoryColumns(), this.tauxHistorySearch());
-  });
-
-  /** Bouton « Exporter » de la barre de l'historique des taux (AV) — fichier généré par le
-   *  backend (WipExportController) à partir des lignes affichées, dans l'ordre de l'écran. */
-  readonly tauxHistoryActions = computed<ToolbarAction[]>(() => {
-    this.translate.currentLang();
-    return [{
-      id: 'export', icon: 'download', position: 'right',
-      label: this.translate.instant('AFFAIRES.DETAIL.TOOLBAR.EXPORT'),
-      disabled: this.filteredTauxHistoryRows().length === 0 || this.exporting() !== null,
-    }];
   });
 
   /** Tri d'en-tête courant de l'historique des taux — la lib trie elle-même l'affichage,

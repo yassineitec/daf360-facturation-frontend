@@ -5,14 +5,14 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AvatarComponent, ButtonComponent, ButtonOptions, FieldMessageComponent,
+  AvatarComponent, ButtonComponent, ButtonOptions, DrawerComponent, FieldMessageComponent,
   CheckboxComponent, FormFieldComponent, MetricCardComponent, ModalRef, ModalService,
   PageComponent, PageHeaderComponent, ProgressBarComponent, SectionCardComponent,
   TabsComponent,
   tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  AvatarData, BreadcrumbItem, MetricCardOptions, MetricDelta, PageHeaderBadge,
+  AvatarData, BreadcrumbItem, DrawerConfig, MetricCardOptions, MetricDelta, PageHeaderBadge,
   ProgressBarOptions, TabItem,
 } from '@khalilrebhiitec/daf360';
 
@@ -28,6 +28,7 @@ import { CurrencyContextService } from '../../../core/currency-context.service';
 import { ExportService } from '../../../core/export.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ClientHistoryTabComponent } from './client-history-tab.component';
 
 /**
  * Une paire libellé/valeur en lecture seule. `label` est toujours une clé i18n.
@@ -54,7 +55,7 @@ const GUIDE_STEPS: GuideStep[] = [
   step('TABS',     'tab',              'client-tabs'),
   step('OVERVIEW', 'dashboard',        'client-panel', 'overview'),
   step('CONTACTS', 'contacts',         'client-panel', 'contact'),
-  step('TRACE',    'history',          'client-panel', 'trace'),
+  step('TRACE',    'event',            'client-panel', 'trace'),
   step('END',      'help'),
 ];
 
@@ -82,6 +83,7 @@ interface KpiTile {
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent,
     MetricCardComponent, ProgressBarComponent, ButtonComponent, AvatarComponent,
     FieldMessageComponent, FormFieldComponent, CheckboxComponent, PageGuideComponent,
+    ClientHistoryTabComponent, DrawerComponent,
   ],
   providers: [DisplayCurrencyPipe],
   templateUrl: './client-detail.component.html',
@@ -107,6 +109,27 @@ export class ClientDetailComponent implements OnInit {
   actionError = signal<string | null>(null);
 
   /** Adossé au paramètre d'URL — voir tabParam : survit au rechargement et au précédent. */
+  /** Panneau « Activité » (journal du client, ex-onglet « Historique »). */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('CLIENTS.DETAIL.ACTIONS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('CLIENTS.DETAIL.ACTIONS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  /** Contact cliqué dans le fil d'activité : ferme le panneau et affiche l'onglet « Contacts ». */
+  openActivityLink(e: { linkType?: string | null; linkId?: number | null }): void {
+    if (e.linkType !== 'CONTACT' || e.linkId == null) return;
+    this.activityLogOpen.set(false);
+    this.activeTab.set('contact');
+  }
+
   activeTab = tabParam(computed(() => this.tabs().map(t => t.id)), 'overview');
 
   readonly guideSteps = GUIDE_STEPS;
@@ -342,22 +365,6 @@ export class ClientDetailComponent implements OnInit {
     };
   });
 
-  /** Export de la fiche : même bouton secondaire que le KYC, ouvert à tous les lecteurs. */
-  readonly exportButtonOptions = computed<ButtonOptions>(() => {
-    this.translate.currentLang();
-    const busy = this.exporting();
-    return {
-      variant:   'secondary',
-      size:      'sm',
-      fullWidth: true,
-      iconStart: 'download',
-      disabled:  busy,
-      label:     this.translate.instant(busy
-        ? 'CLIENTS.DETAIL.ACTIONS.EXPORTING'
-        : 'CLIENTS.DETAIL.ACTIONS.EXPORT'),
-    };
-  });
-
   /**
    * L'action de blocage est NOMMÉE, pas déduite d'une pastille d'état : « Bloquer le
    * client » / « Réactiver le client ». L'état, lui, se lit déjà sur la pastille du titre
@@ -414,6 +421,8 @@ export class ClientDetailComponent implements OnInit {
     return [
       { id: 'overview', label: t('CLIENTS.DETAIL.TABS.OVERVIEW') },
       { id: 'contact',  label: t('CLIENTS.DETAIL.TABS.CONTACT') },
+      // « Suivi » : les dates clés du client. Id `trace` gardé (liens déjà partagés).
+      // Le journal détaillé (ex-« Historique ») est le panneau « Activité » (activityLogOpen).
       { id: 'trace',    label: t('CLIENTS.DETAIL.TABS.TRACE') },
     ];
   });
