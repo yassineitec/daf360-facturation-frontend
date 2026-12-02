@@ -10,15 +10,12 @@
     <!-- Racine STATIQUE du slot : un élément sous un @if ne serait pas projeté. -->
     <div pageActions class="flex flex-wrap items-center gap-2">
       <!-- Tous les barèmes de l'entité + le détail de leurs lignes, en un classeur. -->
-      <daf-button data-guide="rate-export"
-        [options]="{
-          variant: 'secondary',
-          iconStart: 'download',
-          loading: exporting(),
-          disabled: exporting() || !computations().length,
-          label: ((exporting() ? 'COST.RATE.EXPORTING' : 'COST.RATE.EXPORT_EXCEL') | translate)
-        }"
-        (onClick)="exportExcel()" />
+      <app-excel-export-button data-guide="rate-export"
+        [title]="(exporting() ? 'COST.RATE.EXPORTING' : 'COST.RATE.EXPORT_EXCEL') | translate"
+        [disabled]="!computations().length"
+        [loading]="exporting()"
+        variant="secondary"
+        (pressed)="exportExcel()" />
       <daf-button data-guide="rate-pool-btn"
         [options]="{
           variant: 'secondary',

@@ -416,6 +416,23 @@
                   (onClick)="openExpenses()" />
               </div>
 
+              <!-- Activité (ex-onglet « Historique ») : journal de l'affaire en panneau
+                   latéral. Lecture seule, donc visible sans permission de modification. -->
+              <button type="button"
+                      class="group flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-body-sm
+                             font-semibold text-on-surface-variant transition-colors
+                             hover:bg-surface-container-high hover:text-on-surface
+                             focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      data-guide="affaire-activity"
+                      (click)="openActivityLog()">
+                <span class="flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base">history</span>
+                  {{ 'AFFAIRES.DETAIL.ACTIONS.ACTIVITY' | translate }}
+                </span>
+                <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                             group-hover:translate-x-0.5">chevron_right</span>
+              </button>
+
               <!-- 3. Actions de gestion — rangée de pied sous un filet. Pas de fond, pas
                    de bordure : ce sont les actions qu'on cherche quand on les cherche, pas
                    celles qu'on propose. `py-2` garantit une cible tactile d'au moins 40 px
@@ -660,9 +677,12 @@
                       [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
                       [value]="chartTableSearch()" [debounce]="200"
                       (valueChange)="onChartTableSearch($event)"
-                      [actions]="chartTableActions()"
-                      (action)="onChartTableAction($event)"
-                      [table]="chartTableRef" />
+                      [table]="chartTableRef">
+                      <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+                        [disabled]="chartTableTotalCount() === 0"
+                        [loading]="exporting()"
+                        (pressed)="exportChartTable()" />
+                    </daf-search-toolbar>
                     <div class="chart-table" [class.chart-plot--loading]="chartsLoading()">
                       <daf-data-table #chartTableRef [columns]="chartTable().columns" [rows]="chartTableRows()"
                                       [config]="chartTableConfig()"
@@ -700,9 +720,12 @@
               [filterConfig]="tsFilterConfig()"
               (filterApply)="onTsFilterApply($event)"
               (filterReset)="onTsFilterReset()"
-              [actions]="tsToolbarActions()"
-              (action)="onTsToolbarAction($event)"
-              [table]="tsTable" />
+              [table]="tsTable">
+              <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+                [disabled]="filteredTs().length === 0"
+                [loading]="exporting()"
+                (pressed)="exportTs()" />
+            </daf-search-toolbar>
 
             <!-- Actions sur config.actions : `TableAction.hidden` (4.17.0) rend les
                  validations conditionnelles sans colonne projetée (§6b rule 4). -->
@@ -777,9 +800,12 @@
               [filterConfig]="invoiceFilterConfig()"
               (filterApply)="onInvoiceFilterApply($event)"
               (filterReset)="onInvoiceFilterReset()"
-              [actions]="invoiceToolbarActions()"
-              (action)="onInvoiceToolbarAction($event)"
-              [table]="invoiceTable" />
+              [table]="invoiceTable">
+              <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+                [disabled]="filteredInvoices().length === 0"
+                [loading]="exporting()"
+                (pressed)="exportInvoices()" />
+            </daf-search-toolbar>
 
             <daf-data-table #invoiceTable [columns]="invoiceColumns()" [rows]="invoiceRows()" [config]="invoiceConfig()" />
           }
@@ -800,9 +826,12 @@
               [filterConfig]="paymentFilterConfig()"
               (filterApply)="onPaymentFilterApply($event)"
               (filterReset)="onPaymentFilterReset()"
-              [actions]="paymentToolbarActions()"
-              (action)="onPaymentToolbarAction($event)"
-              [table]="paymentTable" />
+              [table]="paymentTable">
+              <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+                [disabled]="filteredPayments().length === 0"
+                [loading]="exporting()"
+                (pressed)="exportPayments()" />
+            </daf-search-toolbar>
 
             <daf-data-table #paymentTable [columns]="paymentColumns()" [rows]="paymentRows()" [config]="paymentConfig()" />
           }
@@ -910,6 +939,14 @@
     }
   </section>
 
+</daf-drawer>
+
+<!-- ══ Drawer : Activité (journal affaire_events) — ouvert depuis « Actions rapides » ══
+     `@if` : le journal est rechargé à chaque ouverture. -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen() && affaire(); as aff) {
+    <app-affaire-history-tab [affaire]="aff" (openLink)="openActivityLink($event)" />
+  }
 </daf-drawer>
 
 <!-- ══ Corps de modales (rendus par daf-modal via ModalService) ══ -->

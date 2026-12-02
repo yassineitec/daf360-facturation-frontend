@@ -26,6 +26,7 @@ import { ExportService } from '../../core/export.service';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../core/header-pays.service';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 
 type ViewMode = 'grid' | 'list';
 
@@ -40,7 +41,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-affaires-list',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent,
     SearchToolbarComponent, PaginationComponent, DisplayCurrencyPipe,
     AffairesCardsSectionComponent, AffairesTableSectionComponent, PageGuideComponent,

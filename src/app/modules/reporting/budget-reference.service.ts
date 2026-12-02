@@ -1,3 +1,4 @@
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
@@ -15,6 +16,11 @@ import { BudgetLineDto, BudgetReferenceDto, UpsertBudgetLinesRequest } from './p
 export class BudgetReferenceService {
   private readonly base = `${environment.factApiUrl}/api/fact`;
   private readonly http = inject(HttpClient);
+
+  /** Fil « Activité » d'un budget : création, cellules modifiées (avant / après), approbations. */
+  getHistory(id: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/budget-references/${id}/historique`);
+  }
 
   /** `FACT_VIEW_PL_REPORT`. `200` + body, or `204` (no body) → `null`. */
   getByPaysAndYear(paysId: number, year: number): Observable<BudgetReferenceDto | null> {

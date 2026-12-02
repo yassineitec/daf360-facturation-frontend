@@ -346,6 +346,30 @@ export interface TsHistoryEntry {
   changes:   { field: string; before: string | null; after: string | null }[];
 }
 
+/**
+ * Une ligne de `GET /affaires/{id}/historique`, du plus récent au plus ancien. Le serveur
+ * rassemble trois journaux (affaire, circuit de facturation, factures / sous-traitance) :
+ * `id` est préfixé par sa source (« E-12 », « B-34 », « A-56 »). `userId` vaut 0 (ou null)
+ * pour une action du système.
+ */
+export interface AffaireHistoryEntry {
+  id:          string;
+  /** AFFAIRE | CONFIGURATION | RESSOURCES | TS | WIP | LIVRABLES | FRAIS | FACTURES | PAIEMENTS | SOUS_TRAITANCE */
+  category:    string;
+  /** Type d'affaire_events (CREATION…) ou « ENTITÉ__ACTION » (BILLING_LINE__VALIDATE_DF, INVOICE__EMIT_INVOICE…). */
+  eventType:   string;
+  performedAt: string;
+  userId:      number | null;
+  userName:    string | null;
+  /** L'objet concerné quand il en a un : n° de facture, référence TS / OST. */
+  reference:   string | null;
+  comment:     string | null;
+  changes:     { field: string; before: string | null; after: string | null }[];
+  /** Objet ouvrable depuis le fil d'activité (INVOICE, TS) et son id, sinon null. */
+  linkType?:   string | null;
+  linkId?:     number | null;
+}
+
 export interface ValiderTsRequest {
   notes?: string | null;
 }

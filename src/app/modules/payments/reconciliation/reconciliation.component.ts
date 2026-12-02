@@ -9,12 +9,17 @@ import { TransactionTableComponent } from './transaction-table.component';
 import { ManualTransactionModalComponent } from './manual-transaction-modal.component';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
-import { TranslatePipe } from '@ngx-translate/core';
-import { ButtonComponent } from '@khalilrebhiitec/daf360';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Router } from '@angular/router';
+import { ButtonComponent, DrawerComponent } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
+import { ReconciliationHistoryComponent } from './reconciliation-history.component';
+import type { HistoryEntry } from '../../../shared/history/history-table.component';
 import { ExportService } from '../../../core/export.service';
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — chaque `target` est un `data-guide` du gabarit. */
 const GUIDE_STEPS: GuideStep[] = [
@@ -30,7 +35,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-reconciliation',
-  imports: [ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent],
+  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent],
   templateUrl: './reconciliation.component.html',
   styleUrl:    './reconciliation.component.scss',
 })
@@ -38,6 +43,29 @@ export class ReconciliationComponent implements OnInit {
   readonly guideSteps = GUIDE_STEPS;
 
   private readonly svc = inject(ReconciliationService);
+  private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
+
+  /** Panneau « Activité » : imports, rapprochements, rejets, acomptes — qui, quand. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYMENTS.RECON.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYMENTS.RECON.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  /** Facture cliquée dans le fil : ouvre sa fiche. */
+  openActivityLink(e: HistoryEntry): void {
+    if (e.linkType !== 'INVOICE' || e.linkId == null) return;
+    this.activityLogOpen.set(false);
+    this.router.navigate(['/finance/invoicing', e.linkId]);
+  }
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly exportSvc = inject(ExportService);
 

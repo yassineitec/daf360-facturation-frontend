@@ -3,15 +3,15 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import {
-  ButtonComponent, DataTableComponent, FieldMessageComponent, MetricCardComponent,
+  ButtonComponent, DataTableComponent, DrawerComponent, FieldMessageComponent, MetricCardComponent,
   ModalService, PageComponent, PageHeaderComponent, PaginationComponent,
   SearchToolbarComponent, SectionCardComponent, StatusBadgeComponent, TabsComponent,
   tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BadgeOptions, BreadcrumbItem, ButtonOptions, FilterField, FilterResult,
+  BadgeOptions, BreadcrumbItem, ButtonOptions, DrawerConfig, FilterField, FilterResult,
   MetricCardOptions, MetricDelta, PageHeaderBadge, SearchToolbarFilterConfig,
-  TabItem, TableColumn, TableConfig, TableRow, ToolbarAction,
+  TabItem, TableColumn, TableConfig, TableRow, 
 } from '@khalilrebhiitec/daf360';
 
 import { SupplierService } from '../supplier.service';
@@ -20,6 +20,7 @@ import {
   SUPPLIER_STATE_BADGE, SUPPLIER_STATE_LABEL, supplierCode, supplierState,
 } from '../supplier-display';
 import { PermissionDirective } from '../../../shared/permission.directive';
+import { SupplierHistoryComponent } from './supplier-history.component';
 import { CostService } from '../../cost/cost.service';
 import {
   CostInvoiceDto, SupplierCostSummaryDto, SupplierLedgerDto, SupplierLedgerRowDto, localizedLabel,
@@ -104,6 +105,7 @@ function toIsoDay(d: Date): string {
  */
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -124,12 +126,12 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-supplier-detail',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective,
     PageComponent, PageHeaderComponent, SectionCardComponent, MetricCardComponent,
     TabsComponent, DataTableComponent, ButtonComponent, FieldMessageComponent,
     StatusBadgeComponent, SearchToolbarComponent, PaginationComponent,
-    PageGuideComponent,
+    PageGuideComponent, DrawerComponent, SupplierHistoryComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -367,6 +369,20 @@ export class SupplierDetailComponent implements OnInit {
   actionError = signal<string | null>(null);
 
   isDeactivating = signal(false);
+
+  /** Panneau « Activité » : création, modifications (IBAN compris), désactivation. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('SUPPLIERS.DETAIL.ACTIONS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('SUPPLIERS.DETAIL.ACTIONS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
 
   // ═══ Volet financier ══════════════════════════════════════════════════════
   //
@@ -661,20 +677,6 @@ export class SupplierDetailComponent implements OnInit {
   private readonly costInvoiceById = computed(() =>
     new Map(this.costInvoices().map(inv => [inv.id, inv] as const)));
 
-  /** Désactivé quand il n'y a rien à écrire — même règle que la fiche affaire. */
-  private exportAction(disabled: boolean): ToolbarAction[] {
-    return [{
-      id:       'export',
-      icon:     'download',
-      label:    this.translate.instant('SUPPLIERS.DETAIL.TOOLBAR.EXPORT'),
-      position: 'right',
-      disabled: disabled || this.exporting(),
-    }];
-  }
-
-  readonly costToolbarActions   = computed(() => this.exportAction(this.filteredCostInvoices().length === 0));
-  readonly ledgerToolbarActions = computed(() => this.exportAction(this.filteredLedgerRows().length === 0));
-
   /**
    * Les statuts RÉELLEMENT présents, pas la liste des huit statuts possibles : proposer
    * « Rejetée » à qui n'a que des factures approuvées offre un filtre qui ne peut que
@@ -807,8 +809,6 @@ export class SupplierDetailComponent implements OnInit {
     this.ledgerPage.set(0);
   }
 
-  onCostToolbarAction(id: string): void   { if (id === 'export') this.exportCostInvoices(); }
-  onLedgerToolbarAction(id: string): void { if (id === 'export') this.exportLedger(); }
 
   // ═══ Onglet « Factures » ══════════════════════════════════════════════════
 

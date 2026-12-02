@@ -8,8 +8,8 @@ import { AffaireListItem } from '../affaire.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import {
-  BILLING_MODE_BADGE_VARIANT, RAF_TONE_CLASS, STATUT_BADGE_VARIANT,
-  distinctResponsables, initials, rafTone, typeLabel,
+  BILLING_MODE_BADGE_VARIANT, STATUT_BADGE_VARIANT,
+  distinctResponsables, initials,
 } from '../affaire-display';
 import { enumLabel } from '../../../shared/enum-labels';
 
@@ -42,6 +42,27 @@ export interface AffaireSort {
   imports: [DataTableComponent, DafCellDirective],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
+  // Pastille « 3rd / Interco » : même dessin que sur les cartes (affaires-cards-section).
+  styles: [`
+    .client-type {
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: var(--color-surface-container);
+      color: var(--color-on-surface-variant);
+    }
+    .client-type .material-symbols-outlined { font-size: 14px; }
+    .client-type--group {
+      background: color-mix(in srgb, var(--color-tertiary) 15%, transparent);
+      color: var(--color-tertiary);
+    }
+  `],
   template: `
     <daf-data-table
       [columns]="columns()"
@@ -51,8 +72,17 @@ export interface AffaireSort {
       (sortChange)="onSortChange($event.key, $event.dir)"
       (resetClick)="onSortChange('', null)">
 
-      <ng-template dafCell="raf" let-row>
-        <span class="font-bold" [class]="row['_rafClass']">{{ row['_rafLabel'] }}</span>
+      <!-- Client précédé de sa pastille 3rd / Interco, comme au pied des cartes. -->
+      <ng-template dafCell="client" let-row>
+        <span class="flex items-center gap-2 min-w-0">
+          @if (row['_clientTypeLabel']) {
+            <span class="client-type" [class.client-type--group]="row['_clientGroup']">
+              <span class="material-symbols-outlined">{{ row['_clientGroup'] ? 'hub' : 'handshake' }}</span>
+              {{ row['_clientTypeLabel'] }}
+            </span>
+          }
+          <span class="truncate">{{ row['client'] }}</span>
+        </span>
       </ng-template>
 
     </daf-data-table>
@@ -102,11 +132,20 @@ export class AffairesTableSectionComponent {
       // les trois éléments qui identifient le contrat, et deux pastilles voisines se
       // liraient comme un seul bloc d'état.
       { key: 'billingMode', label: t('AFFAIRES.LIST.TABLE.HEADERS.BILLING_MODE'), type: 'badge', sortable: true },
-      { key: 'client',      label: t('AFFAIRES.LIST.TABLE.HEADERS.CLIENT'),  type: 'text',   sortable: true },
+      { key: 'client',      label: t('AFFAIRES.LIST.TABLE.HEADERS.CLIENT'),  type: 'custom', sortable: true },
       { key: 'pays',        label: t('AFFAIRES.LIST.TABLE.HEADERS.PAYS'),    type: 'text',   sortable: true },
       { key: 'responsable', label: t('AFFAIRES.LIST.TABLE.HEADERS.MANAGER'), type: 'avatar', sortable: true },
-      { key: 'budget',      label: t('AFFAIRES.LIST.TABLE.HEADERS.BUDGET'),  type: 'text', align: 'right', sortable: true },
-      { key: 'raf',         label: t('AFFAIRES.LIST.TABLE.HEADERS.RAF'),     type: 'custom', align: 'right', sortable: true },
+      // Mêmes sept indicateurs, même ordre et mêmes libellés que les cartes
+      // (affaires-cards-section) : Budget puis les six tuiles de la fiche. Le RAF RG12 n'y
+      // figure pas, comme sur les cartes. Seul le budget a un tri serveur
+      // (AffaireService.SORT_COLUMNS) — les six autres sont calculés après la requête.
+      { key: 'budget',        label: t('AFFAIRES.LIST.TABLE.CARD.BUDGET_LABEL'),   type: 'text', align: 'right', sortable: true },
+      { key: 'backlog',       label: t('AFFAIRES.DETAIL.KPI.BACKLOG'),     type: 'text', align: 'right' },
+      { key: 'totalFacture',  label: t('AFFAIRES.DETAIL.KPI.INVOICED'),    type: 'text', align: 'right' },
+      { key: 'totalEncaisse', label: t('AFFAIRES.DETAIL.KPI.CA'),          type: 'text', align: 'right' },
+      { key: 'wipRestant',    label: t('AFFAIRES.DETAIL.KPI.WIP_RESTANT'), type: 'text', align: 'right' },
+      { key: 'totalTs',       label: t('AFFAIRES.WIP.KPI_TS'),             type: 'text', align: 'right' },
+      { key: 'revenue',       label: t('AFFAIRES.DETAIL.KPI.REVENUE'),     type: 'text', align: 'right' },
       { key: 'statut',      label: t('AFFAIRES.LIST.TABLE.HEADERS.STATUS'),  type: 'badge', sortable: true },
     ];
     // Tri serveur (`manualSort`) : la liste est paginée côté serveur, la lib ne trie donc
@@ -160,15 +199,20 @@ export class AffairesTableSectionComponent {
             ? this.translate.instant('AFFAIRES.LIST.TABLE.MANAGERS_OTHERS', { count: people.length - 1 })
             : undefined,
         } satisfies AvatarCell,
-        budget:    this.currency.transform(a.budgetPrevisionnel, devise),
+        // Pastille 3rd / Interco devant le client (rien si le type est inconnu).
+        _clientGroup:     a.clientType === 'INTER_COMPANY',
+        _clientTypeLabel: a.clientType ? this.translate.instant('CLIENTS.FORM.CLIENT_TYPE_' + a.clientType) : null,
+        budget:        this.currency.transform(a.budgetPrevisionnel, devise),
+        backlog:       this.currency.transform(a.backlog, devise),
+        totalFacture:  this.currency.transform(a.totalFacture, devise),
+        totalEncaisse: this.currency.transform(a.totalEncaisse, devise),
+        wipRestant:    this.currency.transform(a.wipRestant, devise),
+        totalTs:       this.currency.transform(a.totalTs, devise),
+        revenue:       this.currency.transform(a.revenue, devise),
         statut:    {
           label:   this.translate.instant(`AFFAIRES.LIST.TABLE.STATUS.${a.statut}`),
           options: { variant: STATUT_BADGE_VARIANT[a.statut] ?? 'neutral', dot: true, size: 'sm' },
         } satisfies BadgeCell,
-        // Rendered by the projected `raf` cell — the value needs a tone colour, which
-        // a plain text column can't carry.
-        _rafLabel: this.currency.transform(a.rafDisponible, devise),
-        _rafClass: RAF_TONE_CLASS[rafTone(a)],
       };
     });
   });

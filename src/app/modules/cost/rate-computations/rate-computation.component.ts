@@ -24,6 +24,7 @@ import { ExportService } from '../../../core/export.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../../core/header-pays.service';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -80,7 +81,7 @@ interface CalcTile {
 @Component({
   selector: 'app-rate-computation',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PageComponent, PageHeaderComponent, SelectComponent, ButtonComponent, SectionCardComponent,
     CheckboxComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective, TableActionComponent,
     MetricCardComponent, TabsComponent, FormFieldComponent, FieldMessageComponent, AccordionCardComponent,

@@ -21,6 +21,7 @@ import {
 import { CostLinesStateService } from './cost-lines-state.service';
 import { ExportService } from '../../../core/export.service';
 import { HeaderPaysService } from '../../../core/header-pays.service';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 type ViewMode = 'grid' | 'list' | 'supplier';
 
@@ -37,7 +38,7 @@ function toIsoDay(d: Date): string {
 @Component({
   selector: 'app-cost-lines',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, ButtonComponent, MetricCardComponent, PaginationComponent,
     SearchToolbarComponent, CostLinesCardsSectionComponent, CostLinesTableSectionComponent,
     CostSupplierCardsSectionComponent, ReglementModalComponent,

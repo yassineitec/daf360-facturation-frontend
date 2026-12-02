@@ -5,7 +5,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   selectSelectedCountryId,
-  ButtonComponent, FilterField, FilterResult, FormFieldComponent, MetricCardComponent, MetricCardOptions,
+  FilterField, FilterResult, FormFieldComponent, MetricCardComponent, MetricCardOptions,
   MetricDelta, ModalRef, ModalService, PageHeaderBadge,
   SearchToolbarComponent, SearchToolbarFilterConfig, SectionCardComponent,
   ToolbarToggleOption,
@@ -49,6 +49,7 @@ interface DetailRow {
  */
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -66,8 +67,8 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-mission-approval-queue',
   standalone: true,
-  imports: [
-    TranslatePipe, ButtonComponent, MetricCardComponent,
+  imports: [ExcelExportButtonComponent, 
+    TranslatePipe, MetricCardComponent,
     SearchToolbarComponent, FormFieldComponent, SectionCardComponent,
     MissionApprovalCardsSectionComponent, MissionApprovalTableSectionComponent,
     PageGuideComponent,

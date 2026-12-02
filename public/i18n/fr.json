@@ -1539,6 +1539,8 @@
       "PAYMENTS_TEXT": "Les règlements reçus sur les factures de l'affaire (date, facture, méthode, référence, montant), en lecture seule. Un paiement s'enregistre depuis la facture, avec « Enregistrer un paiement » ; « Modifier » ouvre « Recouvrement ».",
       "EXPENSES_TITLE": "Frais",
       "EXPENSES_TEXT": "Les frais remboursables de l'affaire, quel que soit son mode de facturation. Ils se saisissent avec « Ajouter des frais » ; ceux qui en ont le droit les valident ou les refusent ici.",
+      "HISTORY_TITLE": "Historique",
+      "HISTORY_TEXT": "Tout ce qui est arrivé à l'affaire, du plus récent au plus ancien : création, activation, modifications (valeur avant → après), statut, budget, mode de facturation, responsables, ressources et TS. Qui l'a fait, et quand.",
       "DRAWER_TITLE": "Échéances & activité",
       "DRAWER_TEXT": "Ce bouton ouvre le panneau des prochaines échéances, des alertes (seuil de RAF) et des activités récentes de l'affaire. Un point sur le bouton signale une alerte.",
       "END_TITLE": "Besoin d'aide ?",
@@ -1638,8 +1640,8 @@
       "OVERVIEW_TEXT": "La carte Validation KYC (date et auteur, ou rappel s'il manque), les projets liés (Total, En cours, Terminés) avec « Voir les affaires », qui ouvre la liste des affaires filtrée sur ce client, et le recouvrement : part encaissée et part en attente du total facturé, avec le délai moyen de paiement constaté.",
       "CONTACTS_TITLE": "Contacts",
       "CONTACTS_TEXT": "Les interlocuteurs du client : le « Principal », l'adresse e-mail (sans elle, le contact ne reçoit aucune facture) et le nombre d'affaires où il est rattaché. « Ajouter un contact », modifier ou désactiver un contact ; les contacts désactivés sont listés en dessous, avec « Réactiver ».",
-      "TRACE_TITLE": "Traçabilité",
-      "TRACE_TEXT": "Les dates du client : création, dernière modification, validation du KYC (date et auteur) et dernière activité.",
+      "TRACE_TITLE": "Suivi",
+      "TRACE_TEXT": "Les dates clés du client : création, dernière modification et autres jalons. Le détail de chaque événement (modifications avant / après, KYC, contacts) est dans « Activité », sous les actions rapides.",
       "END_TITLE": "Besoin d'aide ?",
       "END_TEXT": "Relancez ce guide à tout moment depuis « Aide & guides », en bas du menu, ou posez votre question à l'assistant."
     },
@@ -1708,8 +1710,8 @@
       "LINES_TEXT": "Les lignes, avec recherche, puis le total HT, les déductions éventuelles et le net à payer.",
       "REMINDERS_TITLE": "Relances",
       "REMINDERS_TEXT": "Les rappels de paiement planifiés d'après l'échéance (avant, le jour même, puis après). Ils partent automatiquement chaque matin ; « Suspendre » les met en pause, « Réactiver » les relance. Un litige les suspend, le paiement complet ou un avoir les arrête.",
-      "AUDIT_TITLE": "Historique des modifications",
-      "AUDIT_TEXT": "Chaque événement de la facture, avec son auteur, son commentaire et les champs modifiés (avant / après), notamment lors d'une modification après émission.",
+      "AUDIT_TITLE": "Historique",
+      "AUDIT_TEXT": "Les dates clés de la facture en résumé, puis chaque événement : création, soumission, approbation ou rejet, émission, envoi, modifications (avant / après), paiements, litiges, avoirs et relances, avec leur auteur. Recherche, filtres, export Excel, et « Consulter » pour le détail complet d'une ligne.",
       "TRACE_TITLE": "Suivi",
       "TRACE_TEXT": "Les dates clés : création, dernière modification, émission, échéance et paiement complet.",
       "END_TITLE": "Besoin d'aide ?",
@@ -2503,7 +2505,8 @@
       "TABS": {
         "REMINDERS": "Relances",
         "AUDIT_HISTORY": "Historique des modifications",
-        "TRACE": "Suivi"
+        "TRACE": "Suivi",
+        "HISTORY": "Historique"
       },
       "AUDIT": {
         "EMPTY": "Aucune modification enregistrée.",
@@ -2539,7 +2542,9 @@
       "ACTIONS": {
         "SEE_AFFAIRE": "Voir l'affaire",
         "EXPORT_PDF": "Exporter en PDF",
-        "EXPORTING_PDF": "Export…"
+        "EXPORTING_PDF": "Export…",
+        "ACTIVITY": "Activité",
+        "ACTIVITY_TITLE": "Activité de la facture"
       }
     },
     "NEW": {
@@ -2886,6 +2891,62 @@
     "PLACEHOLDER": {
       "TITLE": "Factures",
       "SUBTITLE": "Module en cours de développement."
+    },
+    "HISTORY": {
+      "SEARCH": "Rechercher dans l'activité de la facture…",
+      "ERROR": "Impossible de charger l'activité de la facture.",
+      "EMPTY": "Aucun événement enregistré pour cette facture.",
+      "COL_REFERENCE": "Référence",
+      "CATEGORIES": {
+        "CYCLE": "Cycle de vie",
+        "MODIFICATIONS": "Modifications",
+        "PAIEMENTS": "Paiements",
+        "LITIGES": "Litiges",
+        "AVOIRS": "Avoirs",
+        "RELANCES": "Relances"
+      },
+      "EVENTS": {
+        "CREATE_INVOICE_DRAFT": "Brouillon créé",
+        "UPDATE_INVOICE_DRAFT": "Brouillon modifié",
+        "SUBMIT_INVOICE": "Soumission",
+        "APPROVE_INVOICE": "Décision d'approbation",
+        "EMIT_INVOICE": "Émission",
+        "MARK_SENT": "Envoyée au client",
+        "AMEND_EMITTED_INVOICE": "Modification après émission",
+        "RECORD_PAYMENT": "Paiement enregistré",
+        "OPEN_DISPUTE": "Litige ouvert",
+        "RESOLVE_DISPUTE": "Litige résolu",
+        "CREATE_CREDIT_NOTE": "Avoir créé",
+        "CREDIT_NOTE_APPLIED": "Avoir appliqué",
+        "SUSPEND_REMINDERS": "Relances suspendues",
+        "REACTIVATE_REMINDERS": "Relances réactivées",
+        "REMINDER_SENT": "Relance envoyée"
+      },
+      "FIELDS": {
+        "emittedAt": "Date d'émission",
+        "dueDate": "Date d'échéance",
+        "periodFrom": "Période (début)",
+        "periodTo": "Période (fin)",
+        "progressPct": "Pourcentage d'avancement",
+        "notes": "Notes",
+        "bonDeCommande": "Bon de commande",
+        "clientValidationDocUrl": "Document de validation client",
+        "clientValidationType": "Type de validation client",
+        "deductionLabel1": "Libellé déduction 1",
+        "deductionTotal1Local": "Montant déduction 1",
+        "deductionLabel2": "Libellé déduction 2",
+        "deductionTotal2Local": "Montant déduction 2",
+        "deductionLabel3": "Libellé déduction 3",
+        "deductionTotal3Local": "Montant déduction 3",
+        "subtotalLocal": "Montant HT",
+        "vatAmountLocal": "TVA",
+        "totalLocal": "Montant TTC",
+        "netPayableLocal": "Montant net à payer",
+        "lines": "Lignes de facture",
+        "typeRelance": "Type de relance",
+        "destinataires": "Destinataires",
+        "objet": "Objet"
+      }
     }
   },
   "CLIENTS": {
@@ -3066,7 +3127,9 @@
         "DEACTIVATE": "Bloquer le client",
         "REACTIVATE": "Réactiver le client",
         "EXPORT": "Exporter la fiche (Excel)",
-        "EXPORTING": "Export…"
+        "EXPORTING": "Export…",
+        "ACTIVITY": "Activité",
+        "ACTIVITY_TITLE": "Activité du client"
       },
       "CREATED_AT": "Créé le",
       "UPDATED_AT": "Modifié le",
@@ -3082,7 +3145,7 @@
       "TABS": {
         "OVERVIEW": "Vue générale",
         "CONTACT": "Contacts",
-        "TRACE": "Traçabilité"
+        "TRACE": "Suivi"
       },
       "COLLECTION": {
         "TITLE": "Recouvrement",
@@ -3197,6 +3260,49 @@
       "SUMMARY_CURRENCY": "Devise",
       "BREADCRUMB_ARIA": "Fil d'Ariane",
       "SUBTITLE": "Renseignez les informations du client, étape par étape."
+    },
+    "HISTORY": {
+      "SEARCH": "Rechercher dans l'activité du client…",
+      "ERROR": "Impossible de charger l'activité du client.",
+      "EMPTY": "Aucun événement enregistré pour ce client.",
+      "COL_REFERENCE": "Contact",
+      "CATEGORIES": {
+        "CLIENT": "Client",
+        "KYC": "KYC",
+        "CONTACTS": "Contacts"
+      },
+      "EVENTS": {
+        "CREATE_CLIENT": "Client créé",
+        "UPDATE_CLIENT": "Client modifié",
+        "VALIDATE_KYC": "KYC validé",
+        "REVOKE_KYC": "KYC révoqué",
+        "DEACTIVATE_CLIENT": "Client désactivé",
+        "REACTIVATE_CLIENT": "Client réactivé",
+        "CREATE_CONTACT": "Contact ajouté",
+        "UPDATE_CONTACT": "Contact modifié",
+        "DEACTIVATE_CONTACT": "Contact désactivé",
+        "REACTIVATE_CONTACT": "Contact réactivé"
+      },
+      "FIELDS": {
+        "clientCode": "Code client",
+        "clientName": "Raison sociale",
+        "pays": "Pays",
+        "taxId": "Identifiant fiscal",
+        "address": "Adresse",
+        "city": "Ville",
+        "postalCode": "Code postal",
+        "website": "Site web",
+        "clientType": "Type de client",
+        "secteur": "Secteur",
+        "paymentTermsDays": "Délai de paiement (jours)",
+        "defaultCurrency": "Devise",
+        "notes": "Notes",
+        "fullName": "Nom",
+        "fonction": "Fonction",
+        "email": "Email",
+        "phone": "Téléphone",
+        "isPrimary": "Contact principal"
+      }
     }
   },
   "AFFAIRES": {
@@ -3274,6 +3380,7 @@
       "CLIENT_FILTER_CLEAR": "Voir toutes les affaires",
       "FILTER_ALL_CLIENTS": "Tous les clients",
       "FILTER_ALL_PAYS": "Tous les pays",
+      "COUNTRIES_SELECTED": "{{n}} pays",
       "FILTER_ALL_MANAGERS": "Tous les managers",
       "FILTER_DATE_DEBUT": "Date de début"
     },
@@ -3335,11 +3442,14 @@
         "WIP": "WIP",
         "RESSOURCES": "Ressources",
         "DEPENSE": "Dépense",
-        "SOUS_TRAITANCE": "Sous-traitance"
+        "SOUS_TRAITANCE": "Sous-traitance",
+        "HISTORY": "Historique"
       },
       "ACTIONS": {
         "QUICK_TITLE": "Actions rapides",
         "EXPENSES_TITLE": "Ajouter des frais",
+        "ACTIVITY": "Activité",
+        "ACTIVITY_TITLE": "Activité de l'affaire",
         "STATUS_CHANGE": "Changer le statut de l'affaire",
         "EDIT_LONG": "Modifier l'affaire",
         "NEW_TS": "Nouveau TS",
@@ -4535,6 +4645,217 @@
         }
       }
     },
+    "HISTORY": {
+      "SEARCH": "Rechercher dans l'activité…",
+      "ERROR": "Impossible de charger l'activité de l'affaire.",
+      "EMPTY": "Aucun événement enregistré pour cette affaire.",
+      "COL_DATE": "Date",
+      "COL_EVENT": "Événement",
+      "COL_USER": "Par",
+      "COL_DETAILS": "Détail",
+      "VIEW": "Consulter",
+      "DETAIL_TITLE": "Détail de l'événement",
+      "COL_REFERENCE": "Référence",
+      "COL_COMMENT": "Commentaire",
+      "CHANGES": "Modifications",
+      "COL_FIELD": "Champ",
+      "COL_BEFORE": "Avant",
+      "COL_AFTER": "Après",
+      "NO_CHANGES": "Aucun champ détaillé pour cet événement.",
+      "CREATED": "Ajout",
+      "ALL_EVENTS": "Tous les événements",
+      "FILTER_PERIOD": "Période",
+      "FILTERS": "Filtres",
+      "APPLY": "Appliquer",
+      "CANCEL": "Annuler",
+      "RESET": "Réinitialiser",
+      "SYSTEM": "Système",
+      "YES": "Oui",
+      "NO": "Non",
+      "COL_CATEGORY": "Domaine",
+      "ALL_CATEGORIES": "Tous les domaines",
+      "ALL": "Tout",
+      "TODAY": "Aujourd'hui",
+      "YESTERDAY": "Hier",
+      "SHOW_MORE": "Afficher plus",
+      "MORE_CHANGES": "modification(s) de plus",
+      "LESS": "Réduire",
+      "VIEW_DETAIL": "Voir le détail",
+      "OPEN": "Ouvrir",
+      "CATEGORIES": {
+        "AFFAIRE": "Affaire",
+        "CONFIGURATION": "Configuration",
+        "RESSOURCES": "Ressources",
+        "TS": "TS",
+        "WIP": "WIP",
+        "LIVRABLES": "Livrables",
+        "FRAIS": "Frais",
+        "FACTURES": "Factures",
+        "PAIEMENTS": "Paiements",
+        "SOUS_TRAITANCE": "Sous-traitance"
+      },
+      "ENTITIES": {
+        "BILLING_LINE": "Ligne WIP",
+        "BILLING_LOT": "Lot d'heures",
+        "TAUX_AVANCEMENT": "Taux d'avancement",
+        "TS_TAUX_AVANCEMENT": "Taux d'avancement TS",
+        "TIMESHEET_HOURS": "Heures Timesheet",
+        "EXPENSE_ITEM": "Frais",
+        "INVOICE": "Facture",
+        "OST": "Ordre de sous-traitance"
+      },
+      "ACTIONS": {
+        "CREATE": "Création",
+        "UPDATE": "Modification",
+        "DELETE": "Suppression",
+        "SUBMIT": "Soumission",
+        "VALIDATE": "Validation",
+        "REJECT": "Refus",
+        "CANCEL": "Annulation",
+        "LOCK": "Verrouillage",
+        "CREATE_WIP_TM": "Création (régie)",
+        "SUBMIT_TS": "Soumission TS",
+        "SUBMIT_TS_CARRY_FORWARD": "Report sur TS",
+        "SUBMIT_LIVRABLE": "Soumission livrables",
+        "CLIENT_APPROVE_AV": "Montant validé par le client",
+        "CLIENT_APPROVE_TS": "Montant TS validé par le client",
+        "CLIENT_APPROVE_WIP_TM": "Montant régie validé par le client",
+        "CLIENT_APPROVE_LIVRABLE": "Montant livrables validé par le client",
+        "VALIDATE_DF": "Validation DF",
+        "CANCEL_VALIDATE_DF": "Annulation de la validation DF",
+        "RETURN_DF": "Retour par la DF",
+        "VALIDATE_MANAGER": "Validation manager",
+        "VALIDATE_RF": "Validation RF",
+        "RETURN_RF": "Retour par le RF",
+        "STATUS_NORMALIZED": "Statut normalisé",
+        "AMEND_EMITTED_INVOICE": "Modification après émission",
+        "CREATE_INVOICE_DRAFT": "Brouillon créé",
+        "UPDATE_INVOICE_DRAFT": "Brouillon modifié",
+        "SUBMIT_INVOICE": "Soumission",
+        "APPROVE_INVOICE": "Approbation",
+        "EMIT_INVOICE": "Émission",
+        "MARK_SENT": "Envoyée au client",
+        "RECORD_PAYMENT": "Paiement enregistré",
+        "OPEN_DISPUTE": "Litige ouvert",
+        "RESOLVE_DISPUTE": "Litige résolu",
+        "CREATE_CREDIT_NOTE": "Avoir créé",
+        "CREDIT_NOTE_APPLIED": "Avoir appliqué",
+        "SUSPEND_REMINDERS": "Relances suspendues",
+        "CREATE_OST": "Création",
+        "UPDATE_OST": "Modification",
+        "CHANGER_STATUT_OST": "Changement de statut",
+        "ADD_COUT_ST": "Coût ajouté",
+        "REMOVE_COUT_ST": "Coût supprimé",
+        "REACTIVATE_REMINDERS": "Relances réactivées"
+      },
+      "EVENTS": {
+        "PLANNING_CONFIG": "Planning",
+        "CONTACTS_CONFIG": "Contacts",
+        "RAF_ALERT": "Alerte RAF",
+        "CREATION": "Création",
+        "ACTIVATION": "Activation",
+        "MODIFICATION": "Modification",
+        "STATUT_CHANGE": "Changement de statut",
+        "VALIDATION_BUDGET": "Validation du budget",
+        "BILLING_MODE_CHANGE": "Changement de mode de facturation",
+        "OWNER_ENTITY_CHANGE": "Changement d'entité propriétaire",
+        "FORFAIT_CONFIG": "Configuration forfait",
+        "REGIE_CONFIG": "Configuration régie",
+        "RESPONSABLES_CONFIG": "Responsables",
+        "LIVRABLE_BUDGET_AUTO": "Budget livrables (automatique)",
+        "LIVRABLE_BUDGET_MANUEL": "Budget livrables (manuel)",
+        "RESSOURCE_AJOUTEE": "Ressource ajoutée",
+        "RESSOURCE_DESACTIVEE": "Ressource désactivée",
+        "RESSOURCE_TAUX_MODIFIE": "Taux de ressource modifié",
+        "RESSOURCES_TAUX_VERROUILLES": "Taux des ressources verrouillés",
+        "TS_CREATED": "TS créé",
+        "TS_MODIFIE": "TS modifié",
+        "TS_VALIDE_TECHNIQUE": "TS validé (technique)",
+        "TS_VALIDE_COMMERCIALE": "TS validé (commercial)",
+        "TS_ANNULE": "TS annulé",
+        "SUPPRESSION": "Suppression"
+      },
+      "FIELDS": {
+        "statut": "Statut",
+        "reference": "Référence",
+        "referenceTs": "Référence TS",
+        "motif": "Motif",
+        "billingMode": "Mode de facturation",
+        "budget_valide": "Budget validé",
+        "intitule": "Intitulé",
+        "client": "Client",
+        "responsable": "Responsable",
+        "dateDebut": "Date de début",
+        "dateFin": "Date de fin",
+        "budgetPrevisionnel": "Budget prévisionnel",
+        "rafAlerteSeuilPct": "Seuil d'alerte RAF (%)",
+        "notes": "Notes",
+        "doc360Ref": "Référence Doc360",
+        "erpReference": "Référence ERP",
+        "contractCurrency": "Devise du contrat",
+        "billingPeriod": "Périodicité de facturation",
+        "entitesVendeuses": "Entités vendeuses",
+        "entite": "Entité propriétaire",
+        "items": "Lignes forfait",
+        "ressources": "Ressources",
+        "responsables": "Responsables",
+        "collaborateur": "Collaborateur",
+        "ressourceId": "Ressource n°",
+        "newRate": "Nouveau taux",
+        "discipline": "Discipline",
+        "docs": "Documents",
+        "budget": "Budget",
+        "perimetre": "Périmètre",
+        "intituleTs": "Intitulé TS",
+        "montantEstime": "Montant estimé",
+        "deleted": "Supprimée",
+        "valeur": "Valeur",
+        "repartition": "Répartition",
+        "taux": "Taux",
+        "contacts": "Contacts",
+        "dateDebutFacturation": "Début de facturation",
+        "dureeMois": "Durée (mois)",
+        "dateFinContractuelle": "Fin contractuelle",
+        "datePremiereEcheance": "Première échéance",
+        "statutLigne": "Statut",
+        "statutLot": "Statut",
+        "statutTaux": "Statut",
+        "statutFrais": "Statut",
+        "statutFacture": "Statut",
+        "statutOst": "Statut",
+        "detail": "Détail",
+        "approved": "Montant validé",
+        "carriedForward": "Reporté",
+        "hours": "Heures",
+        "montant": "Montant",
+        "montantPaye": "Total payé",
+        "montantBudget": "Budget",
+        "alerteDepassementPct": "Alerte dépassement (%)",
+        "factureLiee": "Facture liée",
+        "lignes": "Nombre de lignes",
+        "invoiceNumber": "N° de facture",
+        "emittedAt": "Émise le",
+        "dueDate": "Échéance",
+        "periodFrom": "Période du",
+        "periodTo": "Période au",
+        "progressPct": "Avancement (%)",
+        "conditionsPaiement": "Conditions de paiement",
+        "bonDeCommande": "Bon de commande",
+        "clientValidationDocUrl": "Document de validation client",
+        "clientValidationType": "Type de validation client",
+        "deductionLabel1": "Retenue 1",
+        "deductionTotal1Local": "Montant retenue 1",
+        "deductionLabel2": "Retenue 2",
+        "deductionTotal2Local": "Montant retenue 2",
+        "deductionLabel3": "Retenue 3",
+        "deductionTotal3Local": "Montant retenue 3",
+        "subtotalLocal": "Sous-total",
+        "vatAmountLocal": "TVA",
+        "totalLocal": "Total",
+        "netPayableLocal": "Net à payer",
+        "invoiceType": "Type de facture"
+      }
+    },
     "EXPENSES": {
       "TAB": "Frais",
       "FORM": {
@@ -5171,6 +5492,7 @@
       "REFERENCE": "Référence",
       "VIEW_CANDIDATE": "Voir la simulation du candidat",
       "VIEW_SIMULATION": "Voir la simulation",
+      "DETAILS": "Détails",
       "VIEW_DETAILS": "Voir le détail",
       "FILTER_ALL": "Tous",
       "SPLIT": "{{costs}} facturation · {{hiring}} recrutement",
@@ -5564,7 +5886,35 @@
       "HISTORY_COL_FIELD": "Champ",
       "HISTORY_COL_BEFORE": "Valeur avant",
       "HISTORY_COL_AFTER": "Valeur après",
-      "HISTORY_COL_DETAILS": "Détails"
+      "HISTORY_COL_DETAILS": "Détails",
+      "ACTIVITY_TITLE": "Activité du coût",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Rechercher dans l'activité…",
+        "ERROR": "Impossible de charger l'activité de ce coût.",
+        "EMPTY": "Aucun événement enregistré pour ce coût.",
+        "CATEGORIES": {
+          "CREATION": "Création",
+          "MODIFICATION": "Modification",
+          "STATUT": "Statut",
+          "SUPPRESSION": "Suppression"
+        },
+        "EVENTS": {
+          "CREATE": "Création",
+          "UPDATE": "Modification",
+          "DELETE": "Suppression",
+          "STATUS_NORMALIZED": "Statut recalculé"
+        },
+        "FIELDS": {
+          "employeeEmail": "Collaborateur",
+          "basicCost": "Coût de base",
+          "internalSellingCost": "Coût de vente interne",
+          "externalSellingCost": "Coût de vente externe",
+          "currency": "Devise",
+          "dateDebut": "Date de début",
+          "dateFin": "Date d'expiration",
+          "sourceStatus": "Statut"
+        }
+      }
     },
     "QUEUE": {
       "LOAD_ERROR": "Impossible de charger la file d'approbation.",
@@ -5928,6 +6278,81 @@
         "OTHER_TAXES": "Autres taxes",
         "TOTAL_OTHER_TAXES": "Total autres taxes"
       }
+    },
+    "ACTIVITY": {
+      "BUTTON": "Activité",
+      "TITLE": "Activité des coûts",
+      "INVOICE_TITLE": "Activité de la facture",
+      "APPROVALS_TITLE": "Activité des approbations",
+      "SUPPLIER_TITLE": "Activité des factures du fournisseur"
+    },
+    "ACTIVITY_LOG": {
+      "SEARCH": "Rechercher dans l'activité des coûts…",
+      "ERROR": "Impossible de charger l'activité des coûts.",
+      "EMPTY": "Aucun événement enregistré pour ces entités.",
+      "COL_REFERENCE": "Facture",
+      "CATEGORIES": {
+        "CREATION": "Création",
+        "MODIFICATIONS": "Modifications",
+        "APPROBATIONS": "Approbations",
+        "REGLEMENTS": "Règlements",
+        "PIECES_JOINTES": "Pièces jointes",
+        "IMPORTS": "Imports"
+      },
+      "EVENTS": {
+        "CREATE_COST_INVOICE": "Facture créée",
+        "UPDATE_COST_INVOICE": "Brouillon modifié",
+        "VALIDATED_EDIT": "Modifiée après validation",
+        "SUBMIT_COST_INVOICE": "Soumise pour approbation",
+        "APPROVE_COST_INVOICE": "Approuvée",
+        "AUTO_APPROVE_COST_INVOICE": "Approuvée automatiquement",
+        "RETURN_COST_INVOICE": "Retournée",
+        "REJECT_COST_INVOICE": "Rejetée",
+        "CREATE_REGLEMENT": "Règlement enregistré",
+        "UPDATE_REGLEMENT": "Règlement modifié",
+        "DELETE_REGLEMENT": "Règlement supprimé",
+        "ADD_ATTACHMENT": "Pièce jointe ajoutée",
+        "DELETE_ATTACHMENT": "Pièce jointe supprimée",
+        "IMPORT_COST_INVOICES": "Factures importées"
+      },
+      "FIELDS": {
+        "SUPPLIER": "Fournisseur",
+        "SUPPLIER_INVOICE_NUMBER": "N° de facture fournisseur",
+        "INVOICE_DATE": "Date de facture",
+        "DUE_DATE": "Date d'échéance",
+        "CURRENCY": "Devise",
+        "STAMP_DUTY": "Timbre fiscal",
+        "RS_RATE": "Taux de retenue à la source",
+        "NOTES": "Notes",
+        "CATEGORY": "Catégorie",
+        "SUB_CATEGORY": "Sous-catégorie",
+        "DESCRIPTION": "Description",
+        "NET_AMOUNT": "Montant HT",
+        "VAT_BASE": "Base TVA",
+        "FODEC_RATE": "FODEC",
+        "VAT_RATE": "Taux de TVA",
+        "VAT_AMOUNT": "TVA",
+        "AFFAIRE": "Affaire",
+        "COST_TYPE": "Type de coût",
+        "LINE_ADDED": "Ligne ajoutée",
+        "LINE_REMOVED": "Ligne supprimée",
+        "TOTAL_NET": "Total HT",
+        "TOTAL_VAT": "Total TVA",
+        "TOTAL_GROSS": "Total TTC",
+        "RS_AMOUNT": "Retenue à la source",
+        "OTHER_TAXES": "Autres taxes",
+        "TOTAL_OTHER_TAXES": "Total autres taxes",
+        "fournisseur": "Fournisseur",
+        "origine": "Origine",
+        "niveau": "Niveau d'approbation",
+        "fichier": "Fichier",
+        "montant": "Montant",
+        "datePaiement": "Date de paiement",
+        "commentaire": "Commentaire",
+        "lignes": "Lignes importées",
+        "format": "Format",
+        "SUMMARY": "Résumé"
+      }
     }
   },
   "REPORTING": {
@@ -6046,7 +6471,30 @@
       "APPROVED_CD": "Approuvé (Directeur de pays) le {{date}} par l'utilisateur #{{id}}.",
       "NOT_APPROVED_CD": "Non approuvé (Directeur de pays).",
       "APPROVED_GROUP": "Approuvé (Groupe) le {{date}} par l'utilisateur #{{id}}.",
-      "NOT_APPROVED_GROUP": "Non approuvé (Groupe)."
+      "NOT_APPROVED_GROUP": "Non approuvé (Groupe).",
+      "ACTIVITY": "Activité",
+      "ACTIVITY_TITLE": "Activité du budget",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Rechercher dans l'activité du budget…",
+        "ERROR": "Impossible de charger l'activité du budget.",
+        "EMPTY": "Aucun événement enregistré pour ce budget.",
+        "CATEGORIES": {
+          "CREATION": "Création",
+          "SAISIE": "Saisie",
+          "APPROBATIONS": "Approbations"
+        },
+        "EVENTS": {
+          "CREATE_BUDGET_REFERENCE_DRAFT": "Budget créé",
+          "UPSERT_BUDGET_LINES": "Budget enregistré",
+          "APPROVE_BUDGET_CD": "Approuvé par le CD",
+          "APPROVE_BUDGET_GROUP": "Approuvé par le Groupe"
+        },
+        "FIELDS": {
+          "annee": "Année",
+          "version": "Version",
+          "cellules": "Cellules enregistrées"
+        }
+      }
     },
     "CALENDAR": {
       "TITLE": "Calendrier de soumission",
@@ -6518,7 +6966,10 @@
         "REACTIVATE_REMINDERS": "Réactiver les relances",
         "SEE_INVOICE": "Voir la facture",
         "SEE_AFFAIRE": "Voir l'affaire",
-        "EXPORT": "Exporter Excel"
+        "EXPORT": "Exporter la fiche (Excel)",
+        "EXPORTING": "Export…",
+        "ACTIVITY": "Activité",
+        "ACTIVITY_TITLE": "Activité du recouvrement"
       },
       "TABS": {
         "REMINDERS": "Échéancier de relances",
@@ -6571,6 +7022,46 @@
         "B31_60": "31 – 60 j",
         "B61_90": "61 – 90 j",
         "B90_PLUS": "> 90 j"
+      },
+      "ACTIVITY": "Activité",
+      "ACTIVITY_TITLE": "Activité du rapprochement",
+      "ACTIVITY_LOG": {
+        "SEARCH": "Rechercher dans l'activité du rapprochement…",
+        "ERROR": "Impossible de charger l'activité du rapprochement.",
+        "EMPTY": "Aucun événement enregistré pour ces entités.",
+        "COL_REFERENCE": "Référence",
+        "CATEGORIES": {
+          "IMPORTS": "Imports",
+          "SAISIES": "Saisies manuelles",
+          "RAPPROCHEMENTS": "Rapprochements",
+          "ACOMPTES": "Acomptes",
+          "REJETS": "Rejets"
+        },
+        "EVENTS": {
+          "IMPORT_BANK_FILE": "Relevé importé",
+          "CREATE_MANUAL_TX": "Transaction saisie manuellement",
+          "CONFIRM_MATCH": "Rapprochement confirmé",
+          "CONFIRM_PARTIAL_MATCH": "Rapprochement partiel",
+          "REJECT_MATCH": "Proposition rejetée",
+          "RECORD_ACOMPTE": "Enregistré comme acompte"
+        },
+        "FIELDS": {
+          "fichier": "Fichier",
+          "format": "Format",
+          "transactions": "Transactions",
+          "proposees": "Propositions automatiques",
+          "montant": "Montant",
+          "dateOperation": "Date d'opération",
+          "referenceBancaire": "Référence bancaire",
+          "libelle": "Libellé",
+          "facture": "Facture",
+          "factureProposee": "Facture proposée",
+          "montantAffecte": "Montant affecté",
+          "reliquat": "Reliquat",
+          "client": "Client",
+          "commentaire": "Commentaire",
+          "statutTransaction": "Statut"
+        }
       }
     },
     "STATUT": {
@@ -6994,7 +7485,9 @@
         "QUICK_TITLE": "Actions rapides",
         "NEW_COST_LINE": "Nouvelle facture fournisseur",
         "EDIT": "Modifier",
-        "COST_VIEW": "Voir les coûts"
+        "COST_VIEW": "Voir les coûts",
+        "ACTIVITY": "Activité",
+        "ACTIVITY_TITLE": "Activité du fournisseur"
       },
       "DEACTIVATING": "Désactivation en cours…",
       "TOOLBAR": {
@@ -7107,6 +7600,30 @@
       "ERROR_CREATE": "Erreur lors de la création du fournisseur.",
       "SUPPLIER_TYPE": "Type de fournisseur",
       "SUPPLIER_TYPE_SELECT": "Sélectionner un type…"
+    },
+    "HISTORY": {
+      "SEARCH": "Rechercher dans l'activité du fournisseur…",
+      "ERROR": "Impossible de charger l'activité du fournisseur.",
+      "EMPTY": "Aucun événement enregistré pour ce fournisseur.",
+      "CATEGORIES": {
+        "FOURNISSEUR": "Fournisseur",
+        "STATUT": "Statut"
+      },
+      "EVENTS": {
+        "CREATE_SUPPLIER": "Fournisseur créé",
+        "UPDATE_SUPPLIER": "Fournisseur modifié",
+        "DEACTIVATE_SUPPLIER": "Fournisseur désactivé"
+      },
+      "FIELDS": {
+        "code": "Code",
+        "name": "Nom",
+        "taxId": "Identifiant fiscal",
+        "numeroTva": "N° TVA",
+        "iban": "IBAN",
+        "type": "Type",
+        "costCalcProfile": "Profil de calcul",
+        "isActive": "Actif"
+      }
     }
   },
   "ADMIN": {
@@ -7278,6 +7795,29 @@
     "LISTS": {
       "LOADING_TYPES": "Chargement des types…",
       "MANAGE": "Gérer",
+      "MATCHED_KEYWORD": "Contient : {{keyword}}",
+      "NO_MATCH": "Aucune liste ne correspond à la recherche.",
+      "TYPE_KEYWORDS": {
+        "COST_TYPE": "types de coût, coûts, charges, dépenses, nature de coût",
+        "COST_CATEGORY": "catégories de coût, coûts, charges, classement, direct, frais généraux, capex",
+        "COST_SUB_CATEGORY": "sous-catégories de coût, coûts, détail, charges",
+        "COST_LINE_ORIGIN": "origines, saisie manuelle, import, module externe, source d'une ligne",
+        "RECURRENCE_FREQUENCY": "récurrence, fréquence, mensuel, trimestriel, annuel, périodique, abonnement",
+        "WITHHOLDING_RATE": "retenue à la source, RAS, taux, impôt, fiscalité, TVA, HT, TTC, FODEC, fournisseurs",
+        "OTHER_TAX_TYPE": "taxes, impôts, fiscalité, droits, timbre fiscal, autres taxes",
+        "BILLING_PERIOD": "périodes de facturation, mois, échéance, facturation",
+        "INVOICE_TYPE": "types de facture, factures, avoir, acompte, facture d'avance, émission",
+        "AFFAIRE_REPARTITION_TYPE": "répartition, affaires, projets, contrat, partage, quote-part",
+        "EXPENSE_CATEGORY": "frais, notes de frais, remboursement, justificatif, déplacement, mission",
+        "BILLING_PERMISSION": "permissions, droits, accès, facturation, habilitations",
+        "SUPPLIER_TYPE": "types de fournisseurs, fournisseurs, partenaires, prestataires, sous-traitants",
+        "SUPPLIER_CATEGORY": "catégories de fournisseurs, fournisseurs, classement, partenaires",
+        "CURRENCY": "devises, monnaies, EUR, USD, TND, taux de change, change",
+        "PAYMENT_METHOD": "modes de paiement, paiement, virement, chèque, espèces, carte, règlement",
+        "ACTIVITE": "activités, métiers, affaires, configuration affaire",
+        "CLIENT_SECTOR": "secteurs d'activité, clients, industrie, domaine, marché",
+        "AFFAIRE_DISCIPLINE": "disciplines, responsables, affaires, métiers, spécialités"
+      },
       "SEARCH_PLACEHOLDER": "Rechercher une liste…",
       "CAT_ALL": "Tous",
       "CAT_TABS_LABEL": "Filtrer par catégorie",
@@ -7715,6 +8255,14 @@
     "MODE_AFFECTATION": {
       "MANUEL": "Manuel",
       "AUTO": "Automatique"
+    },
+    "BANK_MATCH_STATUT": {
+      "UNMATCHED": "Non rapproché",
+      "PROPOSED": "Proposition",
+      "CONFIRMED": "Confirmé",
+      "REJECTED": "Rejeté",
+      "PARTIALLY_MATCHED": "Partiel",
+      "ACOMPTE": "Acompte"
     }
   },
   "TREASURY": {

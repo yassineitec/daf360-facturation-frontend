@@ -11,7 +11,7 @@ import { environment } from '../../../environments/environment';
 import {
   AffaireListItem, AffaireDetail, RafDetailsDto, AffaireKpisDto,
   TsDto, UpdateAffaireRequest, ChangerStatutRequest,
-  CreateTsRequest, UpdateTsRequest, TsHistoryEntry, ValiderTsRequest, AffaireFilter,
+  CreateTsRequest, UpdateTsRequest, TsHistoryEntry, AffaireHistoryEntry, ValiderTsRequest, AffaireFilter,
   ClientDto, UserRefDto, PaysRefDto, PageResponse, AffairesSummary,
   AffaireInvoiceItem, AffairePaymentItem,
   TmWorkedHoursLine, AffaireRessourceRef,
@@ -137,6 +137,11 @@ export class AffaireService {
 
   getTsHistory(tsId: number): Observable<TsHistoryEntry[]> {
     return this.http.get<TsHistoryEntry[]>(`${this.base}/ts/${tsId}/historique`);
+  }
+
+  /** Historique de l'affaire (affaire_events), du plus récent au plus ancien. */
+  getAffaireHistory(affaireId: number): Observable<AffaireHistoryEntry[]> {
+    return this.http.get<AffaireHistoryEntry[]>(`${this.base}/affaires/${affaireId}/historique`);
   }
 
   validerTechnique(tsId: number, req: ValiderTsRequest): Observable<TsDto> {

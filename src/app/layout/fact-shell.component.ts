@@ -13,7 +13,6 @@ import {
 import type { FinanceModuleDef } from '../modules/finance-modules';
 import { CurrencyDisplayService, SUPPORTED_CURRENCIES } from '../core/currency-display.service';
 import { HelpCenterComponent } from '../shared/guide/help-center.component';
-import { GuideHintComponent } from '../shared/guide/guide-hint.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
 // 1–3 characters drawn in the circle — the radial menu shows `glyph` when there is no
 // `icon`. Shared with the sidebar's currency row.
@@ -22,7 +21,7 @@ import { CURRENCY_GLYPHS, CurrencySwitchComponent } from './currency-switch.comp
 @Component({
   selector: 'app-fact-shell',
   standalone: true,
-  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, GuideHintComponent, HelpChatComponent, CurrencySwitchComponent],
+  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, HelpChatComponent, CurrencySwitchComponent],
   templateUrl: './fact-shell.component.html',
   styleUrl: './fact-shell.component.scss',
 })
@@ -35,6 +34,21 @@ export class FactShellComponent {
   private readonly currencySvc    = inject(CurrencyDisplayService);
   /** Sélecteur de pays du bas de la barre latérale (lib 5.19.0) — chargé dès l'ouverture. */
   readonly countryPicker = (() => { const s = inject(CountryPickerService); s.load(); return s; })();
+
+  /**
+   * Libellés du sélecteur de pays, traduits ICI avec le TranslateService ENFANT de la finance
+   * (il a les clés `AFFAIRES.*`) — CountryPickerService est `providedIn: 'root'` et reçoit celui
+   * du shell, qui ne les a pas : « Tous les pays » et « 2 pays » restaient en français en anglais.
+   */
+  readonly allCountriesLabel = computed<string | undefined>(() => {
+    this.translate.currentLang();
+    return this.countryPicker.multiCountry() ? this.translate.instant('AFFAIRES.LIST.FILTER_ALL_PAYS') : undefined;
+  });
+  /** « 2 pays » / « 2 countries » — la lib a un défaut français (`n => `${n} pays``), sans i18n. */
+  readonly severalLabel = computed<(n: number) => string>(() => {
+    this.translate.currentLang();
+    return (n: number) => this.translate.instant('AFFAIRES.LIST.COUNTRIES_SELECTED', { n });
+  });
 
   // styles.css is injected + awaited by the shell (ensureRemoteStyles) before
   // this route activates — no runtime injection here.

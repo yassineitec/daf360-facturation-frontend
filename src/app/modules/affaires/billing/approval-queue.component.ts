@@ -143,6 +143,7 @@ function affaireOptions(rows: { affaireId: number | null; affaireRef: string | n
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /**
  * Guide de la file. `tab` = `'history'`, ou `'df:<mode>'` pour l'onglet « En attente de
@@ -172,7 +173,7 @@ const ACTIVITIES_GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-approval-queue',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     RouterLink, TranslatePipe, DataTableComponent, DafCellDirective,
     PageComponent, PageHeaderComponent, MetricCardComponent,
     TabsComponent, StatusBadgeComponent, FormFieldComponent, PaginationComponent,

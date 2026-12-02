@@ -54,10 +54,11 @@
     (viewChange)="viewMode.set($any($event))"
     [table]="tableSection()?.table() ?? null">
     <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-    <daf-button data-guide="clients-export"
-      [options]="{ variant: 'ghost', label: ('CLIENTS.LIST.EXPORT_EXCEL' | translate), iconStart: 'download',
-                   disabled: !totalElements(), loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button data-guide="clients-export"
+      [title]="'CLIENTS.LIST.EXPORT_EXCEL' | translate"
+      [disabled]="!totalElements()"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
 
   <!-- `daf-field-message` : la ligne de message de la lib, la même sur toutes les pages. -->

@@ -20,7 +20,7 @@ import type {
   MetricCardOptions, MetricDelta,
   FilterField, FilterOption, FilterResult, PageHeaderBadge, RadioOption, SelectOption,
   SearchToolbarFilterConfig, TabItem, TableAction, TableColumn, TableConfig, TableRow,
-  ToolbarAction,
+  
 } from '@khalilrebhiitec/daf360';
 import { AffaireService } from './affaire.service';
 import { AffaireWizardService } from './affaire-wizard.service';
@@ -46,6 +46,7 @@ import { AffaireDepenseTabComponent } from './depense/affaire-depense-tab.compon
 import { AffaireOstComponent } from './ost/affaire-ost.component';
 import { ExpenseFormComponent } from './billing/modes/expense-form.component';
 import { ExpenseHistoryComponent } from './billing/modes/expense-history.component';
+import { AffaireHistoryTabComponent } from './history/affaire-history-tab.component';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { STATUT_BADGE_VARIANT } from './affaire-display';
@@ -57,6 +58,7 @@ import { ClientContactService } from '../clients/contacts/client-contact.service
 import { AffaireContactDto }    from '../clients/contacts/client-contact.model';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 /** A read-only label/value pair. `label` is always a translation key. */
 interface DetailField { label: string; value: string; }
 
@@ -304,7 +306,7 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
 
 @Component({
   selector: 'app-affaire-detail',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, DisplayCurrencyPipe, DecimalPipe, PermissionDirective, RouterLink, DafCellDirective,
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent, ButtonComponent,
     ProgressBarComponent, StatusBadgeComponent, SearchToolbarComponent, DataTableComponent, MetricCardComponent,
@@ -315,6 +317,8 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
     // La fiche utilise les deux morceaux séparément : le formulaire dans la modale
     // « Frais remboursables », l'historique dans l'onglet « Frais ».
     ExpenseFormComponent, ExpenseHistoryComponent,
+    // Onglet « Historique » : les événements de l'affaire (affaire_events).
+    AffaireHistoryTabComponent,
   ],
   // Injected to format amounts inside computeds (table rows, CSV, bar labels), so it
   // has to be provided — the pipe is only ambient in a template.
@@ -924,6 +928,8 @@ export class AffaireDetailComponent implements OnInit {
   /** Adossé au paramètre d'URL — voir tabParam : survit au rechargement et au précédent. */
   activeTab          = tabParam(computed(() => this.tabs().map(t => t.id)), 'overview');
   activityDrawerOpen = signal(false);
+  /** Panneau « Activité » (journal affaire_events, ex-onglet « Historique »). */
+  activityLogOpen    = signal(false);
   budgetLoading      = signal(false);
   // `showTsForm` a disparu avec la fenêtre maison : la modale TS est portée par
   // ModalService, dont la référence suffit à savoir si elle est ouverte.
@@ -2695,13 +2701,6 @@ export class AffaireDetailComponent implements OnInit {
     return total && this.chartTableShowsTotal() ? [...slice, total] : slice;
   });
 
-  /** Bouton Exporter de la barre d'outils, comme les autres tableaux de la fiche. */
-  readonly chartTableActions = computed(() => this.exportAction(this.chartTableTotalCount() === 0));
-
-  onChartTableAction(id: string): void {
-    if (id === 'export') this.exportChartTable();
-  }
-
   /**
    * Excel généré par le backend : il recalcule les montants des mêmes données que le
    * graphique, avec les colonnes du tableau affiché, les lignes trouvées dans l'ordre de
@@ -2868,6 +2867,8 @@ export class AffaireDetailComponent implements OnInit {
       // Frais remboursables : présent sur TOUTE affaire, quel que soit le mode de
       // facturation — les frais ne sont plus un mode mais une opération de la fiche.
       { id: 'frais',     label: t('AFFAIRES.EXPENSES.TAB') },
+      // L'ancien onglet « Historique » est devenu « Activité » : un panneau latéral ouvert
+      // depuis la carte « Actions rapides » (activityLogOpen).
     );
     return tabs;
   });
@@ -2914,20 +2915,6 @@ export class AffaireDetailComponent implements OnInit {
       triggerLabel: t('AFFAIRES.DETAIL.TOOLBAR.FILTERS'),
     };
   });
-
-  private exportAction(disabled: boolean): ToolbarAction[] {
-    return [{
-      id:       'export',
-      icon:     'download',
-      label:    this.translate.instant('AFFAIRES.DETAIL.TOOLBAR.EXPORT'),
-      position: 'right',
-      disabled: disabled || this.exporting(),
-    }];
-  }
-
-  readonly tsToolbarActions      = computed(() => this.exportAction(this.filteredTs().length === 0));
-  readonly invoiceToolbarActions = computed(() => this.exportAction(this.filteredInvoices().length === 0));
-  readonly paymentToolbarActions = computed(() => this.exportAction(this.filteredPayments().length === 0));
 
   readonly tsFilterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
@@ -3102,9 +3089,6 @@ export class AffaireDetailComponent implements OnInit {
     this.paymentAmountMax.set('');
   }
 
-  onTsToolbarAction(id: string): void      { if (id === 'export') this.exportTs(); }
-  onInvoiceToolbarAction(id: string): void { if (id === 'export') this.exportInvoices(); }
-  onPaymentToolbarAction(id: string): void { if (id === 'export') this.exportPayments(); }
 
   // ═══ Tableaux ═════════════════════════════════════════════════════════════
 
@@ -3381,6 +3365,43 @@ export class AffaireDetailComponent implements OnInit {
         : undefined,
     };
   });
+
+  /** Panneau « Activité » : ouvert depuis « Actions rapides », sans onglet de bord (le
+   *  bord droit appartient déjà au panneau « Échéances & activité »). Plus large : le
+   *  journal est un tableau (date, événement, par, détail). */
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('AFFAIRES.DETAIL.ACTIONS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('AFFAIRES.DETAIL.ACTIONS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
+
+  /** Référence cliquée dans le fil d'activité : la facture s'ouvre sur sa fiche, le TS dans
+   *  sa fenêtre « Consulter » (onglet TS en dessous). */
+  openActivityLink(e: { linkType?: string | null; linkId?: number | null }): void {
+    if (e.linkId == null) return;
+    if (e.linkType === 'INVOICE') {
+      this.activityLogOpen.set(false);
+      this.goToInvoice(e.linkId);
+    } else if (e.linkType === 'TS') {
+      const ts = this.tsList().find(t => t.id === e.linkId);
+      if (!ts) return;
+      this.activityLogOpen.set(false);
+      this.activeTab.set('ts');
+      this.openTsView(ts);
+    }
+  }
+
+  /** Ouvre le panneau « Activité » (ferme l'autre panneau s'il était ouvert). */
+  openActivityLog(): void {
+    this.activityDrawerOpen.set(false);
+    this.activityLogOpen.set(true);
+  }
 
   readonly deadlineColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();

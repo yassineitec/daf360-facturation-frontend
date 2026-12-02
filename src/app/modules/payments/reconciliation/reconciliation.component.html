@@ -1,11 +1,16 @@
 <div class="reconciliation-page" *appHasPermission="'FACT_BANK_RECONCILIATION'">
 
   <!-- Page header -->
-  <div class="page-header" data-guide="recon-header">
+  <div class="page-header" data-guide="recon-header"
+       style="display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:1rem">
     <div>
       <h1>{{ 'PAYMENTS.RECON.TITLE' | translate }}</h1>
       <span class="page-subtitle">{{ 'PAYMENTS.RECON.SUBTITLE' | translate }}</span>
     </div>
+    <!-- Activité : qui a importé, rapproché, rejeté, enregistré un acompte — en panneau. -->
+    <daf-button data-guide="recon-activity"
+      [options]="{ variant: 'secondary', size: 'sm', iconStart: 'history', label: 'PAYMENTS.RECON.ACTIVITY' | translate }"
+      (onClick)="activityLogOpen.set(true)" />
   </div>
 
   <!-- Two-column layout -->
@@ -107,10 +112,11 @@
           </h2>
           @if (selectedImportId() && !loadingTx()) {
             <div style="display:flex; align-items:center; gap:0.5rem">
-              <daf-button
-                [options]="{ variant: 'ghost', size: 'sm', label: ('PAYMENTS.RECON.EXPORT_EXCEL' | translate),
-                             iconStart: 'download', disabled: !transactions().length, loading: exporting() }"
-                (onClick)="exportExcel()" />
+              <app-excel-export-button [title]="'PAYMENTS.RECON.EXPORT_EXCEL' | translate"
+                [disabled]="!transactions().length"
+                [loading]="exporting()"
+                size="sm"
+                (pressed)="exportExcel()" />
               <button class="btn-refresh" [title]="'PAYMENTS.RECON.REFRESH' | translate" (click)="onRefreshNeeded()">↻</button>
             </div>
           }
@@ -137,6 +143,13 @@
     (dismissed)="showManualModal.set(false)"
     (confirmed)="onManualCreated($event)" />
 }
+
+<!-- ══ Drawer : Activité du rapprochement. `@if` : rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    <app-reconciliation-history (openLink)="openActivityLink($event)" />
+  }
+</daf-drawer>
 
 <!-- Guide de la page, lancé par « Aide & guides » ou la bulle « Première visite ? ». -->
 <app-page-guide storageKey="reconciliation" [steps]="guideSteps" />

@@ -43,10 +43,10 @@
     [table]="tableSection()?.table() ?? null">
     <!-- Projeté par la toolbar juste à gauche de « Filtres ». Exporte toutes les affaires
          filtrées, pas seulement la page. -->
-    <daf-button data-guide="affaires-export"
-      [options]="{ variant: 'ghost', label: ('AFFAIRES.LIST.EXPORT_EXCEL' | translate), iconStart: 'download',
-                   disabled: !totalElements(), loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button data-guide="affaires-export"      [title]="'AFFAIRES.LIST.EXPORT_EXCEL' | translate"
+      [disabled]="!totalElements()"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
 
   <!-- Bandeau de contexte quand la liste est restreinte à un client (arrivée depuis sa

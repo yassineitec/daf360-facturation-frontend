@@ -22,6 +22,7 @@ import {
   ADVANCE_STATUSES, AdvanceStatus, SalaryAdvanceApprovalService, SalaryAdvanceDto,
 } from './salary-advance-approval.service';
 import { SalaryAdvanceDecisionModalComponent } from './salary-advance-decision-modal.component';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** What payroll-service accepts for the signed contract (SalaryAdvanceService.CONTRACT_TYPES). */
 const ACCEPTED_CONTRACT = /\.(pdf|jpe?g|png)$/i;
@@ -48,7 +49,7 @@ const STATUS_VARIANT: Record<AdvanceStatus, BadgeVariant> = {
 @Component({
   selector: 'app-salary-advance-list',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, MetricCardComponent, SearchToolbarComponent,
     DataTableComponent, DafCellDirective, TableActionComponent, SectionCardComponent, ButtonComponent,
     FileUploadComponent, StatusBadgeComponent, SalaryAdvanceDecisionModalComponent,

@@ -1,15 +1,16 @@
+import { InvoiceHistoryTabComponent } from '../../invoicing/invoice-detail/invoice-history-tab.component';
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent,
+  ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent,
   FormFieldComponent, MetricCardComponent, PageComponent, PageHeaderComponent,
   SearchToolbarComponent, SectionCardComponent, TabsComponent,
   tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BadgeVariant, BreadcrumbItem, MetricCardOptions, MetricDelta, PageHeaderBadge,
+  BadgeVariant, BreadcrumbItem, DrawerConfig, MetricCardOptions, MetricDelta, PageHeaderBadge,
   TabItem, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
@@ -90,7 +91,7 @@ interface KpiTile {
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent,
     MetricCardComponent, ButtonComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent, PaymentModalComponent,
-    PageGuideComponent,
+    PageGuideComponent, DrawerComponent, InvoiceHistoryTabComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -116,6 +117,20 @@ export class RecouvrementDetailComponent implements OnInit {
   private readonly invoiceId = Number(this.route.snapshot.paramMap.get('id'));
 
   invoice     = signal<InvoiceDetail | null>(null);
+
+  /** Panneau « Activité » : le fil de la facture (paiements, relances, litiges…). */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('PAYMENTS.DETAIL.ACTIONS.ACTIVITY_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('PAYMENTS.DETAIL.ACTIONS.ACTIVITY'),
+      showToggle: false,
+    };
+  });
   /** Modes d'encaissement de l'admin (`PAYMENT_METHOD`), pour le libellé des encaissements. */
   readonly paymentMethods = signal<ListValueDto[]>([]);
   reminders   = signal<ReminderDto[]>([]);

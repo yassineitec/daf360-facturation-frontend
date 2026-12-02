@@ -112,9 +112,12 @@
       [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
       [value]="ressourcesSearch()" [debounce]="200"
       (valueChange)="ressourcesSearch.set($event)"
-      [actions]="exportActions()"
-      (action)="onToolbarAction($event)"
-      [table]="ressourcesTable" />
+      [table]="ressourcesTable">
+      <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+        [disabled]="filteredRessourcesRows().length === 0"
+        [loading]="exporting()"
+        (pressed)="onToolbarAction('export')" />
+    </daf-search-toolbar>
     <div class="res-table-wrap">
       <daf-data-table #ressourcesTable [columns]="ressourcesColumns()" [rows]="filteredRessourcesRows()" [config]="ressourcesTableConfig()">
 

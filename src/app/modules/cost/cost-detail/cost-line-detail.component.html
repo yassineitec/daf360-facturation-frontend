@@ -430,6 +430,25 @@
             </p>
           </div>
         }
+
+        <!-- Activité : création, modifications, approbations, règlements, pièces jointes —
+             en panneau latéral. Lecture seule, donc visible sans permission de saisie. -->
+        <div class="border-t border-outline-variant/30 bg-surface-container px-6 py-3">
+          <button type="button"
+                  class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-body-sm
+                         font-semibold text-on-surface-variant transition-colors
+                         hover:bg-surface-container-high hover:text-on-surface
+                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  data-guide="cd-activity"
+                  (click)="activityLogOpen.set(true)">
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-base">history</span>
+              {{ 'COST.ACTIVITY.BUTTON' | translate }}
+            </span>
+            <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                         group-hover:translate-x-0.5">chevron_right</span>
+          </button>
+        </div>
       } @else {
         <!-- Modes 'supplier'/'unassigned' : résumé du fournisseur (ou du panier). -->
         <div class="flex flex-col gap-5 p-6">
@@ -491,6 +510,26 @@
         </div>
       }
 
+      <!-- Activité des factures de ce fournisseur (ou sans fournisseur) — panneau latéral. -->
+      @if (mode !== 'line') {
+        <div class="border-t border-outline-variant/30 bg-surface-container px-6 py-3">
+          <button type="button"
+                  class="group flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-body-sm
+                         font-semibold text-on-surface-variant transition-colors
+                         hover:bg-surface-container-high hover:text-on-surface
+                         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  data-guide="cd-supplier-activity"
+                  (click)="activityLogOpen.set(true)">
+            <span class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-base">history</span>
+              {{ 'COST.ACTIVITY.BUTTON' | translate }}
+            </span>
+            <span class="material-symbols-outlined text-base text-outline transition-transform duration-200
+                         group-hover:translate-x-0.5">chevron_right</span>
+          </button>
+        </div>
+      }
+
     </daf-section-card>
   </ng-template>
 
@@ -533,11 +572,11 @@
               triggerIcon="filter_list"
               triggerVariant="teal"
               (apply)="onLedgerFilter($event)" />
-            <daf-button
-              [options]="{ variant: 'ghost', size: 'sm', iconStart: 'download',
-                           title: 'COST.DETAIL.LEDGER.EXPORT_EXCEL' | translate,
-                           disabled: !filteredLedgerRows().length, loading: exportingLedger() }"
-              (onClick)="exportLedgerExcel()" />
+            <app-excel-export-button [title]="'COST.DETAIL.LEDGER.EXPORT_EXCEL' | translate"
+              [disabled]="!filteredLedgerRows().length"
+              [loading]="exportingLedger()"
+              size="sm"
+              (pressed)="exportLedgerExcel()" />
             <daf-button
               [options]="{ variant: 'ghost', size: 'sm',
                            iconStart: ledgerZoomed() ? 'close_fullscreen' : 'open_in_full',
@@ -573,6 +612,22 @@
   <app-reglement-modal #reglementModal />
 
 </daf-page>
+
+<!-- ══ Drawer : Activité de la facture. `@if` : rechargé à chaque ouverture. ══ -->
+<daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+  @if (activityLogOpen()) {
+    @if (mode === 'line') {
+      @if (invoice(); as inv) {
+        <app-cost-activity [invoiceId]="inv.id" [paysId]="inv.paysId" [reference]="inv.reference" />
+      }
+    } @else {
+      <app-cost-activity [supplierId]="mode === 'supplier' ? supplierIdParam : null"
+                         [noSupplier]="mode === 'unassigned'"
+                         [reference]="headerTitle()"
+                         (openLink)="openActivityLink($event)" />
+    }
+  }
+</daf-drawer>
 
 <!-- Guide de la page : `cost-detail` (une facture de coût), `cost-supplier` (les factures d'un
      fournisseur) ou `cost-unassigned` (sans fournisseur). Une étape par onglet ; le guide ouvre

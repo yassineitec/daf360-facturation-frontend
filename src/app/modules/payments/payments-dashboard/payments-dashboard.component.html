@@ -75,10 +75,10 @@
     (viewChange)="viewMode.set($any($event))"
     [table]="tableSection()?.table() ?? null">
     <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-    <daf-button
-      [options]="{ variant: 'ghost', label: ('PAYMENTS.DASHBOARD.EXPORT_EXCEL' | translate), iconStart: 'download',
-                   disabled: !totalElements(), loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button [title]="'PAYMENTS.DASHBOARD.EXPORT_EXCEL' | translate"
+      [disabled]="!totalElements()"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
 
   @if (error()) {

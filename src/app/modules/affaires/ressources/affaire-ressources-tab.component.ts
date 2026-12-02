@@ -6,7 +6,6 @@ import {
   DataTableComponent, DafCellDirective, SearchToolbarComponent, TableColumn, TableConfig, TableRow,
   CardComponent, StatusBadgeComponent, AvatarComponent, ProgressBarComponent,
 } from '@khalilrebhiitec/daf360';
-import type { ToolbarAction } from '@khalilrebhiitec/daf360';
 import { ExportService } from '../../../core/export.service';
 
 import { AffaireService } from '../affaire.service';
@@ -14,6 +13,7 @@ import { LivrableService } from '../livrable.service';
 import { CollaborateurTauxDto } from '../livrable.model';
 import { AffaireDetail, AffaireRessourceManageDto, AffaireWorkedHoursSummaryDto, UserRefDto } from '../affaire.model';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 type RateSource = 'EXTERNAL' | 'INTERNAL';
 
 /** Where the (single, shared) add-resource form is currently rendered: `'top'` next to the
@@ -25,7 +25,7 @@ type AddFormAnchor = 'top' | string | null;
 @Component({
   selector: 'app-affaire-ressources-tab',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     NgTemplateOutlet, TranslatePipe, ButtonComponent, FormFieldComponent, SelectComponent,
     DataTableComponent, DafCellDirective, CardComponent, StatusBadgeComponent,
     AvatarComponent, ProgressBarComponent, SearchToolbarComponent,
@@ -132,15 +132,6 @@ export class AffaireRessourcesTabComponent implements OnInit {
 
   // ── Export Excel (généré par le backend, AffaireExportController) ───────────
   readonly exporting = signal(false);
-
-  readonly exportActions = computed<ToolbarAction[]>(() => {
-    this.translate.currentLang();
-    return [{
-      id: 'export', icon: 'download', position: 'right',
-      label: this.translate.instant('AFFAIRES.DETAIL.TOOLBAR.EXPORT'),
-      disabled: this.filteredRessourcesRows().length === 0 || this.exporting(),
-    }];
-  });
 
   onToolbarAction(id: string): void {
     if (id !== 'export') return;

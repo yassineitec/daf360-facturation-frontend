@@ -8,8 +8,9 @@ import {
   FilterResult, FormFieldComponent, MetricCardOptions, ModalRef, ModalService,
   MultiDatePickerComponent, MultiDatePickerConfig, PageComponent, PageHeaderComponent,
   PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig, SelectComponent,
-  SelectOption, SortDirection, ToolbarToggleOption,
+  SelectOption, SortDirection, ToolbarToggleOption, DrawerComponent, DrawerConfig,
 } from '@khalilrebhiitec/daf360';
+import { EmployeeCostActivityComponent } from './employee-cost-activity.component';
 
 import { AffaireService } from '../../affaires/affaire.service';
 import { UserRefDto } from '../../affaires/affaire.model';
@@ -34,6 +35,7 @@ type ViewMode = 'list' | 'grid';
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -53,12 +55,12 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-employee-cost',
   standalone: true,
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, ButtonComponent, CardComponent, DafCellDirective, DataTableComponent,
     FieldMessageComponent, FormFieldComponent, MultiDatePickerComponent, PageComponent, PageHeaderComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, EmployeeCostTableSectionComponent,
     EmployeeCostCardsSectionComponent,
-    PageGuideComponent,
+    PageGuideComponent, DrawerComponent, EmployeeCostActivityComponent,
   ],
   templateUrl: './employee-cost.component.html',
 })
@@ -799,10 +801,31 @@ export class EmployeeCostComponent implements OnInit {
    * (see EmployeeCostHistoryComponent's own doc comment for why it moved out of a popup
    * in the first place). */
   viewHistory(row: EmployeeCostDto): void {
-    this.router.navigate(['/finance/cost/employee-costs', row.id, 'history'], {
-      queryParams: { name: displayName(row), email: row.employeeEmail },
-    });
+    // Fil « Activité » en panneau latéral (la page « Historique » reste joignable par son URL).
+    this.activityRow.set(row);
   }
+
+  /** Coût employé dont le panneau « Activité » est ouvert ; null = fermé. */
+  readonly activityRow = signal<EmployeeCostDto | null>(null);
+  readonly activityName = computed(() => {
+    const r = this.activityRow();
+    return r ? displayName(r) : null;
+  });
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    const name = this.activityName();
+    return {
+      title:      this.translate.instant('COST.EMPLOYEE_COST.ACTIVITY_TITLE') + (name ? ' — ' + name : ''),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('COST.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+  /** Lien bidirectionnel du drawer : le fermer remet la ligne à null. */
+  get activityLogOpen(): boolean { return this.activityRow() !== null; }
+  set activityLogOpen(open: boolean) { if (!open) this.activityRow.set(null); }
 
   /** A destructive action gets a confirmation, unlike the plain-HTML version this
    * screen used to render straight to a `<button (click)="remove(row)">` — the

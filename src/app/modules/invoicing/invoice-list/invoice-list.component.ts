@@ -29,6 +29,7 @@ import { ExportService } from '../../../core/export.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../../core/header-pays.service';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — chaque `target` est un `data-guide` du gabarit. */
 const GUIDE_STEPS: GuideStep[] = [
@@ -48,7 +49,7 @@ type ViewMode = 'grid' | 'list' | 'affaire';
 
 @Component({
   selector: 'app-invoice-list',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent,
     SearchToolbarComponent, PaginationComponent, DisplayCurrencyPipe, FormFieldComponent,
     InvoicesCardsSectionComponent, InvoicesTableSectionComponent, InvoicesByAffaireSectionComponent, PaymentModalComponent,

@@ -1,4 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
+import { ButtonComponent, DrawerComponent } from '@khalilrebhiitec/daf360';
+import type { DrawerConfig } from '@khalilrebhiitec/daf360';
+import { CostApprovalActivityComponent } from './cost-approval-activity.component';
+import type { HistoryEntry } from '../../../shared/history/history-table.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -28,6 +33,7 @@ import { APPROVAL_TABS } from './approval-tabs.config';
   imports: [
     TranslatePipe, NgTemplateOutlet, PageComponent, PageHeaderComponent, TabsComponent,
     CostApprovalQueueComponent, MissionApprovalQueueComponent, SalaryAdvanceListComponent,
+    ButtonComponent, DrawerComponent, CostApprovalActivityComponent,
   ],
   template: `
     <!-- Squelette pleine page à la PREMIÈRE ouverture seulement, comme les autres pages :
@@ -43,6 +49,12 @@ import { APPROVAL_TABS } from './approval-tabs.config';
         [subtitle]="hintKey() | translate">
         <!-- Pas d'@if autour : la projection se fait sur l'attribut pageActions, et
              ngTemplateOutlet avec null n'affiche simplement rien. -->
+        <!-- Activité : les décisions sur les factures fournisseur (onglet « Demandes »). -->
+        @if (activeTab() === 'requests') {
+          <daf-button pageActions data-guide="approval-activity"
+            [options]="{ variant: 'secondary', iconStart: 'history', label: 'COST.ACTIVITY.BUTTON' | translate }"
+            (onClick)="activityLogOpen.set(true)" />
+        }
         <ng-container pageActions [ngTemplateOutlet]="actionsTpl()" />
       </daf-page-header>
 
@@ -70,6 +82,13 @@ import { APPROVAL_TABS } from './approval-tabs.config';
       </div>
     </daf-page>
 
+    <!-- ══ Drawer : Activité des approbations. @if : rechargé à chaque ouverture. ══ -->
+    <daf-drawer [(open)]="activityLogOpen" [config]="activityLogConfig()">
+      @if (activityLogOpen()) {
+        <app-cost-approval-activity (openLink)="openActivityLink($event)" />
+      }
+    </daf-drawer>
+
     <!-- Même rendu que /payroll « Avances sur salaire » : bandeau souligné pleine largeur.
          La phrase de l'onglet actif est le sous-titre de l'en-tête, comme sur les autres pages. -->
     <ng-template #tabsTpl>
@@ -89,6 +108,28 @@ import { APPROVAL_TABS } from './approval-tabs.config';
 export class ApprovalHubComponent {
   private readonly translate = inject(TranslateService);
   private readonly perms     = inject(PermissionService);
+  private readonly router    = inject(Router);
+
+  /** Panneau « Activité » : décisions d'approbation des factures fournisseur. */
+  readonly activityLogOpen = signal(false);
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('COST.ACTIVITY.APPROVALS_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('COST.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
+
+  /** Facture cliquée dans le fil : ouvre sa fiche. */
+  openActivityLink(e: HistoryEntry): void {
+    if (e.linkType !== 'COST_INVOICE' || e.linkId == null) return;
+    this.activityLogOpen.set(false);
+    this.router.navigate(['/finance/cost', e.linkId]);
+  }
 
   readonly tabs = computed<TabItem[]>(() => {
     this.translate.currentLang();

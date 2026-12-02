@@ -38,10 +38,11 @@
     (viewChange)="viewMode.set($any($event))"
     [table]="viewMode() === 'list' ? (table() ?? null) : null">
     <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-    <daf-button data-guide="advances-export"
-      [options]="{ variant: 'ghost', label: ('FACTURATION.ADVANCES.EXPORT_EXCEL' | translate), iconStart: 'download',
-                   disabled: !visible().length, loading: exporting() }"
-      (onClick)="exportExcel()" />
+    <app-excel-export-button data-guide="advances-export"
+      [title]="'FACTURATION.ADVANCES.EXPORT_EXCEL' | translate"
+      [disabled]="!visible().length"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
 
   @if (error()) {

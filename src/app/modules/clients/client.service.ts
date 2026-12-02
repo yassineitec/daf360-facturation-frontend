@@ -7,6 +7,7 @@ import {
   ClientStatsDto, CreateClientRequest, ClientFilter, PageResponse,
 } from './client.model';
 import { PaysRefDto } from '../affaires/affaire.model';
+import type { HistoryEntry } from '../../shared/history/history-table.component';
 
 @Injectable({ providedIn: 'root' })
 export class ClientService {
@@ -49,6 +50,11 @@ export class ClientService {
 
   getClientStats(id: number): Observable<ClientStatsDto> {
     return this.http.get<ClientStatsDto>(`${this.base}/clients/${id}/stats`);
+  }
+
+  /** Historique de la fiche : client, KYC et contacts, du plus récent au plus ancien. */
+  getClientHistory(id: number): Observable<HistoryEntry[]> {
+    return this.http.get<HistoryEntry[]>(`${this.base}/clients/${id}/historique`);
   }
 
   getDropdown(paysId: number): Observable<ClientDropdownItemDto[]> {

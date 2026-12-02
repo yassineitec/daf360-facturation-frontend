@@ -1,3 +1,4 @@
+import { CostActivityComponent } from '../cost-activity.component';
 import { Component, DestroyRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
@@ -5,12 +6,12 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent, FilterComponent,
+  ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent, FilterComponent,
   MetricCardComponent, ModalService, PageComponent, PageHeaderComponent, PaginationComponent, SectionCardComponent,
   SearchToolbarComponent, StatusBadgeComponent, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BreadcrumbItem, FilterField, FilterResult, MetricCardOptions, MetricDelta, PageHeaderBadge,
+  BreadcrumbItem, DrawerConfig, FilterField, FilterResult, MetricCardOptions, MetricDelta, PageHeaderBadge,
   TabItem, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
@@ -120,15 +121,16 @@ const supplierGuide = (intro: 'COST_SUPPLIER' | 'COST_UNASSIGNED'): GuideStep[] 
 ];
 
 import { CostInvoiceOstLinkComponent } from '../../subcontracting/components/cost-invoice-ost-link.component';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 @Component({
   selector: 'app-cost-line-detail',
-  imports: [
+  imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective, NgTemplateOutlet, DecimalPipe,
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent,
     MetricCardComponent, ButtonComponent, StatusBadgeComponent, FilterComponent,
     DataTableComponent, DafCellDirective, TableActionComponent, SearchToolbarComponent, PaginationComponent,
     CostLinesTableSectionComponent, ReglementModalComponent, CostRemindersPanelComponent,
-    PageGuideComponent, CostInvoiceOstLinkComponent,
+    PageGuideComponent, CostInvoiceOstLinkComponent, DrawerComponent, CostActivityComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -160,9 +162,30 @@ export class CostLineDetailComponent implements OnInit {
    *  to another invoice reuses this component instance (same route config). */
   private readonly invoiceId = signal<number>(NaN);
   /** Only meaningful in 'supplier' mode; NaN in the other two (no such param there). */
-  private readonly supplierIdParam = Number(this.route.snapshot.paramMap.get('supplierId'));
+  readonly supplierIdParam = Number(this.route.snapshot.paramMap.get('supplierId'));
 
   invoice     = signal<CostInvoiceDto | null>(null);
+
+  /** Panneau « Activité » : de la facture (mode 'line'), ou des factures du fournisseur. */
+  readonly activityLogOpen = signal(false);
+
+  /** Vue fournisseur : facture cliquée dans le fil → sa fiche. */
+  openActivityLink(e: { linkType?: string | null; linkId?: number | null }): void {
+    if (e.linkType !== 'COST_INVOICE' || e.linkId == null) return;
+    this.activityLogOpen.set(false);
+    this.router.navigate(['/finance/cost', e.linkId]);
+  }
+  readonly activityLogConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant(this.mode === 'line' ? 'COST.ACTIVITY.INVOICE_TITLE' : 'COST.ACTIVITY.SUPPLIER_TITLE'),
+      icon:       'history',
+      side:       'right',
+      width:      '760px',
+      closeLabel: this.translate.instant('COST.ACTIVITY.BUTTON'),
+      showToggle: false,
+    };
+  });
   attachments = signal<CostInvoiceAttachmentDto[]>([]);
   /** affaireId → « référence — intitulé », résolu pour les lignes de la facture. */
   affaireLabels = signal<Map<number, string>>(new Map());

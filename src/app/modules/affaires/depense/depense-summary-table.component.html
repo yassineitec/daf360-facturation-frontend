@@ -14,6 +14,12 @@
     <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_full',
                               title: ('AFFAIRES.DEPENSE.ZOOM_TOOLTIP' | translate) }"
       (onClick)="zoomOpen.set(true)" />
+    <!-- Export Excel aussi hors popup — même bouton et même exportExcel() que dans le zoom. -->
+    <app-excel-export-button [title]="'AFFAIRES.DEPENSE.EXPORT_EXCEL' | translate"
+      [disabled]="!rows().length"
+      [loading]="exporting()"
+      size="sm"
+      (pressed)="exportExcel()" />
   </daf-search-toolbar>
   @if (loading()) {
     <p class="flex items-center gap-2 text-body-sm text-on-surface-variant m-0 px-1">
@@ -44,11 +50,11 @@
             [filterConfig]="filterConfig()"
             (filterApply)="onFilterApply($event)"
             [table]="zoomTable" />
-          <daf-button
-            [options]="{ variant: 'ghost', size: 'sm', iconStart: 'download',
-                         label: ('AFFAIRES.DEPENSE.EXPORT_EXCEL' | translate),
-                         disabled: !rows().length, loading: exporting() }"
-            (onClick)="exportExcel()" />
+          <app-excel-export-button [title]="'AFFAIRES.DEPENSE.EXPORT_EXCEL' | translate"
+            [disabled]="!rows().length"
+            [loading]="exporting()"
+            size="sm"
+            (pressed)="exportExcel()" />
         </div>
         <daf-data-table #zoomTable [columns]="columns()" [rows]="paginatedRows()" [config]="config()"
           (sortChange)="onSort($event)" (resetClick)="onSort(null)" />
