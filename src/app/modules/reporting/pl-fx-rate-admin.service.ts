@@ -2,7 +2,10 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { DeriveRatesRequest, DeriveRatesResultDto, PlMonthlyExchangeRateDto, RatesUsedPanelRowDto } from './pl-fx-rate.model';
+import {
+  DeriveRatesRequest, DeriveRatesResultDto, FxImportApplyRequest, FxImportPreviewDto, FxImportResultDto,
+  ManualFxRateRequest, PlMonthlyExchangeRateDto, RatesUsedPanelRowDto,
+} from './pl-fx-rate.model';
 
 /** Thin wrapper over `/api/fact/admin/pl-fx-rates` — every call needs `FACT_MANAGE_FX_RATES`
  *  (gated server-side; Finance-Manager-only, distinct from `FACT_ADMIN_PL_CATALOGUE`).
@@ -28,5 +31,27 @@ export class PlFxRateAdminService {
   /** WP6(h) — the "rates used" panel for one closed period (app/API only, never the workbook). */
   ratesUsed(plPeriodId: number): Observable<RatesUsedPanelRowDto[]> {
     return this.http.get<RatesUsedPanelRowDto[]>(`${this.base}/used/${plPeriodId}`);
+  }
+
+  /** Every pair's rate for one month. */
+  listRatesForMonth(year: number, month: number): Observable<PlMonthlyExchangeRateDto[]> {
+    const params = new HttpParams().set('year', year).set('month', month);
+    return this.http.get<PlMonthlyExchangeRateDto[]>(`${this.base}/month`, { params });
+  }
+
+  /** Manual entry/correction (refused server-side on a CONFIRMED month). */
+  saveManual(req: ManualFxRateRequest): Observable<PlMonthlyExchangeRateDto> {
+    return this.http.put<PlMonthlyExchangeRateDto>(this.base, req);
+  }
+
+  /** Parses the finance FX workbook and compares it with the table — writes nothing. */
+  previewImport(file: File): Observable<FxImportPreviewDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<FxImportPreviewDto>(`${this.base}/import/preview`, form);
+  }
+
+  applyImport(req: FxImportApplyRequest): Observable<FxImportResultDto> {
+    return this.http.post<FxImportResultDto>(`${this.base}/import/apply`, req);
   }
 }

@@ -285,6 +285,9 @@
 
     <!-- WP6(f,h,i)/DEC19 — only ever reachable when canManageFxRates() (tab itself is hidden
          otherwise, see `tabs()`), but every call is also re-gated server-side regardless. -->
+    <app-pl-fx-month-panel (changed)="loadFxRates()" />
+
+    <h3 class="text-sm font-semibold">{{ 'REPORTING.PL_CATALOGUE.FX_IMPORT.HISTORY_TITLE' | translate }}</h3>
     <div class="flex items-end gap-3 flex-wrap">
       <daf-form-field
         [options]="fxPairFieldOptions()"

@@ -27,6 +27,7 @@ import {
 } from '../pl-catalogue.model';
 import { DeriveRatesRequest, PlMonthlyExchangeRateDto } from '../pl-fx-rate.model';
 import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-link-board.component';
+import { PlFxMonthPanelComponent } from './pl-fx-month-panel.component';
 
 /** Sentinel for the "Global Default" pays option — `paysId=null` server-side, never a real id. */
 const GLOBAL_DEFAULT = 0;
@@ -79,7 +80,7 @@ export class PlAsStringsPipe implements PipeTransform {
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, SelectComponent,
     TabsComponent, CheckboxComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective,
-    FormFieldComponent, PlAsStringsPipe, PlCategoryLinkBoardComponent,
+    FormFieldComponent, PlAsStringsPipe, PlCategoryLinkBoardComponent, PlFxMonthPanelComponent,
   ],
   host: { class: 'block' },
   templateUrl: './pl-catalogue-admin.component.html',
@@ -959,7 +960,7 @@ export class PlCatalogueAdminComponent implements OnInit {
    *  WP6(i)'s idempotency rule; REVIEW needs a human to resolve the >2% spread first, not a
    *  blind bulk-confirm). */
   readonly fxConfirmableIds = computed(() =>
-    this.fxRates().filter(r => r.status === 'DERIVED' || r.status === 'SEED').map(r => r.id));
+    this.fxRates().filter(r => r.status === 'DERIVED' || r.status === 'SEED' || r.status === 'SOURCED').map(r => r.id));
 
   fxStatusVariant(status: string): 'success' | 'neutral' | 'warning' | 'danger' {
     if (status === 'CONFIRMED') return 'success';
@@ -1020,7 +1021,7 @@ export class PlCatalogueAdminComponent implements OnInit {
     });
   }
 
-  /** DEC19 — bulk "Confirm" for every DERIVED/SEED row currently listed; never un-confirms, never
+  /** DEC19 — bulk "Confirm" for every DERIVED/SEED/SOURCED row currently listed; never un-confirms, never
    *  touches REVIEW rows (those need a human to resolve the spread first). */
   confirmAllFxRates(): void {
     const ids = this.fxConfirmableIds();

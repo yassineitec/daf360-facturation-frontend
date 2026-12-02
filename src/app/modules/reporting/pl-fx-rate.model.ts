@@ -50,3 +50,60 @@ export interface RatesUsedPanelRowDto {
   anyFallbackUsed: boolean;
   frozenLineRateCount: number;
 }
+
+/** Import of the finance FX workbook (Forex.xlsx, "Local currency to EUR" block). `rate` is
+ *  already in the table's convention: units of currency per 1 EUR. */
+export type FxImportAction = 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'CONFIRMED_DIFFERS';
+
+export interface FxImportRowDto {
+  currency: string;
+  currencyPair: string;
+  rateYear: number;
+  rateMonth: number;
+  /** Value as written in the file: EUR per 1 unit of currency. */
+  fileValueEurPerUnit: number;
+  rate: number;
+  existingRate: number | null;
+  existingStatus: PlFxRateStatus | null;
+  action: FxImportAction;
+}
+
+export interface FxImportWarningDto {
+  currency: string;
+  rateYear: number | null;
+  rateMonth: number | null;
+  message: string;
+}
+
+export interface FxImportPreviewDto {
+  fileName: string | null;
+  /** `YYYY-MM` */
+  months: string[];
+  currencies: string[];
+  rows: FxImportRowDto[];
+  warnings: FxImportWarningDto[];
+}
+
+export interface FxImportApplyRequest {
+  rows: { currencyPair: string; rateYear: number; rateMonth: number; rate: number }[];
+  replaceConfirmed: boolean;
+  fileName: string | null;
+}
+
+export interface FxImportResultDto {
+  created: number;
+  updated: number;
+  unchanged: number;
+  skippedConfirmed: number;
+  replacedConfirmed: number;
+}
+
+/** Manual entry/correction of one month's rate; `rateMonthEnd` defaults to the average. */
+export interface ManualFxRateRequest {
+  currencyPair: string;
+  rateYear: number;
+  rateMonth: number;
+  rateMonthAvg: number;
+  rateMonthEnd?: number | null;
+  comment?: string | null;
+}
