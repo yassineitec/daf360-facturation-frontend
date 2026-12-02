@@ -6180,6 +6180,43 @@
         "DERIVE_SUCCESS": "{{n}} month(s) derived/updated, {{skipped}} already confirmed, {{noData}} with no data.",
         "CONFIRM_ALL": "Confirm all ({{n}})",
         "CONFIRM_SUCCESS": "{{n}} rate(s) confirmed."
+      },
+      "FX_IMPORT": {
+        "TITLE": "Import the exchange-rate file",
+        "HINT": "Finance Excel file (\"Local currency to EUR\" block). Values are taken as-is, inverted to \"1 EUR = x currency\". The file rate is a monthly average; it is also used as the month-end rate. Nothing is saved before \"Apply\".",
+        "CHOOSE_FILE": "Choose an Excel file",
+        "READING": "Reading the file…",
+        "SUMMARY": "{{currencies}} currencies, from {{from}} to {{to}}",
+        "ACTION": {
+          "CREATE": "New",
+          "UPDATE": "Updated",
+          "UNCHANGED": "Unchanged",
+          "CONFIRMED_DIFFERS": "Confirmed, different"
+        },
+        "WARNINGS": "{{n}} point(s) to check (values will still be imported as-is)",
+        "REPLACE_CONFIRMED": "Also replace the {{n}} already confirmed rates",
+        "REPLACE_CONFIRMED_HINT": "Unchecked, confirmed months keep their current rate. Checked, the old rate is noted in the month's comment and the rate goes back to awaiting confirmation.",
+        "COL_FILE_VALUE": "File (EUR per 1)",
+        "COL_ONE_EUR": "1 EUR =",
+        "COL_ONE_EUR_AVG": "1 EUR = (average)",
+        "COL_EXISTING": "Current rate",
+        "COL_ACTION": "Action",
+        "NOTHING_TO_DO": "Every rate in the file is already saved.",
+        "APPLY": "Apply ({{n}})",
+        "CANCEL": "Cancel",
+        "APPLY_SUCCESS": "Import done: {{created}} created, {{updated}} updated, {{replacedConfirmed}} confirmed replaced, {{skippedConfirmed}} confirmed kept, {{unchanged}} unchanged.",
+        "MONTH_TITLE": "Rates for one month (1 EUR = x currency)",
+        "MONTH_FORMAT": "Expected format: YYYY-MM",
+        "MONTH_EMPTY": "No rate for this month.",
+        "CURRENCY": "Currency",
+        "RATE_AVG": "1 EUR = (average rate)",
+        "RATE_END": "Month-end rate",
+        "RATE_END_HINT": "Empty = same value as the average rate",
+        "COMMENT": "Comment",
+        "SAVE": "Save",
+        "EDIT": "Correct this rate",
+        "SAVE_SUCCESS": "{{pair}} rate for {{month}} saved.",
+        "HISTORY_TITLE": "History of one pair"
       }
     },
     "DETAIL": {

@@ -6180,6 +6180,43 @@
         "DERIVE_SUCCESS": "{{n}} mois dérivé(s)/mis à jour, {{skipped}} déjà confirmé(s), {{noData}} sans données.",
         "CONFIRM_ALL": "Tout confirmer ({{n}})",
         "CONFIRM_SUCCESS": "{{n}} taux confirmé(s)."
+      },
+      "FX_IMPORT": {
+        "TITLE": "Importer le fichier des taux de change",
+        "HINT": "Fichier Excel de la finance (bloc « Local currency to EUR »). Les valeurs sont reprises telles quelles, inversées en « 1 EUR = x devise ». Le taux du fichier est un taux moyen mensuel ; il est aussi utilisé comme taux de fin de mois. Rien n'est enregistré avant « Appliquer ».",
+        "CHOOSE_FILE": "Choisir un fichier Excel",
+        "READING": "Lecture du fichier…",
+        "SUMMARY": "{{currencies}} devises, de {{from}} à {{to}}",
+        "ACTION": {
+          "CREATE": "Nouveau",
+          "UPDATE": "Mis à jour",
+          "UNCHANGED": "Inchangé",
+          "CONFIRMED_DIFFERS": "Confirmé, différent"
+        },
+        "WARNINGS": "{{n}} point(s) à vérifier (les valeurs seront quand même importées telles quelles)",
+        "REPLACE_CONFIRMED": "Remplacer aussi les {{n}} taux déjà confirmés",
+        "REPLACE_CONFIRMED_HINT": "Décoché, les mois confirmés gardent leur taux actuel. Coché, l'ancien taux est noté dans le commentaire du mois et le taux repasse à confirmer.",
+        "COL_FILE_VALUE": "Fichier (EUR pour 1)",
+        "COL_ONE_EUR": "1 EUR =",
+        "COL_ONE_EUR_AVG": "1 EUR = (moyen)",
+        "COL_EXISTING": "Taux actuel",
+        "COL_ACTION": "Action",
+        "NOTHING_TO_DO": "Tous les taux du fichier sont déjà enregistrés.",
+        "APPLY": "Appliquer ({{n}})",
+        "CANCEL": "Annuler",
+        "APPLY_SUCCESS": "Import terminé : {{created}} créé(s), {{updated}} mis à jour, {{replacedConfirmed}} confirmé(s) remplacé(s), {{skippedConfirmed}} confirmé(s) conservé(s), {{unchanged}} inchangé(s).",
+        "MONTH_TITLE": "Taux d'un mois (1 EUR = x devise)",
+        "MONTH_FORMAT": "Format attendu : AAAA-MM",
+        "MONTH_EMPTY": "Aucun taux pour ce mois.",
+        "CURRENCY": "Devise",
+        "RATE_AVG": "1 EUR = (taux moyen)",
+        "RATE_END": "Taux de fin de mois",
+        "RATE_END_HINT": "Vide = même valeur que le taux moyen",
+        "COMMENT": "Commentaire",
+        "SAVE": "Enregistrer",
+        "EDIT": "Corriger ce taux",
+        "SAVE_SUCCESS": "Taux {{pair}} de {{month}} enregistré.",
+        "HISTORY_TITLE": "Historique d'une paire"
       }
     },
     "DETAIL": {
