@@ -135,6 +135,10 @@ export class CostFormComponent implements OnInit {
   /** Mandatory reason for an edit after validation, recorded in the change history. */
   justification = signal<string>('');
   readonly canEditValidated = computed(() => this.userStore.hasPermission(FACT_EDIT_VALIDATED_COST));
+  /** En modification, seul FACT_SUPER_ADMIN peut changer le pays : le serveur l'autorise
+   *  alors et revalide toute la facture (devise, fournisseur, catégories, affaires des
+   *  lignes) contre le nouveau pays. */
+  readonly canChangePays = computed(() => this.userStore.hasPermission('FACT_SUPER_ADMIN'));
   /** Editing an APPROVED / POSTED invoice as the DAF: status kept, justification required. */
   readonly validatedMode = computed(() =>
     this.editStatus() !== null && VALIDATED_EDITABLE_STATUSES.includes(this.editStatus()!) && this.canEditValidated());

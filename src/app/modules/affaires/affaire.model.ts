@@ -204,9 +204,6 @@ export interface AffaireDetail extends AffaireListItem {
   billingModeLocked?:boolean;
   contractAmount?:   number | null;
   cpMarginRatePct?:  number | null;
-  /** Other ARX entities that contributed to this affaire -- always present (empty array,
-   *  never undefined). */
-  sellerEntityIds:   number[];
   /** V123 — creation origin, null when not specified. */
   origin?:           AffaireOrigin | null;
 }
@@ -299,9 +296,9 @@ export interface TsDto {
 
 // Correspond exactement à UpdateAffaireRequest.java côté backend (PATCH
 // /affaires/{id}) — pas de reference/paysId/typeAffaire, cette route ne les
-// accepte pas. Seul appelant frontend aujourd'hui : affaire-detail.component.ts,
-// pour l'éditeur « Entités vendeuses » (seul `sellerEntityIds` est envoyé, les
-// autres champs restent absents et donc inchangés côté serveur).
+// accepte pas. Aucun appelant frontend aujourd'hui (la bascule de l'entité
+// propriétaire passe par sa propre route). Seuls les champs envoyés sont
+// modifiés, les autres restent inchangés côté serveur.
 export interface UpdateAffaireRequest {
   intitule?:           string | null;
   clientId?:           number | null;
@@ -315,8 +312,6 @@ export interface UpdateAffaireRequest {
   erpReference?:       string | null;
   contractCurrency?:   string | null;
   billingPeriod?:      string | null;
-  /** Other ARX entities that contributed to this affaire -- omit to leave unchanged. */
-  sellerEntityIds?:    number[] | null;
 }
 
 export interface ChangerStatutRequest {

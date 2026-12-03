@@ -91,6 +91,15 @@ export class SupplierService {
   }
 
   /**
+   * Change le pays du fournisseur (`PATCH /{id}/pays`) — réservé à FACT_SUPER_ADMIN.
+   * Le serveur génère un nouveau code dans la séquence du pays choisi et vérifie que la
+   * catégorie existe dans ce pays.
+   */
+  changePays(id: number, paysId: number, typeId: number | null): Observable<SupplierDto> {
+    return this.http.patch<SupplierDto>(`${this.base}/${id}/pays`, { paysId, typeId });
+  }
+
+  /**
    * Désactivation (`DELETE /{id}` → `isActive = false`).
    *
    * Il n'y a **pas** de réactivation : aucun endpoint ne remet `isActive` à vrai, et de

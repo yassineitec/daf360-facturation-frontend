@@ -1,6 +1,6 @@
 import { Component, OnInit, effect, inject, signal, computed, input } from '@angular/core';
 import { Router, ActivatedRoute, RouterLink }   from '@angular/router';
-import { Observable, forkJoin, switchMap }      from 'rxjs';
+import { Observable, forkJoin, of, switchMap }  from 'rxjs';
 import { TranslatePipe, TranslateService }       from '@ngx-translate/core';
 import {
   StepperStep, StepperConfig, StepperComponent,
@@ -123,6 +123,14 @@ export class AffaireWizardComponent implements OnInit {
   // Edit mode
   readonly id       = input<string>();   // bound from route :id via withComponentInputBinding()
   readonly editMode = signal(false);
+
+  /** En édition, seul FACT_SUPER_ADMIN peut changer l'entité propriétaire (même garde
+   *  côté serveur sur PATCH /affaires/{id}/owner-entity). */
+  get canChangeOwner(): boolean { return this.userStore.hasPermission('FACT_SUPER_ADMIN'); }
+
+  /** Entité propriétaire telle que relue au chargement : sert à savoir s'il faut
+   *  appeler la bascule d'entité avant l'enregistrement des infos générales. */
+  private originalPaysId: number | null = null;
 
   /**
    * Les six étapes, dans l'ordre des numéros portés par `currentStep` (1-based).
@@ -323,7 +331,6 @@ export class AffaireWizardComponent implements OnInit {
 
   draft = signal<AffaireDraftState>({
     paysId: 0,
-    sellerEntityIds: [],
     intitule: '',
     contractCurrency: 'EUR',
     billingPeriod: 'MONTHLY',
@@ -490,6 +497,7 @@ export class AffaireWizardComponent implements OnInit {
           )
         );
         this.resumeDraft.set(detail.statut === 'DRAFT');
+        this.originalPaysId = detail.paysId ?? null;
         this.draftId.set(id);
         this.currentStep.set(2);
         // Une affaire déjà active a franchi toutes les étapes : le rail est entièrement
@@ -512,18 +520,30 @@ export class AffaireWizardComponent implements OnInit {
   private saveStep2(): void {
     if (this.editMode()) {
       const d = this.draft();
+      const id = this.draftId()!;
       this.isSaving.set(true);
-      this.wizardService.updateInfo(this.draftId()!, {
-        intitule:           d.intitule.trim(),
-        clientId:           d.clientId!,
-        notes:              d.notes ?? null,
-        doc360Ref:          d.doc360ServerReference ?? null,
-        erpReference:       d.erpReference ?? null,
-        contractCurrency:   d.contractCurrency,
-        billingPeriod:      d.billingPeriod,
-        budgetPrevisionnel: d.budgetPrevisionnel ?? null,
-        billingMode:        d.billingMode ?? null,
-      }).pipe(
+      // Bascule de l'entité propriétaire d'abord (route dédiée, garde anti-collision de
+      // référence côté serveur) : la devise et les listes suivent l'entité, l'enregistrement
+      // des infos générales doit donc partir sur la nouvelle.
+      const ownerChanged = this.canChangeOwner && !!d.paysId && d.paysId !== this.originalPaysId;
+      const owner$: Observable<unknown> = ownerChanged
+        ? this.affaireSvc.changeOwnerEntity(id, d.paysId)
+        : of(null);
+      owner$.pipe(
+        switchMap(() => {
+          if (ownerChanged) this.originalPaysId = d.paysId;
+          return this.wizardService.updateInfo(id, {
+            intitule:           d.intitule.trim(),
+            clientId:           d.clientId!,
+            notes:              d.notes ?? null,
+            doc360Ref:          d.doc360ServerReference ?? null,
+            erpReference:       d.erpReference ?? null,
+            contractCurrency:   d.contractCurrency,
+            billingPeriod:      d.billingPeriod,
+            budgetPrevisionnel: d.budgetPrevisionnel ?? null,
+            billingMode:        d.billingMode ?? null,
+          });
+        }),
         // Les contacts suivent l'info générale : le client peut avoir changé dans le
         // même « Suivant », et le serveur refuse un contact qui n'appartient pas au
         // client de l'affaire — l'ordre n'est donc pas indifférent.
@@ -555,7 +575,6 @@ export class AffaireWizardComponent implements OnInit {
     this.wizardService.createDraft({
       refId:                 this.userStore.user()?.userId,
       paysId:                d.paysId || null,
-      sellerEntityIds:       d.sellerEntityIds,
       clientId:              d.clientId,
       intitule:              d.intitule.trim(),
       reference:             d.reference?.trim()    || null,

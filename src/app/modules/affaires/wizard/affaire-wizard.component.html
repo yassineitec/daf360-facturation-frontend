@@ -53,7 +53,8 @@
           @if (shownStep() === 2) {
             <app-wizard-step-info
               [draft]="draft()"
-              [paysLocked]="editMode()"
+              [paysLocked]="editMode() && !canChangeOwner"
+              [paysEditing]="editMode() && canChangeOwner"
               (draftChange)="onDraftChange($event)" />
           }
 

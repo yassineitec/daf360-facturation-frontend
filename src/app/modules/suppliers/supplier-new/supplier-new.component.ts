@@ -16,6 +16,8 @@ import { CostCalcProfile, CreateSupplierRequest, SupplierDto, supplierTypeLabel 
 import { ClientService } from '../../clients/client.service';
 import { PaysRefDto } from '../../affaires/affaire.model';
 import { FactListService } from '../../../core/fact-list.service';
+import { UserStore } from '../../../core/user.store';
+import { Observable, of, switchMap } from 'rxjs';
 import { ListValueDto } from '../../cost/cost.model';
 
 type Step = 1 | 2 | 3;
@@ -53,10 +55,10 @@ const EDIT_GUIDE = guideFor('SUPPLIER_EDIT');
  * Le mode se lit sur l'URL : `/finance/suppliers/new` crée, `/finance/suppliers/:id/edit`
  * modifie. Deux différences de comportement, pas trois écrans :
  *
- * 1. **Le pays est verrouillé en modification.** `code` est généré une fois à partir du
+ * 1. **Le pays est verrouillé en modification** (sauf FACT_SUPER_ADMIN, voir `saveEdit`). `code` est généré une fois à partir du
  *    préfixe ISO du pays (`SupplierService.generateCode()`) et a déjà été vu par des
  *    utilisateurs ; le serveur ignore d'ailleurs `paysId` sur le PATCH. Déplacer un
- *    fournisseur d'un pays à l'autre est une autre opération que le modifier.
+ *    fournisseur d'un pays à l'autre est une autre opération : PATCH /suppliers/{id}/pays.
  * 2. **On n'envoie que les champs réellement modifiés.** Le contrat du PATCH
  *    (cf. `SupplierService.updateSupplier`) est : absent/`null` = inchangé, chaîne
  *    **vide** = effacer. Renvoyer tout le formulaire écraserait donc ce qu'un autre
@@ -100,6 +102,11 @@ export class SupplierNewComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate  = inject(TranslateService);
   private readonly factListSvc = inject(FactListService);
+  private readonly userStore   = inject(UserStore);
+
+  /** En modification, seul FACT_SUPER_ADMIN peut changer le pays (même garde côté
+   *  serveur sur PATCH /suppliers/{id}/pays, qui génère un nouveau code). */
+  get canChangePays(): boolean { return this.isEdit && this.userStore.hasPermission('FACT_SUPER_ADMIN'); }
 
   step      = signal<Step>(1);
   isSaving  = signal(false);
@@ -472,8 +479,9 @@ export class SupplierNewComponent implements OnInit {
   }
 
   /**
-   * PATCH des seuls champs modifiés. `paysId` n'est jamais envoyé : le serveur
-   * l'ignore de toute façon, et le préfixe du `code` en dépend.
+   * PATCH des seuls champs modifiés. `paysId` n'y est jamais envoyé : le serveur
+   * l'ignore, et le préfixe du `code` en dépend. Un changement de pays (FACT_SUPER_ADMIN)
+   * part d'abord sur PATCH /suppliers/{id}/pays, avec la catégorie choisie.
    *
    * Un champ vidé part en **chaîne vide**, pas en `null` : côté serveur `null`
    * signifie « inchangé » (cf. `SupplierService.updateSupplier`), donc envoyer `null`
@@ -500,14 +508,18 @@ export class SupplierNewComponent implements OnInit {
     const iban = this.iban().trim();
     if (iban !== (before.iban ?? '')) patch.iban = iban;
 
+    // Changement de pays (FACT_SUPER_ADMIN) : route dédiée, qui applique aussi la
+    // catégorie choisie dans la liste du nouveau pays — elle ne repart donc pas ici.
+    const paysChanged = this.canChangePays && this.paysId() !== before.paysId;
+
     const typeId = this.typeId();
-    if (typeId !== null && typeId !== before.typeId) patch.typeId = typeId;
+    if (!paysChanged && typeId !== null && typeId !== before.typeId) patch.typeId = typeId;
 
     if (this.calcProfile() !== (before.costCalcProfile ?? 'STANDARD')) patch.costCalcProfile = this.calcProfile();
 
     // Rien touché : pas d'appel. Un PATCH vide ne renverrait qu'un `updated_at`
     // remis à l'heure, ce qui ferait passer une consultation pour une modification.
-    if (Object.keys(patch).length === 0) {
+    if (!paysChanged && Object.keys(patch).length === 0) {
       this.router.navigate(['/finance/suppliers', this.editId!]);
       return;
     }
@@ -515,8 +527,14 @@ export class SupplierNewComponent implements OnInit {
     this.isSaving.set(true);
     this.saveError.set(null);
 
-    this.svc.update(this.editId!, patch)
-      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const id = this.editId!;
+    const pays$: Observable<SupplierDto | null> = paysChanged
+      ? this.svc.changePays(id, this.paysId(), typeId)
+      : of(null);
+    pays$.pipe(
+      switchMap(moved => Object.keys(patch).length || !moved ? this.svc.update(id, patch) : of(moved)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
         next: s => {
           this.isSaving.set(false);
           this.router.navigate(['/finance/suppliers', s.id]);

@@ -51,6 +51,20 @@
         }" />
     </div>
 
+    <!-- Entité ITEC du client (pays_id) : modifiable en édition par FACT_SUPER_ADMIN seul.
+         Le changement passe par PATCH /clients/{id}/pays, qui génère un nouveau code. -->
+    @if (canChangeEntity) {
+      <daf-select
+        [options]="entityOptions()"
+        [selected]="entityId() ? [entityId()!.toString()] : []"
+        (selectedChange)="onEntitySelect($event)"
+        [config]="{
+          label: ('CLIENTS.FORM.ENTITY_LABEL' | translate),
+          required: true, searchable: true, fullWidth: true,
+          hint: ('CLIENTS.FORM.ENTITY_EDIT_HINT' | translate)
+        }" />
+    }
+
     <div class="grid grid-cols-2 gap-4">
       <daf-select
         [options]="sectorSelectOptions()"

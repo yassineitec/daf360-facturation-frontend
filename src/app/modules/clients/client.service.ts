@@ -88,6 +88,15 @@ export class ClientService {
     return this.http.post<void>(`${this.base}/clients/${id}/reactivate`, {});
   }
 
+  /**
+   * Change l'entité ITEC du client (`PATCH /clients/{id}/pays`) — réservé à
+   * FACT_SUPER_ADMIN. Le serveur génère un nouveau code client dans l'entité choisie et
+   * vérifie le nom (unique par entité) et le secteur (paramétré par entité).
+   */
+  changeClientPays(id: number, paysId: number, sectorId: number | null): Observable<ClientDetailDto> {
+    return this.http.patch<ClientDetailDto>(`${this.base}/clients/${id}/pays`, { paysId, sectorId });
+  }
+
   getPays(): Observable<PaysRefDto[]> {
     return this.http.get<PaysRefDto[]>(`${this.base}/ref/pays`).pipe(
       catchError(() => of([] as PaysRefDto[])),

@@ -58,8 +58,9 @@
           <!-- `searchable` : la liste des pays de référence se compte en dizaines, un
                `<select>` natif obligeait à la parcourir au clavier.
 
-               Verrouillé en modification : le préfixe du `code` déjà attribué en
-               dépend, et le serveur ignore `paysId` sur le PATCH. Le champ reste
+               Verrouillé en modification, sauf pour FACT_SUPER_ADMIN : le préfixe du
+               `code` en dépend, le PATCH ordinaire ignore `paysId` et le changement
+               passe par PATCH /suppliers/{id}/pays (nouveau code généré). Le champ reste
                VISIBLE — savoir de quel pays dépend le fournisseur qu'on modifie fait
                partie du contexte — mais il est désactivé et le dit. -->
           <daf-select
@@ -70,9 +71,9 @@
               label: ('SUPPLIERS.NEW.COUNTRY' | translate),
               placeholder: ('SUPPLIERS.NEW.COUNTRY_SELECT' | translate),
               required: true,
-              searchable: !isEdit,
-              disabled: isEdit,
-              hint: isEdit ? ('SUPPLIERS.EDIT.PAYS_LOCKED' | translate) : undefined,
+              searchable: !isEdit || canChangePays,
+              disabled: isEdit && !canChangePays,
+              hint: isEdit ? ((canChangePays ? 'SUPPLIERS.EDIT.PAYS_EDIT_HINT' : 'SUPPLIERS.EDIT.PAYS_LOCKED') | translate) : undefined,
               error: touched() && !paysId() ? ('SUPPLIERS.NEW.REQUIRED' | translate) : undefined
             }" />
 
