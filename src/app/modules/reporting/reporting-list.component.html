@@ -72,9 +72,33 @@
     [table]="plTable() ?? null" />
 
   @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
+    <div class="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-[18px]">error</span>
+        {{ error() }}
+      </div>
+      @if (closeBlockingLines().length) {
+        <ul class="mt-2 flex flex-col gap-1 pl-7">
+          @for (line of closeBlockingLines(); track line.costLineId) {
+            <li class="flex flex-wrap items-center gap-x-2">
+              @if (line.costInvoiceId != null) {
+                <button type="button" class="font-semibold underline underline-offset-2 hover:opacity-80"
+                        [title]="'REPORTING.CLOSE_BLOCKED_OPEN' | translate"
+                        (click)="openBlockingInvoice(line)">
+                  {{ line.reference ?? ('#' + line.costLineId) }}
+                </button>
+              } @else {
+                <span class="font-semibold">{{ line.reference ?? ('#' + line.costLineId) }}</span>
+              }
+              <span>— {{ line.statusLabel }}</span>
+              @if (line.netAmountLocal != null) {
+                <span>· {{ line.netAmountLocal | number:'1.2-2' }} {{ line.currency }}</span>
+              }
+              @if (line.label) { <span class="opacity-80">· « {{ line.label }} »</span> }
+            </li>
+          }
+        </ul>
+      }
     </div>
   }
 

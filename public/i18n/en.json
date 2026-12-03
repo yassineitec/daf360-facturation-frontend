@@ -6015,6 +6015,8 @@
     "NEW_PERIOD_ERROR": "Error creating the period.",
     "CLOSE_PERIOD": "Close",
     "CLOSE_PERIOD_ERROR": "Error closing the period.",
+    "CLOSE_BLOCKED": "Cannot close: {{count}} cost line(s) of this month are still awaiting approval. Have the invoices below approved or rejected, then close again.",
+    "CLOSE_BLOCKED_OPEN": "Open the supplier invoice",
     "CLOSE_PERIOD_TITLE": "Close period",
     "CLOSE_PERIOD_HELP": "All fields are optional and default to zero. The Intercompany lines are computed automatically: (+) from the clients typed \"Interco\", (−) from the \"Intercompany subcontracting\" cost category.",
     "CLOSE_PERIOD_INTERSEDE_IN": "Intersede (+)",
