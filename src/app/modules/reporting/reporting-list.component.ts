@@ -3,6 +3,7 @@ import { injectFlagEntity } from '../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { DecimalPipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, BadgeOptions, DafCellDirective, DataTableComponent,
@@ -24,7 +25,7 @@ import { UserStore } from '../../core/user.store';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { PlPeriodService } from './pl-period.service';
 import { PlReportService } from './pl-report.service';
-import { PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
+import { PlCloseBlockingLine, PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
 
 /** `daf-badge` variant per `PlPeriod.status`. */
 const PERIOD_STATUS_VARIANT: Record<PlPeriodStatus, NonNullable<BadgeOptions['variant']>> = {
@@ -82,7 +83,7 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-reporting-list',
   imports: [
-    TranslatePipe, PageComponent, PageHeaderComponent,
+    TranslatePipe, DecimalPipe, PageComponent, PageHeaderComponent,
     DataTableComponent, DafCellDirective,
     FormFieldComponent, SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent,
@@ -170,6 +171,8 @@ export class ReportingListComponent implements OnInit {
   firstLoad = signal(true);
   loading   = signal(false);
   error     = signal<string | null>(null);
+  /** Cost lines that refused the last close (422 `blockingLines`), shown as links under the error. */
+  closeBlockingLines = signal<PlCloseBlockingLine[]>([]);
 
   /** Id of the period whose report is currently being generated — disables just that row's button. */
   generatingId = signal<number | null>(null);
@@ -229,6 +232,7 @@ export class ReportingListComponent implements OnInit {
     if (!paysId) return;
     this.loading.set(true);
     this.error.set(null);
+    this.closeBlockingLines.set([]);
     forkJoin({
       periods: this.periodSvc.getPeriods(paysId),
       reports: this.reportSvc.getReports(paysId),
@@ -820,6 +824,7 @@ export class ReportingListComponent implements OnInit {
     if (!period || this.closingId() != null) return;
     this.closingId.set(period.id);
     this.error.set(null);
+    this.closeBlockingLines.set([]);
     this.periodSvc.closePeriod(period.id, {
       intersedeInbound:     this.closeIntersedeInbound(),
       intersedeOutbound:    this.closeIntersedeOutbound(),
@@ -830,11 +835,25 @@ export class ReportingListComponent implements OnInit {
       next: closed => this.applyAverageFteThenFinish(closed),
       error: (err: unknown) => {
         this.closingId.set(null);
-        const e = err as { error?: { detail?: string; message?: string } };
-        this.error.set(e?.error?.detail ?? e?.error?.message
-          ?? this.translate.instant('REPORTING.CLOSE_PERIOD_ERROR'));
+        const e = err as { error?: { detail?: string; message?: string; blockingLines?: PlCloseBlockingLine[] } };
+        const blocking = e?.error?.blockingLines ?? [];
+        this.closeBlockingLines.set(blocking);
+        this.error.set(blocking.length
+          ? this.translate.instant('REPORTING.CLOSE_BLOCKED', { count: blocking.length })
+          : e?.error?.detail ?? e?.error?.message ?? this.translate.instant('REPORTING.CLOSE_PERIOD_ERROR'));
+        if (blocking.length) this.closeClosePeriodModal();
       },
     });
+  }
+
+  /** Opens the cost invoice of a line that blocked the close (cost module's read-only detail
+   *  page, `cost/:invoiceId`). Built from the current URL's prefix so it works both standalone
+   *  (`/reporting`) and inside the shell (`/finance/reporting`). */
+  openBlockingInvoice(line: PlCloseBlockingLine): void {
+    if (line.costInvoiceId == null) return;
+    const url = this.router.url.split('?')[0];
+    const base = url.includes('/reporting') ? url.slice(0, url.indexOf('/reporting')) : '';
+    this.router.navigateByUrl(`${base}/cost/${line.costInvoiceId}`);
   }
 
   /** Average FTE is a separate backend endpoint from the close waterfall (see `closeAverageFte`'s

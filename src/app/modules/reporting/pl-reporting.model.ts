@@ -276,3 +276,16 @@ export interface MissingCashRowDto {
   wipTotal: number;
   missingCashTotal: number;
 }
+
+/** One cost line still in the approval chain, returned in the 422 body of a refused period close
+ *  (`blockingLines`) so the screen can link straight to its cost invoice. */
+export interface PlCloseBlockingLine {
+  costLineId: number;
+  costInvoiceId: number | null;
+  reference: string | null;
+  status: string;
+  statusLabel: string;
+  netAmountLocal: number | null;
+  currency: string | null;
+  label: string | null;
+}

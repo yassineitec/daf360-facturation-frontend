@@ -6440,6 +6440,8 @@
     "NEW_PERIOD_ERROR": "Erreur lors de la création de la période.",
     "CLOSE_PERIOD": "Clôturer",
     "CLOSE_PERIOD_ERROR": "Erreur lors de la clôture de la période.",
+    "CLOSE_BLOCKED": "Clôture impossible : {{count}} ligne(s) de dépense de ce mois sont encore en cours d'approbation. Faites approuver ou rejeter les factures ci-dessous, puis relancez la clôture.",
+    "CLOSE_BLOCKED_OPEN": "Ouvrir la facture fournisseur",
     "CLOSE_PERIOD_TITLE": "Clôturer la période",
     "CLOSE_PERIOD_HELP": "Tous les champs sont facultatifs et valent zéro par défaut. Les lignes Intercompagnie sont calculées automatiquement : (+) à partir des clients de type « Interco », (−) à partir de la catégorie de coûts « Sous-traitance intercompany ».",
     "CLOSE_PERIOD_INTERSEDE_IN": "Intersede (+)",
