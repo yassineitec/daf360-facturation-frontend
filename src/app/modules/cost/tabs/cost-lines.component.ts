@@ -8,7 +8,8 @@ import {
   PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { CostService } from '../cost.service';
-import { COST_STATUS_CONFIG, CostInvoiceDto, SupplierCostSummaryDto } from '../cost.model';
+import { COST_STATUS_CONFIG, CostInvoiceDto, ListValueDto, SupplierCostSummaryDto, localizedLabel } from '../cost.model';
+import { forkJoin } from 'rxjs';
 import { ClientService } from '../../clients/client.service';
 import { statusKey } from '../cost-display';
 import { CostLinesCardsSectionComponent } from './cost-lines-cards-section.component';
@@ -210,20 +211,49 @@ export class CostLinesComponent implements OnInit {
   @ViewChild('reglementModal') private reglementModal!: ReglementModalComponent;
 
   /**
-   * Category filter options = the categories present on the loaded invoices' lines. The
-   * filter is client-side over the loaded page anyway, and taking them from the lines
-   * guarantees every option matches something.
+   * Pays dont on lit la liste COST_CATEGORY : ceux des drapeaux cochés ; en « Tous les pays »,
+   * ceux des factures chargées (la liste se lit par pays). Clé triée pour ne recharger qu'au
+   * changement réel.
+   */
+  private readonly categoryPaysKey = computed<string>(() => {
+    const list = this.paysId();
+    const ids = list
+      ? list.split(',').map(s => s.trim()).filter(Boolean)
+      : [...new Set(this.invoices().map(inv => inv.paysId).filter((p): p is number => p != null))].map(String);
+    return [...new Set(ids)].sort().join(',');
+  });
+
+  /** COST_CATEGORY des pays ci-dessus, dans l'ordre du paramétrage (même appel que /finance/cost/new). */
+  private readonly categoryValues = signal<ListValueDto[]>([]);
+  private readonly loadCategoryValues = effect(onCleanup => {
+    const key = this.categoryPaysKey();
+    if (!key) { this.categoryValues.set([]); return; }
+    const sub = forkJoin(key.split(',').map(p => this.svc.getListValues('COST_CATEGORY', Number(p))))
+      .subscribe(lists => {
+        const seen = new Set<number>();
+        this.categoryValues.set(lists.flat().filter(v => !seen.has(v.id) && !!seen.add(v.id)));
+      });
+    onCleanup(() => sub.unsubscribe());
+  });
+
+  /**
+   * Options du filtre catégorie = celles du formulaire de saisie (/finance/cost/new) : la liste
+   * paramétrée COST_CATEGORY, ordre du paramétrage, sans les AUTO_PUSH (alimentées par d'autres
+   * modules). Une catégorie portée par une facture chargée mais absente de cette liste
+   * (AUTO_PUSH, désactivée…) est ajoutée en fin, pour rester filtrable.
    */
   private readonly invoiceCategoryOptions = computed(() => {
     const lang = this.translate.currentLang();
-    const seen = new Map<number, string>();
+    const options = this.categoryValues()
+      .filter(c => c.sourceType !== 'AUTO_PUSH')
+      .map(c => ({ value: String(c.id), label: localizedLabel(c.labelFr, c.labelEn, lang) ?? c.code }));
+    const known = new Set(options.map(o => o.value));
     for (const inv of this.invoices()) {
       for (const c of invoiceCategories(inv, lang)) {
-        if (!seen.has(c.id)) seen.set(c.id, c.label);
+        if (!known.has(String(c.id))) { known.add(String(c.id)); options.push({ value: String(c.id), label: c.label }); }
       }
     }
-    return [...seen].map(([value, label]) => ({ value: String(value), label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
+    return options;
   });
 
   /** Client-side over the loaded page — the endpoint takes `status` but no free text, no
