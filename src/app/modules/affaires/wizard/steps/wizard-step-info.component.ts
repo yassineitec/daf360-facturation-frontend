@@ -37,6 +37,9 @@ export class WizardStepInfoComponent implements OnInit {
    * mode édition plutôt que de laisser croire que c'est modifiable.
    */
   @Input() paysLocked = false;
+  /** Édition d'une affaire existante par FACT_SUPER_ADMIN : le choix reste ouvert
+   *  (bascule de l'entité propriétaire), avec une aide adaptée. */
+  @Input() paysEditing = false;
   @Output() draftChange = new EventEmitter<AffaireDraftState>();
 
   private readonly clientSvc = inject(ClientService);
@@ -53,7 +56,7 @@ export class WizardStepInfoComponent implements OnInit {
    *  verrouillée pour N'IMPORTE QUEL `paysId` historique, y compris hors du groupe ARX. */
   paysList         = signal<PaysRefDto[]>([]);
   /** Entités ARX réelles `/ref/pays/arx-entities` — sert UNIQUEMENT aux listes de choix
-   *  (pays de création, entités vendeuses). Ne pas s'en servir pour résoudre un libellé
+   *  (pays de création). Ne pas s'en servir pour résoudre un libellé
    *  sur une affaire existante : un `paysId` historique peut être hors de ce sous-ensemble. */
   arxEntities      = signal<PaysRefDto[]>([]);
   clientResults    = signal<ClientDropdownItemDto[]>([]);
@@ -112,11 +115,6 @@ export class WizardStepInfoComponent implements OnInit {
   /** Pays d'origine de l'affaire, au moment de la création — limité aux entités ARX
    *  réelles : seule une entité du groupe peut porter une nouvelle affaire. */
   readonly paysOptions = computed<SelectOption[]>(() =>
-    this.arxEntities().map(p => ({ value: String(p.id), label: `${p.isoCode} — ${p.frenchLabel}` })));
-
-  /** Same entity list as the owner dropdown -- the owner entity is deliberately NOT
-   *  excluded from this list (it may also be a seller). */
-  readonly sellerEntityOptions = computed<SelectOption[]>(() =>
     this.arxEntities().map(p => ({ value: String(p.id), label: `${p.isoCode} — ${p.frenchLabel}` })));
 
   /** Ce que montre la ligne en lecture seule quand le pays est figé. Lit la liste
@@ -220,12 +218,6 @@ export class WizardStepInfoComponent implements OnInit {
     this.draft = { ...this.draft, paysId: id || 0, paysLabel: pays?.frenchLabel };
     this.emit();
     this.loadCurrencies(id);
-  }
-
-  onSellerEntitiesChange(values: string[]): void {
-    const ids = values.map(v => Number(v)).filter(n => !Number.isNaN(n));
-    this.draft = { ...this.draft, sellerEntityIds: ids };
-    this.emit();
   }
 
   /**

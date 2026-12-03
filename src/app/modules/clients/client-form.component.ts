@@ -2,7 +2,7 @@ import {
   Component, OnInit, OnChanges, SimpleChanges, Input, Output, EventEmitter, inject, signal, computed,
 } from '@angular/core';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { of, switchMap } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { ClientService }        from './client.service';
 import { ClientDetailDto, ClientType, CreateClientRequest } from './client.model';
 import { PaysRefDto } from '../affaires/affaire.model';
@@ -10,6 +10,8 @@ import { ContactEditorComponent } from './contacts/contact-editor.component';
 import { ClientContactService }   from './contacts/client-contact.service';
 import { ContactDraft, toContactDraft } from './contacts/client-contact.model';
 import { FactListService } from '../../core/fact-list.service';
+import { UserStore } from '../../core/user.store';
+import { AffaireService } from '../affaires/affaire.service';
 import { ListValueDto, localizedLabel } from '../cost/cost.model';
 import {
   ButtonComponent, FieldMessageComponent, FormFieldComponent, SelectComponent, SelectOption,
@@ -42,6 +44,27 @@ export class ClientFormComponent implements OnInit, OnChanges {
   private readonly contactSvc = inject(ClientContactService);
   private readonly listSvc = inject(FactListService);
   private readonly translate = inject(TranslateService);
+  private readonly userStore = inject(UserStore);
+  private readonly affaireSvc = inject(AffaireService);
+
+  // ── Entité ITEC du client (pays_id) — modifiable en édition par FACT_SUPER_ADMIN seul ──
+  /** Le PATCH client ne touche jamais à pays_id : le changement passe par
+   *  PATCH /clients/{id}/pays, qui génère un nouveau code client dans l'entité choisie. */
+  get canChangeEntity(): boolean { return this.isEditMode && this.userStore.hasPermission('FACT_SUPER_ADMIN'); }
+  readonly entityId    = signal<number | null>(null);
+  readonly arxEntities = signal<PaysRefDto[]>([]);
+  readonly entityOptions = computed<SelectOption[]>(() =>
+    this.arxEntities().map(p => ({ value: String(p.id), label: `${p.isoCode} — ${p.frenchLabel}` })));
+
+  onEntitySelect(values: string[]): void {
+    const id = values[0] ? Number(values[0]) : null;
+    if (!id || id === this.entityId()) return;
+    this.entityId.set(id);
+    // Secteurs et devises se paramètrent par entité : la liste suit la nouvelle, et le
+    // secteur choisi est rapproché par code (ou effacé s'il n'y existe pas).
+    this.loadSectors(id);
+    this.loadCurrencies(id);
+  }
 
   // ── Form field signals ─────────────────────────────────────────────────────
   readonly clientName       = signal('');
@@ -296,6 +319,8 @@ export class ClientFormComponent implements OnInit, OnChanges {
 
     const c = this.client;
     if (c) {
+      this.entityId.set(c.paysId ?? null);
+      if (this.canChangeEntity) this.affaireSvc.getArxEntities().subscribe(list => this.arxEntities.set(list));
       this.clientName.set(c.clientName ?? '');
       this.clientCode.set(c.clientCode ?? '');
       this.selectedSector.set(c.sectorId != null ? [String(c.sectorId)] : []);
@@ -345,12 +370,20 @@ export class ClientFormComponent implements OnInit, OnChanges {
       notes:            this.notes().trim()           || null,
     };
 
+    const sectorId = dto.sectorId ?? null;
+    const entityChanged = this.canChangeEntity && !!this.entityId() && this.entityId() !== this.client!.paysId;
+    const entity$: Observable<unknown> = entityChanged
+      ? this.svc.changeClientPays(this.client!.id, this.entityId()!, sectorId)
+      : of(null);
     const obs = this.isEditMode
       // En modification, les contacts se rejouent contact par contact APRÈS le client :
       // ils ont leurs propres endpoints, et le PATCH client les ignore volontairement
       // (une liste absente ne peut pas vouloir dire à la fois « n'y touche pas » et
       // « supprime tout »).
-      ? this.svc.updateClient(this.client!.id, dto).pipe(
+      // Changement d'entité (super admin) d'abord : le PATCH qui suit valide le secteur
+      // contre l'entité du client, qui doit déjà être la nouvelle.
+      ? entity$.pipe(
+          switchMap(() => this.svc.updateClient(this.client!.id, dto)),
           switchMap(saved => this.contactSvc
             .syncContacts(saved.id, this.contacts(), this.initialContacts)
             .pipe(switchMap(() => of(saved)))))

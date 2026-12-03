@@ -263,7 +263,7 @@ export class AffaireService {
 
   private arxEntitiesCache$?: Observable<PaysRefDto[]>;
 
-  /** Only the real ARX legal entities -- feeds the wizard's owner/seller entity pickers. */
+  /** Only the real ARX legal entities -- feeds the wizard's owner entity picker. */
   getArxEntities(): Observable<PaysRefDto[]> {
     this.arxEntitiesCache$ ??= this.http.get<PaysRefDto[]>(`${this.base}/ref/pays/arx-entities`).pipe(
       catchError(() => { this.arxEntitiesCache$ = undefined; return of([] as PaysRefDto[]); }),

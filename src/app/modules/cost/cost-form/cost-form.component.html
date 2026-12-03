@@ -60,7 +60,7 @@
             <!-- Pays -->
             <daf-select
               [options]="paysOptions()"
-              [config]="{ label: ('COST.FORM.PAYS_LABEL' | translate), placeholder: ('COST.FORM.PAYS_PLACEHOLDER' | translate), required: true, searchable: true, disabled: isEditMode() }"
+              [config]="{ label: ('COST.FORM.PAYS_LABEL' | translate), placeholder: ('COST.FORM.PAYS_PLACEHOLDER' | translate), required: true, searchable: true, disabled: isEditMode() && !canChangePays(), hint: isEditMode() && canChangePays() ? ('COST.FORM.PAYS_EDIT_HINT' | translate) : undefined }"
               [selected]="selArr(paysId())"
               (selectedChange)="onPaysSelected($event[0] ? +$event[0] : null)">
             </daf-select>

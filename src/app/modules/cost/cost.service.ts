@@ -93,7 +93,7 @@ export class CostService {
     let params = new HttpParams()
       .set('page', String(filter.page ?? 0))
       .set('size', String(filter.size ?? 25));
-    // null = tout le périmètre du rôle : on n'envoie PAS le paramètre (String(null) = "null" → 500 côté back).
+    // « Tous les pays » : pas de paysId du tout (sinon « null » en texte → 500 côté serveur).
     if (filter.paysId != null && filter.paysId !== '') params = params.set('paysId', String(filter.paysId));
     if (filter.status)             params = params.set('status', filter.status);
     if (filter.supplierId != null) params = params.set('supplierId', String(filter.supplierId));
