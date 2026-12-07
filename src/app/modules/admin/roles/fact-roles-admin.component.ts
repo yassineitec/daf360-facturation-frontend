@@ -11,7 +11,8 @@ import {
   SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
 
-interface PermissionCodeItem { code: string; label: string; }
+/** `description`: what the code lets a person do (generated from daf360-permissions-review/registry.json). */
+interface PermissionCodeItem { code: string; label: string; description?: string; }
 interface PermissionGroup    { groupName: string; permissions: PermissionCodeItem[]; }
 interface RoleListItem {
   id: number;
@@ -132,7 +133,12 @@ const GUIDE_STEPS: GuideStep[] = [
                     [checked]="isChecked(perm.code)"
                     (checkedChange)="toggle(perm.code)" />
                   <span class="perm-code">{{ perm.code }}</span>
-                  <span class="perm-label">{{ perm.label }}</span>
+                  <span class="perm-text">
+                    <span class="perm-label">{{ perm.label }}</span>
+                    @if (perm.description) {
+                      <span class="perm-desc">{{ perm.description }}</span>
+                    }
+                  </span>
                 </div>
               }
             </div>
@@ -181,7 +187,9 @@ const GUIDE_STEPS: GuideStep[] = [
       &--checked { background: #f0fdfa; &:hover { background: #ccfbf1; } }
     }
     .perm-code  { font-size: 0.775rem; font-family: monospace; color: #0f172a; min-width: 230px; }
-    .perm-label { font-size: 0.775rem; color: #64748b; }
+    .perm-text  { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+    .perm-label { font-size: 0.775rem; font-weight: 600; color: #0f172a; }
+    .perm-desc  { font-size: 0.75rem; color: #64748b; }
 
     .loading-hint { padding: 1.5rem; text-align: center; color: #94a3b8; font-size: 0.875rem; }
   `],
