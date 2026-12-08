@@ -132,6 +132,11 @@ export class AffaireWizardComponent implements OnInit {
    *  appeler la bascule d'entité avant l'enregistrement des infos générales. */
   private originalPaysId: number | null = null;
 
+  /** Client tel qu'enregistré côté serveur (création ou relecture) : sert à savoir s'il
+   *  faut détacher les contacts avant de changer de client — le serveur refuse le
+   *  changement tant que des contacts de l'ancien client sont rattachés. */
+  private savedClientId: number | null = null;
+
   /**
    * Les six étapes, dans l'ordre des numéros portés par `currentStep` (1-based).
    * `firstStep()` dit laquelle est la première ATTEIGNABLE : en édition l'origine
@@ -378,6 +383,24 @@ export class AffaireWizardComponent implements OnInit {
         if (!d4.responsables.length) return this.translate.instant('AFFAIRES.wizard.shell.val.resp_add');
         if (!d4.responsables.every(r => r.userId > 0 && (r.budgetAllocation ?? 0) > 0))
           return this.translate.instant('AFFAIRES.wizard.shell.val.resp_alloc');
+        // Mêmes règles que canGoNext, dans le même ordre : sans ces deux cas, le bouton
+        // restait bloqué sur le message générique « Veuillez compléter… », sans dire quoi.
+        const noActivite = d4.responsables.filter(r => r.activiteId == null);
+        if (noActivite.length) {
+          return this.translate.instant('AFFAIRES.wizard.shell.val.resp_activite',
+            { names: noActivite.map(r => r.userName || '?').join(', ') });
+        }
+        const seen = new Set<string>();
+        const dup = d4.responsables.find(r => {
+          const key = `${r.userId}|${r.activiteId}`;
+          if (seen.has(key)) return true;
+          seen.add(key);
+          return false;
+        });
+        if (dup) {
+          return this.translate.instant('AFFAIRES.wizard.shell.val.resp_duplicate',
+            { name: dup.userName || '?', activite: dup.activiteLabel || '?' });
+        }
         const total = d4.responsables.reduce((s, r) => s + (r.budgetAllocation ?? 0), 0);
         const budget = d4.budgetPrevisionnel ?? 0;
         return Math.abs(total - budget) >= 0.001
@@ -385,9 +408,14 @@ export class AffaireWizardComponent implements OnInit {
           : null;
       }
       case 5:
-        return (d.dateDebutFacturation && (d.dureeMois ?? 0) > 0)
-          ? null
-          : this.translate.instant('AFFAIRES.wizard.shell.val.planning');
+        if (!d.dateDebutFacturation || !((d.dureeMois ?? 0) > 0))
+          return this.translate.instant('AFFAIRES.wizard.shell.val.planning');
+        return this.firstDueOutOfContract(d)
+          ? this.translate.instant('AFFAIRES.wizard.shell.val.first_due_range', {
+              start: this.formatIsoDate(d.dateDebutFacturation),
+              end:   this.formatIsoDate(d.dateFinContractuelle),
+            })
+          : null;
       default:
         return null;
     }
@@ -438,7 +466,7 @@ export class AffaireWizardComponent implements OnInit {
       }
 
       case 5:
-        return !!d.dateDebutFacturation && (d.dureeMois ?? 0) > 0;
+        return !!d.dateDebutFacturation && (d.dureeMois ?? 0) > 0 && !this.firstDueOutOfContract(d);
 
       case 6:
         return true; // recap — activate button enabled always
@@ -447,6 +475,23 @@ export class AffaireWizardComponent implements OnInit {
         return false;
     }
   });
+
+  /** Première échéance hors de la période du contrat (avant le début de facturation ou
+   *  après la fin contractuelle). Facultative : vide = rien à contrôler. Les dates sont
+   *  des ISO yyyy-MM-dd, comparables comme chaînes. */
+  private firstDueOutOfContract(d: AffaireDraftState): boolean {
+    const first = d.datePremireEcheance;
+    if (!first) return false;
+    if (d.dateDebutFacturation && first < d.dateDebutFacturation) return true;
+    if (d.dateFinContractuelle && first > d.dateFinContractuelle) return true;
+    return false;
+  }
+
+  private formatIsoDate(iso?: string | null): string {
+    if (!iso) return '—';
+    const [y, m, day] = iso.split('-');
+    return `${day}/${m}/${y}`;
+  }
 
   goNext(): void {
     this.serverError.set(null);
@@ -498,6 +543,7 @@ export class AffaireWizardComponent implements OnInit {
         );
         this.resumeDraft.set(detail.statut === 'DRAFT');
         this.originalPaysId = detail.paysId ?? null;
+        this.savedClientId  = this.draft().clientId ?? null;
         this.draftId.set(id);
         this.currentStep.set(2);
         // Une affaire déjà active a franchi toutes les étapes : le rail est entièrement
@@ -517,19 +563,43 @@ export class AffaireWizardComponent implements OnInit {
 
   // ── Step 2 — create draft ──────────────────────────────────────────────
 
+  /** Message serveur lisible. Un refus de validation (400) arrive avec le détail
+   *  générique « Validation failed » et les vrais messages rangés champ par champ dans
+   *  `errors` : ce sont eux qu'on affiche (ex. « La référence ne peut pas dépasser
+   *  30 caractères. »). */
+  private serverMessage(err: any, fallbackKey: string): string {
+    const fieldErrors = err?.error?.errors;
+    if (fieldErrors && typeof fieldErrors === 'object') {
+      const msgs = Object.values(fieldErrors).filter((m): m is string => typeof m === 'string' && !!m.trim());
+      if (msgs.length) return msgs.join(' ');
+    }
+    return err?.error?.rule ?? err?.error?.detail ?? err?.error?.message ?? this.translate.instant(fallbackKey);
+  }
+
   private saveStep2(): void {
-    if (this.editMode()) {
+    // Modification, OU création dont le brouillon existe déjà (retour à l'étape 2 puis
+    // « Suivant ») : les infos générales sont réenregistrées AVANT les contacts. Sans
+    // cela, un client changé au retour n'était jamais envoyé — l'affaire gardait l'ancien
+    // client et le serveur refusait les contacts du nouveau (422 sur config/contacts).
+    if (this.editMode() || this.draftId()) {
       const d = this.draft();
       const id = this.draftId()!;
       this.isSaving.set(true);
       // Bascule de l'entité propriétaire d'abord (route dédiée, garde anti-collision de
       // référence côté serveur) : la devise et les listes suivent l'entité, l'enregistrement
-      // des infos générales doit donc partir sur la nouvelle.
-      const ownerChanged = this.canChangeOwner && !!d.paysId && d.paysId !== this.originalPaysId;
+      // des infos générales doit donc partir sur la nouvelle. Modification seulement.
+      const ownerChanged = this.editMode() && this.canChangeOwner && !!d.paysId && d.paysId !== this.originalPaysId;
       const owner$: Observable<unknown> = ownerChanged
         ? this.affaireSvc.changeOwnerEntity(id, d.paysId)
         : of(null);
+      // Client changé : le serveur refuse le changement tant que des contacts de l'ancien
+      // client sont rattachés (FK composite affaire/client) — on les détache d'abord, la
+      // nouvelle sélection est rattachée juste après l'enregistrement des infos.
+      const clientChanged = !!d.clientId && d.clientId !== this.savedClientId;
       owner$.pipe(
+        switchMap(() => clientChanged
+          ? this.wizardService.configureContacts(id, { contacts: [] })
+          : of(null)),
         switchMap(() => {
           if (ownerChanged) this.originalPaysId = d.paysId;
           return this.wizardService.updateInfo(id, {
@@ -542,30 +612,36 @@ export class AffaireWizardComponent implements OnInit {
             billingPeriod:      d.billingPeriod,
             budgetPrevisionnel: d.budgetPrevisionnel ?? null,
             billingMode:        d.billingMode ?? null,
+            // Référence et pays n'étaient jamais renvoyés après la création : une
+            // correction au retour sur l'étape 2 (ou en modification) se perdait sans
+            // message. Le pays ne part qu'en création : en modification, il passe par la
+            // route admin ci-dessus (le serveur le refuse hors brouillon).
+            reference:          d.doc360ServerReference ? null : (d.reference?.trim() || null),
+            paysId:             !this.editMode() && d.paysId ? d.paysId : null,
           });
         }),
         // Les contacts suivent l'info générale : le client peut avoir changé dans le
         // même « Suivant », et le serveur refuse un contact qui n'appartient pas au
         // client de l'affaire — l'ordre n'est donc pas indifférent.
-        switchMap(() => this.saveContacts$(this.draftId()!)),
+        switchMap((saved: any) => {
+          this.savedClientId = d.clientId ?? null;
+          // Le serveur a le dernier mot (référence vidée = gardée, pays hors brouillon
+          // ignoré) : l'écran reflète ce qui est réellement enregistré.
+          if (saved) {
+            this.draft.update(prev => ({
+              ...prev,
+              reference: saved.reference ?? prev.reference,
+              paysId:    saved.paysId    ?? prev.paysId,
+            }));
+            if (saved.paysId) this.originalPaysId = saved.paysId;
+          }
+          return this.saveContacts$(this.draftId()!);
+        }),
       ).subscribe({
         next: () => { this.isSaving.set(false); this.currentStep.set(3); },
         error: err => {
           this.isSaving.set(false);
-          this.serverError.set(err?.error?.rule ?? err?.error?.detail ?? err?.error?.message ?? this.translate.instant('AFFAIRES.wizard.shell.err.update'));
-        },
-      });
-      return;
-    }
-    // Retour en arrière puis « Suivant » sur un brouillon déjà créé : l'affaire existe,
-    // mais la sélection de contacts a pu changer et doit être rejouée.
-    if (this.draftId()) {
-      this.isSaving.set(true);
-      this.saveContacts$(this.draftId()!).subscribe({
-        next: () => { this.isSaving.set(false); this.currentStep.set(3); },
-        error: err => {
-          this.isSaving.set(false);
-          this.serverError.set(err?.error?.message ?? this.translate.instant('AFFAIRES.wizard.shell.err.update'));
+          this.serverError.set(this.serverMessage(err, 'AFFAIRES.wizard.shell.err.update'));
         },
       });
       return;
@@ -599,12 +675,17 @@ export class AffaireWizardComponent implements OnInit {
     }).subscribe({
       next: result => {
         this.draftId.set(result['id'] as number);
+        this.savedClientId = d.clientId ?? null;
+        this.originalPaysId = (result['paysId'] as number) ?? d.paysId ?? null;
         this.draft.update(prev => ({
           ...prev,
           id:                 result['id']                 as number,
           // Le serveur a le dernier mot sur le pays : si le champ est resté vide il
           // le déduit du créateur, et l'étape doit refléter ce qui a été enregistré.
           paysId:             result['paysId']             as number  ?? prev.paysId,
+          // Référence générée par le serveur quand le champ est resté vide : affichée au
+          // retour sur l'étape 2, pour qu'on corrige la vraie et non un champ vide.
+          reference:          result['reference']          as string  ?? prev.reference,
           contractAmount:     result['contractAmount']     as number  ?? undefined,
           budgetPrevisionnel: result['budgetPrevisionnel'] as number  ?? prev.budgetPrevisionnel,
         }));
@@ -613,7 +694,7 @@ export class AffaireWizardComponent implements OnInit {
       },
       error: err => {
         this.isSaving.set(false);
-        this.serverError.set(err?.error?.rule ?? err?.error?.detail ?? err?.error?.message ?? this.translate.instant('AFFAIRES.wizard.shell.err.create'));
+        this.serverError.set(this.serverMessage(err, 'AFFAIRES.wizard.shell.err.create'));
       },
     });
   }

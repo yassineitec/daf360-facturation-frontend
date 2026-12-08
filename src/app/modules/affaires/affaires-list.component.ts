@@ -17,6 +17,8 @@ import { distinctResponsables } from './affaire-display';
 import { AffairesCardsSectionComponent } from './components/affaires-cards-section.component';
 import { AffaireSort, AffairesTableSectionComponent } from './components/affaires-table-section.component';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
 import { EmployeeAvatarService } from '../../core/employee-avatar.service';
 import { ClientService } from '../clients/client.service';
 import { BILLING_MODES } from './affaire-wizard.model';
@@ -50,6 +52,9 @@ const GUIDE_STEPS: GuideStep[] = [
   // own the flex chain; `daf-page` owns the rhythm now, so the host just needs to be
   // a block box for it to lay out against.
   host: { class: 'block' },
+  // Même source de taux que la fiche affaire (taux mensuels, soldes au taux de fin de mois) :
+  // un même montant affiche le même chiffre sur la liste et sur la fiche.
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './affaires-list.component.html',
 })
 export class AffairesListComponent implements OnInit {
@@ -202,6 +207,8 @@ export class AffairesListComponent implements OnInit {
    * comptait jamais le reste du portefeuille.
    */
   readonly summary = signal<AffairesSummary | null>(null);
+  /** Un total du résumé repose sur un taux provisoire côté serveur : tuiles « ≈ ». */
+  readonly summaryFxApprox = computed(() => this.summary()?.fxApproximate ?? false);
 
   /**
    * Devise des montants renvoyés — 'EUR', converti côté serveur. Elle était codée en

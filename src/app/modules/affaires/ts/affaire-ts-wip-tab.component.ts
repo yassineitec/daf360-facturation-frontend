@@ -18,6 +18,7 @@ import { Router } from '@angular/router';
 import { InvoiceService } from '../../invoicing/invoice.service';
 import { FinancePaths } from '../../../core/finance-paths';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { periodFxAt } from '../../../shared/display-sum';
 import { WIP_TAUX_STATUT_BADGE } from '../../../shared/enum-labels';
 import { EmailPreviewModalComponent } from '../wip/email-preview-modal.component';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
@@ -102,7 +103,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <daf-metric-card
                 [label]="'AFFAIRES.WIP.TS_COL_MONTANT' | translate"
-                [value]="ts.montantEstime | displayCurrency : ts.devise"
+                [value]="ts.montantEstime | displayCurrency : ts.devise : (ts.fxMonth ?? undefined)"
                 [options]="{ icon: 'receipt_long', iconColor: 'text-primary', iconBg: 'bg-primary/10',
                              valueColor: 'text-primary' }" />
               <daf-metric-card
@@ -112,7 +113,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                              valueColor: 'text-primary' }" />
               <daf-metric-card
                 [label]="'AFFAIRES.WIP.TS_COL_REMAINING' | translate"
-                [value]="ts.remainingMontant | displayCurrency : ts.devise"
+                [value]="ts.remainingMontant | displayCurrency : ts.devise : 'stock'"
                 [options]="{ icon: 'account_balance_wallet', iconColor: 'text-warning', iconBg: 'bg-warning/10',
                              valueColor: 'text-primary' }" />
             </div>
@@ -177,7 +178,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 
               @if (wipPreview(); as preview) {
                 <p class="text-[12px] text-on-surface-variant">
-                  {{ 'AFFAIRES.WIP.TS_PREVIEW_AMOUNT' | translate }}: <strong>{{ preview | displayCurrency : ts.devise }}</strong>
+                  {{ 'AFFAIRES.WIP.TS_PREVIEW_AMOUNT' | translate }}: <strong>{{ preview | displayCurrency : ts.devise : 'stock' }}</strong>
                 </p>
               }
 
@@ -320,7 +321,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                            error: isClientAmountValid($any(row['_line'])) ? '' : ('AFFAIRES.WIP.CLIENT_AMOUNT_HINT' | translate) }" />
           </div>
         } @else if ($any(row['_line'])?.clientApprovedAmount != null) {
-          {{ $any(row['_line']).clientApprovedAmount | displayCurrency : historyDevise() }}
+          {{ $any(row['_line']).clientApprovedAmount | displayCurrency : historyDevise() : wipPeriodAt($any(row['_line'])) }}
         } @else {
           —
         }
@@ -480,6 +481,9 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
   private readonly exportSvc  = inject(ExportService);
   /** Export Excel en cours — état de chargement des deux boutons d'export. */
   readonly exporting = signal(false);
+
+  /** Mois de conversion d'une ligne rattachée à une période (taux moyen de ce mois, comme le P&L). */
+  protected readonly wipPeriodAt = periodFxAt;
 
   private readonly emailPreviewModal = viewChild.required<EmailPreviewModalComponent>('emailPreviewModal');
 
@@ -979,13 +983,16 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
       // Arrondi à 6 décimales à chaque étape, comme tauxHistoryRows de affaire-wip-tab :
       // l'addition flottante dérive (33.846 + 11.109 → 44.955000000000005).
       runningCumul = Number((runningCumul + t.tauxSaisi).toFixed(6));
+      const billingLine = t.billingLineId != null ? lines.find(l => l.id === t.billingLineId) ?? null : null;
       return {
         id:       t.id,
         periode:  this.formatPeriod(t.periodDateFrom, t.periodDateTo),
         taux:     t.tauxSaisi + '%',
         cumul:    runningCumul + '%',
         _cumul:   runningCumul,
-        montant:  this.currency.transform(t.montantIncremental, devise),
+        // Montant d'une période : taux moyen du mois de la période (celui de sa ligne de
+        // facturation si elle existe), comme le P&L — pas le taux du mois en cours.
+        montant:  this.currency.transform(t.montantIncremental, devise, periodFxAt(billingLine ?? t)),
         // Pastille de la lib avec point coloré, comme le statut de l'historique AV — son
         // libellé est lu par la recherche et le tri.
         statut:   { label: this.translate.instant('ENUMS.WIP_TAUX_STATUT.' + t.statut),

@@ -140,6 +140,9 @@ export interface PlTemplateRowDto {
   /** `null` when the report's own month could not be computed. */
   month: number | null;
   ytd: number | null;
+  /** Montant de chaque mois, de janvier au mois du rapport (somme = `ytd`), pour convertir le YTD
+   *  mois par mois au taux de chacun ; absent pour PERCENT, BALANCE, COUNT (ou ancien serveur). */
+  monthly?: (number | null)[] | null;
 }
 
 /** `GET /api/fact/pl-reports/{id}/template` — Template sheet rows 11-42 + 52, month and YTD. */

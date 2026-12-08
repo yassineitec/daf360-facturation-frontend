@@ -22,6 +22,10 @@ import {
 import { STATUT_BADGE_VARIANT } from '../../invoicing/invoice-display';
 import { PaymentModalComponent } from '../../invoicing/payment-modal.component';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 import { FactListService } from '../../../core/fact-list.service';
 import { ListValueDto, localizedLabel } from '../../cost/cost.model';
 import { PermissionDirective } from '../../../shared/permission.directive';
@@ -93,7 +97,9 @@ interface KpiTile {
     DataTableComponent, DafCellDirective, SearchToolbarComponent, PaymentModalComponent,
     PageGuideComponent, DrawerComponent, InvoiceHistoryTabComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : la facture au taux moyen de son mois d'émission, chaque règlement au taux
+  // de son mois, le reste dû au taux de fin du mois en cours (voir MonthlyCurrencyRateService).
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   host: { class: 'block' },
   templateUrl: './recouvrement-detail.component.html',
 })
@@ -167,6 +173,25 @@ export class RecouvrementDetailComponent implements OnInit {
   /** Total encaissé — la somme des règlements, pas un champ de la facture. */
   readonly collected = computed(() =>
     this.payments().reduce((sum, p) => sum + (p.amountLocal ?? 0), 0));
+
+  private readonly rates = inject(CurrencyRateService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
+
+  /** Date de conversion de la facture : son émission (sa création si elle n'est pas émise). */
+  private invAt(): string | null {
+    const inv = this.invoice();
+    return inv?.dateEmission ?? inv?.createdAt ?? null;
+  }
+
+  /** Total encaissé dans la devise d'affichage : chaque règlement au taux de son mois. */
+  private collectedText(): string {
+    const devise = this.invoice()?.devise ?? 'EUR';
+    const target = this.displaySvc.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, this.payments().map(p => ({
+      amount: p.amountLocal ?? 0, currency: p.currency || devise, at: p.paymentDate,
+    })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
+  }
 
   /** Reste dû, plancher à zéro : un trop-perçu n'est pas une dette négative. */
   readonly outstanding = computed(() =>
@@ -304,13 +329,13 @@ export class RecouvrementDetailComponent implements OnInit {
     return [
       {
         label: 'PAYMENTS.DETAIL.KPI.AMOUNT',
-        value: this.currency.transform(inv.montantTtc, inv.devise),
+        value: this.currency.transform(inv.montantTtc, inv.devise, this.invAt()),
         delta: null,
         options: { icon: 'receipt_long', iconColor: 'text-primary', iconBg: 'bg-primary/10' },
       },
       {
         label: 'PAYMENTS.DETAIL.KPI.COLLECTED',
-        value: this.currency.transform(this.collected(), inv.devise),
+        value: this.collectedText(),
         // « 0 % » ne monte pas. `direction: 'up'` était inconditionnel et peignait donc en
         // vert le taux de recouvrement d'une facture dont rien n'a été encaissé ; ce n'est
         // d'ailleurs pas une variation mais une part, d'où `deltaColor` explicite plutôt
@@ -326,7 +351,7 @@ export class RecouvrementDetailComponent implements OnInit {
       },
       {
         label: 'PAYMENTS.DETAIL.KPI.OUTSTANDING',
-        value: this.currency.transform(this.outstanding(), inv.devise),
+        value: this.currency.transform(this.outstanding(), inv.devise, 'stock'),
         delta: null,
         options: this.outstanding() > 0
           ? { icon: 'account_balance_wallet', iconColor: 'text-warning', iconBg: 'bg-warning/10', valueColor: 'text-warning' }
@@ -466,7 +491,7 @@ export class RecouvrementDetailComponent implements OnInit {
       id:     p.id,
       _source: p,
       notes:  p.notes?.trim() || '—',
-      amount: this.currency.transform(p.amountLocal, p.currency || devise),
+      amount: this.currency.transform(p.amountLocal, p.currency || devise, p.paymentDate),
       // Rendus par les gabarits projetés : chacun une valeur et sa précision en dessous.
       _date:       formatDate(p.paymentDate, lang),
       _recordedAt: p.recordedAt
@@ -502,11 +527,11 @@ export class RecouvrementDetailComponent implements OnInit {
     if (!inv) return [];
     return [
       { label: 'PAYMENTS.DETAIL.KPI.AMOUNT',
-        value: this.currency.transform(inv.montantTtc, inv.devise), tone: 'text-on-surface' },
+        value: this.currency.transform(inv.montantTtc, inv.devise, this.invAt()), tone: 'text-on-surface' },
       { label: 'PAYMENTS.DETAIL.PAYMENTS.TOTAL',
-        value: this.currency.transform(this.collected(), inv.devise), tone: 'text-teal' },
+        value: this.collectedText(), tone: 'text-teal' },
       { label: 'PAYMENTS.DETAIL.KPI.OUTSTANDING',
-        value: this.currency.transform(this.outstanding(), inv.devise),
+        value: this.currency.transform(this.outstanding(), inv.devise, 'stock'),
         // Classes littérales et complètes (§3). Un reste dû nul est une facture soldée,
         // pas un avertissement.
         tone: this.outstanding() > 0 ? 'text-warning' : 'text-on-surface-variant' },

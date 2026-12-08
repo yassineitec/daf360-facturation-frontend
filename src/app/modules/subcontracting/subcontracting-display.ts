@@ -1,5 +1,22 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
 import { OSTDto, ostBudgetPct, ostIsOver } from './subcontracting.model';
+import type { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
+
+/**
+ * Budget et réalisé d'un OST dans la devise d'affichage, comme le P&L : le serveur les a convertis
+ * (budget au taux de fin du mois en cours, réalisé coût par coût au taux de son mois). Sans montant
+ * converti (ancien serveur), ceux de l'OST au taux du mois en cours.
+ */
+export function ostBudgetText(pipe: DisplayCurrencyPipe, o: OSTDto): string {
+  return o.convertedCurrency
+    ? pipe.transform(o.montantBudgetAffaireCcy, o.convertedCurrency, undefined, !!o.fxApproximate)
+    : pipe.transform(o.montantBudget, o.devise, 'stock');
+}
+export function ostRealizedText(pipe: DisplayCurrencyPipe, o: OSTDto): string {
+  return o.convertedCurrency
+    ? pipe.transform(o.montantRealiseAffaireCcy, o.convertedCurrency, undefined, !!o.fxApproximate)
+    : pipe.transform(o.montantRealise, o.devise);
+}
 
 /**
  * Single source of truth for how a sous-traitant and an ordre ST are *displayed*.

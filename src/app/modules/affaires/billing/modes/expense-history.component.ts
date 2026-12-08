@@ -290,7 +290,8 @@ export class ExpenseHistoryComponent implements OnInit {
       id:        e.id,
       date:      this.formatDate(e.expenseDate),
       categorie: this.categoryLabel(e.expenseCategoryId),
-      montant:   this.currency.transform(e.montant, e.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR'),
+      // Un frais est un flux : taux moyen du mois de sa date, comme le P&L.
+      montant:   this.currency.transform(e.montant, e.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR', e.expenseDate),
       // Le nom du fichier plutôt qu'une icône : il dit AUSSI qu'il n'y en a pas, ce qui
       // est une information réelle depuis que le justificatif est facultatif.
       receipt:   e.justificatifName

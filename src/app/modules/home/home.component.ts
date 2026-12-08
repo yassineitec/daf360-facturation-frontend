@@ -12,6 +12,9 @@ import type {
 } from '@khalilrebhiitec/daf360';
 import { PaymentService } from '../payments/payment.service';
 import { CurrencyContextService } from '../../core/currency-context.service';
+import { CurrencyDisplayService } from '../../core/currency-display.service';
+import { CurrencyRateService } from '../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
 import { PaymentsDashboardStats } from '../payments/payment.model';
 import { InvoiceService } from '../invoicing/invoice.service';
 import { InvoiceListItem, INVOICE_STATUT_CONFIG } from '../invoicing/invoice.model';
@@ -121,7 +124,9 @@ const ACTIVITY_CONFIG: Record<string, { icon: string; tone: string }> = {
     PageComponent, PageHeaderComponent, MetricCardComponent, CardComponent,
     DrawerComponent, SkeletonComponent, ButtonComponent, PageGuideComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : tuiles converties par le serveur (créances au taux de fin du mois en cours,
+  // encaissements au taux de leur mois), factures récentes au taux de leur mois d'émission.
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './home.component.html',
 })
 export class HomeComponent implements OnInit {
@@ -133,6 +138,7 @@ export class HomeComponent implements OnInit {
   private readonly ngrx           = inject(Store);
   private readonly translate      = inject(TranslateService);
   private readonly currency       = inject(DisplayCurrencyPipe);
+  private readonly displaySvc     = inject(CurrencyDisplayService);
 
   private readonly affaireSvc     = inject(AffaireService);
 
@@ -193,10 +199,12 @@ export class HomeComponent implements OnInit {
 
   constructor() {
     // Premier chargement, puis un par changement de drapeau.
+    // La devise d'affichage aussi : les tuiles sont converties côté serveur.
     effect(() => {
       const paysId = this.paysId();
       const paysList = this.headerPaysList() ?? null;
-      untracked(() => this.load(paysId, paysList));
+      const currency = this.displaySvc.selectedCurrency();
+      untracked(() => this.load(paysId, paysList, currency));
     });
   }
 
@@ -228,7 +236,7 @@ export class HomeComponent implements OnInit {
     this.translate.currentLang();
     const s      = this.stats();
     const devise = s?.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR';
-    const money  = (v: number | null | undefined) => this.currency.transform(v ?? null, devise);
+    const money  = (v: number | null | undefined) => this.currency.transform(v ?? null, devise, undefined, !!s?.fxApproximate);
 
     return [
       {
@@ -330,12 +338,12 @@ export class HomeComponent implements OnInit {
   }
 
   /** KPI, compteur « à valider » et activité récente, pour le pays du drapeau. */
-  private load(paysId: number | null, paysList: string | null): void {
+  private load(paysId: number | null, paysList: string | null, currency?: string): void {
     const seq = ++this.loadSeq;
     const current = () => seq === this.loadSeq;
     this.loadingActivity.set(true);
 
-    this.paymentSvc.getStats(paysId).subscribe({
+    this.paymentSvc.getStats(paysId, currency).subscribe({
       next:  s  => { if (!current()) return; this.stats.set(s); this.firstLoad.set(false); },
       error: () => { if (!current()) return; this.stats.set(null); this.firstLoad.set(false); },
     });
@@ -361,7 +369,8 @@ export class HomeComponent implements OnInit {
                 client: inv.clientNom ?? '—',
               }),
               sub:       `${statut}${inv.dateEmission ? ' · ' + this.formatDate(inv.dateEmission) : ''}`,
-              amount:    inv.montantTtc ? this.currency.transform(inv.montantTtc, inv.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR') : null,
+              amount:    inv.montantTtc ? this.currency.transform(inv.montantTtc, inv.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR',
+                inv.dateEmission ?? inv.createdAt) : null,
               invoice:   inv,
             } satisfies ActivityItem;
           }));

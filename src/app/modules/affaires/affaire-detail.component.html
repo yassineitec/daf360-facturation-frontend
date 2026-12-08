@@ -84,8 +84,8 @@
         </p>
         <p class="text-body-sm text-on-surface-variant">
           {{ 'AFFAIRES.DETAIL.SIDEBAR.BUDGET_OVERRUN_TEXT' | translate:
-             { invoiced: raf()?.totalFacturesEmises | displayCurrency : affaireDevise(),
-               budget:   overrunEnvelope() | displayCurrency : affaireDevise() } }}
+             { invoiced: raf()?.totalFacturesEmises | displayCurrency : affaireDevise() : 'stock',
+               budget:   overrunEnvelope() | displayCurrency : affaireDevise() : 'stock' } }}
         </p>
       </div>
       <div class="text-right mr-28">
@@ -93,7 +93,7 @@
           {{ 'AFFAIRES.DETAIL.SIDEBAR.BUDGET_OVERRUN_AMOUNT' | translate }}
         </p>
         <p class="text-headline-md font-extrabold text-danger">
-          + {{ overrunAmount() | displayCurrency : affaireDevise() }}
+          + {{ overrunAmount() | displayCurrency : affaireDevise() : 'stock' }}
         </p>
       </div>
       <daf-button

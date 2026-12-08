@@ -5,8 +5,9 @@
   <daf-page-header
     [title]="'ADMIN.PAGE.TITLE' | translate"
     [subtitle]="'ADMIN.PAGE.SUBTITLE' | translate">
-    <!-- Plus de sélecteur « Pays / Entité » : l'entité paramétrée vient des drapeaux de la
-         barre (une seule — voir `paysId`). -->
+    <!-- Plus de sélecteur « Pays / Entité » : les pays viennent des drapeaux de la barre.
+         Onglet Listes : tous les pays cochés (aucun = tous ceux du sélecteur, voir
+         `listPaysIds`) ; Configuration des coûts : une seule entité (`paysId`). -->
   </daf-page-header>
 
   @if (pageError()) {
@@ -121,6 +122,22 @@
               <span class="code-pill">{{ row['code'] }}</span>
             </ng-template>
 
+            <!-- Plusieurs pays affichés (« Tous les pays » ou plusieurs drapeaux) : à quels
+                 pays la ligne s'applique — une valeur globale porte tous les pays qui l'utilisent. -->
+            <ng-template dafCell="pays" let-row>
+              <span class="pays-tags">
+                @for (p of row['paysTags']; track p.id) {
+                  <span class="pays-tag">
+                    @if (p.iso) { <img class="pays-tag-flag" [src]="flagDataUri(p.iso)" alt="" /> }
+                    {{ p.label }}
+                  </span>
+                }
+                @if (row['isGlobal']) {
+                  <span class="cell-secondary">· {{ 'ADMIN.LISTS.SCOPE_GLOBAL' | translate }}</span>
+                }
+              </span>
+            </ng-template>
+
             <ng-template dafCell="labelFr" let-row>
               {{ row['labelFr'] }}
             </ng-template>
@@ -200,170 +217,14 @@
       </div>
     }
 
-    <!-- ── FOREX TAB ─────────────────────────────────────────────────────── -->
-    @if (activeTab() === 'forex') {
+    <!-- ── TAUX DE CHANGE (regroupe Taux de change, Taux mensuels et API Forex) ── -->
+    @if (activeTab() === 'fx') {
       <div class="tab-content" data-guide="admin-panel">
-
-        <div class="forex-info">
-          <span class="info-icon">ℹ</span>
-          <p>
-            {{ 'ADMIN.FOREX.INFO_1' | translate }}<strong>{{ 'ADMIN.FOREX.INFO_STRONG' | translate }}</strong>{{ 'ADMIN.FOREX.INFO_2' | translate }}<code>RATE_EUR_CODE</code>{{ 'ADMIN.FOREX.INFO_MID' | translate }}<code>RATE_CHF_CODE</code>{{ 'ADMIN.FOREX.INFO_END' | translate }}
-          </p>
-        </div>
-
-        @if (forexError()) {
-          <div class="banner-error">{{ forexError() }}</div>
-        }
-
-        <div class="section-header">
-          <h3 class="section-header-title">{{ 'ADMIN.FOREX.SECTION_TITLE' | translate }}</h3>
-          <daf-button [label]="'ADMIN.COMMON.ADD' | translate" variant="teal"
-            [options]="{ size: 'sm', iconStart: 'add' }"
-            (onClick)="openCreateForexModal()" />
-        </div>
-
-        <!-- Recherche + outils du tableau (réinitialiser, colonnes) à droite. -->
-        <daf-search-toolbar
-          [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
-          [value]="forexSearch()" [debounce]="200"
-          (valueChange)="onForexSearch($event)"
-          [table]="forexTable" />
-
-        <daf-data-table #forexTable [columns]="forexColumns()" [rows]="forexTableRows()" [config]="forexTableConfig()"
-          (sortChange)="onForexSort($event)" (resetClick)="onForexSort(null)">
-
-          <ng-template dafCell="code" let-row>
-            <span class="code-pill">{{ row['code'] }}</span>
-          </ng-template>
-
-          <ng-template dafCell="eur" let-row>
-            <span class="mono-val">{{ row['eur'] }}</span>
-          </ng-template>
-
-          <ng-template dafCell="chf" let-row>
-            @if (row['chfAuto']) {
-              <span class="cell-secondary" style="font-style:italic;font-size:0.75rem">{{ row['chf'] }}</span>
-            } @else {
-              <span class="mono-val">{{ row['chf'] }}</span>
-            }
-          </ng-template>
-
-        </daf-data-table>
-
-        @if (forexTotalPages() > 1) {
-          <div class="table-pagination">
-            <daf-pagination
-              [currentPage]="forexCurrentPage()"
-              [totalPages]="forexTotalPages()"
-              [totalElements]="forexFilteredRows().length"
-              [config]="paginationConfig"
-              (pageChange)="onForexPageChange($event)" />
-          </div>
-        }
-      </div>
-    }
-
-    <!-- ── FOREX API CONFIG TAB ────────────────────────────────────────── -->
-    @if (activeTab() === 'forex-api') {
-      <div class="tab-content" data-guide="admin-panel">
-
-        <div class="forex-info">
-          <span class="info-icon">ℹ</span>
-          <p>
-            {{ 'ADMIN.FOREX_API.INFO_1' | translate }}<strong>{{ 'ADMIN.FOREX_API.STRONG_FRANKFURTER' | translate }}</strong>{{ 'ADMIN.FOREX_API.INFO_2' | translate }}<strong>{{ 'ADMIN.FOREX_API.STRONG_FIXER' | translate }}</strong>{{ 'ADMIN.FOREX_API.INFO_3' | translate }}
-          </p>
-        </div>
-
-        @if (forexApiStatusLoading()) {
-          <div class="loading-state">{{ 'ADMIN.FOREX_API.LOADING' | translate }}</div>
-        }
-
-        @if (!forexApiStatusLoading()) {
-
-          <!-- Config card -->
-          <daf-section-card>
-            <div class="config-card-body">
-              <daf-section-title [title]="'ADMIN.FOREX_API.PROVIDER_CONFIG_TITLE' | translate" />
-
-              <div class="config-stack">
-                <daf-radio-group
-                  [options]="forexProviderOptions()"
-                  [(selected)]="forexApiProvider"
-                  [config]="forexProviderConfig()" />
-
-                @if (forexApiProvider() === 'fixer') {
-                  <daf-form-field
-                    [options]="{
-                      label: ('ADMIN.FOREX_API.KEY_LABEL' | translate),
-                      type: 'password',
-                      placeholder: ('ADMIN.FOREX_API.KEY_PLACEHOLDER' | translate),
-                      hint: forexApiStatus()?.hasApiKey
-                        ? ('ADMIN.FOREX_API.KEY_HINT' | translate)
-                        : undefined
-                    }"
-                    [value]="forexApiKey()"
-                    (valueChange)="forexApiKey.set($any($event) ?? '')" />
-                }
-
-                <daf-form-field
-                  [options]="{
-                    label: ('ADMIN.FOREX_API.CURRENCIES_LABEL' | translate),
-                    placeholder: ('ADMIN.FOREX_API.CURRENCIES_PLACEHOLDER' | translate),
-                    hint: ('ADMIN.FOREX_API.CURRENCIES_HINT' | translate)
-                  }"
-                  [value]="forexApiCurrencies()"
-                  (valueChange)="forexApiCurrencies.set($any($event) ?? '')" />
-
-                <daf-toggle [(checked)]="forexApiAutoRefresh" [options]="forexAutoRefreshOptions()" />
-
-                @if (forexApiError()) {
-                  <div class="banner-error">{{ forexApiError() }}</div>
-                }
-                @if (forexApiSuccess()) {
-                  <div class="banner-success">{{ forexApiSuccess() }}</div>
-                }
-
-                <div class="config-actions">
-                  <daf-button [label]="'ADMIN.FOREX_API.SAVE_CONFIG' | translate" variant="teal"
-                    [options]="{ iconStart: 'save', loading: forexApiSaving(), disabled: forexApiSaving() }"
-                    (onClick)="saveForexApiConfig()" />
-                </div>
-              </div>
-            </div>
-          </daf-section-card>
-
-          <!-- Status & manual refresh card -->
-          <daf-section-card>
-            <div class="config-card-body">
-              <daf-section-title [title]="'ADMIN.FOREX_API.MANUAL_REFRESH_TITLE' | translate" />
-
-              <div class="config-stack">
-                @if (forexApiStatus()?.lastRefreshAt) {
-                  <div class="status-row">
-                    <span class="status-label">{{ 'ADMIN.FOREX_API.LAST_REFRESH' | translate }}</span>
-                    <span class="status-value">{{ forexApiStatus()!.lastRefreshAt }}</span>
-                    @if (forexApiStatus()!.lastRefreshStatus?.startsWith('success')) {
-                      <daf-badge [label]="'ADMIN.FOREX_API.BADGE_OK' | translate" [options]="{ variant: 'success', size: 'sm' }" />
-                    } @else if (forexApiStatus()!.lastRefreshStatus?.startsWith('error')) {
-                      <daf-badge [label]="'ADMIN.FOREX_API.BADGE_ERROR' | translate" [options]="{ variant: 'danger', size: 'sm' }" />
-                    }
-                  </div>
-                  @if (forexApiStatus()!.lastRefreshStatus?.startsWith('error')) {
-                    <p class="status-error-detail">{{ forexApiStatus()!.lastRefreshStatus!.substring(6) }}</p>
-                  }
-                } @else {
-                  <p class="config-hint">{{ 'ADMIN.FOREX_API.NO_REFRESH' | translate }}</p>
-                }
-
-                <div class="config-actions">
-                  <daf-button [label]="'ADMIN.FOREX_API.REFRESH_NOW' | translate" variant="ghost"
-                    [options]="{ iconStart: 'refresh', loading: forexRefreshing(), disabled: forexRefreshing() }"
-                    (onClick)="triggerForexRefresh()" />
-                </div>
-              </div>
-            </div>
-          </daf-section-card>
-
+        @if (canManageFxRates()) {
+          <app-pl-fx-rates-admin />
+        } @else {
+          <!-- Sans FACT_MANAGE_FX_RATES : seulement « API Forex » (sans période ni liens « Par mois »). -->
+          <app-forex-api-panel [canManagePeriod]="false" />
         }
       </div>
     }
@@ -488,6 +349,18 @@
       } @else {
         <span class="code-pill">{{ valueForm.code }}</span>
       }
+      <!-- Pays où la valeur est créée / modifiée — un enregistrement par pays coché.
+           Absent pour les listes communes à tous les pays (disciplines). -->
+      @if (showsPaysPicker()) {
+        <daf-select
+          [options]="valuePaysOptions()"
+          [config]="{ label: ('ADMIN.LISTS.FIELD_PAYS' | translate), placeholder: ('ADMIN.LISTS.PLACEHOLDER_PAYS' | translate), required: true, searchable: true, multiple: true, showSelectAll: false }"
+          [selected]="valuePaysIds()"
+          (selectedChange)="valuePaysIds.set($event)" />
+        @if (valueModalMode() === 'edit') {
+          <p class="form-hint">{{ 'ADMIN.LISTS.PAYS_EDIT_HINT' | translate }}</p>
+        }
+      }
       <daf-form-field
         [options]="{ label: ('ADMIN.LISTS.FIELD_LABEL_FR' | translate), placeholder: ('ADMIN.LISTS.PLACEHOLDER_LABEL_FR' | translate) }"
         [value]="valueForm.labelFr"
@@ -583,32 +456,6 @@
           (selectedChange)="valueForm.taxBase = $event[0] === 'TVA' ? 'TVA' : 'HT_FOD_TVA'" />
         <p class="config-hint">{{ 'ADMIN.LISTS.TAX_BASE_HINT' | translate }}</p>
       }
-    </div>
-  </ng-template>
-
-  <!-- Add/edit modal body — Taux de change -->
-  <ng-template #forexFormTpl>
-    <div class="modal-form">
-      @if (forexModalError()) {
-        <div class="banner-error">{{ forexModalError() }}</div>
-      }
-      <label class="form-label">{{ 'ADMIN.FOREX.FIELD_CODE' | translate }}</label>
-      @if (forexModalMode() === 'create') {
-        <daf-form-field
-          [options]="{ placeholder: ('ADMIN.FOREX.PLACEHOLDER_CODE' | translate) }"
-          [value]="forexForm.code"
-          (valueChange)="forexForm.code = $any($event) ?? ''" />
-      } @else {
-        <span class="code-pill">{{ forexForm.code }}</span>
-      }
-      <daf-form-field
-        [options]="{ label: ('ADMIN.FOREX.FIELD_EUR' | translate), type: 'number', placeholder: '0.000000' }"
-        [value]="forexForm.eur"
-        (valueChange)="forexForm.eur = $any($event) ?? ''" />
-      <daf-form-field
-        [options]="{ label: ('ADMIN.FOREX.FIELD_CHF' | translate), type: 'number', placeholder: ('ADMIN.FOREX.PLACEHOLDER_CHF' | translate) }"
-        [value]="forexForm.chf"
-        (valueChange)="forexForm.chf = $any($event) ?? ''" />
     </div>
   </ng-template>
 

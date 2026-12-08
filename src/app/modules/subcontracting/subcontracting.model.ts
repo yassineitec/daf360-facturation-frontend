@@ -28,6 +28,11 @@ export interface OSTDto {
   // sums, since each OST can carry its own `devise`.
   montantBudgetAffaireCcy: number;
   montantRealiseAffaireCcy: number;
+  /** Devise des deux montants « AffaireCcy » (devise d'affichage demandée, sinon celle de l'affaire) :
+   *  budget au taux de fin du mois en cours, réalisé coût par coût au taux de son mois. */
+  convertedCurrency?: string | null;
+  /** Au moins un taux provisoire dans les montants convertis : « ≈ ». */
+  fxApproximate?: boolean;
   devise: string;
   statut: 'EN_COURS' | 'SUSPENDU' | 'CLOTURE';
   alerteDepassementPct: number;
@@ -109,7 +114,10 @@ export interface MarginDto {
   coutsST: number;
   margeBrute: number;
   margeBrutePct: number | null;
+  /** Devise des montants : la devise d'affichage demandée, sinon celle de l'affaire. */
   currency: string;
+  /** Au moins un taux provisoire dans les montants : « ≈ ». */
+  fxApproximate?: boolean;
 }
 
 export interface CreateSousTraitantRequest {

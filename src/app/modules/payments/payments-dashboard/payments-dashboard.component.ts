@@ -27,6 +27,9 @@ import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../../core/header-pays.service';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 
 /** Guide de la page — chaque `target` est un `data-guide` du gabarit. */
 const GUIDE_STEPS: GuideStep[] = [
@@ -47,6 +50,9 @@ const GUIDE_STEPS: GuideStep[] = [
     AgingCardsSectionComponent, AgingTableSectionComponent, PageGuideComponent,
   ],
   host: { class: 'block' },
+  // Conversion du P&L : TTC au taux moyen du mois d'émission, reste dû au taux de fin du mois en
+  // cours (voir MonthlyCurrencyRateService) ; les tuiles sont converties par le serveur.
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './payments-dashboard.component.html',
 })
 export class PaymentsDashboardComponent implements OnInit {
@@ -323,10 +329,21 @@ export class PaymentsDashboardComponent implements OnInit {
     this.loadRows();
   }
 
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private statsCurrencyAsked: string | null = null;
+  /** Tuiles converties côté serveur : changer de devise les redemande. */
+  private readonly reloadStatsOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.statsCurrencyAsked === null || cur === this.statsCurrencyAsked) return;
+    untracked(() => this.loadStats());
+  });
+
   loadStats(): void {
     const paysId = this.paysId();
-    this.svc.getStats(paysId).subscribe({
-      next:  s  => { if (paysId === this.paysId()) this.stats.set(s); },
+    const currency = this.displayCurrency.selectedCurrency();
+    this.statsCurrencyAsked = currency;
+    this.svc.getStats(paysId, currency).subscribe({
+      next:  s  => { if (paysId === this.paysId() && currency === this.statsCurrencyAsked) this.stats.set(s); },
       // The tiles fall back to "—" on their own; a stats failure must not blank the list.
       error: () => this.stats.set(null),
     });

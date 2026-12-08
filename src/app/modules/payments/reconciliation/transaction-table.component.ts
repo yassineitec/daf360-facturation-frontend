@@ -41,7 +41,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
           <td class="date-cell">{{ formatDate(tx.transactionDate) }}</td>
           <td class="ref-cell">{{ tx.reference ?? '—' }}</td>
           <td class="desc-cell">{{ tx.description ?? '—' }}</td>
-          <td class="num-col amount-cell">{{ tx.montant | displayCurrency : tx.devise }}</td>
+          <td class="num-col amount-cell">{{ tx.montant | displayCurrency : tx.devise : tx.transactionDate }}</td>
           <td class="statut-cell">
             <span class="statut-badge"
               [style.background]="statutConfig(tx.statut).bg"

@@ -19,6 +19,10 @@ import { UserStore } from '../../../core/user.store';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { HiringCostApprovalDto, HiringCostApprovalService, HiringSimulationResult } from '../hiring-cost-approval.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { costPeriod, formatEurAt } from '../tabs/cost-invoice-display';
 import { CostInvoiceDto } from '../cost.model';
 import { approvalLevelKey, formatDate } from '../cost-display';
 import {
@@ -65,7 +69,9 @@ const GUIDE_STEPS: GuideStep[] = [
     ApprovalCardsSectionComponent, ApprovalTableSectionComponent,
     PageGuideComponent, SalaryAdvanceDecisionModalComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : une facture au taux moyen du mois de sa période comptable, une demande
+  // d'embauche (coût prévisionnel) au taux du mois en cours (voir MonthlyCurrencyRateService).
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   host: { class: 'block' },
   templateUrl: './cost-approval-queue.component.html',
 })
@@ -86,6 +92,8 @@ export class CostApprovalQueueComponent implements OnInit {
   private readonly modal     = inject(ModalService);
   private readonly translate = inject(TranslateService);
   private readonly currency  = inject(DisplayCurrencyPipe);
+  private readonly rates     = inject(CurrencyRateService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
   private readonly userStore = inject(UserStore);
   private readonly advanceSvc = inject(SalaryAdvanceApprovalService);
   private readonly salarySvc  = inject(SalaryChangeApprovalService);
@@ -299,8 +307,8 @@ export class CostApprovalQueueComponent implements OnInit {
         metrics: [
           { label: t('COST.DETAIL.INFO.APPROVAL_LEVEL'),   value: levelKey ? t(levelKey) : '—' },
           { label: t('COST.LINES.COL_INVOICE_DATE'),       value: formatDate(c.invoiceDate) },
-          { label: t('COST.LINES.COL_TTC'),                value: this.currency.transform(c.grossAmountLocal, c.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR') },
-          { label: t('COST.LINES.COL_EUR'),                value: this.currency.transform(c.grossAmountEur, 'EUR') },
+          { label: t('COST.LINES.COL_TTC'),                value: this.currency.transform(c.grossAmountLocal, c.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR', costPeriod(c)) },
+          { label: t('COST.LINES.COL_EUR'),                value: formatEurAt(this.rates, c.grossAmountLocal, c.currency ?? this.currencyContext.defaultCurrency(), costPeriod(c)) },
           { label: t('COST.LINES.COL_LINES'),              value: String(c.lines?.length ?? 0) },
           { label: t('COST.LINES.COL_CATEGORY'),           value: invoiceCategorySummary(c, lang, tp) },
         ],
@@ -1108,18 +1116,23 @@ export class CostApprovalQueueComponent implements OnInit {
   }
 
   // ── Formatting used by the modal bodies ────────────────────────────────────
-  /** Invoice TTC in its own currency, followed by the EUR equivalent when it differs. */
+  /** TTC dans la devise d'affichage au taux du mois de la période comptable (comme le P&L), suivi
+   *  de l'équivalent EUR quand la facture et l'affichage ne sont pas déjà en EUR. */
   costAmountLabel(cost: CostInvoiceDto): string {
     const cur   = cost.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR';
-    const local = this.currency.transform(cost.grossAmountLocal, cur);
-    return cur !== 'EUR' && cost.grossAmountEur != null
-      ? `${local} (${this.currency.transform(cost.grossAmountEur, 'EUR')})`
+    const at    = costPeriod(cost);
+    const local = this.currency.transform(cost.grossAmountLocal, cur, at);
+    return cur.toUpperCase() !== 'EUR' && this.displaySvc.selectedCurrency().toUpperCase() !== 'EUR'
+      ? `${local} (${formatEurAt(this.rates, cost.grossAmountLocal, cur, at)})`
       : local;
   }
 
-  /** Invoice TTC in EUR, else local TTC — the value the table sorts and the amount filter compares. */
+  /** TTC en EUR au taux mensuel de la période comptable — ce que le tableau trie et que le filtre
+   *  de montant compare. */
   costAmount(cost: CostInvoiceDto): number | null {
-    return cost.grossAmountEur ?? cost.grossAmountLocal ?? null;
+    if (cost.grossAmountLocal == null) return cost.grossAmountEur ?? null;
+    const cur = cost.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR';
+    return this.rates.convert(cost.grossAmountLocal, cur, 'EUR', costPeriod(cost));
   }
 
   /** "Supplier · N° facture" — an invoice without a supplier reads "Sans fournisseur". */

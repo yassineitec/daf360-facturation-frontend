@@ -48,6 +48,8 @@ import { ExpenseFormComponent } from './billing/modes/expense-form.component';
 import { ExpenseHistoryComponent } from './billing/modes/expense-history.component';
 import { AffaireHistoryTabComponent } from './history/affaire-history-tab.component';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
+import { CurrencyRateService, FxAt } from '../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { STATUT_BADGE_VARIANT } from './affaire-display';
 import {
@@ -322,7 +324,11 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
   ],
   // Injected to format amounts inside computeds (table rows, CSV, bar labels), so it
   // has to be provided — the pipe is only ambient in a template.
-  providers: [DisplayCurrencyPipe],
+  // La devise choisie en haut de la fiche se convertit avec les taux mensuels (Administration →
+  // Taux mensuels), comme le P&L et les montants calculés côté serveur — pas avec l'API publique
+  // du navigateur : chaque montant daté au taux de son mois, les soldes au taux de fin de mois.
+  // Fourni ici, le remplacement vaut pour la fiche et ses onglets seulement.
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './affaire-detail.component.html',
   // ═══════════════════════════════════════════════════════════════════════════
   // Pourquoi des styles de composant, alors que la page est en styles inline
@@ -1246,7 +1252,7 @@ export class AffaireDetailComponent implements OnInit {
     return [...byUser.values()].map(({ entry, parts, total }) => ({
       ...entry,
       detail: [...parts].join(' · '),
-      budget: total != null ? this.currency.transform(total, devise) : '',
+      budget: total != null ? this.currency.transform(total, devise, 'stock') : '',
     }));
   });
 
@@ -1309,7 +1315,7 @@ export class AffaireDetailComponent implements OnInit {
       // Le budget prévisionnel n'était nulle part sur la fiche : la ligne « Budget validé »
       // disait s'il était approuvé sans jamais dire de combien, et les quatre tuiles du haut
       // montrent CA, RAF, marge et WIP — pas le budget dont elles se déduisent.
-      { label: 'AFFAIRES.DETAIL.INFO.BUDGET', value: this.money(a.budgetPrevisionnel) },
+      { label: 'AFFAIRES.DETAIL.INFO.BUDGET', value: this.money(a.budgetPrevisionnel, undefined, 'stock') },
     ];
 
     // Pas de « type d'engagement » : `typeAffaire` n'est jamais renseigné par l'assistant
@@ -1332,7 +1338,7 @@ export class AffaireDetailComponent implements OnInit {
     // couvre pas déjà exactement le budget : sinon la ligne répète le budget ci-dessus.
     const allocated = this.budgetAllocated();
     if (allocated != null && allocated !== (a.budgetPrevisionnel ?? 0)) {
-      rows.push({ label: 'AFFAIRES.DETAIL.INFO.BUDGET_ALLOCATED', value: this.money(allocated) });
+      rows.push({ label: 'AFFAIRES.DETAIL.INFO.BUDGET_ALLOCATED', value: this.money(allocated, undefined, 'stock') });
     }
     if (a.doc360Ref) rows.push({ label: 'AFFAIRES.DETAIL.INFO.DOC360', value: a.doc360Ref });
     // La référence ERP est montrée MÊME vide, contrairement aux autres lignes optionnelles :
@@ -1381,7 +1387,7 @@ export class AffaireDetailComponent implements OnInit {
       {
         label: 'AFFAIRES.DETAIL.KPI.BACKLOG',
         deltaUnderLabel: true,
-        value: this.money(k?.backlog),
+        value: this.money(k?.backlog, undefined, 'stock', k?.fxApproximate),
         // Même pastille que le RAF portait : la part encore disponible du budget. Le
         // dénominateur reste `budgetTotal()` (prévisionnel seul), donc la pastille et la
         // valeur mesurent bien la même enveloppe.
@@ -1395,7 +1401,7 @@ export class AffaireDetailComponent implements OnInit {
       {
         label: 'AFFAIRES.DETAIL.KPI.INVOICED',
         deltaUnderLabel: true,
-        value: this.money(k?.totalFacture),
+        value: this.money(k?.totalFacture, undefined, 'stock', k?.fxApproximate),
         // Le taux de facturation (ex-barre « Facturé » de la carte Avancement) : factures
         // émises / (budget prévisionnel + TS) — le même `billingPct` que la pastille de risque.
         delta: this.budgetTotal() > 0
@@ -1411,7 +1417,7 @@ export class AffaireDetailComponent implements OnInit {
         // est Encaissé ». `ca` reste servi par l'API et continue d'alimenter la marge et la
         // jauge « Santé du projet » plus bas — les deux divergent sur une facture
         // partiellement réglée, d'où deux champs distincts plutôt qu'une redéfinition.
-        value: this.money(k?.totalEncaisse),
+        value: this.money(k?.totalEncaisse, undefined, 'stock', k?.fxApproximate),
         // Même base que Backlog et Facturé : la part du budget prévisionnel, ici sur le
         // montant de la tuile (factures au statut Encaissé), pas sur les règlements reçus.
         deltaUnderLabel: true,
@@ -1426,16 +1432,16 @@ export class AffaireDetailComponent implements OnInit {
         // WIP restant = WIP non facturé (règle du 2026-11-23) — remplace le WIP déclaré.
         label: 'AFFAIRES.DETAIL.KPI.WIP_RESTANT',
         deltaInline: true,
-        value: this.money(k?.wipRestant),
+        value: this.money(k?.wipRestant, undefined, 'stock', k?.fxApproximate),
         // « / TS » = part de l'onglet TS WIP, en petit et en gris à côté du montant.
-        delta: { value: `/ TS ${this.money(k?.wipRestantTs)}`, direction: 'neutral' as const },
+        delta: { value: `/ TS ${this.money(k?.wipRestantTs, undefined, 'stock', k?.fxApproximate)}`, direction: 'neutral' as const },
         options: { icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10',
                    deltaColor: 'text-outline',
                    help: t('AFFAIRES.DETAIL.KPI.WIP_RESTANT_HELP') },
       },
       {
         label: 'AFFAIRES.WIP.KPI_TS',
-        value: this.money(k?.totalTs),
+        value: this.money(k?.totalTs, undefined, 'stock', k?.fxApproximate),
         delta: null,
         options: { icon: 'schedule', iconColor: 'text-secondary', iconBg: 'bg-secondary/10',
                    help: t('AFFAIRES.WIP.KPI_TS_HELP') },
@@ -1444,7 +1450,7 @@ export class AffaireDetailComponent implements OnInit {
         // Revenue = WIP non facturé et non validé + facturé (règle du 2026-11-23) — calculé
         // par le backend (AffaireService#getKpis), le front ne fait que l'afficher.
         label: 'AFFAIRES.DETAIL.KPI.REVENUE',
-        value: this.money(k?.revenue),
+        value: this.money(k?.revenue, undefined, 'stock', k?.fxApproximate),
         delta: null,
         options: { icon: 'trending_up', iconColor: 'text-primary', iconBg: 'bg-primary/10',
                    help: t('AFFAIRES.DETAIL.KPI.REVENUE_HELP') },
@@ -2096,7 +2102,7 @@ export class AffaireDetailComponent implements OnInit {
     return this.chartSeries().map(({ bucket, invoiced }) => {
       const lines = [
         this.bucketLongLabel(bucket),
-        `${this.translate.instant(cumul ? 'AFFAIRES.DETAIL.CHARTS.INVOICED_CUMUL' : 'AFFAIRES.DETAIL.CHARTS.INVOICED')} : ${this.money(invoiced)}`,
+        `${this.translate.instant(cumul ? 'AFFAIRES.DETAIL.CHARTS.INVOICED_CUMUL' : 'AFFAIRES.DETAIL.CHARTS.INVOICED')} : ${this.money(invoiced, undefined, bucket.end)}`,
       ];
       if (bucket.invoiceCount === 1) {
         const inv = this.invoices().find(i => inDayRange(i.dateEmission, [localDay(bucket.start), localDay(bucket.end)]));
@@ -2121,10 +2127,10 @@ export class AffaireDetailComponent implements OnInit {
       const value = this.wipOf(wip);
       const lines = [this.bucketLongLabel(bucket)];
       for (const s of WIP_STATUS_ORDER) {
-        if (statuses.includes(s)) lines.push(`${this.wipStatusLabel(s)} : ${this.money(wipAmount(wip, s))}`);
+        if (statuses.includes(s)) lines.push(`${this.wipStatusLabel(s)} : ${this.money(wipAmount(wip, s), undefined, bucket.end)}`);
       }
       if (statuses.length > 1) {
-        lines.push(`${this.translate.instant('AFFAIRES.DETAIL.CHARTS.TOTAL')} : ${this.money(value)}`);
+        lines.push(`${this.translate.instant('AFFAIRES.DETAIL.CHARTS.TOTAL')} : ${this.money(value, undefined, bucket.end)}`);
       }
       return {
         label:        this.bucketShortLabel(bucket),
@@ -2144,7 +2150,7 @@ export class AffaireDetailComponent implements OnInit {
     return this.chartSeries().map(({ bucket, payments }) => {
       const lines = [
         this.bucketLongLabel(bucket),
-        `${this.translate.instant(cumul ? 'AFFAIRES.DETAIL.CHARTS.COLLECTED_CUMUL' : 'AFFAIRES.DETAIL.CHARTS.COLLECTED')} : ${this.money(payments)}`,
+        `${this.translate.instant(cumul ? 'AFFAIRES.DETAIL.CHARTS.COLLECTED_CUMUL' : 'AFFAIRES.DETAIL.CHARTS.COLLECTED')} : ${this.money(payments, undefined, bucket.end)}`,
       ];
       if (bucket.paymentCount > 0) {
         lines.push(this.translate.instant('AFFAIRES.DETAIL.CHARTS.PAYMENT_COUNT', { count: bucket.paymentCount }));
@@ -2175,7 +2181,7 @@ export class AffaireDetailComponent implements OnInit {
       const values: Record<ChartSlideId, number> = { WIP: this.wipOf(wip), INVOICED: invoiced, PAYMENTS: payments };
       const lines = [this.bucketLongLabel(bucket)];
       for (const id of sel) {
-        let line = `${this.combineLabel(id)} : ${this.money(values[id])}`;
+        let line = `${this.combineLabel(id)} : ${this.money(values[id], undefined, bucket.end)}`;
         if (id === 'PAYMENTS' && withRate && invoiced > 0) {
           line += ` · ${this.translate.instant('AFFAIRES.DETAIL.CHARTS.CMP_COLLECTED_RATE',
             { pct: Math.round(payments / invoiced * 100) })}`;
@@ -2433,23 +2439,26 @@ export class AffaireDetailComponent implements OnInit {
     if (target > 0) columns.push(amount('target', targetLabel));
     if (withReached) columns.push(count('reached', t(cumul ? 'STAT_BUDGET' : 'STAT_TARGET')));
 
+    // `at` : fin de la période de la ligne — chaque mois converti à son propre taux, comme le P&L ;
+    // absent (ligne Total) = mois en cours.
     const rowOf = (id: string, index: number, period: string, invoiced: number, wip: ChartWipAmounts,
-                   payments: number, invoiceCount: number, paymentCount: number, rowTarget: number): TableRow => {
+                   payments: number, invoiceCount: number, paymentCount: number, rowTarget: number,
+                   at?: string): TableRow => {
       const wipTotal = this.wipOf(wip);
       const row: TableRow = {
         id, period,
-        wip:      this.money(wipTotal),
-        invoiced: this.money(invoiced), invoiceCount,
-        payments: this.money(payments), paymentCount,
+        wip:      this.money(wipTotal, undefined, at),
+        invoiced: this.money(invoiced, undefined, at), invoiceCount,
+        payments: this.money(payments, undefined, at), paymentCount,
         rate:     pct(payments, invoiced),
-        target:   this.money(rowTarget),
+        target:   this.money(rowTarget, undefined, at),
         reached:  pct(invoiced, rowTarget),
         _period: index, _wip: wipTotal, _invoiced: invoiced, _invoiceCount: invoiceCount,
         _payments: payments, _paymentCount: paymentCount, _rate: ratio(payments, invoiced),
         _target: rowTarget, _reached: ratio(invoiced, rowTarget),
       };
       statuses.forEach(st => {
-        row['wip_' + st]  = this.money(wipAmount(wip, st));
+        row['wip_' + st]  = this.money(wipAmount(wip, st), undefined, at);
         row['_wip_' + st] = wipAmount(wip, st);
       });
       return row;
@@ -2457,7 +2466,7 @@ export class AffaireDetailComponent implements OnInit {
 
     const rows = series.map(({ bucket, invoiced, wip, payments }, i) => rowOf(
       bucket.key, i, this.bucketLongLabel(bucket), invoiced, wip, payments,
-      bucket.invoiceCount, bucket.paymentCount, target));
+      bucket.invoiceCount, bucket.paymentCount, target, bucket.end));
     let total: TableRow | null = null;
 
     if (!cumul && series.length > 1) {
@@ -3022,7 +3031,7 @@ export class AffaireDetailComponent implements OnInit {
     id:        ts.id,
     reference: ts.referenceTs,
     intitule:  ts.intitule,
-    montant:   this.currency.transform(ts.montantEstime, ts.devise || this.affaireDevise()),
+    montant:   this.currency.transform(ts.montantEstime, ts.devise || this.affaireDevise(), (ts.integreAuBudgetAt ?? ts.createdAt)),
     statut:    { label: this.enumText('TS_STATUT', ts.statut),
                  options: { variant: TS_STATUT_BADGE[ts.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
     integre:   this.formatDate(ts.integreAuBudgetAt),
@@ -3068,8 +3077,8 @@ export class AffaireDetailComponent implements OnInit {
     type:     this.invoiceTypeDisplay(inv),
     emission: this.formatDate(inv.dateEmission),
     echeance: this.formatDate(inv.dateEcheance),
-    montantHt:  this.currency.transform(inv.montantHt, inv.devise || this.affaireDevise()),
-    montantTtc: this.currency.transform(inv.montantTtc, inv.devise || this.affaireDevise()),
+    montantHt:  this.currency.transform(inv.montantHt, inv.devise || this.affaireDevise(), inv.dateEmission),
+    montantTtc: this.currency.transform(inv.montantTtc, inv.devise || this.affaireDevise(), inv.dateEmission),
     // Statut lisible ET coloré : la pastille était neutre pour tous les statuts, donc
     // « Payée » et « En litige » se présentaient exactement pareil.
     statut:   { label: this.enumText('INVOICE_STATUT', inv.statut),
@@ -3108,7 +3117,7 @@ export class AffaireDetailComponent implements OnInit {
     facture: p.invoiceNumber ?? '—',
     methode: this.enumText('PAYMENT_METHOD', p.paymentMethod),
     ref:     p.bankReference ?? '—',
-    montant: this.currency.transform(p.amountLocal, p.currency || this.affaireDevise()),
+    montant: this.currency.transform(p.amountLocal, p.currency || this.affaireDevise(), p.paymentDate),
     _source: p,
   })));
 
@@ -3313,7 +3322,7 @@ export class AffaireDetailComponent implements OnInit {
         id: `pay-${p.id}`, icon: 'payments',
         titleKey: 'AFFAIRES.DETAIL.OVERVIEW.ACT_PAYMENT',
         params: { ref: p.invoiceNumber ?? '—' },
-        sub: `${this.money(p.amountLocal, p.currency || cur)} • ${this.formatDate(p.paymentDate)}`,
+        sub: `${this.money(p.amountLocal, p.currency || cur, p.paymentDate)} • ${this.formatDate(p.paymentDate)}`,
         ts: new Date(p.paymentDate).getTime(),
       });
     }
@@ -3324,7 +3333,7 @@ export class AffaireDetailComponent implements OnInit {
         id: `inv-${inv.id}`, icon: 'receipt_long',
         titleKey: 'AFFAIRES.DETAIL.OVERVIEW.ACT_INVOICE',
         params: { ref: inv.invoiceNumber ?? '—' },
-        sub: `${this.money(inv.montantTtc, inv.devise || cur)} • ${this.formatDate(inv.dateEmission)}`,
+        sub: `${this.money(inv.montantTtc, inv.devise || cur, inv.dateEmission)} • ${this.formatDate(inv.dateEmission)}`,
         ts: new Date(inv.dateEmission).getTime(),
       });
     }
@@ -3338,7 +3347,7 @@ export class AffaireDetailComponent implements OnInit {
           ? 'AFFAIRES.DETAIL.OVERVIEW.ACT_TS_INTEGRATED'
           : 'AFFAIRES.DETAIL.OVERVIEW.ACT_TS_CREATED',
         params: { ref: ts.referenceTs },
-        sub: `${this.money(ts.montantEstime, ts.devise || cur)} • ${this.formatDate(when)}`,
+        sub: `${this.money(ts.montantEstime, ts.devise || cur, when)} • ${this.formatDate(when)}`,
         ts: new Date(when).getTime(),
       });
     }
@@ -3354,7 +3363,7 @@ export class AffaireDetailComponent implements OnInit {
       rows.push({
         id: 'affaire-created', icon: 'flag',
         titleKey: 'AFFAIRES.DETAIL.OVERVIEW.ACT_CREATED', params: {},
-        sub: `${this.money(a.budgetPrevisionnel)} • ${this.formatDate(a.createdAt)}`,
+        sub: `${this.money(a.budgetPrevisionnel, undefined, 'stock')} • ${this.formatDate(a.createdAt)}`,
         ts: new Date(a.createdAt).getTime(),
       });
     }
@@ -3602,7 +3611,8 @@ export class AffaireDetailComponent implements OnInit {
     const target = this.tsValidationTarget();
     if (!target) return '';
     return `${target.ts.referenceTs} · ${target.ts.intitule} — `
-      + this.money(target.ts.montantEstime, target.ts.devise || this.affaireDevise());
+      + this.money(target.ts.montantEstime, target.ts.devise || this.affaireDevise(),
+          target.ts.integreAuBudgetAt ?? target.ts.createdAt);
   });
 
   readonly tsNotesFieldOptions = computed<FormFieldOptions>(() => ({
@@ -3681,7 +3691,7 @@ export class AffaireDetailComponent implements OnInit {
   readonly tsDeleteSummary = computed(() => {
     const ts = this.tsDeleteTarget();
     return ts ? `${ts.referenceTs} · ${ts.intitule} — `
-      + this.money(ts.montantEstime, ts.devise || this.affaireDevise()) : '';
+      + this.money(ts.montantEstime, ts.devise || this.affaireDevise(), (ts.integreAuBudgetAt ?? ts.createdAt)) : '';
   });
 
   readonly tsDeleteMotifOptions = computed<FormFieldOptions>(() => ({
@@ -3839,9 +3849,9 @@ export class AffaireDetailComponent implements OnInit {
       fields.push({ label: 'AFFAIRES.DETAIL.INVOICES.PROGRESS', value: `${inv.progressPct} %` });
     }
     fields.push(
-      { label: 'AFFAIRES.DETAIL.INVOICES.AMOUNT_HT',  value: this.money(inv.montantHt ?? null, devise) },
-      { label: 'AFFAIRES.DETAIL.INVOICES.AMOUNT_TVA', value: this.money(inv.montantTva ?? null, devise) },
-      { label: 'AFFAIRES.DETAIL.INVOICES.AMOUNT',     value: this.money(inv.montantTtc, devise) },
+      { label: 'AFFAIRES.DETAIL.INVOICES.AMOUNT_HT',  value: this.money(inv.montantHt ?? null, devise, inv.dateEmission) },
+      { label: 'AFFAIRES.DETAIL.INVOICES.AMOUNT_TVA', value: this.money(inv.montantTva ?? null, devise, inv.dateEmission) },
+      { label: 'AFFAIRES.DETAIL.INVOICES.AMOUNT',     value: this.money(inv.montantTtc, devise, inv.dateEmission) },
       { label: 'AFFAIRES.DETAIL.INVOICES.SUBMITTED',  value: this.formatDate(inv.submittedAt) },
       { label: 'AFFAIRES.DETAIL.INVOICES.EMITTED',    value: this.formatDate(inv.dateEmission) },
       { label: 'AFFAIRES.DETAIL.INVOICES.SENT',       value: this.formatDate(inv.sentAt) },
@@ -3876,7 +3886,7 @@ export class AffaireDetailComponent implements OnInit {
         { label: 'AFFAIRES.DETAIL.PAYMENTS.INVOICE',   value: p.invoiceNumber ?? '—' },
         { label: 'AFFAIRES.DETAIL.PAYMENTS.METHOD',    value: this.enumText('PAYMENT_METHOD', p.paymentMethod) },
         { label: 'AFFAIRES.DETAIL.PAYMENTS.REFERENCE', value: p.bankReference ?? '—' },
-        { label: 'AFFAIRES.DETAIL.PAYMENTS.AMOUNT',    value: this.money(p.amountLocal, devise) },
+        { label: 'AFFAIRES.DETAIL.PAYMENTS.AMOUNT',    value: this.money(p.amountLocal, devise, p.paymentDate) },
         { label: 'AFFAIRES.DETAIL.SIDEBAR.CREATED_AT', value: this.formatDate(p.recordedAt) },
         { label: 'AFFAIRES.DETAIL.INFO.NOTES',         value: p.notes ?? '—' },
       ],
@@ -3892,7 +3902,7 @@ export class AffaireDetailComponent implements OnInit {
   openTsView(ts: TsDto): void {
     const fields: DetailField[] = [
       { label: 'AFFAIRES.DETAIL.MODAL.TS_INTITULE',      value: ts.intitule },
-      { label: 'AFFAIRES.DETAIL.MODAL.TS_AMOUNT',        value: this.money(ts.montantEstime, ts.devise || this.affaireDevise()) },
+      { label: 'AFFAIRES.DETAIL.MODAL.TS_AMOUNT',        value: this.money(ts.montantEstime, ts.devise || this.affaireDevise(), (ts.integreAuBudgetAt ?? ts.createdAt)) },
       { label: 'AFFAIRES.DETAIL.INVOICES.STATUS',        value: this.enumText('TS_STATUT', ts.statut) },
       { label: 'AFFAIRES.DETAIL.MODAL.TS_PERIMETRE',     value: ts.perimetre ?? '—' },
       { label: 'AFFAIRES.DETAIL.MODAL.TS_IMPACT',        value: ts.impactBudgetaire ?? '—' },
@@ -4103,9 +4113,12 @@ export class AffaireDetailComponent implements OnInit {
 
   // ═══ Formatage ════════════════════════════════════════════════════════════
 
-  /** Montant dans la devise d'affichage courante — même pipe que le reste du module. */
-  private money(v: number | null | undefined, devise?: string): string {
-    return this.currency.transform(v ?? null, devise ?? this.affaireDevise());
+  /** Montant dans la devise d'affichage courante — même pipe que le reste du module.
+   *  {@code at} : date du montant (flux, taux moyen de son mois) ou 'stock' (solde, taux de fin du
+   *  mois en cours), comme le P&L ; {@code serverApprox} : déjà converti par le serveur avec un
+   *  taux provisoire (« ≈ »). */
+  private money(v: number | null | undefined, devise?: string, at?: FxAt, serverApprox = false): string {
+    return this.currency.transform(v ?? null, devise ?? this.affaireDevise(), at, serverApprox);
   }
 
   formatPct(v: number | null): string {

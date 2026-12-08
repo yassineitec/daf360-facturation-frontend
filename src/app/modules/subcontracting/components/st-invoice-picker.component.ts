@@ -42,7 +42,7 @@ import { CoutSTDto, LinkableCostInvoiceDto } from '../subcontracting.model';
                         bg-surface-container-lowest px-3 py-2">
               <div class="flex min-w-0 flex-col">
                 <span class="text-body-md font-bold text-on-surface">
-                  {{ f.netAmount | displayCurrency : f.currency }}
+                  {{ f.netAmount | displayCurrency : f.currency : f.invoiceDate }}
                   <span class="ml-1 text-[11px] font-normal text-outline">HT</span>
                 </span>
                 <span class="truncate text-[12px] text-on-surface-variant">

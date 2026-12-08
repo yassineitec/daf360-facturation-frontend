@@ -271,6 +271,9 @@ export interface AffaireKpisDto {
   wipRestant?:                number | null;
   /** Part TS WIP de `wipRestant` — affichée « / TS » sur la tuile WIP restant. */
   wipRestantTs?:              number | null;
+  /** Un montant de la fiche a été converti par le serveur avec un taux provisoire (taux mensuel
+   *  non confirmé, ou repli) : les tuiles l'affichent « ≈ ». */
+  fxApproximate?:             boolean;
 }
 
 export interface TsDto {
@@ -393,6 +396,8 @@ export interface AffairesSummary {
   wipRestantTotal?: number | null;
   /** Σ Revenue (WIP non facturé et non validé + Total facturé). Même remarque. */
   revenueTotal?:    number | null;
+  /** Un des totaux repose sur un taux provisoire (non confirmé, ou repli) : « ≈ ». */
+  fxApproximate?:   boolean;
 }
 
 export interface AffaireFilter {

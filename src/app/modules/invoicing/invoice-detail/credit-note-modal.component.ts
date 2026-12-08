@@ -23,7 +23,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
   <div class="invoice-summary">
     <span class="inv-num">{{ invoice().invoiceNumber ?? '—' }}</span>
     <span class="inv-client">{{ invoice().clientNom }}</span>
-    <span class="inv-amount">{{ invoice().montantTtc | displayCurrency : invoice().devise }}</span>
+    <span class="inv-amount">{{ invoice().montantTtc | displayCurrency : invoice().devise : (invoice().dateEmission ?? invoice().createdAt) }}</span>
   </div>
 
   <div class="modal-body">

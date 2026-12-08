@@ -471,6 +471,26 @@
   color: var(--color-on-surface-variant);
 }
 
+/* Colonne « Pays » de l'onglet Listes (plusieurs pays affichés). */
+.pays-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.pays-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pays-tag-flag {
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+  object-fit: cover;
+}
+
 .code-pill {
   font-family: monospace;
   font-size: 0.75rem;
@@ -634,5 +654,3 @@
   color: var(--color-on-tertiary-container);
   font-size: var(--text-body-sm);
 }
-
-

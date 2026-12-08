@@ -5,7 +5,6 @@ import { BillingService, BillingLineDto }                     from './billing.se
 import { UserStore }                                          from '../../../core/user.store';
 import { CurrencyContextService }                             from '../../../core/currency-context.service';
 import { DisplayCurrencyPipe }                               from '../../../shared/display-currency.pipe';
-import { currencyFractionDigits }                             from '../../../shared/currency-decimals.util';
 
 const STATUT_CFG: Record<string, { label: string; bg: string; color: string; border: string }> = {
   EN_ATTENTE_DF: { label: 'En attente DF', bg: '#fef3c7', color: '#92400e', border: '#fcd34d' },
@@ -61,8 +60,10 @@ const STATUT_CFG: Record<string, { label: string; bg: string; color: string; bor
               <td class="px-4 py-3 font-mono text-xs text-[#44474c]">{{ line.reference }}</td>
               <td class="px-4 py-3 text-[#44474c]">{{ line.periode || '—' }}</td>
               <td class="px-4 py-3 text-[#44474c]">{{ fmtDate(line.dateBilling) }}</td>
-              <td class="px-4 py-3 text-right font-medium text-[#1d2b3e]">{{ line.montantHt | displayCurrency : devise }}</td>
-              <td class="px-4 py-3 text-right text-[#64748b]">{{ fmtAmt(line.wip) }}</td>
+              <td class="px-4 py-3 text-right font-medium text-[#1d2b3e]">{{ line.montantHt | displayCurrency : devise : line.dateBilling }}</td>
+              <!-- WIP converti comme le montant HT de la même ligne (avant : laissé dans la devise
+                   de l'affaire, une ligne mêlait deux devises). -->
+              <td class="px-4 py-3 text-right text-[#64748b]">{{ line.wip | displayCurrency : devise : line.dateBilling }}</td>
               <td class="px-4 py-3">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border"
                   [style.background]="cfg(line.statut).bg"
@@ -188,11 +189,6 @@ export class BillingLinesComponent implements OnInit {
     });
   }
 
-  fmtAmt(v: number | null): string {
-    if (v === null || v === undefined) return '—';
-    const digits = currencyFractionDigits(this.devise);
-    return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
-  }
 
   fmtDate(d: string | null): string {
     if (!d) return '—';

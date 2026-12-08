@@ -26,19 +26,6 @@ export interface PlMonthlyExchangeRateDto {
   confirmedAt: string | null;
 }
 
-export interface DeriveRatesRequest {
-  currencyPair: string;
-  /** `YYYY-MM` — matches Java's `YearMonth` JSON (de)serialization. */
-  fromMonth: string;
-  toMonth: string;
-}
-
-export interface DeriveRatesResultDto {
-  derivedOrUpdated: PlMonthlyExchangeRateDto[];
-  skippedConfirmedMonths: string[];
-  monthsWithNoData: string[];
-}
-
 /** WP6(h) — one month's "rates used" entry for a closed period, shown in-app before export,
  *  never in the workbook itself. */
 export interface RatesUsedPanelRowDto {
@@ -106,4 +93,16 @@ export interface ManualFxRateRequest {
   rateMonthAvg: number;
   rateMonthEnd?: number | null;
   comment?: string | null;
+}
+
+/** Résultat de `POST /api-refresh` : taux mensuels remplis depuis l'API Forex (Frankfurter v2 ou Fixer.io). */
+export interface FxApiRefreshResult {
+  /** « USD/EUR 2026-11 » écrits (statut SOURCED). */
+  written: string[];
+  skippedConfirmed: string[];
+  /** Importés du classeur ou saisis à la main : laissés tels quels. */
+  skippedManual: string[];
+  /** Devises que l'API ne publie pas (TND, EGP…) : import du classeur ou saisie. */
+  unsupportedCurrencies: string[];
+  monthsWithoutData: string[];
 }

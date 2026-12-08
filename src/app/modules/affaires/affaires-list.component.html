@@ -22,7 +22,7 @@
     @for (k of overviewKpis(); track k.label) {
       <daf-metric-card
         [label]="k.label | translate"
-        [value]="k.value | displayCurrency : summaryCurrency()"
+        [value]="k.value | displayCurrency : summaryCurrency() : 'stock' : summaryFxApprox()"
         [delta]="k.delta"
         [options]="k.options" />
     }

@@ -15,6 +15,7 @@ import { ClientsCardsSectionComponent } from './clients-cards-section.component'
 import { ClientsTableSectionComponent } from './clients-table-section.component';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
 import { TableSort, sortParam } from '../../../shared/table-tools';
 import { FactListService } from '../../../core/fact-list.service';
@@ -195,6 +196,18 @@ export class ClientListComponent implements OnInit {
   readonly statsActive  = computed(() => this.clients().filter(c => c.isActive).length);
   readonly statsKycDone = computed(() => this.clients().filter(c => c.isKycDone).length);
   readonly statsTotalCA = computed(() => this.clients().reduce((sum, c) => sum + (c.totalCaEur ?? 0), 0));
+  /** Le CA arrive déjà converti par le serveur dans la devise d'affichage (comme le P&L). */
+  readonly caCurrency = computed(() => this.clients()[0]?.caCurrency ?? 'EUR');
+  readonly caApprox   = computed(() => this.clients().some(c => !!c.fxApproximate));
+
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private caCurrencyAsked: string | null = null;
+  /** Le CA est converti côté serveur : changer de devise redemande la page. */
+  private readonly reloadOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.caCurrencyAsked === null || cur === this.caCurrencyAsked) return;
+    untracked(() => this.load());
+  });
   readonly statsKycPct  = computed(() => {
     const total = this.clients().length;
     return total === 0 ? 0 : Math.round((this.statsKycDone() / total) * 100);
@@ -407,7 +420,9 @@ export class ClientListComponent implements OnInit {
       ...this.currentFilter(),
       page:      this.currentPage(),
       size:      this.pageSize(),
+      displayCurrency: this.displayCurrency.selectedCurrency(),
     };
+    this.caCurrencyAsked = filter.displayCurrency ?? null;
     this.svc.getClients(filter).subscribe({
       next: res => {
         // Page restaurée devenue hors limites (clients supprimés entre-temps) :

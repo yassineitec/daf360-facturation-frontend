@@ -122,6 +122,8 @@ export interface PendingJalonDto {
 export interface PendingBillingLineDto extends BillingLineDto {
   affaireRef:      string;
   affaireIntitule: string;
+  /** Devise de la ligne (celle de la future facture) : convertie au taux du mois de `dateBilling`. */
+  devise?:         string | null;
 }
 
 /** One row per LIVRABLE batch sitting at EN_ATTENTE_DF, cross-affaire — mirrors the
@@ -135,6 +137,8 @@ export interface PendingLivrableBatchDto {
   documentCount:   number;
   combinedMontant: number;
   billingDate:     string;
+  /** Devise du lot : convertie au taux du mois de `billingDate`. */
+  devise?:         string | null;
 }
 
 /**
@@ -158,6 +162,8 @@ export interface PendingCreditNoteDto {
   /** Copied from the original invoice at creation — FORFAIT/REGIE/LIVRABLE, routes this
    * credit note into the matching approval-queue tab. */
   billingMode:          string | null;
+  /** Devise de l'avoir : converti au taux du mois de soumission. */
+  devise?:              string | null;
 }
 
 // ── Service ──────────────────────────────────────────────────────────────────

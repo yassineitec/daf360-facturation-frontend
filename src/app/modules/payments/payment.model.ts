@@ -21,7 +21,10 @@ export interface PaymentsDashboardStats {
   /** Créances échues depuis plus de 90 jours — nombre et montant. */
   plus90Count:             number;
   plus90Montant:           number;
+  /** Devise des montants : la devise d'affichage demandée (conversion du P&L), sinon celle de l'entité. */
   devise:                  string;
+  /** Au moins un taux provisoire dans les montants : « ≈ ». */
+  fxApproximate?:          boolean;
 }
 
 export interface AgingRow {
@@ -55,6 +58,8 @@ export interface AgingRow {
   lastReminderLabelEn: string | null;
   lastReminderSentAt: string | null;
   statut:             string;
+  /** Émission (création si non émise), « YYYY-MM-DD » : le TTC se convertit au taux de ce mois. */
+  dateEmission?:      string | null;
 }
 
 export interface AgingFilter {
@@ -114,6 +119,8 @@ export interface UnmatchedSummaryDto {
   bucket31_60:          AgingBucket;
   bucket61_90:          AgingBucket;
   bucket90plus:         AgingBucket;
+  /** Au moins un taux provisoire dans les montants : « ≈ ». */
+  fxApproximate?:       boolean;
 }
 
 export const MATCH_STATUT_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {

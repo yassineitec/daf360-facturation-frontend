@@ -1,4 +1,6 @@
-import { Component, TemplateRef, ViewChild, computed, inject, input, signal, viewChild } from '@angular/core';
+import { Component, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { ostBudgetText, ostRealizedText } from '../subcontracting-display';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, CardComponent, DrawerComponent, DrawerConfig, FormFieldComponent,
@@ -37,6 +39,7 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
     OstCardsSectionComponent, OstTableSectionComponent,
   ],
   host: { class: 'block' },
+  providers: [DisplayCurrencyPipe],
   templateUrl: './ordres-st-tab.component.html',
 })
 export class OrdresStTabComponent {
@@ -53,6 +56,22 @@ export class OrdresStTabComponent {
   private readonly listSvc    = inject(FactListService);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly exportSvc  = inject(ExportService);
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private readonly currencyPipe = inject(DisplayCurrencyPipe);
+  private ordresCurrencyAsked: string | null = null;
+  /** Montants convertis côté serveur : changer de devise redemande les OST. */
+  private readonly reloadOrdresOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.ordresCurrencyAsked === null || cur === this.ordresCurrencyAsked) return;
+    untracked(() => { const a = this.selectedAffaire(); if (a) this.loadOrdres(a.id); });
+  });
+
+  /** Totaux des tuiles : déjà convertis par le serveur dans la devise demandée. */
+  readonly totalsCurrency = computed(() =>
+    this.ordres()[0]?.convertedCurrency ?? this.selectedAffaire()?.devise ?? 'EUR');
+  readonly totalsApprox = computed(() => this.ordres().some(o => !!o.fxApproximate));
+  ostBudget(o: OSTDto): string { return ostBudgetText(this.currencyPipe, o); }
+  ostRealized(o: OSTDto): string { return ostRealizedText(this.currencyPipe, o); }
 
   /** Export Excel en cours (distinct de `exporting`, qui suit l'export CSV comptable d'un ordre). */
   readonly exportingXlsx = signal(false);
@@ -228,8 +247,13 @@ export class OrdresStTabComponent {
   loadOrdres(affaireId: number): void {
     this.loading.set(true);
     this.error.set(null);
-    this.svc.listOSTByAffaire(affaireId).subscribe({
-      next: l => { this.ordres.set(l); this.loading.set(false); },
+    const currency = this.displayCurrency.selectedCurrency();
+    this.ordresCurrencyAsked = currency;
+    this.svc.listOSTByAffaire(affaireId, currency).subscribe({
+      next: l => {
+        if (currency !== this.ordresCurrencyAsked) return;
+        this.ordres.set(l); this.loading.set(false);
+      },
       error: () => {
         this.error.set(this.translate.instant('SUBCONTRACTING.OST.ERROR_LOAD'));
         this.loading.set(false);

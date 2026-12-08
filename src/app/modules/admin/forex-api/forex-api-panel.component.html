@@ -1,0 +1,321 @@
+@if (loading() && !status()) {
+  <daf-skeleton variant="block" height="calc(100vh - 17rem)" radius="xl" />
+} @else if (status(); as st) {
+  <!-- Carte pleine hauteur (même hauteur que « Importer le fichier des taux de change ») ;
+       titre, sous-titre et aide (daf-help-popover) fournis par daf-section-card. -->
+  <daf-section-card
+    class="fx-card"
+    data-guide="forex-config"
+    [options]="{ fullHeight: true }"
+    [title]="'ADMIN.FOREX_API.MAIN_TITLE' | translate"
+    [hint]="'ADMIN.FOREX_API.MAIN_SUBTITLE' | translate"
+    [helpTitle]="'ADMIN.FOREX_API.MAIN_TITLE' | translate"
+    [help]="'ADMIN.FOREX_API.PROVIDER_HELP' | translate">
+
+    <!-- Une section dépliable par réglage (daf-accordion-card, comme les documents RH) ;
+         accordéon exclusif : ouvrir une section referme la précédente. -->
+    <div class="fx-accordions">
+
+      <!-- A. Fournisseur -->
+      <daf-accordion-card
+        [options]="{ title: ('ADMIN.FOREX_API.PROVIDER_TITLE' | translate), subtitle: providerSummary(), icon: 'account_balance', variant: 'outlined', radius: 'lg' }"
+        [open]="openSection() === 'provider'"
+        (openChange)="toggleSection('provider', $event)">
+        <div class="fx-stack">
+          <daf-radio-group
+            [options]="providerOptions()"
+            [selected]="provider()"
+            (selectedChange)="selectProvider($any($event))"
+            [config]="providerConfig()" />
+          @if (provider() === 'fixer') {
+            <daf-form-field
+              [options]="{
+                label: ('ADMIN.FOREX_API.KEY_LABEL' | translate),
+                type: 'password',
+                placeholder: ('ADMIN.FOREX_API.KEY_PLACEHOLDER' | translate),
+                hint: st.hasApiKey ? ('ADMIN.FOREX_API.KEY_HINT' | translate) : ('ADMIN.FOREX_API.KEY_MISSING' | translate)
+              }"
+              [value]="apiKey()"
+              (valueChange)="apiKey.set($any($event) ?? '')" />
+          }
+        </div>
+      </daf-accordion-card>
+
+      <!-- B. Devises suivies -->
+      <daf-accordion-card
+        [options]="{ title: ('ADMIN.FOREX_API.CURRENCIES_TITLE' | translate), subtitle: currenciesSummary(), icon: 'payments', variant: 'outlined', radius: 'lg' }"
+        [open]="openSection() === 'currencies'"
+        (openChange)="toggleSection('currencies', $event)">
+        <span headerAction class="fx-header-action">
+          @if (unpublishedCount()) {
+            <daf-badge [label]="unpublishedCount() + ''" [options]="{ variant: 'warning', icon: 'warning', pill: true, size: 'sm' }" />
+          }
+          <daf-badge [label]="currencyChips().length + ''" [options]="{ variant: 'neutral', pill: true, size: 'sm' }" />
+        </span>
+        <div class="fx-stack">
+          <!-- Suivies d'office : elles ont déjà des taux mensuels (non retirables). -->
+          <div class="fx-stack-sm">
+            <span class="fx-label">{{ 'ADMIN.FOREX_API.AUTO_CURRENCIES_LABEL' | translate }}</span>
+            <div class="fx-badges">
+              @for (c of autoChips(); track c.code) {
+                <daf-badge [label]="c.code"
+                           [options]="{ variant: c.unpublished ? 'warning' : 'neutral', icon: c.unpublished ? 'warning' : undefined, pill: true, size: 'sm' }" />
+              } @empty {
+                <span class="fx-muted">{{ 'ADMIN.FOREX_API.CURRENCIES_EMPTY' | translate }}</span>
+              }
+            </div>
+            @if (unpublishedCount()) {
+              <daf-field-message [hint]="'ADMIN.FOREX_API.UNPUBLISHED_NOTE' | translate: { n: unpublishedCount() }" />
+            }
+          </div>
+
+          <!-- Ajoutées à la main : daf-tag-input, suggestions = devises publiées pas encore suivies. -->
+          <daf-tag-input
+            [config]="{
+              label: ('ADMIN.FOREX_API.ADDED_CURRENCIES_LABEL' | translate),
+              placeholder: ('ADMIN.FOREX_API.ADD_CURRENCY_PLACEHOLDER' | translate),
+              hint: st.availableCurrencies ? ('ADMIN.FOREX_API.ADDED_CURRENCIES_HINT' | translate) : ('ADMIN.FOREX_API.PROVIDER_UNREACHABLE' | translate),
+              error: unpublishedAdded().length ? ('ADMIN.FOREX_API.ADDED_UNPUBLISHED' | translate: { list: unpublishedAdded().join(', ') }) : undefined,
+              suggestions: tagSuggestions()
+            }"
+            [tags]="added()"
+            (tagsChange)="onTagsChange($event)" />
+        </div>
+      </daf-accordion-card>
+
+      <!-- C. Planification -->
+      <daf-accordion-card
+        [options]="{ title: ('ADMIN.FOREX_API.SCHEDULE_CARD_TITLE' | translate), subtitle: scheduleSubtitle(), icon: 'event_repeat', variant: 'outlined', radius: 'lg' }"
+        [open]="openSection() === 'schedule'"
+        (openChange)="toggleSection('schedule', $event)">
+        <span headerAction class="fx-header-action">
+          <daf-badge [label]="(st.autoRefresh ? 'ADMIN.FOREX_API.SCHEDULE_ON_BADGE' : 'ADMIN.FOREX_API.SCHEDULE_OFF_BADGE') | translate"
+                     [options]="{ variant: st.autoRefresh ? 'success' : 'neutral', pill: true, size: 'sm', dot: true }" />
+        </span>
+        <div class="fx-stack">
+          <div class="fx-auto-row">
+            <daf-toggle [(checked)]="autoRefresh" [options]="autoRefreshOptions()" />
+            <daf-button [label]="'ADMIN.FOREX_API.SCHEDULE_BTN' | translate" variant="secondary"
+              [options]="{ iconStart: 'schedule', size: 'sm' }" (onClick)="openSchedule()" />
+          </div>
+          <daf-field-message [hint]="'ADMIN.FOREX_API.SCHEDULE_WHAT' | translate" />
+        </div>
+      </daf-accordion-card>
+
+      <!-- D. Dernière mise à jour -->
+      <daf-accordion-card
+        [options]="{ title: ('ADMIN.FOREX_API.LAST_TITLE' | translate), subtitle: lastSubtitle(), icon: 'update', variant: 'outlined', radius: 'lg' }"
+        [open]="openSection() === 'last'"
+        (openChange)="toggleSection('last', $event)">
+        <span headerAction class="fx-header-action">
+          @if (last(); as l) {
+            <daf-badge [label]="(l.success ? 'ADMIN.FOREX_API.RESULT_OK' : 'ADMIN.FOREX_API.RESULT_ERROR') | translate"
+                       [options]="{ variant: l.success ? 'success' : 'danger', pill: true, size: 'sm', dot: true }" />
+          } @else if (legacyLast(); as ll) {
+            <daf-badge [label]="(ll.ok ? 'ADMIN.FOREX_API.RESULT_OK' : 'ADMIN.FOREX_API.RESULT_ERROR') | translate"
+                       [options]="{ variant: ll.ok ? 'success' : 'danger', pill: true, size: 'sm', dot: true }" />
+          }
+        </span>
+        <div class="fx-stack">
+          @if (last(); as l) {
+            <div class="fx-badges">
+              <daf-badge [label]="triggerBadge(l.trigger).label"
+                         [options]="{ variant: triggerBadge(l.trigger).variant, icon: triggerBadge(l.trigger).icon, pill: true, size: 'sm' }" />
+              <daf-badge [label]="l.fromMonth === l.toMonth ? monthLong(l.fromMonth) : monthShort(l.fromMonth) + ' → ' + monthShort(l.toMonth)"
+                         [options]="{ variant: 'neutral', icon: 'calendar_month', pill: true, size: 'sm' }" />
+              @if (l.trigger !== 'AUTO' && l.userName) {
+                <daf-badge [label]="l.userName" [options]="{ variant: 'neutral', icon: 'person', pill: true, size: 'sm' }" />
+              }
+            </div>
+            @if (l.success) {
+              <div class="fx-badges">
+                <daf-badge [label]="('ADMIN.FOREX_API.WRITTEN_SHORT' | translate: { n: l.written.length })"
+                           [options]="{ variant: 'success', pill: true }" />
+                <daf-badge [label]="(l.skippedConfirmed + l.skippedManual) + ' ' + ('ADMIN.FOREX_API.COUNT_KEPT' | translate)"
+                           [options]="{ variant: 'neutral', pill: true }" />
+                <daf-badge [label]="l.unsupported.length + ' ' + ('ADMIN.FOREX_API.COUNT_UNPUBLISHED' | translate)"
+                           [options]="{ variant: l.unsupported.length ? 'warning' : 'neutral', pill: true }" />
+              </div>
+              @if (l.written.length) {
+                <div class="fx-badges">
+                  @for (w of l.written; track w) {
+                    <daf-button variant="ghost"
+                      [label]="rateLabel(w)"
+                      [options]="{ size: 'sm', iconEnd: canManagePeriod() ? 'arrow_forward' : undefined, disabled: !canManagePeriod(), title: canManagePeriod() ? ('ADMIN.FOREX_API.RATE_OPEN' | translate) : '' }"
+                      (onClick)="goToRate(w)" />
+                  }
+                </div>
+              }
+              @if (l.monthsWithoutData.length) {
+                <daf-field-message [hint]="'ADMIN.FOREX_API.NO_DATA_NOTE' | translate: { list: l.monthsWithoutData.join(', ') }" />
+              }
+            } @else {
+              <daf-field-message [error]="l.message ?? ''" />
+            }
+          } @else if (legacyLast(); as ll) {
+            <daf-field-message [hint]="ll.text" />
+          } @else {
+            <daf-field-message [hint]="'ADMIN.FOREX_API.NO_REFRESH' | translate" />
+          }
+          <div>
+            <daf-button variant="ghost" [label]="'ADMIN.FOREX_API.VIEW_HISTORY' | translate"
+              [options]="{ iconStart: 'history', size: 'sm' }" (onClick)="openHistory()" />
+          </div>
+        </div>
+      </daf-accordion-card>
+
+      <!-- E. Mettre à jour maintenant -->
+      <daf-accordion-card
+        [options]="{ title: ('ADMIN.FOREX_API.RUN_TITLE' | translate), subtitle: ('ADMIN.FOREX_API.RUN_SUBTITLE' | translate), icon: 'cloud_download', variant: 'outlined', radius: 'lg' }"
+        [open]="openSection() === 'run'"
+        (openChange)="toggleSection('run', $event)">
+        <div class="fx-stack">
+          @if (runModeOptions().length > 1) {
+            <daf-chip-group [options]="runModeOptions()" [selected]="[runMode()]"
+                            (selectedChange)="runMode.set($event[0] === 'period' ? 'period' : 'last')" />
+          }
+
+          @if (runMode() === 'last') {
+            <daf-field-message [hint]="'ADMIN.FOREX_API.MODE_LAST_DESC' | translate: { month: monthLong(lastFinishedMonth()) }" />
+          } @else {
+            <div class="fx-period">
+              <daf-select
+                [options]="monthOptions()"
+                [config]="{ label: ('ADMIN.FOREX_API.FROM_MONTH' | translate), required: true, searchable: true }"
+                [selected]="[fromMonth()]"
+                (selectedChange)="fromMonth.set($event[0] || fromMonth())" />
+              <daf-select
+                [options]="monthOptions()"
+                [config]="{ label: ('ADMIN.FOREX_API.TO_MONTH' | translate), required: true, searchable: true }"
+                [selected]="[toMonth()]"
+                (selectedChange)="toMonth.set($event[0] || toMonth())" />
+            </div>
+            @if (periodError(); as e) {
+              <daf-field-message [error]="e | translate: { last: monthLong(lastFinishedMonth()) }" />
+            } @else {
+              <daf-field-message
+                [hint]="'ADMIN.FOREX_API.PERIOD_SUMMARY' | translate: { months: monthCount(), currencies: trackedCount(), calls: estimatedCalls() }" />
+            }
+          }
+
+          <div>
+            <daf-button variant="teal"
+              [label]="(runMode() === 'last' ? 'ADMIN.FOREX_API.REFRESH_NOW' : 'ADMIN.FOREX_API.RUN_PERIOD') | translate"
+              [options]="{ iconStart: 'cloud_download', loading: running(), disabled: running() || (runMode() === 'period' && !!periodError()) }"
+              (onClick)="run()" />
+          </div>
+
+          @if (periodResult(); as r) {
+            <div class="fx-badges">
+              <daf-badge [label]="'ADMIN.FOREX_API.PERIOD_DONE' | translate: { n: r.written.length }"
+                         [options]="{ variant: 'success', icon: 'check_circle', pill: true }" />
+              @if (r.skippedConfirmed.length || r.skippedManual.length) {
+                <daf-badge [label]="'ADMIN.FOREX_API.PERIOD_KEPT' | translate: { n: r.skippedConfirmed.length + r.skippedManual.length }"
+                           [options]="{ variant: 'neutral', pill: true }" />
+              }
+            </div>
+            @if (r.monthsWithoutData.length) {
+              <daf-field-message [hint]="'ADMIN.FOREX_API.NO_DATA_NOTE' | translate: { list: r.monthsWithoutData.join(', ') }" />
+            }
+          }
+        </div>
+      </daf-accordion-card>
+    </div>
+  </daf-section-card>
+
+  <!-- Modifications non enregistrées : barre flottante de la lib (fournisseur, clé, devises, interrupteur). -->
+  @if (dirty()) {
+    <daf-bulk-action-bar
+      [count]="changesCount()"
+      [countLabel]="'ADMIN.FOREX_API.UNSAVED_COUNT' | translate"
+      [actions]="saveActions()"
+      [cancelLabel]="'ADMIN.COMMON.CANCEL' | translate"
+      (actionClick)="save()"
+      (cancel)="resetDraft()" />
+  }
+}
+
+<!-- Pop-up « Planifier » -->
+<ng-template #scheduleTpl>
+  <div class="fx-stack">
+    <daf-field-message [hint]="'ADMIN.FOREX_API.SCHEDULE_INTRO' | translate" />
+
+    <daf-radio-group
+      [options]="frequencyOptions()"
+      [selected]="schedFrequency()"
+      (selectedChange)="schedFrequency.set($any($event))"
+      [config]="frequencyConfig()" />
+
+    <div class="fx-period">
+      @if (schedFrequency() === 'WEEKLY') {
+        <daf-select
+          [options]="dowOptions()"
+          [config]="{ label: ('ADMIN.FOREX_API.DOW_LABEL' | translate) }"
+          [selected]="[schedDow()]"
+          (selectedChange)="schedDow.set($event[0] || '1')" />
+      }
+      @if (schedFrequency() === 'MONTHLY') {
+        <daf-select
+          [options]="domOptions()"
+          [config]="{ label: ('ADMIN.FOREX_API.DOM_LABEL' | translate) }"
+          [selected]="[schedDom()]"
+          (selectedChange)="schedDom.set($event[0] || '1')" />
+      }
+      <daf-time-picker
+        [config]="{ label: ('ADMIN.FOREX_API.TIME_LABEL' | translate), hint: ('ADMIN.FOREX_API.TIME_HINT' | translate), minuteStep: 5, fullWidth: true }"
+        [value]="schedTime()"
+        (valueChange)="schedTime.set($event)" />
+    </div>
+    @if (schedFrequency() === 'MONTHLY') {
+      <daf-field-message [hint]="'ADMIN.FOREX_API.DOM_HINT' | translate" />
+    }
+
+    <div class="fx-stack-sm">
+      <span class="fx-label">{{ 'ADMIN.FOREX_API.PREVIEW_TITLE' | translate }}</span>
+      <div class="fx-badges">
+        @for (r of schedPreview(); track $index; let first = $first) {
+          <daf-badge [label]="r.day + ' ' + r.date + ', ' + r.time"
+                     [options]="{ variant: first ? 'teal' : 'neutral', icon: 'event', pill: true }" />
+        }
+      </div>
+    </div>
+
+    <daf-field-message [hint]="'ADMIN.FOREX_API.SCHEDULE_WHAT' | translate" />
+  </div>
+</ng-template>
+
+<!-- Pop-up « Journal » : les 30 derniers passages -->
+<ng-template #historyTpl>
+  <daf-data-table [columns]="historyColumns()" [rows]="historyRows()" [config]="historyConfig()">
+    <ng-template dafCell="runAt" let-row>
+      <span class="fx-cell">{{ formatShort(row['runAt']) }}</span>
+    </ng-template>
+    <ng-template dafCell="trigger" let-row>
+      <daf-badge [label]="triggerBadge(row['trigger']).label"
+                 [options]="{ variant: triggerBadge(row['trigger']).variant, size: 'sm', pill: true }" />
+    </ng-template>
+    <ng-template dafCell="result" let-row>
+      @if (logOf(row); as h) {
+        <span class="fx-result" [title]="h.success ? h.written.join(', ') : (h.message ?? '')">
+          <daf-badge [label]="(h.success ? 'ADMIN.FOREX_API.RESULT_OK' : 'ADMIN.FOREX_API.RESULT_ERROR') | translate"
+                     [options]="{ variant: h.success ? 'success' : 'danger', size: 'sm', dot: true }" />
+          <span class="fx-cell">
+            {{ h.success
+                ? ('ADMIN.FOREX_API.HISTORY_RESULT' | translate: { written: h.written.length, kept: h.skippedConfirmed + h.skippedManual })
+                : h.message }}
+          </span>
+        </span>
+      }
+    </ng-template>
+  </daf-data-table>
+</ng-template>
+
+<!-- Confirmation d'une mise à jour sur une période -->
+<ng-template #confirmTpl>
+  <div class="fx-stack">
+    <p class="fx-text">{{ 'ADMIN.FOREX_API.CONFIRM_TEXT' | translate: { from: monthLong(fromMonth()), to: monthLong(toMonth()) } }}</p>
+    <daf-field-message
+      [hint]="'ADMIN.FOREX_API.PERIOD_SUMMARY' | translate: { months: monthCount(), currencies: trackedCount(), calls: estimatedCalls() }" />
+    <daf-field-message [hint]="'ADMIN.FOREX_API.CONFIRM_RULES' | translate" />
+  </div>
+</ng-template>

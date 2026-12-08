@@ -27,6 +27,7 @@ import { LivrableService } from '../livrable.service';
 import { AffaireLivrableDto, LivrableBatchDto, LivrableBatchStatut } from '../livrable.model';
 import { AffaireDetail } from '../affaire.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { ToastService } from '../../../core/toast.service';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
@@ -259,6 +260,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   /** Export Excel en cours (généré par le backend) — met le bouton concerné en chargement
    * et empêche un double clic de lancer deux téléchargements. */
   readonly exporting = signal<'tm' | 'history' | 'livrables' | 'av' | null>(null);
+
+  /** Mois de conversion d'une ligne rattachée à une période (taux moyen de ce mois, comme le P&L). */
+  protected readonly wipPeriodAt = periodFxAt;
 
   /** Popup partagée Forfaitaire/Régie/Livrable montrant l'email de confirmation client avant
    * le vrai envoi — même intégration que PaymentModalComponent (viewChild + .open(...)),
@@ -505,7 +509,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * own convention is "format in a computed, read it plainly in the template" (see
    * avWipPreview()'s own top-level `| displayCurrency` usage), not deeply nested pipes. */
   readonly lastValidatedAmountHint = computed(() =>
-    this.currency.transform(this.lastValidatedMontant(), this.affaire.devise));
+    this.currency.transform(this.lastValidatedMontant(), this.affaire.devise, 'stock'));
 
   /** Same 4 i18n keys RÉGIE's own wipStepperSteps already uses (STEP_REVIEW/STEP_VERIFY/
    * STEP_VALIDATE/STEP_CLIENT) — no new i18n keys needed, matching this file's own
@@ -718,9 +722,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     id:         l.id,
     discipline: l.disciplineLabel,
     document:   l.documentNom,
-    budget:     this.currency.transform(l.budgetAlloue, this.affaire.devise),
+    budget:     this.currency.transform(l.budgetAlloue, this.affaire.devise, 'stock'),
     pctActuel:  `${l.pctFacture}%`,
-    montant:    this.currency.transform(this.incrementalAmount(l), this.affaire.devise),
+    montant:    this.currency.transform(this.incrementalAmount(l), this.affaire.devise, 'stock'),
     _raw:       l,
   } satisfies TableRow)));
 
@@ -823,7 +827,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       _source:    l,
       discipline: l.disciplineLabel,
       document:   l.documentNom,
-      budget:     this.currency.transform(l.budgetAlloue, this.affaire.devise),
+      budget:     this.currency.transform(l.budgetAlloue, this.affaire.devise, 'stock'),
       statut:     { label: this.translate.instant('AFFAIRES.WIP.BATCH_STATUS_' + l.statut),
                     options: { variant: LIVRABLE_STATUT_BADGE[l.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
     } satisfies TableRow;
@@ -1676,7 +1680,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
         taux:    `${t.tauxSaisi}%`,
         cumul:   `${runningCumul}%`,
         _cumul:  runningCumul,
-        montant: this.currency.transform(t.montantIncremental, this.affaire.devise),
+        // Montant d'une période passée : taux moyen du mois de la période (celui de la ligne de
+        // facturation si elle existe), comme le P&L — pas le taux du mois en cours.
+        montant: this.currency.transform(t.montantIncremental, this.affaire.devise, periodFxAt(line ?? t)),
         // mtClient itself isn't set here — it's a type: 'custom' column (see the
         // dafCell="mtClient" template in the .html), rendered from `_line` directly,
         // since its content is either an input, formatted text, or a dash depending on
@@ -1982,7 +1988,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     return {
       id:      l.id,
       period:  (l.periodDateFrom && l.periodDateTo) ? this.formatWipPeriod(l.periodDateFrom, l.periodDateTo) : `${l.periodMonth}/${l.periodYear}`,
-      montant: this.currency.transform(l.montantHt, l.devise || this.affaire.devise),
+      montant: this.currency.transform(l.montantHt, l.devise || this.affaire.devise, periodFxAt(l)),
       statut:  { label: enumLabel(this.translate, 'BILLING_LINE_STATUT', l.statut),
                  options: { variant: BILLING_LINE_STATUT_BADGE[l.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
       _source: l,

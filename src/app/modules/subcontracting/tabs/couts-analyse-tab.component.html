@@ -90,21 +90,21 @@
     <section class="grid grid-cols-2 gap-2 sm:gap-6 lg:grid-cols-5">
       <daf-metric-card
         [label]="'SUBCONTRACTING.ANALYSIS.KPI.CA' | translate"
-        [value]="m.facture | displayCurrency : m.currency"
+        [value]="m.facture | displayCurrency : m.currency : undefined : !!m.fxApproximate"
         [delta]="caDelta()"
         [options]="kpiCa" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.ANALYSIS.KPI.INTERNAL_COSTS' | translate"
-        [value]="m.coutsInternes | displayCurrency : m.currency"
+        [value]="m.coutsInternes | displayCurrency : m.currency : undefined : !!m.fxApproximate"
         [delta]="internalDelta()"
         [options]="kpiInt" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.ANALYSIS.KPI.ST_COSTS' | translate"
-        [value]="m.coutsST | displayCurrency : m.currency"
+        [value]="m.coutsST | displayCurrency : m.currency : undefined : !!m.fxApproximate"
         [options]="kpiSt" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.ANALYSIS.KPI.GROSS_MARGIN' | translate"
-        [value]="m.margeBrute | displayCurrency : m.currency"
+        [value]="m.margeBrute | displayCurrency : m.currency : undefined : !!m.fxApproximate"
         [options]="marginOptions()" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.ANALYSIS.KPI.MARGIN_RATE' | translate"

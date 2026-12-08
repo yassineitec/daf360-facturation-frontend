@@ -69,7 +69,7 @@
               {{ 'TREASURY.CHART.IN_TITLE' | translate }}
             </span>
             <span class="text-body-md font-extrabold text-teal">
-              {{ s.creancesAVenir | displayCurrency : s.devise }}
+              {{ s.creancesAVenir | displayCurrency : s.devise : undefined : !!s.fxApproximate }}
             </span>
           </div>
           <daf-bar-chart [bars]="inflowBars()" [options]="inflowChartOptions()" />
@@ -85,7 +85,7 @@
               {{ 'TREASURY.CHART.OUT_TITLE' | translate }}
             </span>
             <span class="text-body-md font-extrabold text-warning">
-              {{ s.engagementsAVenir | displayCurrency : s.devise }}
+              {{ s.engagementsAVenir | displayCurrency : s.devise : undefined : !!s.fxApproximate }}
             </span>
           </div>
           <daf-bar-chart [bars]="outflowBars()" [options]="outflowChartOptions()" />
@@ -272,7 +272,7 @@
       <span class="material-symbols-outlined text-[18px]">info</span>
       <p>
         {{ 'TREASURY.DISCLAIMER' | translate : {
-             collected: (s.encaisseRecent | displayCurrency : s.devise),
+             collected: (s.encaisseRecent | displayCurrency : s.devise : undefined : !!s.fxApproximate),
              devise: s.devise,
              lookback: s.lookbackJours
            } }}

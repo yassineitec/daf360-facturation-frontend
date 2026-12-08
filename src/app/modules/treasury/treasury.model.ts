@@ -49,11 +49,11 @@ export interface TreasuryFlow {
   dateEcheance: string | null;
   joursRetard:  number;
   /**
-   * Converti en EUR, comme tous les montants de la page. Toujours positif — le sens est
+   * Converti dans la devise d'affichage (EUR par défaut), au taux de fin du mois en cours. Toujours positif — le sens est
    * porté par `direction`, jamais par le signe.
    */
   montant:      number;
-  /** Toujours `'EUR'`. */
+  /** Devise de `montant` : la devise d'affichage demandée, EUR par défaut. */
   devise:       string | null;
   /** Montant tel qu'il est en base, dans la devise de l'entité. */
   montantOrigine: number | null;
@@ -66,7 +66,11 @@ export interface TreasuryFlow {
 }
 
 export interface TreasurySummary {
-  /** Toujours `'EUR'` — le backend normalise tout avant de sommer. */
+  /**
+   * Devise des montants : la devise d'affichage demandée (EUR par défaut). Le backend convertit
+   * comme le P&L avant de sommer : restes dus / à payer au taux de fin du mois en cours,
+   * encaissements récents au taux de leur mois.
+   */
   devise:        string;
   today:         string;
   horizonTo:     string;
@@ -99,6 +103,8 @@ export interface TreasurySummary {
    * Vide dans le cas normal ; n'avertir que si c'est peuplé.
    */
   devisesIgnorees:  string[];
+  /** Au moins un taux provisoire (non confirmé, ou repli) dans les totaux : « ≈ ». */
+  fxApproximate?:   boolean;
 }
 
 /** Horizons proposés, en mois. Le backend borne à [1, 24] de toute façon. */

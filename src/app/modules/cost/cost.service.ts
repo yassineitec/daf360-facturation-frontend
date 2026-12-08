@@ -122,8 +122,10 @@ export class CostService {
   }
 
   /** "By supplier" cards — invoice count + EUR totals per supplier, all statuses. */
-  getCostInvoicesBySupplier(paysId: number | string | null): Observable<SupplierCostSummaryDto[]> {
-    const params = paysId ? new HttpParams().set('paysId', String(paysId)) : new HttpParams();
+  getCostInvoicesBySupplier(paysId: number | string | null, currency?: string): Observable<SupplierCostSummaryDto[]> {
+    let params = paysId ? new HttpParams().set('paysId', String(paysId)) : new HttpParams();
+    // Devise d'affichage : le serveur convertit chaque période comptable à son taux mensuel (P&L).
+    if (currency) params = params.set('currency', currency);
     return this.http.get<SupplierCostSummaryDto[]>(`${this.base}/cost-invoices/by-supplier`, { params }).pipe(
       catchError(() => of([] as SupplierCostSummaryDto[])),
     );

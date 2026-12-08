@@ -14,7 +14,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 
     <p class="confirm-text">
       Vous allez rapprocher ce virement de
-      <strong>{{ tx().montant | displayCurrency : tx().devise }}</strong>
+      <strong>{{ tx().montant | displayCurrency : tx().devise : tx().transactionDate }}</strong>
       ({{ formatDate(tx().transactionDate) }})
       avec la facture
       <strong>{{ tx().proposedInvoiceNumber ?? 'N°??' }}</strong>

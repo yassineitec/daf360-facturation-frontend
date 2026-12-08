@@ -55,7 +55,7 @@ import { ListValueDto, localizedLabel } from '../cost/cost.model';
               {{ 'INVOICING.PAYMENT_MODAL.NET_A_PAYER' | translate }}
             </span>
             <span class="text-body-md font-bold text-on-surface">
-              {{ invoice()?.montantNetAPayer | displayCurrency : invoice()?.devise }}
+              {{ invoice()?.montantNetAPayer | displayCurrency : invoice()?.devise : 'stock' }}
             </span>
           </div>
         </div>

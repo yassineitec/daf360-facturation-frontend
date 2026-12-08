@@ -109,8 +109,8 @@ export class InvoicesCardsSectionComponent {
           },
           metricsColumns: 2,
           metrics: [
-            { label: t('INVOICING.LIST.TABLE.AMOUNT'),   value: this.currency.transform(inv.montantTtc, inv.devise) },
-            { label: t('INVOICING.LIST.CARD.HT'),        value: this.currency.transform(inv.montantHt, inv.devise) },
+            { label: t('INVOICING.LIST.TABLE.AMOUNT'),   value: this.currency.transform(inv.montantTtc, inv.devise, inv.dateEmission ?? inv.createdAt) },
+            { label: t('INVOICING.LIST.CARD.HT'),        value: this.currency.transform(inv.montantHt, inv.devise, inv.dateEmission ?? inv.createdAt) },
             { label: t('INVOICING.LIST.CARD.DUE_DATE'),  value: inv.dateEcheance ? formatDate(inv.dateEcheance) : formatDate(inv.dateEmission) },
             overdue
               // Swaps the type metric out for the delay, so an overdue card says so

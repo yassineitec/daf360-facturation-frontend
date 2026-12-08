@@ -7,6 +7,7 @@ import { OSTDto } from '../subcontracting.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import {
   OST_ENTITY_STATUS, budgetPct, initials, isOver, ostStatutKey,
+  ostBudgetText, ostRealizedText,
 } from '../subcontracting-display';
 
 /**
@@ -96,8 +97,8 @@ export class OstCardsSectionComponent {
           },
           metricsColumns: 2,
           metrics: [
-            { label: t('SUBCONTRACTING.OST.BUDGET'),   value: this.currency.transform(o.montantBudget, o.devise) },
-            { label: t('SUBCONTRACTING.OST.REALIZED'), value: this.currency.transform(o.montantRealise, o.devise) },
+            { label: t('SUBCONTRACTING.OST.BUDGET'),   value: ostBudgetText(this.currency, o) },
+            { label: t('SUBCONTRACTING.OST.REALIZED'), value: ostRealizedText(this.currency, o) },
             { label: t('SUBCONTRACTING.OST.CARD.CONSUMED'), value: `${Math.round(budgetPct(o))} %` },
             over
               ? { label: t('SUBCONTRACTING.OST.CARD.ALERT'), value: t('SUBCONTRACTING.OST.OVERRUN_PLAIN') }

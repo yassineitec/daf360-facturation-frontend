@@ -65,7 +65,7 @@
             <daf-metric-card
               style="flex:1 1 200px; min-height:118px; display:flex; flex-direction:column"
               [label]="k.label | translate"
-              [value]="k.value | displayCurrency : 'EUR'"
+              [value]="k.value | displayCurrency : summaryCurrency() : undefined : summaryFxApprox()"
               [delta]="k.delta"
               [options]="k.options" />
           }
@@ -87,25 +87,25 @@
     <section data-guide="invoices-kpis" class="grid grid-cols-4 gap-2 sm:gap-6">
       <daf-metric-card
         [label]="'INVOICING.LIST.KPI.TOTAL' | translate"
-        [value]="amountTotal() | displayCurrency : 'EUR'"
+        [value]="amountTotal() | displayCurrency : summaryCurrency() : undefined : summaryFxApprox()"
         [delta]="deltaCurrentPage()"
         [options]="kpiTotal" />
 
       <daf-metric-card
         [label]="'INVOICING.LIST.KPI.PENDING' | translate"
-        [value]="amountEnAttente() | displayCurrency : 'EUR'"
+        [value]="amountEnAttente() | displayCurrency : summaryCurrency() : undefined : summaryFxApprox()"
         [delta]="deltaPending()"
         [options]="kpiPending" />
 
       <daf-metric-card
         [label]="'INVOICING.LIST.KPI.OVERDUE' | translate"
-        [value]="amountEnRetard() | displayCurrency : 'EUR'"
+        [value]="amountEnRetard() | displayCurrency : summaryCurrency() : undefined : summaryFxApprox()"
         [delta]="deltaOverdue()"
         [options]="kpiOverdue" />
 
       <daf-metric-card
         [label]="'INVOICING.LIST.KPI.DISPUTED' | translate"
-        [value]="amountEnLitige() | displayCurrency : 'EUR'"
+        [value]="amountEnLitige() | displayCurrency : summaryCurrency() : undefined : summaryFxApprox()"
         [delta]="deltaDisputed()"
         [options]="kpiDisputed" />
     </section>

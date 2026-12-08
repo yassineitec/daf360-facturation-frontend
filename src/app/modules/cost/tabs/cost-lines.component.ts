@@ -23,6 +23,9 @@ import { CostLinesStateService } from './cost-lines-state.service';
 import { ExportService } from '../../../core/export.service';
 import { HeaderPaysService } from '../../../core/header-pays.service';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 
 type ViewMode = 'grid' | 'list' | 'supplier';
 
@@ -45,6 +48,9 @@ function toIsoDay(d: Date): string {
     CostSupplierCardsSectionComponent, ReglementModalComponent,
   ],
   host: { class: 'block' },
+  // Conversion du P&L : chaque facture au taux moyen du mois de sa période comptable
+  // (voir MonthlyCurrencyRateService) ; les cartes fournisseurs sont converties par le serveur.
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './cost-lines.component.html',
 })
 export class CostLinesComponent implements OnInit {
@@ -465,12 +471,23 @@ export class CostLinesComponent implements OnInit {
     }
   }
 
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private supplierCurrencyAsked: string | null = null;
+  /** Totaux fournisseurs convertis côté serveur : changer de devise les redemande. */
+  private readonly reloadSuppliersOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.supplierCurrencyAsked === null || cur === this.supplierCurrencyAsked) return;
+    untracked(() => this.loadSupplierSummaries());
+  });
+
   private loadSupplierSummaries(): void {
     const paysId = this.paysId();
+    const currency = this.displayCurrency.selectedCurrency();
+    this.supplierCurrencyAsked = currency;
     this.supplierSummariesLoading.set(true);
-    this.svc.getCostInvoicesBySupplier(paysId).subscribe({
+    this.svc.getCostInvoicesBySupplier(paysId, currency).subscribe({
       next: rows => {
-        if (paysId !== this.paysId()) return;   // réponse de l'ancien pays
+        if (paysId !== this.paysId() || currency !== this.supplierCurrencyAsked) return;   // réponse périmée
         this.supplierSummaries.set(rows);
         this.supplierSummariesLoading.set(false);
         this.supplierSummariesLoaded.set(true);

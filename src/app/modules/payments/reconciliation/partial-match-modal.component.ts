@@ -18,7 +18,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
     <div class="tx-summary">
       <span class="tx-label">Transaction</span>
       <span class="tx-detail">
-        {{ tx().montant | displayCurrency : tx().devise }} — {{ tx().reference ?? tx().description ?? '—' }}
+        {{ tx().montant | displayCurrency : tx().devise : tx().transactionDate }} — {{ tx().reference ?? tx().description ?? '—' }}
         ({{ formatDate(tx().transactionDate) }})
       </span>
     </div>
@@ -44,7 +44,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
               <span class="result-client">{{ inv.clientNom }}</span>
             </div>
             <div class="result-meta">
-              <span class="result-amount">{{ inv.montantTtc | displayCurrency : inv.devise }}</span>
+              <span class="result-amount">{{ inv.montantTtc | displayCurrency : inv.devise : (inv.dateEmission ?? inv.createdAt) }}</span>
               @if (inv.dateEcheance) {
                 <span class="result-due">Éch. {{ formatDate(inv.dateEcheance) }}</span>
               }
@@ -65,9 +65,9 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
           <span class="amount-devise">{{ tx().devise }}</span>
         </div>
         <div class="amount-hint">
-          Total transaction : {{ tx().montant | displayCurrency : tx().devise }}
+          Total transaction : {{ tx().montant | displayCurrency : tx().devise : tx().transactionDate }}
           @if (partialAmountValue > 0 && partialAmountValue < tx().montant) {
-            &nbsp;— Reste : <strong>{{ (tx().montant - partialAmountValue) | displayCurrency : tx().devise }}</strong>
+            &nbsp;— Reste : <strong>{{ (tx().montant - partialAmountValue) | displayCurrency : tx().devise : tx().transactionDate }}</strong>
           }
         </div>
         @if (amountError()) {

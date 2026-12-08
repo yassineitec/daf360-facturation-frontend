@@ -129,7 +129,7 @@ export const GUIDE_PAGES: GuidePageDef[] = [
   { guideKey: 'treasury', labelKey: 'GUIDE.TREASURY.PAGE', icon: 'account_balance', route: 'tresorerie',
     permissions: ['FACT_VIEW_PAYMENT'] },
   { guideKey: 'admin', labelKey: 'GUIDE.ADMIN.PAGE', icon: 'settings', route: 'admin',
-    permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST'] },
+    permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST', 'FACT_MANAGE_FX_RATES'] },
   { guideKey: 'clients', labelKey: 'GUIDE.CLIENTS.PAGE', icon: 'groups', route: 'clients',
     permissions: ['FACT_VIEW_INVOICING', 'FACT_MANAGE_INVOICING'] },
 ];

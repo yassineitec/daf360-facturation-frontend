@@ -83,6 +83,28 @@ export class HeaderPaysService {
     return [...new Set(ids)].sort((a, b) => a - b).join(',');
   });
 
+  /**
+   * Les pays PROPOSÉS par le sélecteur de la barre (périmètre du rôle, même source que le
+   * shell : /api/hr/ref/pays/header), en ids FINANCE triés. C'est ce que « Tous les pays »
+   * recouvre pour un écran qui doit montrer chaque pays (Admin › Listes). `null` tant que
+   * non résolu ; `[]` si l'API RH ne répond pas.
+   */
+  private readonly headerIsos = toSignal(
+    this.http.get<RhPays[]>(`${environment.hrApiUrl}/api/hr/ref/pays/header`, { withCredentials: true }).pipe(
+      map(list => (list ?? []).map(p => (p.isoCode ?? '').trim().toUpperCase()).filter(iso => iso.length === 2)),
+      catchError(() => of([] as string[])),
+    ),
+    { initialValue: null },
+  );
+
+  readonly headerPaysIds: Signal<number[] | null> = computed(() => {
+    const isos = this.headerIsos();
+    const idByIso = this.financeIdByIso();
+    if (!isos || !idByIso) return null;
+    const ids = isos.map(iso => idByIso.get(iso)).filter((id): id is number => !!id);
+    return [...new Set(ids)].sort((a, b) => a - b);
+  });
+
   /** L'id FINANCE du pays du drapeau ; null = « Tous les pays » (ou pas encore résolu). */
   readonly paysId: Signal<number | null> = computed(() => {
     const raw = Number(this.rhId() ?? NaN);

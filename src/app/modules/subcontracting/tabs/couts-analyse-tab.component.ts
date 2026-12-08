@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, CardComponent, MetricCardComponent, MetricCardOptions,
@@ -28,6 +29,14 @@ export class CoutsAnalyseTabComponent {
   private readonly translate  = inject(TranslateService);
   private readonly displayCurrency = inject(DisplayCurrencyPipe);
   private readonly exportSvc  = inject(ExportService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
+  private marginCurrencyAsked: string | null = null;
+  /** Marge convertie côté serveur : changer de devise la redemande. */
+  private readonly reloadMarginOnCurrency = effect(() => {
+    const cur = this.displaySvc.selectedCurrency();
+    if (this.marginCurrencyAsked === null || cur === this.marginCurrencyAsked) return;
+    untracked(() => { const a = this.selectedAffaire(); if (a) this.loadMargin(a.id); });
+  });
 
   /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -63,7 +72,7 @@ export class CoutsAnalyseTabComponent {
   readonly caDelta = computed(() => {
     this.translate.currentLang();
     const m = this.margin();
-    const amount = m ? this.displayCurrency.transform(m.encaisse, m.currency) : '—';
+    const amount = m ? this.displayCurrency.transform(m.encaisse, m.currency, undefined, !!m.fxApproximate) : '—';
     return { value: this.translate.instant('SUBCONTRACTING.ANALYSIS.CA_BASIS', { amount }), direction: 'neutral' as const };
   });
 
@@ -120,8 +129,13 @@ export class CoutsAnalyseTabComponent {
   loadMargin(affaireId: number): void {
     this.loading.set(true);
     this.error.set(null);
-    this.svc.getMargin(affaireId).subscribe({
-      next: m => { this.margin.set(m); this.loading.set(false); },
+    const currency = this.displaySvc.selectedCurrency();
+    this.marginCurrencyAsked = currency;
+    this.svc.getMargin(affaireId, currency).subscribe({
+      next: m => {
+        if (currency !== this.marginCurrencyAsked) return;
+        this.margin.set(m); this.loading.set(false);
+      },
       error: () => {
         this.error.set(this.translate.instant('SUBCONTRACTING.ANALYSIS.ERROR'));
         this.loading.set(false);

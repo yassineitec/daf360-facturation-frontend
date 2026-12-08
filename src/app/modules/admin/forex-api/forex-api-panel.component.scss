@@ -1,0 +1,134 @@
+// Onglet « API Forex » — composants de la lib daf360 uniquement ; ce fichier ne fait que la mise
+// en page (espacements, grilles) et l'agrandissement des sections (seule surcharge de la lib).
+:host {
+  display: block;
+
+  // La barre daf-bulk-action-bar est fixée en bas de l'écran : elle ne doit rien masquer.
+  &.has-bar { padding-bottom: 64px; }
+}
+
+// Carte pleine hauteur, comme « Importer le fichier des taux de change ».
+.fx-card {
+  display: block;
+  min-height: calc(100vh - 17rem);
+}
+
+// ── Sections dépliables (daf-accordion-card « outlined », comme les documents RH) ──
+.fx-accordions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+
+  // Sections plus grandes que le réglage par défaut de daf-accordion-card (14px, disque 36px) :
+  // l'onglet n'a que cinq lignes, elles doivent se lire d'un coup d'œil à l'ouverture.
+  // Le composant de la lib n'a pas d'option de taille → surcharge ciblée de son gabarit.
+  ::ng-deep daf-accordion-card {
+    // Ligne d'en-tête (le div qui porte le bouton-calque plein cadre).
+    div:has(> button.absolute.inset-0) {
+      min-height: 84px;
+      padding: 1.1rem 1.5rem;
+    }
+
+    // Disque de l'icône.
+    span[aria-hidden='true']:has(> .material-symbols-outlined) {
+      width: 48px;
+      height: 48px;
+      min-width: 48px;
+    }
+
+    span[aria-hidden='true'] > .material-symbols-outlined {
+      font-size: 24px;
+    }
+
+    h3 {
+      font-size: 16px;
+    }
+
+    // Chevron.
+    span.material-symbols-outlined[aria-hidden='true'] {
+      font-size: 26px;
+    }
+
+    // Sous-titre.
+    h3 + span {
+      margin-top: 0.2rem;
+      font-size: 13px;
+    }
+
+    // Corps déplié.
+    [role='region'] {
+      padding: 1.5rem 1.75rem 1.75rem;
+    }
+  }
+}
+
+.fx-header-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fx-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.fx-stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fx-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fx-label {
+  font-size: var(--text-label-sm, 0.75rem);
+  font-weight: 600;
+  color: var(--color-on-surface-variant);
+}
+
+.fx-muted {
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.fx-text {
+  margin: 0;
+  font-size: var(--text-body-md);
+  color: var(--color-on-surface);
+}
+
+.fx-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.fx-period {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  max-width: 640px;
+}
+
+.fx-cell {
+  font-size: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+// Colonne « Résultat » du journal : pastille + texte sur une seule ligne.
+.fx-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}

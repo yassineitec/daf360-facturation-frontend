@@ -25,6 +25,8 @@ import { PaymentModalComponent } from '../payment-modal.component';
 import { CreditNoteModalComponent } from './credit-note-modal.component';
 import { RemindersPanelComponent } from './reminders-panel.component';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { UserStore } from '../../../core/user.store';
 import { CurrencyContextService } from '../../../core/currency-context.service';
@@ -33,6 +35,7 @@ import { AffaireService } from '../../affaires/affaire.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { InvoiceHistoryTabComponent } from './invoice-history-tab.component';
+import { InvoicePdfPreviewModalComponent } from './invoice-pdf-preview-modal.component';
 
 /** Guide de la fiche — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -93,9 +96,11 @@ interface PrimaryAction {
     MetricCardComponent, ButtonComponent, FormFieldComponent, MultiDatePickerComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent,
     PaymentModalComponent, CreditNoteModalComponent, RemindersPanelComponent, PageGuideComponent,
-    InvoiceHistoryTabComponent, DrawerComponent,
+    InvoiceHistoryTabComponent, DrawerComponent, InvoicePdfPreviewModalComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : la facture au taux mensuel de son mois d'émission, le reste dû au taux
+  // de fin du mois en cours (voir MonthlyCurrencyRateService).
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './invoice-detail.component.html',
 })
 export class InvoiceDetailComponent implements OnInit {
@@ -363,6 +368,9 @@ export class InvoiceDetailComponent implements OnInit {
    * le cumul encaissé sur la facture. La tuile le dit, plutôt que de présenter un chiffre
    * inventé comme un solde exact.
    */
+  /** Date de conversion de la facture : son émission (sa création pour un brouillon). */
+  readonly invAt = computed(() => this.invoice()?.dateEmission ?? this.invoice()?.createdAt ?? null);
+
   readonly montantRestant = computed(() => {
     const inv = this.invoice();
     if (!inv) return 0;
@@ -384,16 +392,16 @@ export class InvoiceDetailComponent implements OnInit {
       },
       {
         label: this.translate.instant('INVOICING.DETAIL.KPI.BUDGET_TOTAL', { currency: devise }),
-        value: this.currency.transform(inv?.montantTtc ?? null, devise),
+        value: this.currency.transform(inv?.montantTtc ?? null, devise, this.invAt()),
         delta: {
-          value: `${this.translate.instant('INVOICING.DETAIL.KPI.HT_PREFIX')} ${this.currency.transform(inv?.montantHt ?? null, devise)}`,
+          value: `${this.translate.instant('INVOICING.DETAIL.KPI.HT_PREFIX')} ${this.currency.transform(inv?.montantHt ?? null, devise, this.invAt())}`,
           direction: 'neutral',
         },
         options: { icon: 'account_balance_wallet', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' },
       },
       {
         label: 'INVOICING.DETAIL.KPI.REMAINING',
-        value: this.currency.transform(this.montantRestant(), devise),
+        value: this.currency.transform(this.montantRestant(), devise, 'stock'),
         delta: { value: this.dueLabel(), direction: this.isOverdue() ? 'down' : 'neutral' },
         options: { icon: 'payments', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-primary' },
       },

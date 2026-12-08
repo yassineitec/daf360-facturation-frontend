@@ -160,7 +160,7 @@
                 <ng-template dafCell="pctPrecedent" let-row>{{ row['pctPrecedent'] }} %</ng-template>
                 <ng-template dafCell="pctSaisi" let-row>{{ row['pctSaisi'] }} %</ng-template>
                 <ng-template dafCell="montant" let-row>
-                  <span class="text-body-md font-bold text-on-surface">{{ row['montant'] | displayCurrency : devise() }}</span>
+                  <span class="text-body-md font-bold text-on-surface">{{ row['montant'] | displayCurrency : devise() : itemAt() }}</span>
                 </ng-template>
               </daf-data-table>
             } @else {
@@ -178,7 +178,7 @@
                 </ng-template>
                 <ng-template dafCell="value" let-row>
                   <span class="text-body-md text-on-surface" [class.font-bold]="row['isCurrent']">
-                    {{ row['value'] | displayCurrency : devise() }}
+                    {{ row['value'] | displayCurrency : devise() : (row['_periodKey'] || undefined) }}
                   </span>
                 </ng-template>
                 <ng-template dafCell="statut" let-row>

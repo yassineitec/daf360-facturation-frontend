@@ -31,23 +31,23 @@
   <section data-guide="collections-kpis" class="grid grid-cols-4 gap-2 sm:gap-6">
     <daf-metric-card
       [label]="'PAYMENTS.DASHBOARD.KPI.PENDING' | translate"
-      [value]="stats() ? (stats()!.enAttenteMontant | displayCurrency : stats()!.devise) : '—'"
+      [value]="stats() ? (stats()!.enAttenteMontant | displayCurrency : stats()!.devise : undefined : !!stats()!.fxApproximate) : '—'"
       [options]="kpiPending()" />
 
     <daf-metric-card
       [label]="'PAYMENTS.DASHBOARD.KPI.OVERDUE' | translate"
-      [value]="stats() ? (stats()!.enRetardMontant | displayCurrency : stats()!.devise) : '—'"
+      [value]="stats() ? (stats()!.enRetardMontant | displayCurrency : stats()!.devise : undefined : !!stats()!.fxApproximate) : '—'"
       [delta]="overdueDelta()"
       [options]="kpiOverdue()" />
 
     <daf-metric-card
       [label]="'PAYMENTS.DASHBOARD.KPI.COLLECTED_MONTH' | translate"
-      [value]="stats() ? (stats()!.encaisseThisMoisMontant | displayCurrency : stats()!.devise) : '—'"
+      [value]="stats() ? (stats()!.encaisseThisMoisMontant | displayCurrency : stats()!.devise : undefined : !!stats()!.fxApproximate) : '—'"
       [options]="kpiCollected()" />
 
     <daf-metric-card
       [label]="'PAYMENTS.DASHBOARD.KPI.PLUS_90' | translate"
-      [value]="stats() ? (stats()!.plus90Montant | displayCurrency : stats()!.devise) : '—'"
+      [value]="stats() ? (stats()!.plus90Montant | displayCurrency : stats()!.devise : undefined : !!stats()!.fxApproximate) : '—'"
       [delta]="plus90Delta()"
       [options]="kpiPlus90()" />
   </section>

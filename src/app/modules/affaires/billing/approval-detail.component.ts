@@ -16,6 +16,10 @@ import {
 import { AffaireService } from '../affaire.service';
 import { AffaireDetail } from '../affaire.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { LivrableBatchDto } from '../livrable.model';
 type DetailType = 'jalon' | 'line' | 'livrable';
@@ -82,7 +86,9 @@ const GUIDE_STEPS: GuideStep[] = [
     ButtonComponent, StatusBadgeComponent, FormFieldComponent, SearchToolbarComponent,
     PageGuideComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : l'élément au taux moyen du mois de sa date (échéance, date de facturation),
+  // l'historique ligne par ligne au taux de son mois, le budget au taux de fin du mois en cours.
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './approval-detail.component.html',
   styleUrl: './approval-detail.component.scss',
 })
@@ -96,6 +102,8 @@ export class ApprovalDetailComponent implements OnInit {
   private readonly modal      = inject(ModalService);
   private readonly currency   = inject(DisplayCurrencyPipe);
   private readonly currencyContext = inject(CurrencyContextService);
+  private readonly rates      = inject(CurrencyRateService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
 
   @ViewChild('refuseTpl') private refuseTpl!: TemplateRef<unknown>;
   @ViewChild('returnTpl') private returnTpl!: TemplateRef<unknown>;
@@ -163,6 +171,10 @@ export class ApprovalDetailComponent implements OnInit {
 
   readonly devise = computed(() => this.line()?.devise ?? this.affaire()?.devise
     ?? this.currencyContext.defaultCurrency() ?? 'EUR');
+
+  /** Date de conversion de l'élément affiché : échéance du jalon, date de facturation sinon. */
+  readonly itemAt = computed<string | undefined>(() =>
+    this.jalon()?.datePrevisionnelle ?? this.line()?.billingDate ?? this.livrableBatch()?.billingDate ?? undefined);
 
   /** Le titre nomme l'élément lui-même ; l'affaire passe en sous-titre (lien). Pour une
    * ligne, le type est déjà le dernier élément du fil d'Ariane : le titre ne garde que
@@ -236,7 +248,7 @@ export class ApprovalDetailComponent implements OnInit {
         { label: 'AFFAIRES.billing.approval.detail.billing_mode',   value: this.modeLabel(a.billingMode) },
         { label: 'AFFAIRES.billing.approval.detail.affaire_statut', value: this.enumLabel('ENUMS.AFFAIRE_STATUT', a.statut) },
         { label: 'AFFAIRES.billing.approval.detail.budget',
-          value: this.currency.transform(a.contractAmount ?? a.budgetPrevisionnel ?? null, this.devise()) },
+          value: this.currency.transform(a.contractAmount ?? a.budgetPrevisionnel ?? null, this.devise(), 'stock') },
         { label: 'AFFAIRES.billing.approval.detail.responsable',    value: a.responsableFullName ?? '—' },
       );
     }
@@ -257,10 +269,19 @@ export class ApprovalDetailComponent implements OnInit {
     return { total, pct: budget ? Math.round((total / budget) * 100) : null };
   });
 
+  /** Cumul dans la devise d'affichage : chaque élément au taux de son propre mois. */
+  private cumulText(): string {
+    const target = this.displaySvc.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, this.historyRows()
+      .filter(r => r.statut !== 'ANNULE')
+      .map(r => ({ amount: r.value, currency: this.devise(), at: r._periodKey || undefined })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
+  }
+
   readonly kpiTiles = computed<KpiTile[]>(() => {
     this.translate.currentLang();
     const t = (k: string, p?: object) => this.translate.instant(k, p);
-    const money = (v: number | null | undefined) => this.currency.transform(v ?? null, this.devise());
+    const money = (v: number | null | undefined) => this.currency.transform(v ?? null, this.devise(), this.itemAt());
     const tiles: KpiTile[] = [];
 
     const j = this.jalon();
@@ -315,7 +336,7 @@ export class ApprovalDetailComponent implements OnInit {
     if (j || l) {
       const c = this.cumul();
       tiles.push({
-        label: 'AFFAIRES.billing.approval.detail.kpi_cumul', value: money(c.total),
+        label: 'AFFAIRES.billing.approval.detail.kpi_cumul', value: this.cumulText(),
         delta: c.pct !== null
           ? { value: t('AFFAIRES.billing.approval.detail.kpi_budget_pct', { pct: c.pct }), direction: c.pct > 100 ? 'down' : 'neutral' }
           : null,

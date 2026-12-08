@@ -20,7 +20,7 @@ interface ClientOption { id: number; nom: string; }
     <div class="tx-summary">
       <span class="tx-label">Transaction</span>
       <span class="tx-detail">
-        {{ tx().montant | displayCurrency : tx().devise }} — {{ tx().reference ?? tx().description ?? '—' }}
+        {{ tx().montant | displayCurrency : tx().devise : tx().transactionDate }} — {{ tx().reference ?? tx().description ?? '—' }}
         ({{ formatDate(tx().transactionDate) }})
       </span>
     </div>

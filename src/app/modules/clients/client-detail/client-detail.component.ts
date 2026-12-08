@@ -1,5 +1,5 @@
 import {
-  Component, OnInit, TemplateRef, computed, inject, signal, viewChild,
+  Component, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -23,6 +23,7 @@ import { ClientContactDto } from '../contacts/client-contact.model';
 import { ClientContactService }   from '../contacts/client-contact.service';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { ToastService } from '../../../core/toast.service';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { ExportService } from '../../../core/export.service';
@@ -105,6 +106,17 @@ export class ClientDetailComponent implements OnInit {
 
   client      = signal<ClientDetailDto | null>(null);
   stats       = signal<ClientStatsDto | null>(null);
+
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private statsCurrencyAsked: string | null = null;
+  /** Les statistiques sont converties côté serveur (comme le P&L) : changer de devise les redemande. */
+  private readonly reloadStatsOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    const id = untracked(() => this.client()?.id);
+    if (id == null || this.statsCurrencyAsked === null || cur === this.statsCurrencyAsked) return;
+    this.statsCurrencyAsked = cur;
+    untracked(() => this.svc.getClientStats(id, cur).subscribe({ next: s => this.stats.set(s) }));
+  });
   isLoading   = signal(true);
   actionError = signal<string | null>(null);
 
@@ -173,7 +185,7 @@ export class ClientDetailComponent implements OnInit {
     this.actionError.set(null);
     forkJoin({
       client: this.svc.getClient(id),
-      stats:  this.svc.getClientStats(id),
+      stats:  this.svc.getClientStats(id, this.askStatsCurrency()),
     }).subscribe({
       next: ({ client, stats }) => {
         this.client.set(client);
@@ -834,8 +846,15 @@ export class ClientDetailComponent implements OnInit {
 
   // ═══ Rendu ════════════════════════════════════════════════════════════════
 
+  private askStatsCurrency(): string {
+    this.statsCurrencyAsked = this.displayCurrency.selectedCurrency();
+    return this.statsCurrencyAsked;
+  }
+
+  /** Montants des statistiques : déjà convertis par le serveur dans `stats.currency`. */
   private money(v: number | null | undefined): string {
-    return this.currency.transform(v ?? null, this.devise());
+    const s = this.stats();
+    return this.currency.transform(v ?? null, s?.currency ?? this.devise(), undefined, !!s?.fxApproximate);
   }
 
   formatDate(d?: string | null): string {

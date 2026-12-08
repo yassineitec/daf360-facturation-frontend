@@ -3,6 +3,9 @@ import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { FinancePaths } from '../../../core/finance-paths';
 import { TranslatePipe, TranslateService }    from '@ngx-translate/core';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
 import { forkJoin, Observable, Subscription, switchMap } from 'rxjs';
 import { Store } from '@ngrx/store';
 import {
@@ -180,6 +183,9 @@ const ACTIVITIES_GUIDE_STEPS: GuideStep[] = [
     SearchToolbarComponent, CheckboxComponent, BulkActionBarComponent, BodyPortalDirective,
     ButtonComponent, PageGuideComponent, NgTemplateOutlet,
   ],
+  // Conversion du P&L : chaque montant dans la devise d'affichage au taux moyen du mois de sa date
+  // de facturation (avoir : de sa soumission), voir MonthlyCurrencyRateService.
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './approval-queue.component.html',
   styleUrl: './approval-queue.component.scss',
 })
@@ -187,6 +193,7 @@ export class ApprovalQueueComponent implements OnInit {
   private readonly svc        = inject(BillingService);
   private readonly invoiceSvc = inject(InvoiceService);
   private readonly translate  = inject(TranslateService);
+  private readonly currency   = inject(DisplayCurrencyPipe);
   private readonly router     = inject(Router);
   protected readonly paths    = inject(FinancePaths);
   private readonly route      = inject(ActivatedRoute);
@@ -405,7 +412,7 @@ export class ApprovalQueueComponent implements OnInit {
       affaireIntitule: line.affaireIntitule,
       reference:       line.reference,
       periode:         line.periode,
-      montantHt:       this.fmtAmt(line.montantHt),
+      montantHt:       this.money(line.montantHt, line.devise, line.dateBilling),
       mode:            line.mode,
       statut:          line.statut,
       _raw:            line,
@@ -638,7 +645,7 @@ export class ApprovalQueueComponent implements OnInit {
       affaireRef:      b.affaireRef,
       affaireIntitule: b.affaireIntitule,
       documents:       b.documentCount,
-      montant:         this.fmtAmt(b.combinedMontant),
+      montant:         this.money(b.combinedMontant, b.devise, b.billingDate),
       billingDate:     this.fmtDate(b.billingDate),
       _raw:            b,
     }))
@@ -759,7 +766,7 @@ export class ApprovalQueueComponent implements OnInit {
       reference:       cn.linkedInvoiceNumber ?? '—',
       // Toujours négatif (voir InvoiceService.createCreditNote) — Math.abs pour afficher
       // le montant crédité plutôt qu'un signe qui n'apporte rien à ce stade.
-      montant:         this.fmtAmt(Math.abs(cn.montantTtc)),
+      montant:         this.money(Math.abs(cn.montantTtc), cn.devise, cn.submittedAt),
       motif:           this.creditNoteReasonLabel(cn.creditNoteReason),
       soumis:          this.fmtDate(cn.submittedAt),
       _raw:            cn,
@@ -1579,6 +1586,14 @@ export class ApprovalQueueComponent implements OnInit {
   // No currency is known here — these rows span multiple affaires, each potentially in a
   // different currency — so this always shows 2 decimals (the common case) rather than
   // guessing a per-row currency.
+  /** Montant dans la devise d'affichage au taux de son mois ; sans devise connue (ancien
+   *  serveur), le nombre brut comme avant. */
+  private money(v: number | null, devise: string | null | undefined, at: string | null | undefined): string {
+    if (v === null || v === undefined) return '—';
+    if (!devise) return this.fmtAmt(v);
+    return this.currency.transform(v, devise, at ?? undefined);
+  }
+
   fmtAmt(v: number | null): string {
     if (v === null || v === undefined) return '—';
     return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);

@@ -20,6 +20,9 @@ import { ExportService } from '../../../core/export.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 
 /** Guide de la page — chaque `target` est un `data-guide` du gabarit. */
 const GUIDE_STEPS: GuideStep[] = [
@@ -36,6 +39,10 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-reconciliation',
   imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent],
+  // Conversion du P&L : chaque transaction (tableau et fenêtres de rapprochement, enfants de ce
+  // composant) au taux moyen de son mois, les factures au mois d'émission ; la synthèse des
+  // non-rapprochés est convertie par le serveur.
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './reconciliation.component.html',
   styleUrl:    './reconciliation.component.scss',
 })
@@ -152,9 +159,20 @@ export class ReconciliationComponent implements OnInit {
     });
   }
 
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private summaryCurrencyAsked: string | null = null;
+  /** Synthèse convertie côté serveur : changer de devise la redemande. */
+  private readonly reloadSummaryOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.summaryCurrencyAsked === null || cur === this.summaryCurrencyAsked) return;
+    untracked(() => this.loadUnmatchedSummary());
+  });
+
   loadUnmatchedSummary(): void {
-    this.svc.getUnmatchedSummary().subscribe({
-      next:  s  => this.unmatchedSummary.set(s),
+    const currency = this.displayCurrency.selectedCurrency();
+    this.summaryCurrencyAsked = currency;
+    this.svc.getUnmatchedSummary(currency).subscribe({
+      next:  s  => { if (currency === this.summaryCurrencyAsked) this.unmatchedSummary.set(s); },
       error: () => {},
     });
   }

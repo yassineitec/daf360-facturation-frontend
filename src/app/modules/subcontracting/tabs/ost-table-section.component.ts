@@ -10,6 +10,7 @@ import { TableActionComponent } from '../../../shared/table-action.component';
 import { tableTools } from '../../../shared/table-tools';
 import {
   OST_BADGE_VARIANT, budgetPct, budgetVariant, initials, isOver, ostStatutKey,
+  ostBudgetText, ostRealizedText,
 } from '../subcontracting-display';
 
 /**
@@ -133,8 +134,8 @@ export class OstTableSectionComponent {
           initials: initials(o.sousTraitantName),
           subtitle: o.perimetre || undefined,
         } satisfies AvatarCell,
-        budget:   this.currency.transform(o.montantBudget, o.devise),
-        realized: this.currency.transform(o.montantRealise, o.devise),
+        budget:   ostBudgetText(this.currency, o),
+        realized: ostRealizedText(this.currency, o),
         threshold: isOver(o)
           ? `${o.alerteDepassementPct} % · ${t('SUBCONTRACTING.OST.OVERRUN_PLAIN')}`
           : `${o.alerteDepassementPct} %`,

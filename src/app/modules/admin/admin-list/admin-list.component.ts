@@ -2,8 +2,9 @@ import {
   Component, OnInit, inject, signal, computed, effect, untracked, ViewChild, TemplateRef,
 } from '@angular/core';
 import { FormsModule }  from '@angular/forms';
-import { forkJoin }     from 'rxjs';
+import { forkJoin, of, Observable, catchError, map, switchMap } from 'rxjs';
 import { injectFlagEntity } from '../../../core/flag-entity';
+import { HeaderPaysService } from '../../../core/header-pays.service';
 // Toujours utilisé par la fenêtre « Ajouter une entité » (onglet Devises par entité).
 import { PaysFlagSelectComponent, PaysFlagOption } from '../../../shared/pays-flag-select/pays-flag-select.component';
 import { FactRolesAdminComponent } from '../roles/fact-roles-admin.component';
@@ -17,25 +18,23 @@ import { flagDataUri } from '../../../shared/country-flags';
 import {
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig, ButtonComponent, ModalService, ModalRef,
-  SectionCardComponent, SectionTitleComponent, CardComponent,
-  RadioGroupComponent, RadioGroupConfig, RadioOption,
-  ToggleComponent, ToggleOptions,
-  FormFieldComponent, StatusBadgeComponent,
+  CardComponent,
+  FormFieldComponent,
   TabsComponent, TabItem, SearchToolbarComponent, SelectComponent, SelectOption,
   PageComponent, PageHeaderComponent,
 } from '@khalilrebhiitec/daf360';
 import { FactListService }    from '../../../core/fact-list.service';
 import { ClientService }      from '../../clients/client.service';
 import { AffaireService }     from '../../affaires/affaire.service';
-import { ParameterSetService, ParameterSetDto } from '../../../core/parameter-set.service';
-import { ForexApiConfigService, ForexApiStatusDto } from '../../../core/forex-api-config.service';
-import { ListValueDto, ListTypeDto, TaxonomyFields, WithholdingBase, WITHHOLDING_BASES } from '../../cost/cost.model';
+import { ForexApiPanelComponent } from '../forex-api/forex-api-panel.component';
+import { ToastService } from '../../../core/toast.service';
+import { ListValueDto, ListTypeDto, TaxonomyFields, WithholdingBase, WITHHOLDING_BASES, UpdateListValueBody } from '../../cost/cost.model';
 import { PaysRefDto }         from '../../affaires/affaire.model';
 import { CommonModule } from '@angular/common';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { UserStore } from '../../../core/user.store';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
-type AdminTab = 'lists' | 'forex' | 'forex-api' | 'permissions' | 'document-templates'
+type AdminTab = 'lists' | 'fx' | 'permissions' | 'document-templates'
               | 'cost-config' | 'reminders' | 'cost-reminders' | 'wip-email-templates'
               | 'entity-currency' | 'audit' | 'help-faq';
 
@@ -79,14 +78,9 @@ function emptyValueForm(): ValueForm {
   };
 }
 
-interface ForexRow {
-  code: string;
-  eurParam: ParameterSetDto | null;
-  chfParam: ParameterSetDto | null;
-}
-
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { HelpFaqAdminComponent } from '../help-faq/help-faq-admin.component';
+import { PlFxRatesAdminComponent } from '../../reporting/pl-catalogue-admin/pl-fx-rates-admin.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
@@ -98,8 +92,9 @@ const ADMIN_GUIDE: GuideStep[] = [
   // Plus d'étape « PAYS » : le sélecteur de la page est remplacé par le drapeau de la navbar.
   step('TABS', 'tab', 'admin-tabs'),
   step('LISTS', 'checklist', 'admin-panel', 'lists'),
-  step('FOREX', 'currency_exchange', 'admin-panel', 'forex'),
-  step('FOREX_API', 'api', 'admin-panel', 'forex-api'),
+  // Un seul onglet « Taux de change » : taux mensuels (référence) + taux de secours et leur API.
+  step('FOREX', 'currency_exchange', 'admin-panel', 'fx'),
+  step('FOREX_API', 'api', 'admin-panel', 'fx'),
   step('ENTITY_CURRENCY', 'attach_money', 'admin-panel', 'entity-currency'),
   step('COST_CONFIG', 'tune', 'admin-panel', 'cost-config'),
   step('REMINDERS', 'notifications_active', 'admin-panel', 'reminders'),
@@ -118,8 +113,7 @@ const ADMIN_GUIDE: GuideStep[] = [
   imports: [
     CommonModule, FormsModule,
     DataTableComponent, DafCellDirective, PaginationComponent, ButtonComponent, CardComponent,
-    SectionCardComponent, SectionTitleComponent, RadioGroupComponent, ToggleComponent,
-    FormFieldComponent, StatusBadgeComponent, TranslatePipe, TabsComponent, SearchToolbarComponent,
+    FormFieldComponent, TranslatePipe, TabsComponent, SearchToolbarComponent,
     SelectComponent, PaysFlagSelectComponent, PageComponent, PageHeaderComponent,
     FactRolesAdminComponent, ReminderRulesAdminComponent, CostReminderRulesAdminComponent,
     DocumentTemplatesAdminComponent,
@@ -127,6 +121,8 @@ const ADMIN_GUIDE: GuideStep[] = [
     WipEmailTemplatesAdminComponent,
     CostConfigComponent,
     HelpFaqAdminComponent,
+    PlFxRatesAdminComponent,
+    ForexApiPanelComponent,
     PageGuideComponent,
   ],
   templateUrl: './admin-list.component.html',
@@ -136,14 +132,12 @@ export class AdminListComponent implements OnInit {
   private readonly factListSvc  = inject(FactListService);
   private readonly clientSvc    = inject(ClientService);
   private readonly affaireSvc   = inject(AffaireService);
-  private readonly paramSvc     = inject(ParameterSetService);
-  private readonly forexApiSvc  = inject(ForexApiConfigService);
+  private readonly toast        = inject(ToastService);
   private readonly modal        = inject(ModalService);
   private readonly translate    = inject(TranslateService);
   private readonly userStore    = inject(UserStore);
 
   @ViewChild('valueFormTpl') valueFormTpl!: TemplateRef<unknown>;
-  @ViewChild('forexFormTpl') forexFormTpl!: TemplateRef<unknown>;
   @ViewChild('entityFormTpl') entityFormTpl!: TemplateRef<unknown>;
 
   // ── Table / pagination (daf360 lib) ─────────────────────────────────────────
@@ -193,6 +187,9 @@ export class AdminListComponent implements OnInit {
     const cols: TableColumn[] = [
       { key: 'code',      label: t('ADMIN.LISTS.COL_CODE'),      width: `${codeWidth}px` },
     ];
+    if (this.multiPaysView()) {
+      cols.push({ key: 'pays', label: t('ADMIN.LISTS.COL_PAYS'), width: '200px' });
+    }
     if (this.isSubCategoryType()) {
       cols.push({ key: 'parent', label: t('ADMIN.LISTS.COL_PARENT') });
     }
@@ -237,51 +234,21 @@ export class AdminListComponent implements OnInit {
     return cols;
   });
 
-  readonly forexColumns = computed<TableColumn[]>(() => {
-    this.translate.currentLang();
-    // Taux triés comme des nombres : `paramValue` est une chaîne côté API, et le CHF
-    // automatique se déduit de l'EUR (même calcul que `chfFallback`).
-    const r = (row: TableRow) => row['_source'] as ForexRow;
-    const num = (v: string | null | undefined) => {
-      const n = v == null ? NaN : parseFloat(v);
-      return Number.isFinite(n) ? n : null;
-    };
-    return [
-      { key: 'code',     label: this.translate.instant('ADMIN.FOREX.COL_CODE'),  width: '100px', sortable: true },
-      { key: 'eur',      label: this.translate.instant('ADMIN.FOREX.COL_EUR'),   align: 'right', width: '180px', sortable: true,
-        sortAccessor: row => num(r(row).eurParam?.paramValue) },
-      { key: 'chf',      label: this.translate.instant('ADMIN.FOREX.COL_CHF'),   align: 'right', width: '200px', sortable: true,
-        sortAccessor: row => num(r(row).chfParam?.paramValue ?? this.chfFallback(r(row))) },
-    ];
-  });
-
-  /** Tri d'en-tête des deux tableaux paginés de l'écran (voir `listRows` / `forexTableRows`). */
+  /** Tri d'en-tête du tableau paginé des valeurs de liste (voir `listRows`). */
   readonly listSort  = signal<TableSort | null>(null);
-  readonly forexSort = signal<TableSort | null>(null);
 
   onListSort(event: Parameters<typeof toTableSort>[0]): void {
     this.listSort.set(toTableSort(event));
     this.listCurrentPage.set(0);
   }
 
-  onForexSort(event: Parameters<typeof toTableSort>[0]): void {
-    this.forexSort.set(toTableSort(event));
-    this.forexCurrentPage.set(0);
-  }
-
-  /** Recherche des deux tableaux paginés (valeurs d'une liste / taux de change) — filtre
-   *  côté client avant tri et découpe ; distincte de `listSearch` (cartes des types). */
+  /** Recherche du tableau paginé des valeurs d'une liste — filtre côté client avant tri et
+   *  découpe ; distincte de `listSearch` (cartes des types). */
   readonly listValueSearch = signal('');
-  readonly forexSearch     = signal('');
 
   onListValueSearch(q: string): void {
     this.listValueSearch.set(q);
     this.listCurrentPage.set(0);
-  }
-
-  onForexSearch(q: string): void {
-    this.forexSearch.set(q);
-    this.forexCurrentPage.set(0);
   }
 
   /** Native `TableConfig.actions`, not a hand-placed `_actions` column — same
@@ -314,31 +281,7 @@ export class AdminListComponent implements OnInit {
     };
   });
 
-  readonly forexTableConfig = computed<TableConfig>(() => {
-    const t = (key: string) => this.translate.instant(key);
-    return {
-      hoverable:    true,
-      showHeader:   false,
-      loading:      this.forexLoading(),
-      emptyMessage: t('ADMIN.FOREX.EMPTY'),
-      ...tableTools(this.translate),
-      ...delegatedSort(untracked(this.forexSort)),
-      actions: [
-        {
-          id: 'edit', icon: 'edit', tooltip: t('ADMIN.COMMON.EDIT'),
-          onClick: row => this.openEditForexModal(row['_source'] as ForexRow),
-        },
-        {
-          id: 'delete', icon: 'delete', tooltip: t('ADMIN.FOREX.DELETE_SHORT'), variant: 'danger',
-          hidden: row => !(row['_source'] as ForexRow).eurParam,
-          onClick: row => this.deleteForexParam((row['_source'] as ForexRow).eurParam!),
-        },
-      ],
-    };
-  });
-
   listCurrentPage  = signal(0);
-  forexCurrentPage = signal(0);
 
   readonly listTotalPages = computed(() =>
     Math.max(1, Math.ceil(this.listFilteredRows().length / PAGE_SIZE)));
@@ -352,11 +295,7 @@ export class AdminListComponent implements OnInit {
       || (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   });
 
-  readonly forexTotalPages = computed(() =>
-    Math.max(1, Math.ceil(this.forexFilteredRows().length / PAGE_SIZE)));
-
   onListPageChange(page: number): void  { this.listCurrentPage.set(page); }
-  onForexPageChange(page: number): void { this.forexCurrentPage.set(page); }
 
   /** La page courante de `rows`, après le tri d'en-tête — trié sur tout le jeu, puis découpé. */
   private page(rows: TableRow[], columns: TableColumn[], sort: TableSort | null, page: number): TableRow[] {
@@ -375,8 +314,13 @@ export class AdminListComponent implements OnInit {
       // THIS COUNTRY — e.g. the global V78 sub-categories in a country whose own
       // categories replaced the global set (V84). Flagged so the admin can re-attach it
       // to one of the country's categories (edit → parent) or switch it off.
-      parentHidden: !!v.parentValueCode
-        && !this.parentCategories().some(c => c.code === v.parentValueCode && c.isActive),
+      parentHidden: this.parentHiddenFor(v),
+      // Colonne « Pays » (plusieurs pays affichés) : texte pour la recherche et le tri,
+      // drapeaux + noms pour l'affichage.
+      pays: this.rowPaysIds(v).map(id => this.paysName(id)).join(', '),
+      paysTags: this.rowPaysIds(v).map(id => ({
+        id, label: this.paysName(id), iso: this.paysList().find(p => p.id === id)?.isoCode ?? null,
+      })),
       sourceType: v.sourceType ?? 'MANUAL',
       autoPushModule: v.autoPushModule,
       isStrictScrutiny: v.isStrictScrutiny === true,
@@ -391,8 +335,12 @@ export class AdminListComponent implements OnInit {
     this.page(this.listFilteredRows(), this.listColumns(), this.listSort(), this.listCurrentPage()));
 
   // ── Cost taxonomy (COST_CATEGORY / COST_SUB_CATEGORY) ─────────────────────
-  /** The selected country's categories — parents offered to a sub-category. */
-  parentCategories = signal<ListValueDto[]>([]);
+  /** Catégories de chaque pays affiché (le parent d'une sous-catégorie est propre au pays). */
+  private readonly parentCategoriesByPays = signal<Map<number, ListValueDto[]>>(new Map());
+
+  /** Les catégories du pays de référence — parents proposés dans la fenêtre. */
+  readonly parentCategories = computed<ListValueDto[]>(() =>
+    this.parentCategoriesByPays().get(this.listMainPaysId()) ?? []);
 
   readonly parentOptions = computed<SelectOption[]>(() =>
     this.parentCategories()
@@ -401,7 +349,21 @@ export class AdminListComponent implements OnInit {
 
   parentLabel(code: string | null | undefined): string {
     if (!code) return '—';
-    return this.parentCategories().find(c => c.code === code)?.labelFr ?? code;
+    const own = this.parentCategories().find(c => c.code === code);
+    if (own) return own.labelFr;
+    for (const cats of this.parentCategoriesByPays().values()) {
+      const c = cats.find(x => x.code === code);
+      if (c) return c.labelFr;
+    }
+    return code;
+  }
+
+  /** La catégorie parente n'est active dans au moins un des pays de la ligne. */
+  private parentHiddenFor(v: ListValueDto): boolean {
+    if (!v.parentValueCode) return false;
+    const byPays = this.parentCategoriesByPays();
+    return this.rowPaysIds(v).some(p =>
+      !(byPays.get(p) ?? []).some(c => c.code === v.parentValueCode && c.isActive));
   }
 
   readonly sourceTypeOptions = computed<SelectOption[]>(() => {
@@ -412,11 +374,17 @@ export class AdminListComponent implements OnInit {
     ];
   });
 
+  private parentLoadSeq = 0;
+
   private loadParentCategories(): void {
-    const paysId = this.paysId();
-    if (!paysId || !this.isTaxonomyType()) { this.parentCategories.set([]); return; }
-    this.factListSvc.getAdminListValues(COST_CATEGORY_TYPE, paysId)
-      .subscribe(values => this.parentCategories.set(values));
+    const paysIds = this.listPaysIds();
+    const seq = ++this.parentLoadSeq;
+    if (!paysIds.length || !this.isTaxonomyType()) { this.parentCategoriesByPays.set(new Map()); return; }
+    forkJoin(paysIds.map(id => this.factListSvc.getAdminListValues(COST_CATEGORY_TYPE, id)))
+      .subscribe(lists => {
+        if (seq !== this.parentLoadSeq) return;
+        this.parentCategoriesByPays.set(new Map(paysIds.map((id, i) => [id, lists[i]] as const)));
+      });
   }
 
   /**
@@ -464,21 +432,6 @@ export class AdminListComponent implements OnInit {
     return {};
   }
 
-  /** Tous les taux, filtrés par la recherche — avant tri et découpe. */
-  readonly forexFilteredRows = computed<TableRow[]>(() =>
-    searchTableRows(this.forexRows().map(r => ({
-      id:   r.code,
-      code: r.code,
-      eur:  r.eurParam?.paramValue ?? '—',
-      chf:  r.chfParam ? r.chfParam.paramValue : `auto ${this.chfFallback(r)}`,
-      chfAuto: !r.chfParam,
-      _source: r,
-    })), this.forexColumns(), this.forexSearch()),
-  );
-
-  readonly forexTableRows = computed<TableRow[]>(() =>
-    this.page(this.forexFilteredRows(), this.forexColumns(), this.forexSort(), this.forexCurrentPage()));
-
   readonly activeListTypeLabel = computed(() => {
     const t = this.listTypes().find(x => x.code === this.activeListType());
     return t ? this.listTypeLabel(t) : this.translate.instant('ADMIN.LISTS.DEFAULT_LABEL');
@@ -517,14 +470,47 @@ export class AdminListComponent implements OnInit {
    * coché. Le sélecteur « Pays / Entité » de la page est retiré. 0 = pas encore connu.
    */
   readonly paysId = injectFlagEntity(this.ownPaysId);
-  private loadedPaysId = 0;
+
+  private readonly headerPaysSvc = inject(HeaderPaysService);
+
+  /**
+   * Les pays dont l'onglet Listes AFFICHE les valeurs (l'onglet Configuration des coûts garde
+   * `paysId`, une seule entité) :
+   * - un ou plusieurs drapeaux cochés → exactement ces pays ;
+   * - aucun (« Tous les pays ») → tous les pays du sélecteur de la barre ;
+   * - en attendant cette liste (ou si elle est vide) → l'entité `paysId`, comme avant.
+   */
+  readonly listPaysIds = computed<number[]>(() => {
+    const flags = (this.headerPaysSvc.paysList() ?? '').split(',')
+      .map(Number).filter(id => Number.isInteger(id) && id > 0);
+    if (flags.length) return flags;
+    const all = this.headerPaysSvc.headerPaysIds() ?? [];
+    if (all.length) return all;
+    const own = this.paysId();
+    return own ? [own] : [];
+  });
+
+  /** Plusieurs pays affichés : une colonne « Pays » dit à quel(s) pays appartient chaque ligne. */
+  readonly multiPaysView = computed(() => this.listPaysIds().length > 1);
+
+  /**
+   * Le pays de référence de la fenêtre d'ajout / modification (catégories parentes
+   * proposées) : l'entité `paysId` si elle est affichée, sinon le premier pays affiché.
+   */
+  readonly listMainPaysId = computed(() => {
+    const ids = this.listPaysIds();
+    const own = this.paysId();
+    return ids.includes(own) ? own : (ids[0] ?? own);
+  });
+
+  private loadedPaysKey = '';
 
   /** Changement de drapeau : valeurs de listes (page 0) et catégories parentes rechargées. */
   private readonly followPays = effect(() => {
-    const paysId = this.paysId();
+    const key = this.listPaysIds().join(',');
     untracked(() => {
-      if (!paysId || !this.loadedPaysId || paysId === this.loadedPaysId) return;
-      this.loadedPaysId = paysId;
+      if (!key || !this.loadedPaysKey || key === this.loadedPaysKey) return;
+      this.loadedPaysKey = key;
       this.listCurrentPage.set(0);
       this.loadListValues();
       this.loadParentCategories();
@@ -542,8 +528,10 @@ export class AdminListComponent implements OnInit {
     const t = (key: string) => this.translate.instant(key);
     const items: TabItem[] = [
       { id: 'lists',     label: t('ADMIN.TABS.LISTS'),     icon: 'checklist' },
-      { id: 'forex',     label: t('ADMIN.TABS.FOREX'),     icon: 'currency_exchange' },
-      { id: 'forex-api', label: t('ADMIN.TABS.FOREX_API'), icon: 'api' },
+      // Regroupe les anciens onglets « Taux de change », « Taux mensuels » et « API Forex » :
+      // les taux mensuels (référence du P&L et des pages finance) en sous-onglets, plus
+      // (les anciens taux de secours RATE_EUR_* sont supprimés depuis le 2026-12-07).
+      { id: 'fx',        label: t('ADMIN.TABS.FOREX'),     icon: 'currency_exchange' },
     ];
     if (this.userStore.hasPermission('FACT_VIEW_PAYMENT')) {
       items.push({ id: 'reminders', label: t('ADMIN.TABS.REMINDERS'), icon: 'notifications_active' });
@@ -570,10 +558,8 @@ export class AdminListComponent implements OnInit {
     return items;
   });
 
-  /** `forex-api` carries a side effect (loads status on entry) the plain tabs don't
-   * have, so this can't be a bare `[(active)]` two-way binding — see openForexApiTab(). */
+  /** `entity-currency` charge ses entités à la première ouverture : pas de simple `[(active)]`. */
   onTabChange(id: string): void {
-    if (id === 'forex-api') { this.openForexApiTab(); return; }
     if (id === 'entity-currency' && this.entities().length === 0) { this.loadEntities(); }
     this.activeTab.set(id as AdminTab);
   }
@@ -595,7 +581,15 @@ export class AdminListComponent implements OnInit {
   listTypes      = signal<ListTypeDto[]>([]);
   activeListType = signal<string | null>(null);
   listValues     = signal<ListValueDto[]>([]);
+  /** id de valeur → pays affichés où elle s'applique (voir `loadListValues`). */
+  readonly listValuePays = signal<Map<number, number[]>>(new Map());
   listLoading    = signal(false);
+
+  /** Les pays d'une ligne affichée — à défaut, le pays de référence. */
+  private rowPaysIds(v: ListValueDto): number[] {
+    const ids = this.listValuePays().get(v.id);
+    return ids?.length ? ids : (this.listMainPaysId() ? [this.listMainPaysId()] : []);
+  }
   listError      = signal<string | null>(null);
 
   // Add/edit modal state
@@ -605,37 +599,26 @@ export class AdminListComponent implements OnInit {
   private valueModalRef: ModalRef | null = null;
   private editingValue: ListValueDto | null = null;
   valueForm: ValueForm = emptyValueForm();
+  /** Pays cochés dans la fenêtre d'ajout / modification (ids en chaîne, pour `daf-select`). */
+  readonly valuePaysIds = signal<string[]>([]);
 
-  // ── Forex tab ─────────────────────────────────────────────────────────────
-  allParams    = signal<ParameterSetDto[]>([]);
-  forexLoading = signal(false);
-  forexError   = signal<string | null>(null);
+  /** Listes communes à tous les pays (V118, `GLOBAL_ONLY_TYPES` côté back) : pas de choix de pays. */
+  readonly showsPaysPicker = computed(() => this.activeListType() !== 'AFFAIRE_DISCIPLINE');
 
-  // Add/edit modal state
-  forexModalMode   = signal<'create' | 'edit'>('create');
-  forexModalSaving = signal(false);
-  forexModalError  = signal<string | null>(null);
-  private forexModalRef: ModalRef | null = null;
-  private editingForexRow: ForexRow | null = null;
-  forexForm: { code: string; eur: string; chf: string } = { code: '', eur: '', chf: '' };
-
-  forexRows = computed<ForexRow[]>(() => {
-    const params = this.allParams();
-    const eurMap = new Map(
-      params.filter(p => p.paramKey.startsWith('RATE_EUR_'))
-            .map(p => [p.paramKey.replace('RATE_EUR_', ''), p]),
-    );
-    const chfMap = new Map(
-      params.filter(p => p.paramKey.startsWith('RATE_CHF_'))
-            .map(p => [p.paramKey.replace('RATE_CHF_', ''), p]),
-    );
-    const codes = new Set([...eurMap.keys(), ...chfMap.keys()]);
-    return [...codes].sort().map(code => ({
-      code,
-      eurParam: eurMap.get(code) ?? null,
-      chfParam: chfMap.get(code) ?? null,
+  /** Tous les pays, avec drapeau — ceux déjà utilisés dans DAF360 en tête (ordre de `paysList`). */
+  readonly valuePaysOptions = computed<SelectOption[]>(() => {
+    const en = this.translate.currentLang() === 'en';
+    return this.paysList().map(p => ({
+      value: String(p.id),
+      label: `${(en && p.englishLabel) || p.frenchLabel} (${p.isoCode})`,
+      imageUrl: flagDataUri(p.isoCode),
     }));
   });
+
+  private paysName(id: number): string {
+    const p = this.paysList().find(x => x.id === id);
+    return p ? ((this.translate.currentLang() === 'en' && p.englishLabel) || p.frenchLabel) : String(id);
+  }
 
   // ── Entity currency tab ──────────────────────────────────────────────────
   entities         = signal<PaysRefDto[]>([]);
@@ -886,10 +869,9 @@ export class AdminListComponent implements OnInit {
         if (resolved > 0) this.ownPaysId.set(resolved);
         if (this.paysId() > 0) {
           // Les changements de drapeau suivants passent par `followPays`.
-          this.loadedPaysId = this.paysId();
+          this.loadedPaysKey = this.listPaysIds().join(',');
           this.loadListTypes();
           this.loadListValues();
-          this.loadForex();
         } else {
           this.pageError.set(this.translate.instant('ADMIN.PAGE.ERR_NO_PAYS'));
         }
@@ -1074,18 +1056,37 @@ export class AdminListComponent implements OnInit {
     this.listError.set(null);
   }
 
+  /** Incrémenté à chaque chargement : une réponse d'une sélection de drapeaux précédente est ignorée. */
+  private listLoadSeq = 0;
+
+  /**
+   * Une requête par pays affiché, fusionnées. Le back renvoie pour un pays ses propres lignes
+   * plus les lignes globales qu'il ne surcharge pas : une ligne globale revient donc une fois
+   * par pays où elle s'applique. Elle n'est affichée qu'une fois, et `listValuePays` garde ces
+   * pays (colonne « Pays », et portée des modifications / désactivations de la ligne).
+   */
   loadListValues(): void {
     const typeCode = this.activeListType();
-    const paysId   = this.paysId();
-    if (!typeCode || !paysId) return;
+    const paysIds  = this.listPaysIds();
+    if (!typeCode || !paysIds.length) return;
+    const seq = ++this.listLoadSeq;
     this.listLoading.set(true);
     this.listError.set(null);
-    this.factListSvc.getAdminListValues(typeCode, paysId).subscribe({
-      next: values => {
-        this.listValues.set(values);
+    forkJoin(paysIds.map(id => this.factListSvc.getAdminListValues(typeCode, id))).subscribe({
+      next: lists => {
+        if (seq !== this.listLoadSeq) return;
+        const byId  = new Map<number, ListValueDto>();
+        const where = new Map<number, number[]>();
+        lists.forEach((values, i) => values.forEach(v => {
+          if (!byId.has(v.id)) byId.set(v.id, v);
+          where.set(v.id, [...(where.get(v.id) ?? []), paysIds[i]]);
+        }));
+        this.listValuePays.set(where);
+        this.listValues.set([...byId.values()]);
         this.listLoading.set(false);
       },
       error: err => {
+        if (seq !== this.listLoadSeq) return;
         this.listError.set(err.error?.message ?? this.translate.instant('ADMIN.LISTS.ERR_LOAD'));
         this.listLoading.set(false);
       },
@@ -1096,6 +1097,8 @@ export class AdminListComponent implements OnInit {
     this.valueModalMode.set('create');
     this.editingValue = null;
     this.valueForm = emptyValueForm();
+    // Pré-coche les pays affichés : ce qu'on voit est l'endroit où l'on ajoute (décochable).
+    this.valuePaysIds.set(this.listPaysIds().map(String));
     this.valueModalError.set(null);
     this.openValueModal(this.translate.instant('ADMIN.LISTS.MODAL_ADD'));
   }
@@ -1118,6 +1121,8 @@ export class AdminListComponent implements OnInit {
       ratePct: v.ratePct ?? null,
       taxBase: v.taxBase === 'TVA' ? 'TVA' : 'HT_FOD_TVA',
     };
+    // Les pays de la ligne : une valeur globale vue dans deux pays est modifiée pour les deux.
+    this.valuePaysIds.set(this.rowPaysIds(v).map(String));
     this.valueModalError.set(null);
     this.openValueModal(this.translate.instant('ADMIN.LISTS.MODAL_EDIT', { code: v.code }));
   }
@@ -1151,85 +1156,123 @@ export class AdminListComponent implements OnInit {
     });
   }
 
+  /**
+   * Pays visés par l'enregistrement : ceux cochés dans la fenêtre, ou le pays de la barre
+   * pour une liste commune (le back ignore alors le pays et écrit la ligne globale).
+   */
+  private targetPaysIds(): number[] {
+    if (!this.showsPaysPicker()) return this.listMainPaysId() ? [this.listMainPaysId()] : [];
+    return [...new Set(this.valuePaysIds().map(Number).filter(n => Number.isFinite(n) && n > 0))];
+  }
+
+  /**
+   * La partie taxonomie du corps, pour UN pays : la catégorie parente d'une sous-catégorie
+   * est propre à chaque pays, on la retrouve par son code dans les catégories de ce pays.
+   */
+  private taxonomyForPays(paysId: number, base: TaxonomyFields): Observable<TaxonomyFields> {
+    if (!this.isSubCategoryType() || paysId === this.listMainPaysId()) return of(base);
+    const code = this.valueForm.parentCode;
+    return this.factListSvc.getAdminListValues(COST_CATEGORY_TYPE, paysId).pipe(
+      map(cats => {
+        const parent = cats.find(c => c.code === code && c.isActive);
+        if (!parent) {
+          throw { error: { message: this.translate.instant('ADMIN.LISTS.ERR_PARENT_MISSING_PAYS', { code }) } };
+        }
+        return { ...base, parentValueId: parent.id };
+      }),
+    );
+  }
+
+  /** Corps commun ajout / modification (hors code, pays et valeur par défaut). */
+  private valueBody(labelFr: string, labelEn: string): UpdateListValueBody {
+    return {
+      // label_en is NOT NULL server-side: an emptied EN field falls back to the FR label.
+      labelFr, labelEn: labelEn || labelFr,
+      // Non envoye pour les autres types : la colonne reste NULL (= non applicable).
+      ...(this.showsReceiptRule() ? { requiresReceipt: this.valueForm.requiresReceipt } : {}),
+      ...(this.isVatRateType() ? { ratePct: this.valueForm.ratePct ?? undefined } : {}),
+      ...(this.isWithholdingType() ? { taxBase: this.valueForm.taxBase } : {}),
+    };
+  }
+
   submitValueModal(): void {
     if (this.valueModalSaving()) return;
-    const paysId   = this.paysId();
     const labelFr  = this.valueForm.labelFr.trim();
     const labelEn  = this.valueForm.labelEn.trim();
+    const paysIds  = this.targetPaysIds();
+    // Non-null: this modal only opens from the detail view, reachable only once
+    // a type card has been picked (see backToListTypes()/selectListType() above).
+    const typeCode = this.activeListType()!;
+    const isCreate = this.valueModalMode() === 'create';
+    const v        = this.editingValue;
+    const code     = isCreate ? this.valueForm.code.trim().toUpperCase() : v?.code ?? '';
 
-    if (this.valueModalMode() === 'create') {
-      const code = this.valueForm.code.trim().toUpperCase();
-      if (!code || !labelFr || !paysId) {
-        this.valueModalError.set(this.translate.instant('ADMIN.LISTS.ERR_CODE_LABEL_REQUIRED'));
-        return;
-      }
-      const taxonomy = this.taxonomyBody();
-      if (typeof taxonomy === 'string') {
-        this.valueModalError.set(this.translate.instant(taxonomy));
-        return;
-      }
-      this.valueModalSaving.set(true);
-      this.valueModalError.set(null);
-      // Non-null: this modal only opens from the detail view, reachable only once
-      // a type card has been picked (see backToListTypes()/selectListType() above).
-      const typeCode = this.activeListType()!;
-      this.factListSvc.createListValue(typeCode, {
-        typeCode, paysId, code, labelFr,
-        labelEn: labelEn || undefined,
-        isDefault: this.valueForm.isDefault,
-        // Non envoye pour les autres types : la colonne reste NULL (= non applicable).
-        ...(this.showsReceiptRule() ? { requiresReceipt: this.valueForm.requiresReceipt } : {}),
-        ...(this.isVatRateType() ? { ratePct: this.valueForm.ratePct ?? undefined } : {}),
-        ...(this.isWithholdingType() ? { taxBase: this.valueForm.taxBase } : {}),
-        ...taxonomy,
-      }).subscribe({
-        next: created => {
-          this.listValues.update(list => [...list, created]);
-          this.factListSvc.invalidateCache();
-          if (this.isCategoryType()) this.loadParentCategories();
-          this.valueModalSaving.set(false);
-          this.valueModalRef?.close();
-        },
-        error: err => {
-          this.valueModalError.set(err.error?.message ?? this.translate.instant('ADMIN.LISTS.ERR_CREATE'));
-          this.valueModalSaving.set(false);
-        },
-      });
-    } else {
-      const v = this.editingValue;
-      if (!v || !labelFr) {
-        this.valueModalError.set(this.translate.instant('ADMIN.LISTS.ERR_LABEL_FR_REQUIRED'));
-        return;
-      }
-      const taxonomy = this.taxonomyBody();
-      if (typeof taxonomy === 'string') {
-        this.valueModalError.set(this.translate.instant(taxonomy));
-        return;
-      }
-      this.valueModalSaving.set(true);
-      this.valueModalError.set(null);
-      this.factListSvc.updateListValue(v.id, paysId, {
-        // label_en is NOT NULL server-side: an emptied EN field falls back to the FR label.
-        labelFr, labelEn: labelEn || labelFr,
-        ...(this.showsReceiptRule() ? { requiresReceipt: this.valueForm.requiresReceipt } : {}),
-        ...(this.isVatRateType() ? { ratePct: this.valueForm.ratePct ?? undefined } : {}),
-        ...(this.isWithholdingType() ? { taxBase: this.valueForm.taxBase } : {}),
-        ...taxonomy,
-      }).subscribe({
-        next: updated => {
-          // v.id and updated.id may differ when a global value was overridden with a country copy
-          this.listValues.update(list => [...list.filter(x => x.id !== v.id), updated]);
-          this.factListSvc.invalidateCache();
-          if (this.isCategoryType()) this.loadParentCategories();
-          this.valueModalSaving.set(false);
-          this.valueModalRef?.close();
-        },
-        error: err => {
-          this.valueModalError.set(err.error?.message ?? this.translate.instant('ADMIN.LISTS.ERR_SAVE'));
-          this.valueModalSaving.set(false);
-        },
-      });
+    if (isCreate && (!code || !labelFr)) {
+      this.valueModalError.set(this.translate.instant('ADMIN.LISTS.ERR_CODE_LABEL_REQUIRED'));
+      return;
     }
+    if (!isCreate && (!v || !labelFr)) {
+      this.valueModalError.set(this.translate.instant('ADMIN.LISTS.ERR_LABEL_FR_REQUIRED'));
+      return;
+    }
+    if (paysIds.length === 0) {
+      this.valueModalError.set(this.translate.instant('ADMIN.LISTS.ERR_PAYS_REQUIRED'));
+      return;
+    }
+    const taxonomy = this.taxonomyBody();
+    if (typeof taxonomy === 'string') {
+      this.valueModalError.set(this.translate.instant(taxonomy));
+      return;
+    }
+    const body = this.valueBody(labelFr, labelEn);
+
+    const create = (paysId: number, tax: TaxonomyFields, isDefault: boolean) =>
+      this.factListSvc.createListValue(typeCode, {
+        typeCode, paysId, code, ...body, labelFr, isDefault, ...tax,
+      });
+
+    /*
+     * Un enregistrement par pays coché. En modification, la valeur est retrouvée par son
+     * code dans chaque pays : celle du pays de la barre est la ligne ouverte ; ailleurs, la
+     * valeur de ce pays (ou la globale, que le back surcharge pour ce pays seulement) est
+     * mise à jour, et créée si le pays ne l'a pas encore.
+     */
+    const savePays = (paysId: number): Observable<string | null> =>
+      this.taxonomyForPays(paysId, taxonomy).pipe(
+        switchMap(tax => {
+          if (isCreate) return create(paysId, tax, this.valueForm.isDefault);
+          if (this.rowPaysIds(v!).includes(paysId)) return this.factListSvc.updateListValue(v!.id, paysId, { ...body, ...tax });
+          return this.factListSvc.getAdminListValues(typeCode, paysId).pipe(
+            switchMap(values => {
+              const same = values.find(x => x.code === code);
+              return same
+                ? this.factListSvc.updateListValue(same.id, paysId, { ...body, ...tax })
+                : create(paysId, tax, false);
+            }),
+          );
+        }),
+        map(() => null),
+        catchError(err => of(`${this.paysName(paysId)} : ${err?.error?.message
+          ?? this.translate.instant(isCreate ? 'ADMIN.LISTS.ERR_CREATE' : 'ADMIN.LISTS.ERR_SAVE')}`)),
+      );
+
+    this.valueModalSaving.set(true);
+    this.valueModalError.set(null);
+    forkJoin(paysIds.map(savePays)).subscribe(results => {
+      this.factListSvc.invalidateCache();
+      // Plusieurs pays : la liste affichée (pays de la barre) est rechargée plutôt que patchée.
+      this.loadListValues();
+      if (this.isCategoryType()) this.loadParentCategories();
+      this.valueModalSaving.set(false);
+      const failures = results.filter((r): r is string => r !== null);
+      if (failures.length === 0) {
+        this.valueModalRef?.close();
+        return;
+      }
+      // Échec partiel : seuls les pays en erreur restent cochés, à corriger puis renvoyer.
+      this.valuePaysIds.set(paysIds.filter((_, i) => results[i] !== null).map(String));
+      this.valueModalError.set(failures.join(' — '));
+    });
   }
 
   deactivateValue(v: ListValueDto): void {
@@ -1250,7 +1293,8 @@ export class AdminListComponent implements OnInit {
    * rather than patched in place.
    */
   private doDeactivateValue(v: ListValueDto): void {
-    this.factListSvc.deactivateListValue(v.id, this.paysId()).subscribe({
+    // Pour chaque pays de la ligne : une valeur globale vue dans deux pays est coupée dans les deux.
+    forkJoin(this.rowPaysIds(v).map(p => this.factListSvc.deactivateListValue(v.id, p))).subscribe({
       next: () => {
         this.factListSvc.invalidateCache();
         this.loadListValues();
@@ -1261,7 +1305,7 @@ export class AdminListComponent implements OnInit {
   }
 
   reactivateValue(v: ListValueDto): void {
-    this.factListSvc.updateListValue(v.id, this.paysId(), { isActive: true }).subscribe({
+    forkJoin(this.rowPaysIds(v).map(p => this.factListSvc.updateListValue(v.id, p, { isActive: true }))).subscribe({
       next: () => {
         this.factListSvc.invalidateCache();
         this.loadListValues();
@@ -1271,253 +1315,7 @@ export class AdminListComponent implements OnInit {
     });
   }
 
-  // ── Forex ──────────────────────────────────────────────────────────────────
-
-  loadForex(): void {
-    this.forexLoading.set(true);
-    this.forexError.set(null);
-    this.paramSvc.getAll().subscribe({
-      next: params => {
-        this.allParams.set(params);
-        this.forexLoading.set(false);
-      },
-      error: err => {
-        this.forexError.set(err.error?.message ?? this.translate.instant('ADMIN.FOREX.ERR_LOAD'));
-        this.forexLoading.set(false);
-      },
-    });
-  }
-
-  openCreateForexModal(): void {
-    this.forexModalMode.set('create');
-    this.editingForexRow = null;
-    this.forexForm = { code: '', eur: '', chf: '' };
-    this.forexModalError.set(null);
-    this.openForexModal(this.translate.instant('ADMIN.FOREX.MODAL_ADD'));
-  }
-
-  openEditForexModal(row: ForexRow): void {
-    this.forexModalMode.set('edit');
-    this.editingForexRow = row;
-    this.forexForm = { code: row.code, eur: row.eurParam?.paramValue ?? '', chf: row.chfParam?.paramValue ?? '' };
-    this.forexModalError.set(null);
-    this.openForexModal(this.translate.instant('ADMIN.FOREX.MODAL_EDIT', { code: row.code }));
-  }
-
-  private openForexModal(title: string): void {
-    this.forexModalRef = this.modal.open({
-      minWidth:    '360px',
-      minHeight:   '260px',
-      resizable:   true,
-      maximizable: true,
-      title,
-      body: this.forexFormTpl,
-      size: 'md',
-      closeOnBackdrop: false,
-      buttons: [
-        { label: this.translate.instant('ADMIN.COMMON.CANCEL'), variant: 'secondary', action: r => r.close() },
-        {
-          label:  this.forexModalMode() === 'create' ? this.translate.instant('ADMIN.COMMON.CREATE') : this.translate.instant('ADMIN.COMMON.SAVE'),
-          variant: 'primary',
-          action: () => this.submitForexModal(),
-        },
-      ],
-    });
-  }
-
-  submitForexModal(): void {
-    if (this.forexModalSaving()) return;
-    const mode    = this.forexModalMode();
-    const code    = this.forexForm.code.trim().toUpperCase();
-    const eurRate = this.forexForm.eur.trim();
-    const chfRate = this.forexForm.chf.trim();
-
-    if (!code || !eurRate) {
-      this.forexModalError.set(this.translate.instant('ADMIN.FOREX.ERR_CODE_EUR_REQUIRED'));
-      return;
-    }
-    if (isNaN(Number(eurRate)) || Number(eurRate) <= 0) {
-      this.forexModalError.set(this.translate.instant('ADMIN.FOREX.ERR_EUR_INVALID'));
-      return;
-    }
-    if (chfRate && (isNaN(Number(chfRate)) || Number(chfRate) <= 0)) {
-      this.forexModalError.set(this.translate.instant('ADMIN.FOREX.ERR_CHF_INVALID'));
-      return;
-    }
-    if (mode === 'create' && this.allParams().some(p => p.paramKey === `RATE_EUR_${code}`)) {
-      this.forexModalError.set(this.translate.instant('ADMIN.FOREX.ERR_EUR_EXISTS', { code }));
-      return;
-    }
-
-    const ops = [
-      this.paramSvc.upsert({ paramKey: `RATE_EUR_${code}`, paramValue: eurRate, description: `1 ${code} en EUR` }),
-    ];
-    if (chfRate) {
-      ops.push(this.paramSvc.upsert({ paramKey: `RATE_CHF_${code}`, paramValue: chfRate, description: `1 ${code} en CHF` }));
-    }
-    this.forexModalSaving.set(true);
-    this.forexModalError.set(null);
-    forkJoin(ops).subscribe({
-      next: results => {
-        results.forEach(updated => {
-          this.allParams.update(list => {
-            const idx = list.findIndex(p => p.paramKey === updated.paramKey);
-            return idx >= 0
-              ? list.map(p => p.paramKey === updated.paramKey ? updated : p)
-              : [...list, updated];
-          });
-        });
-        this.forexModalSaving.set(false);
-        this.forexModalRef?.close();
-      },
-      error: err => {
-        this.forexModalError.set(err.error?.message ?? this.translate.instant('ADMIN.FOREX.ERR_SAVE'));
-        this.forexModalSaving.set(false);
-      },
-    });
-  }
-
-  deleteForexParam(param: ParameterSetDto): void {
-    this.modal.open({
-      title: this.translate.instant('ADMIN.FOREX.DELETE_TITLE'),
-      body:  this.translate.instant('ADMIN.FOREX.DELETE_CONFIRM', { key: param.paramKey }),
-      size:  'sm',
-      buttons: [
-        { label: this.translate.instant('ADMIN.COMMON.CANCEL'),           variant: 'secondary', action: r => r.close() },
-        { label: this.translate.instant('ADMIN.FOREX.DELETE_CONFIRM_BTN'), variant: 'primary',   action: r => { this.doDeleteForexParam(param); r.close(); } },
-      ],
-    });
-  }
-
-  private doDeleteForexParam(param: ParameterSetDto): void {
-    this.paramSvc.delete(param.id).subscribe({
-      next: () => this.allParams.update(list => list.filter(p => p.id !== param.id)),
-      error: err => this.forexError.set(err.error?.message ?? this.translate.instant('ADMIN.FOREX.ERR_DELETE')),
-    });
-  }
-
-  // ── Forex API config tab ──────────────────────────────────────────────────
-
-  forexApiProvider    = signal<string>('frankfurter');
-  forexApiKey         = signal<string>('');
-  forexApiCurrencies  = signal<string>('');
-  forexApiAutoRefresh = signal<boolean>(false);
-  forexApiSaving      = signal(false);
-  forexRefreshing     = signal(false);
-  forexApiError       = signal<string | null>(null);
-  forexApiSuccess     = signal<string | null>(null);
-  forexApiStatus      = signal<ForexApiStatusDto | null>(null);
-  forexApiStatusLoading = signal(false);
-
-  readonly forexProviderOptions = computed<RadioOption[]>(() => {
-    this.translate.currentLang();
-    return [
-      { value: 'frankfurter', label: 'Frankfurter', hint: this.translate.instant('ADMIN.FOREX_API.FRANKFURTER_HINT') },
-      { value: 'fixer',       label: 'Fixer.io',     hint: this.translate.instant('ADMIN.FOREX_API.FIXER_HINT') },
-    ];
-  });
-  readonly forexProviderConfig = computed<RadioGroupConfig>(() => {
-    this.translate.currentLang();
-    return { label: this.translate.instant('ADMIN.FOREX_API.PROVIDER_LABEL') };
-  });
-  readonly forexAutoRefreshOptions = computed<ToggleOptions>(() => {
-    this.translate.currentLang();
-    return {
-      label: this.translate.instant('ADMIN.FOREX_API.AUTO_REFRESH_LABEL'),
-      hint:  this.translate.instant('ADMIN.FOREX_API.AUTO_REFRESH_HINT'),
-    };
-  });
-
-  openForexApiTab(): void {
-    this.activeTab.set('forex-api');
-    this.forexApiError.set(null);
-    this.forexApiSuccess.set(null);
-    this.forexApiStatusLoading.set(true);
-    this.forexApiSvc.getStatus().subscribe({
-      next: s => {
-        this.forexApiStatus.set(s);
-        this.forexApiProvider.set(s.provider);
-        this.forexApiAutoRefresh.set(s.autoRefresh);
-        this.forexApiCurrencies.set(s.targetCurrencies);
-        this.forexApiKey.set('');
-        this.forexApiStatusLoading.set(false);
-      },
-      error: () => this.forexApiStatusLoading.set(false),
-    });
-  }
-
-  saveForexApiConfig(): void {
-    const toSave = [
-      { paramKey: 'FOREX_API_PROVIDER',       paramValue: this.forexApiProvider(),                   description: 'Fournisseur API forex' },
-      { paramKey: 'FOREX_AUTO_REFRESH',        paramValue: this.forexApiAutoRefresh() ? 'true' : 'false', description: 'Rafraîchissement automatique des taux' },
-      { paramKey: 'FOREX_TARGET_CURRENCIES',   paramValue: this.forexApiCurrencies().trim(),           description: 'Devises cibles (séparées par virgule)' },
-    ];
-    const newKey = this.forexApiKey().trim();
-    if (newKey) {
-      toSave.push({ paramKey: 'FOREX_API_KEY', paramValue: newKey, description: 'Clé API forex' });
-    }
-    this.forexApiSaving.set(true);
-    this.forexApiError.set(null);
-    this.forexApiSuccess.set(null);
-    forkJoin(toSave.map(dto => this.paramSvc.upsert(dto))).subscribe({
-      next: results => {
-        results.forEach(updated => {
-          this.allParams.update(list => {
-            const idx = list.findIndex(p => p.paramKey === updated.paramKey);
-            return idx >= 0
-              ? list.map(p => p.paramKey === updated.paramKey ? updated : p)
-              : [...list, updated];
-          });
-        });
-        this.forexApiStatus.update(s => s ? {
-          ...s,
-          provider:         this.forexApiProvider(),
-          autoRefresh:      this.forexApiAutoRefresh(),
-          targetCurrencies: this.forexApiCurrencies(),
-          hasApiKey:        s.hasApiKey || !!newKey,
-        } : s);
-        this.forexApiKey.set('');
-        this.forexApiSuccess.set(this.translate.instant('ADMIN.FOREX_API.SUCCESS_SAVED'));
-        this.forexApiSaving.set(false);
-      },
-      error: err => {
-        this.forexApiError.set(err.error?.message ?? this.translate.instant('ADMIN.FOREX_API.ERR_SAVE'));
-        this.forexApiSaving.set(false);
-      },
-    });
-  }
-
-  triggerForexRefresh(): void {
-    this.forexRefreshing.set(true);
-    this.forexApiError.set(null);
-    this.forexApiSuccess.set(null);
-    this.forexApiSvc.refresh().subscribe({
-      next: result => {
-        if (result.success) {
-          this.forexApiSuccess.set(result.message);
-          this.loadForex();
-        } else {
-          this.forexApiError.set(result.message);
-        }
-        this.forexApiStatus.update(s => s ? {
-          ...s,
-          lastRefreshAt:     result.refreshedAt,
-          lastRefreshStatus: result.success
-            ? 'success:' + result.ratesUpdated + ' taux mis à jour'
-            : 'error:' + result.message,
-        } : s);
-        this.forexRefreshing.set(false);
-      },
-      error: err => {
-        this.forexApiError.set(err.error?.message ?? this.translate.instant('ADMIN.FOREX_API.ERR_REFRESH'));
-        this.forexRefreshing.set(false);
-      },
-    });
-  }
-
-  chfFallback(row: ForexRow): string {
-    if (!row.eurParam) return '—';
-    const eur = parseFloat(row.eurParam.paramValue);
-    return isNaN(eur) ? '—' : (eur * 0.965).toFixed(6);
-  }
+  /** Taux mensuels gérables (FACT_MANAGE_FX_RATES, revérifié côté serveur) : sinon l'onglet
+   *  « Taux de change » ne montre que l'API Forex. */
+  readonly canManageFxRates = computed(() => this.userStore.hasPermission('FACT_MANAGE_FX_RATES'));
 }

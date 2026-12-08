@@ -36,7 +36,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
                 <tr>
                   <td><span class="ref-badge">{{ ts.referenceTs }}</span></td>
                   <td class="intitule-cell">{{ ts.intitule }}</td>
-                  <td class="num-col">{{ ts.montantEstime | displayCurrency : ts.devise }}</td>
+                  <td class="num-col">{{ ts.montantEstime | displayCurrency : ts.devise : (ts.integreAuBudgetAt ?? ts.createdAt) }}</td>
                   <td><span class="ts-badge" [style.background]="tsConfig(ts.statut).bg" [style.color]="tsConfig(ts.statut).color" [style.border-color]="tsConfig(ts.statut).border">{{ tsConfig(ts.statut).label }}</span></td>
                   <td>{{ formatDate(ts.integreAuBudgetAt) }}</td>
                   <td class="actions-cell">

@@ -5,6 +5,9 @@ import { DepenseLigne } from './depense.model';
 import { isoWeek } from '../../../shared/iso-week';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 
 /**
  * Drill-down for one collaborator out of a Dépense preview — a summary strip (hours, cost,
@@ -24,6 +27,8 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 export class DepenseCollaboratorDetailComponent {
   private readonly translate = inject(TranslateService);
   private readonly currency = inject(DisplayCurrencyPipe);
+  private readonly rates = inject(CurrencyRateService);
+  private readonly display = inject(CurrencyDisplayService);
 
   lignes = input.required<DepenseLigne[]>();
   email = input.required<string>();
@@ -76,7 +81,7 @@ export class DepenseCollaboratorDetailComponent {
         wbs: l.wbsName ?? l.wbsId ?? '—',
         document: l.document ?? '—',
         hours: l.hours.toFixed(2),
-        cost: this.fmtAmt(l.costAmount),
+        cost: this.currency.transform(l.costAmount, this.devise(), l.date, l.fxApproximate),
         _source: l,
       })),
   );
@@ -98,5 +103,14 @@ export class DepenseCollaboratorDetailComponent {
 
   protected fmtAmt(v: number): string {
     return this.currency.transform(v, this.devise());
+  }
+
+  /** Total du collaborateur : chaque ligne au taux du mois travaillé, puis additionnée. */
+  protected totalDisplayed(): string {
+    const target = this.display.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, this.rowsForUser().map(l => ({
+      amount: l.costAmount, currency: this.devise(), at: l.date, approximate: l.fxApproximate,
+    })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 }

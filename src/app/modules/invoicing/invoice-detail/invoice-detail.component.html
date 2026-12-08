@@ -138,8 +138,17 @@
                 (onClick)="goToAffaire()" />
 
               @if (usesAvancementColumns()) {
+                <!-- Aperçu du PDF dans une fenêtre (mêmes modes que l'export PDF). -->
                 <daf-button
-                  style="flex:1 1 100%"
+                  style="flex:1 1 45%"
+                  [options]="{ variant: 'ghost', size: 'sm', fullWidth: true, iconStart: 'preview',
+                               label: 'INVOICING.DETAIL.ACTIONS.PREVIEW_PDF' | translate }"
+                  (onClick)="pdfPreview.open()" />
+                <app-invoice-pdf-preview-modal #pdfPreview style="display:contents"
+                  [invoiceId]="inv.id"
+                  [invoiceNumber]="inv.invoiceNumber" />
+                <daf-button
+                  style="flex:1 1 45%"
                   [options]="{ variant: 'ghost', size: 'sm', fullWidth: true, iconStart: 'picture_as_pdf',
                                label: (exportingPdf() ? 'INVOICING.DETAIL.ACTIONS.EXPORTING_PDF' : 'INVOICING.DETAIL.ACTIONS.EXPORT_PDF') | translate,
                                disabled: exportingPdf() }"
@@ -221,11 +230,11 @@
               </ng-template>
 
               <ng-template dafCell="unitRate" let-row>
-                <span class="text-body-md text-on-surface-variant">{{ row['unitRate'] | displayCurrency : inv.devise }}</span>
+                <span class="text-body-md text-on-surface-variant">{{ row['unitRate'] | displayCurrency : inv.devise : invAt() }}</span>
               </ng-template>
 
               <ng-template dafCell="budgetAffaire" let-row>
-                <span class="text-body-md text-on-surface-variant">{{ row['budgetAffaire'] | displayCurrency : inv.devise }}</span>
+                <span class="text-body-md text-on-surface-variant">{{ row['budgetAffaire'] | displayCurrency : inv.devise : 'stock' }}</span>
               </ng-template>
 
               <ng-template dafCell="pctFacture" let-row>
@@ -245,11 +254,11 @@
               </ng-template>
 
               <ng-template dafCell="lineTotal" let-row>
-                <span class="text-body-md font-bold text-on-surface">{{ row['lineTotal'] | displayCurrency : inv.devise }}</span>
+                <span class="text-body-md font-bold text-on-surface">{{ row['lineTotal'] | displayCurrency : inv.devise : invAt() }}</span>
               </ng-template>
 
               <ng-template dafCell="lineTtc" let-row>
-                <span class="text-body-md font-extrabold text-primary">{{ row['lineTtc'] | displayCurrency : inv.devise }}</span>
+                <span class="text-body-md font-extrabold text-primary">{{ row['lineTtc'] | displayCurrency : inv.devise : invAt() }}</span>
               </ng-template>
 
             </daf-data-table>
@@ -260,10 +269,10 @@
                   {{ 'INVOICING.DETAIL.LINES.GRAND_TOTAL' | translate }}
                 </span>
                 <span class="text-body-md font-bold text-on-surface-variant">
-                  {{ inv.montantHt | displayCurrency : inv.devise }} {{ 'INVOICING.DETAIL.INFO.HT' | translate }}
+                  {{ inv.montantHt | displayCurrency : inv.devise : invAt() }} {{ 'INVOICING.DETAIL.INFO.HT' | translate }}
                 </span>
                 <span class="text-headline-md font-extrabold text-primary">
-                  {{ inv.montantTtc | displayCurrency : inv.devise }}
+                  {{ inv.montantTtc | displayCurrency : inv.devise : invAt() }}
                 </span>
               </div>
             }
@@ -276,7 +285,7 @@
                   <div class="flex flex-wrap items-baseline gap-6">
                     <span class="text-body-sm text-on-surface-variant">{{ d.label }}</span>
                     <span class="text-body-md font-semibold text-on-surface-variant">
-                      -{{ d.total | displayCurrency : inv.devise }}
+                      -{{ d.total | displayCurrency : inv.devise : invAt() }}
                     </span>
                   </div>
                 }
@@ -285,7 +294,7 @@
                     {{ 'INVOICING.DETAIL.LINES.NET_PAYABLE' | translate }}
                   </span>
                   <span class="text-headline-md font-extrabold text-primary">
-                    {{ inv.montantNetAPayer | displayCurrency : inv.devise }}
+                    {{ inv.montantNetAPayer | displayCurrency : inv.devise : invAt() }}
                   </span>
                 </div>
               </div>

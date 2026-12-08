@@ -33,4 +33,7 @@ export interface TsProgressSummaryDto {
   cumulTauxValide: number;
   cumulMontantValide: number;
   remainingMontant: number;
+  /** Mois « YYYY-MM » d'intégration au budget (sinon de création) : mois de conversion du montant
+   *  estimé, comme la tuile TS de la fiche affaire. Absent sur un ancien serveur. */
+  fxMonth?: string | null;
 }

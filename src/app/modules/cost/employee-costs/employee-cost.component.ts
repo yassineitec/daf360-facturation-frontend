@@ -25,6 +25,7 @@ import { FactListService } from '../../../core/fact-list.service';
 import { ListValueDto, localizedLabel } from '../cost.model';
 import { ClientService } from '../../clients/client.service';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
 import { CurrencyDisplayService, SUPPORTED_CURRENCIES } from '../../../core/currency-display.service';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { EmployeeCostListStateService } from './employee-cost-list-state.service';
@@ -62,6 +63,9 @@ const GUIDE_STEPS: GuideStep[] = [
     EmployeeCostCardsSectionComponent,
     PageGuideComponent, DrawerComponent, EmployeeCostActivityComponent,
   ],
+  // Moyennes des tuiles dans la devise d'affichage au taux mensuel du mois en cours (taux du P&L,
+  // voir MonthlyCurrencyRateService) : ce sont des coûts actuels.
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './employee-cost.component.html',
 })
 export class EmployeeCostComponent implements OnInit {
@@ -330,6 +334,14 @@ export class EmployeeCostComponent implements OnInit {
     return rows.reduce((sum, r) => sum + this.ratesSvc.convert(selector(r), r.currency, target), 0) / rows.length;
   }
 
+  /** « ≈ » quand une des devises converties n'a qu'un taux provisoire pour le mois en cours. */
+  private readonly avgPrefix = computed(() => {
+    const target = this.displaySvc.selectedCurrency();
+    const approx = this.rows().some(r => r.basicCost > 0 && r.currency && r.currency.toUpperCase() !== target.toUpperCase()
+      && (this.ratesSvc.needsFallbackRate(r.currency) || this.ratesSvc.needsFallbackRate(target)));
+    return approx ? '≈ ' : '';
+  });
+
   /** CORRIGÉ : "interne" = `basicCost` (la base la plus basse), pas
    * `internalSellingCost` — sinon les marges de la carte 4 (interne vs interco/
    * externe) ressortent négatives, ce qui n'a aucun sens pour "mesurer la
@@ -338,7 +350,7 @@ export class EmployeeCostComponent implements OnInit {
   readonly avgInternalCost = computed(() => {
     const target = this.displaySvc.selectedCurrency();
     const avg = this.avgOf(r => r.basicCost);
-    return avg === null ? '—' : formatAmount(avg, target);
+    return avg === null ? '—' : this.avgPrefix() + formatAmount(avg, target);
   });
 
   /** "interco" = `internalSellingCost` (×1,1) — le champ que le code appelle déjà
@@ -346,13 +358,13 @@ export class EmployeeCostComponent implements OnInit {
   readonly avgIntercoCost = computed(() => {
     const target = this.displaySvc.selectedCurrency();
     const avg = this.avgOf(r => r.internalSellingCost);
-    return avg === null ? '—' : formatAmount(avg, target);
+    return avg === null ? '—' : this.avgPrefix() + formatAmount(avg, target);
   });
 
   readonly avgExternalCost = computed(() => {
     const target = this.displaySvc.selectedCurrency();
     const avg = this.avgOf(r => r.externalSellingCost);
-    return avg === null ? '—' : formatAmount(avg, target);
+    return avg === null ? '—' : this.avgPrefix() + formatAmount(avg, target);
   });
 
   /** TEST : 4e carte — les 2 marges de rentabilité de la maquette, même disposition

@@ -87,6 +87,10 @@ export class AffaireWizardService {
     billingPeriod: string;
     budgetPrevisionnel: number | null;
     billingMode: string | null;
+    /** null = inchangée ; refusée en doublon (référence, pays) par le serveur. */
+    reference?: string | null;
+    /** Accepté par le serveur seulement tant que l'affaire est un brouillon. */
+    paysId?: number | null;
   }): Observable<unknown> {
     return this.http.patch<unknown>(
       `${this.base}/${id}`,

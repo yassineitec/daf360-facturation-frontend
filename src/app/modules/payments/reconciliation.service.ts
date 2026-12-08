@@ -91,8 +91,11 @@ export class ReconciliationService {
     return this.http.post<void>(`${this.base}/transactions/${txId}/reject`, {});
   }
 
-  getUnmatchedSummary(): Observable<UnmatchedSummaryDto> {
-    return this.http.get<UnmatchedSummaryDto>(`${this.base}/unmatched`, { params: this.paysParams() });
+  getUnmatchedSummary(currency?: string): Observable<UnmatchedSummaryDto> {
+    // Devise d'affichage : le serveur convertit chaque transaction au taux moyen de son mois (P&L).
+    let params = this.paysParams();
+    if (currency) params = params.set('currency', currency);
+    return this.http.get<UnmatchedSummaryDto>(`${this.base}/unmatched`, { params });
   }
 
   confirmPartialMatch(txId: number, invoiceId: number, partialAmount: number): Observable<void> {

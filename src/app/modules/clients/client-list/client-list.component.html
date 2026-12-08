@@ -29,7 +29,7 @@
 
     <daf-metric-card
       [label]="'CLIENTS.LIST.KPI.TOTAL_CA' | translate"
-      [value]="statsTotalCA() | displayCurrency : 'EUR'"
+      [value]="statsTotalCA() | displayCurrency : caCurrency() : undefined : caApprox()"
       [delta]="deltaCurrentPage()"
       [options]="kpiCa" />
 

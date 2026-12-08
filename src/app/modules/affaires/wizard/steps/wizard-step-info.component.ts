@@ -311,7 +311,15 @@ export class WizardStepInfoComponent implements OnInit {
 
   scheduleHideClients(): void {
     this.clientFocused = false;
-    this.clientHideTimer = setTimeout(() => this.clientResults.set([]), 150);
+    this.clientHideTimer = setTimeout(() => {
+      this.clientResults.set([]);
+      // Texte tapé sans choisir dans la liste : le champ revient au client réellement
+      // retenu. Sinon il affichait « Zzz » alors que l'affaire gardait le client A.
+      // (Champ vidé = client retiré, déjà géré par onClientInput.)
+      if (this.draft.clientId && this.clientInputValue() !== (this.draft.clientName ?? '')) {
+        this.clientInputValue.set(this.draft.clientName ?? '');
+      }
+    }, 150);
   }
 
   onClientInput(value: string): void {
@@ -377,24 +385,40 @@ export class WizardStepInfoComponent implements OnInit {
    */
   loadContacts(clientId: number): void {
     this.loadingContacts.set(true);
-    this.contactSvc.getContacts(clientId).subscribe(list => {
-      this.clientContacts.set(list);
-      this.loadingContacts.set(false);
-      this.newContactOpen.set(list.length === 0);
-      this.newContactError.set(null);
-      if (list.length > 0) this.resetNewContact();
-
-      // Client à contact unique : le rattacher d'office. C'est le cas majoritaire, et
-      // faire cocher une seule case n'est pas un choix, c'est une formalité.
-      if (list.length === 1 && this.draft.contactIds.length === 0) {
-        this.draft = {
-          ...this.draft,
-          contactIds: [list[0].id],
-          billingContactId: list[0].id,
-        };
-        this.emit();
-      }
+    // `takeUntilDestroyed` : la réponse réémet le brouillon (contact unique coché), elle ne
+    // doit pas écraser celui du parent une fois l'étape quittée (voir ngOnInit).
+    this.contactSvc.getContacts(clientId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => this.onContactsLoaded(clientId, list),
+      // Sans ce cas, un échec laissait « Chargement… » affiché indéfiniment.
+      error: () => {
+        if (this.draft.clientId !== clientId) return;
+        this.clientContacts.set([]);
+        this.loadingContacts.set(false);
+      },
     });
+  }
+
+  private onContactsLoaded(clientId: number, list: ClientContactDto[]): void {
+    // Réponse d'un client qu'on a quitté entre-temps (A puis vite B) : ignorée. Sinon
+    // les contacts de A s'affichaient sous B, et le seul contact de A était même coché
+    // d'office — le serveur le refusait ensuite au « Suivant » (422).
+    if (this.draft.clientId !== clientId) return;
+    this.clientContacts.set(list);
+    this.loadingContacts.set(false);
+    this.newContactOpen.set(list.length === 0);
+    this.newContactError.set(null);
+    if (list.length > 0) this.resetNewContact();
+
+    // Client à contact unique : le rattacher d'office. C'est le cas majoritaire, et
+    // faire cocher une seule case n'est pas un choix, c'est une formalité.
+    if (list.length === 1 && this.draft.contactIds.length === 0) {
+      this.draft = {
+        ...this.draft,
+        contactIds: [list[0].id],
+        billingContactId: list[0].id,
+      };
+      this.emit();
+    }
   }
 
   isContactSelected(id: number): boolean {

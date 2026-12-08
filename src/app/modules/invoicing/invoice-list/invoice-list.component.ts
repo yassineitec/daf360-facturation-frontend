@@ -18,6 +18,9 @@ import { InvoicesCardsSectionComponent } from './invoices-cards-section.componen
 import { InvoicesTableSectionComponent } from './invoices-table-section.component';
 import { PaymentModalComponent } from '../payment-modal.component';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { TableSort, sortParam } from '../../../shared/table-tools';
 import { AffaireService } from '../../affaires/affaire.service';
 import type { AffaireDetail, AffaireListItem, ClientDto } from '../../affaires/affaire.model';
@@ -56,6 +59,9 @@ type ViewMode = 'grid' | 'list' | 'affaire';
     PageGuideComponent, SectionCardComponent, NgTemplateOutlet,
   ],
   host: { class: 'block' },
+  // Conversion du P&L : chaque facture au taux mensuel de son mois d'émission, les montants
+  // encore dus au taux de fin du mois en cours (voir MonthlyCurrencyRateService).
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './invoice-list.component.html',
 })
 export class InvoiceListComponent implements OnInit {
@@ -225,6 +231,9 @@ export class InvoiceListComponent implements OnInit {
   readonly amountEnAttente = computed(() => this.summary()?.pendingEur ?? 0);
   readonly amountEnRetard  = computed(() => this.summary()?.overdueEur ?? 0);
   readonly amountEnLitige  = computed(() => this.summary()?.disputedEur ?? 0);
+  /** Devise des montants du résumé (celle demandée au serveur) et « ≈ » si un taux est provisoire. */
+  readonly summaryCurrency = computed(() => this.summary()?.currency ?? 'EUR');
+  readonly summaryFxApprox = computed(() => !!this.summary()?.fxApproximate);
 
   /** Vue « Par affaire » : une entrée par affaire, calculée par le serveur. */
   readonly affaireGroups = signal<InvoiceAffaireGroup[]>([]);
@@ -451,7 +460,7 @@ export class InvoiceListComponent implements OnInit {
     return [
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_RESPONSABLE', value: a.responsableFullName ?? '—' },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_MODE',        value: a.billingMode ?? '—' },
-      { label: 'INVOICING.LIST.BY_AFFAIRE.F_BUDGET',      value: this.currencyPipe.transform(a.budgetPrevisionnel, a.devise) },
+      { label: 'INVOICING.LIST.BY_AFFAIRE.F_BUDGET',      value: this.currencyPipe.transform(a.budgetPrevisionnel, a.devise, 'stock') },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_CURRENCY',    value: a.devise ?? '—' },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_START',       value: date(a.dateDebut) },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_END',         value: date(a.dateFin) },
@@ -493,16 +502,35 @@ export class InvoiceListComponent implements OnInit {
   /** Bumped à chaque chargement : une réponse lente d'un ancien filtre est ignorée. */
   private loadSeq = 0;
 
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private summarySeq = 0;
+  private summaryCurrencyAsked: string | null = null;
+
+  /** Tuiles KPI dans la devise d'affichage : le serveur convertit chaque facture au taux de son
+   *  mois (comme le P&L), il faut donc redemander le résumé quand la devise change. */
+  private readonly refetchSummaryOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.summaryCurrencyAsked === null || cur === this.summaryCurrencyAsked) return;
+    untracked(() => this.loadSummary(this.currentFilter()));
+  });
+
+  private loadSummary(filter: InvoiceFilter): void {
+    const seq = ++this.summarySeq;
+    const cur = this.displayCurrency.selectedCurrency();
+    this.summaryCurrencyAsked = cur;
+    this.svc.getInvoiceSummary(filter, cur).subscribe({
+      next:  s => { if (seq === this.summarySeq) this.summary.set(s); },
+      error: () => { if (seq === this.summarySeq) this.summary.set(null); },
+    });
+  }
+
   load(): void {
     this.loading.set(true);
     this.error.set(null);
     const seq = ++this.loadSeq;
     const filter = this.currentFilter();
     // Tuiles KPI : toujours sur tout le jeu filtré, quelle que soit la vue.
-    this.svc.getInvoiceSummary(filter).subscribe({
-      next:  s => { if (seq === this.loadSeq) this.summary.set(s); },
-      error: () => { if (seq === this.loadSeq) this.summary.set(null); },
-    });
+    this.loadSummary(filter);
     // Vue « Par affaire » : les affaires, agrégées par le serveur — pas de liste de factures.
     if (this.viewMode() === 'affaire') {
       this.svc.getInvoicesByAffaire(filter).subscribe({

@@ -87,7 +87,7 @@ export class CostSupplierCardsSectionComponent {
             // TTC, not HT: the cost-lines table shows Montant TTC per line and the
             // approval tier resolves from the TTC EUR amount (V82), so an HT total
             // here read as "what we spent with this supplier" next to TTC rows.
-            { label: t('COST.LINES.SUPPLIER_CARD_TOTAL'), value: this.currency.transform(s.totalGrossEur, 'EUR') },
+            { label: t('COST.LINES.SUPPLIER_CARD_TOTAL'), value: this.currency.transform(s.totalGrossEur, s.currency ?? 'EUR', undefined, !!s.fxApproximate) },
           ],
         } satisfies EntityCardOptions,
       };

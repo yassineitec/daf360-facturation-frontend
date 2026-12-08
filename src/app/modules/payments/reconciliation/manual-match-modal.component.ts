@@ -18,7 +18,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
     <div class="tx-summary">
       <span class="tx-label">Virement</span>
       <span class="tx-detail">
-        {{ tx().montant | displayCurrency : tx().devise }} — {{ tx().reference ?? tx().description ?? '—' }}
+        {{ tx().montant | displayCurrency : tx().devise : tx().transactionDate }} — {{ tx().reference ?? tx().description ?? '—' }}
         ({{ formatDate(tx().transactionDate) }})
       </span>
     </div>
@@ -44,7 +44,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
               <span class="result-client">{{ inv.clientNom }}</span>
             </div>
             <div class="result-meta">
-              <span class="result-amount">{{ inv.montantTtc | displayCurrency : inv.devise }}</span>
+              <span class="result-amount">{{ inv.montantTtc | displayCurrency : inv.devise : (inv.dateEmission ?? inv.createdAt) }}</span>
               @if (inv.dateEcheance) {
                 <span class="result-due">Éch. {{ formatDate(inv.dateEcheance) }}</span>
               }
@@ -58,7 +58,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
       <div class="selected-confirm">
         Rapprocher avec <strong>{{ selectedInvoice()!.invoiceNumber ?? 'Brouillon' }}</strong>
         — {{ selectedInvoice()!.clientNom }}
-        ({{ selectedInvoice()!.montantTtc | displayCurrency : selectedInvoice()!.devise }})
+        ({{ selectedInvoice()!.montantTtc | displayCurrency : selectedInvoice()!.devise : (selectedInvoice()!.dateEmission ?? selectedInvoice()!.createdAt) }})
       </div>
     }
 

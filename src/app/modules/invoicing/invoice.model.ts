@@ -275,11 +275,17 @@ export interface InvoiceListSummary {
   disputedEur:   number;
   /** false : au moins une devise sans taux EUR — ses montants manquent aux totaux. */
   eurComplete:   boolean;
+  /** Devise des montants (devise d'affichage demandée) ; les noms « …Eur » sont historiques. */
+  currency?:     string;
+  /** Au moins un taux mensuel provisoire (non confirmé, ou repli) : « ≈ ». */
+  fxApproximate?: boolean;
 }
 
 export interface CurrencyAmount {
   currency: string;
   amount:   number;
+  /** « YYYY-MM » des factures émises ce mois-là (facturé) ; absent = montant encore dû. */
+  month?:   string | null;
 }
 
 /** Une affaire de la vue « Par affaire » (GET /invoices/by-affaire) ; affaireId null = sans affaire. */

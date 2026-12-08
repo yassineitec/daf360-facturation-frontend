@@ -41,8 +41,10 @@ export class SubcontractingService {
 
   // ── Ordres ST ──────────────────────────────────────────────────────────
 
-  listOSTByAffaire(affaireId: number): Observable<OSTDto[]> {
-    return this.http.get<OSTDto[]>(`${this.base}/affaires/${affaireId}/ordres-st`);
+  /** `currency` : devise d'affichage des montants convertis (taux mensuels du P&L). */
+  listOSTByAffaire(affaireId: number, currency?: string): Observable<OSTDto[]> {
+    const params = currency ? new HttpParams().set('currency', currency) : undefined;
+    return this.http.get<OSTDto[]>(`${this.base}/affaires/${affaireId}/ordres-st`, { params });
   }
 
   createOST(affaireId: number, req: CreateOSTRequest): Observable<OSTDto> {
@@ -105,8 +107,10 @@ export class SubcontractingService {
 
   // ── Margin + Export ────────────────────────────────────────────────────
 
-  getMargin(affaireId: number): Observable<MarginDto> {
-    return this.http.get<MarginDto>(`${this.base}/affaires/${affaireId}/marge`);
+  /** `currency` : devise d'affichage ; le serveur convertit chaque montant au taux de son mois. */
+  getMargin(affaireId: number, currency?: string): Observable<MarginDto> {
+    const params = currency ? new HttpParams().set('currency', currency) : undefined;
+    return this.http.get<MarginDto>(`${this.base}/affaires/${affaireId}/marge`, { params });
   }
 
   exportAccounting(ordreId: number): Observable<Blob> {

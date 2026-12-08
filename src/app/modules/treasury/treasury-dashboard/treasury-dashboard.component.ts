@@ -13,6 +13,7 @@ import type {
 
 import { TreasuryService } from '../treasury.service';
 import { CurrencyContextService } from '../../../core/currency-context.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import {
   TreasuryBucket, TreasuryFlow, TreasurySummary,
   TREASURY_HORIZONS, TreasuryHorizon,
@@ -89,6 +90,18 @@ export class TreasuryDashboardComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly currency  = inject(DisplayCurrencyPipe);
   private readonly currencyContext = inject(CurrencyContextService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
+  private summaryCurrencyAsked: string | null = null;
+  /** Montants convertis côté serveur : changer de devise redemande la projection. */
+  private readonly reloadOnCurrency = effect(() => {
+    const cur = this.displaySvc.selectedCurrency();
+    if (this.summaryCurrencyAsked === null || cur === this.summaryCurrencyAsked) return;
+    untracked(() => this.load());
+  });
+  /** Totaux : déjà dans la devise d'affichage, « ≈ » si un taux est provisoire. */
+  private total(v: number | null | undefined, s: { devise: string; fxApproximate?: boolean }): string {
+    return this.currency.transform(v ?? null, s.devise, undefined, !!s.fxApproximate);
+  }
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
 
@@ -143,7 +156,7 @@ export class TreasuryDashboardComponent implements OnInit {
     const s = this.summary();
     if (!s) return [];
     this.translate.currentLang();
-    const money = (v: number) => this.currency.transform(v, s.devise);
+    const money = (v: number) => this.total(v, s);
     const t = (k: string, p?: object) => this.translate.instant(k, p);
 
     return [
@@ -230,7 +243,7 @@ export class TreasuryDashboardComponent implements OnInit {
     this.monthlyBuckets().map((b, i) => ({
       label:      this.shortPeriodLabel(b.periodKey),
       value:      b.encaissements,
-      valueLabel: this.currency.transform(b.encaissements, this.devise()),
+      valueLabel: this.total(b.encaissements, this.summary() ?? { devise: this.devise() }),
       highlight:  i === 0,
     })));
 
@@ -238,7 +251,7 @@ export class TreasuryDashboardComponent implements OnInit {
     this.monthlyBuckets().map((b, i) => ({
       label:      this.shortPeriodLabel(b.periodKey),
       value:      b.decaissements,
-      valueLabel: this.currency.transform(b.decaissements, this.devise()),
+      valueLabel: this.total(b.decaissements, this.summary() ?? { devise: this.devise() }),
       highlight:  i === 0,
     })));
 
@@ -300,7 +313,7 @@ export class TreasuryDashboardComponent implements OnInit {
     const s = this.summary();
     if (!s) return [];
     this.translate.currentLang();
-    const money = (v: number) => this.currency.transform(v, s.devise);
+    const money = (v: number) => this.total(v, s);
 
     return s.buckets.map(b => ({
       id:         b.periodKey,
@@ -587,8 +600,11 @@ export class TreasuryDashboardComponent implements OnInit {
   load(): void {
     this.reloading.set(true);
     this.error.set(null);
-    this.svc.getSummary(this.horizon()).subscribe({
+    const currency = this.displaySvc.selectedCurrency();
+    this.summaryCurrencyAsked = currency;
+    this.svc.getSummary(this.horizon(), currency).subscribe({
       next: s => {
+        if (currency !== this.summaryCurrencyAsked) return;
         this.summary.set(s);
         // Pages restaurées devenues hors limites (factures soldées entre-temps) : on
         // retombe sur la dernière page qui existe plutôt que sur une page vide.

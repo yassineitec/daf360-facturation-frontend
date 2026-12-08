@@ -153,8 +153,8 @@ export class InvoicesTableSectionComponent {
           initials: initials(inv.clientNom),
           subtitle: inv.affaireRef ?? undefined,
         } satisfies AvatarCell,
-        amount: this.currency.transform(inv.montantTtc, inv.devise),
-        amountHt: this.currency.transform(inv.montantHt, inv.devise),
+        amount: this.currency.transform(inv.montantTtc, inv.devise, inv.dateEmission ?? inv.createdAt),
+        amountHt: this.currency.transform(inv.montantHt, inv.devise, inv.dateEmission ?? inv.createdAt),
         type:     this.typeLabels.label(inv.invoiceType, inv.paysId),
         statut: {
           // Label key from INVOICE_STATUT_CONFIG, not an interpolated one: an unmapped

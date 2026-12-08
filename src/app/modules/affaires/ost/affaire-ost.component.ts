@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, input, signal, computed } from '@angular/core';
+import { Component, OnInit, effect, inject, input, signal, computed, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { SelectComponent, SelectOption } from '@khalilrebhiitec/daf360';
 import { PermissionDirective } from '../../../shared/permission.directive';
@@ -6,6 +6,8 @@ import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
 import { StInvoicePickerComponent } from '../../subcontracting/components/st-invoice-picker.component';
 import {
   OSTDto, CoutSTDto, SousTraitantDto,
@@ -19,6 +21,7 @@ import {
   imports: [FormsModule, PermissionDirective, BodyPortalDirective, SelectComponent, DisplayCurrencyPipe, StInvoicePickerComponent],
   templateUrl: './affaire-ost.component.html',
   styleUrl: './affaire-ost.component.scss',
+  providers: [DisplayCurrencyPipe],
 })
 export class AffaireOstComponent implements OnInit {
   affaireId     = input.required<number>();
@@ -28,6 +31,23 @@ export class AffaireOstComponent implements OnInit {
 
   private readonly svc = inject(SubcontractingService);
   private readonly currencyContext = inject(CurrencyContextService);
+  private readonly currencyPipe = inject(DisplayCurrencyPipe);
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+
+  /** Devise dans laquelle les OST ont été demandés au serveur (null = pas encore chargés). */
+  private ordresCurrencyAsked: string | null = null;
+  /** Budget et réalisé convertis côté serveur, comme sur la page Sous-traitance : changer de
+   *  devise redemande les OST. */
+  private readonly reloadOrdresOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.ordresCurrencyAsked === null || cur === this.ordresCurrencyAsked) return;
+    untracked(() => this.loadOrdres());
+  });
+
+  /** Budget (taux de fin de mois) et réalisé (coût par coût, au taux de son mois), comme le P&L
+   *  et la page Sous-traitance (mêmes helpers). */
+  ostBudget(o: OSTDto | null): string { return o ? ostBudgetText(this.currencyPipe, o) : '—'; }
+  ostRealized(o: OSTDto | null): string { return o ? ostRealizedText(this.currencyPipe, o) : '—'; }
 
   // daf-select options for the sous-traitant picker.
   readonly stOptions = computed<SelectOption[]>(() =>
@@ -84,8 +104,16 @@ export class AffaireOstComponent implements OnInit {
 
   loadOrdres(): void {
     this.loading.set(true);
-    this.svc.listOSTByAffaire(this.affaireId()).subscribe({
-      next: l => { this.ordres.set(l); this.loading.set(false); },
+    const currency = this.displayCurrency.selectedCurrency();
+    this.ordresCurrencyAsked = currency;
+    this.svc.listOSTByAffaire(this.affaireId(), currency).subscribe({
+      next: l => {
+        if (currency !== this.ordresCurrencyAsked) return;
+        this.ordres.set(l); this.loading.set(false);
+        // Le tiroir garde l'OST ouvert à jour (montants convertis dans la nouvelle devise).
+        const open = this.drawerOst();
+        if (open) this.drawerOst.set(l.find(o => o.id === open.id) ?? open);
+      },
       error: () => { this.error.set('Impossible de charger les ordres ST.'); this.loading.set(false); },
     });
   }

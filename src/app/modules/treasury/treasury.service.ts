@@ -18,8 +18,10 @@ export class TreasuryService {
    * `paysId` n'est pas passé : le backend le résout depuis le porteur du JWT, et un
    * utilisateur non-admin ne peut de toute façon pas sortir de son entité.
    */
-  getSummary(horizonMonths: number): Observable<TreasurySummary> {
-    const params = new HttpParams().set('horizonMonths', String(horizonMonths));
+  getSummary(horizonMonths: number, currency?: string): Observable<TreasurySummary> {
+    let params = new HttpParams().set('horizonMonths', String(horizonMonths));
+    // Devise d'affichage : le serveur convertit avec les taux mensuels du P&L.
+    if (currency) params = params.set('currency', currency);
     return this.http.get<TreasurySummary>(`${this.base}/treasury/summary`, { params });
   }
 }

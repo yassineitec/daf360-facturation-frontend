@@ -20,6 +20,8 @@ export interface DepenseLigne {
   paysLabel: string | null;
   /** English name of the same country — display-only. */
   paysLabelEn?: string | null;
+  /** Coût converti par le serveur avec un taux provisoire (non confirmé, ou repli) : « ≈ ». */
+  fxApproximate?: boolean;
 }
 
 export interface DepensePreview {
@@ -27,6 +29,7 @@ export interface DepensePreview {
   totalCost: number;
   collaboratorCount: number;
   lignes: DepenseLigne[];
+  fxApproximate?: boolean;
 }
 
 /** Filtres de lignes de l'onglet Dépenses (période + pays) transmis au tableau pour l'export

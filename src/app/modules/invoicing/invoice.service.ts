@@ -28,8 +28,11 @@ export class InvoiceService {
   }
 
   /** Tuiles KPI : mêmes filtres que la liste, sur toutes les factures filtrées. */
-  getInvoiceSummary(filter: InvoiceFilter = {}): Observable<InvoiceListSummary> {
-    return this.http.get<InvoiceListSummary>(`${this.base}/invoices/summary`, { params: this.filterParams(filter) });
+  /** `currency` : devise d'affichage ; le serveur convertit comme le P&L (taux mensuels). */
+  getInvoiceSummary(filter: InvoiceFilter = {}, currency?: string): Observable<InvoiceListSummary> {
+    const params = this.filterParams(filter);
+    return this.http.get<InvoiceListSummary>(`${this.base}/invoices/summary`,
+      { params: currency ? params.set('currency', currency) : params });
   }
 
   /** Vue « Par affaire » : mêmes filtres que la liste, une entrée par affaire. */

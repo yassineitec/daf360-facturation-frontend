@@ -569,7 +569,7 @@ export const CATEGORY_ICON: Record<string, { icon: string; color: string; bg: st
 export type RateComputationStatus = 'DRAFT' | 'COMPUTED' | 'VALIDATED' | 'APPROVED';
 
 export interface RateWarningDto {
-  /** NO_COST | EXCLUDED_STAFF_TYPE | ETPT_ZERO | FX_MISSING | PAYROLL_UNAVAILABLE */
+  /** NO_COST | EXCLUDED_STAFF_TYPE | ETPT_ZERO | FX_MISSING | FX_PROVISIONAL | PAYROLL_UNAVAILABLE */
   code: string;
   detail: string | null;
 }
@@ -796,6 +796,11 @@ export interface SupplierCostSummaryDto {
    * predate the column — a backfill signal, not a bug.
    */
   totalGrossEur: number;
+  /** Devise des totaux : la devise d'affichage demandée (chaque période comptable à son taux
+   *  mensuel, comme le P&L), EUR sans devise demandée. Les noms « …Eur » sont historiques. */
+  currency?: string;
+  /** Au moins un taux provisoire dans les totaux : « ≈ ». */
+  fxApproximate?: boolean;
 }
 
 // Derive urgency level from the approval level (L1→BASSE, L2→NORMAL, L3/L4→URGENT)

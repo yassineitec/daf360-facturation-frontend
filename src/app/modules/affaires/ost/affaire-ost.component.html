@@ -66,8 +66,8 @@
               <span class="budget-pct" [class.over]="isOver(o)">{{ budgetPct(o).toFixed(0) }}%</span>
             </div>
             <div class="budget-amounts">
-              <span>Réalisé: <strong>{{ o.montantRealise | displayCurrency : o.devise }}</strong></span>
-              <span>Budget: <strong>{{ o.montantBudget | displayCurrency : o.devise }}</strong></span>
+              <span>Réalisé: <strong>{{ ostRealized(o) }}</strong></span>
+              <span>Budget: <strong>{{ ostBudget(o) }}</strong></span>
               @if (isOver(o)) { <span class="over-badge">⚠ Dépassement</span> }
             </div>
           </div>
@@ -208,12 +208,12 @@
       <div class="drawer-summary">
         <div class="sum-item">
           <span>Budget</span>
-          <strong>{{ (drawerOst()?.montantBudget ?? null) | displayCurrency : (drawerOst()?.devise ?? 'TND') }}</strong>
+          <strong>{{ ostBudget(drawerOst()) }}</strong>
         </div>
         <div class="sum-item">
           <span>Réalisé</span>
           <strong [class.over]="drawerOst() && isOver(drawerOst()!)">
-            {{ (drawerOst()?.montantRealise ?? null) | displayCurrency : (drawerOst()?.devise ?? 'TND') }}
+            {{ ostRealized(drawerOst()) }}
           </strong>
         </div>
       </div>
@@ -233,7 +233,7 @@
                   <span class="cout-invoice">Facture {{ c.costInvoiceReference }}</span>
                 }
               </div>
-              <span class="cout-amount">{{ c.montant | displayCurrency : c.devise }}</span>
+              <span class="cout-amount">{{ c.montant | displayCurrency : c.devise : c.dateCout }}</span>
               <button class="btn-icon btn-icon--danger" *appHasPermission="'FACT_MANAGE_ST'"
                       title="Supprimer" (click)="removeCout(c)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">

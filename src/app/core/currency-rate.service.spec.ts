@@ -2,113 +2,57 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { CurrencyRateService } from './currency-rate.service';
 
+/** Taux d'affichage tirés des taux mensuels (GET /api/fact/fx/display-rates) : plus d'API publique
+ *  ni de taux de secours écrits en dur depuis le 2026-12-07. */
 describe('CurrencyRateService', () => {
   let httpMock: HttpTestingController;
-  const CACHE_KEY = 'fact_currency_rates';
+
+  const month = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  /** Les requêtes partent dans une micro-tâche (hors du cycle de rendu). */
+  const flushMicrotasks = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
   beforeEach(() => {
-    localStorage.removeItem(CACHE_KEY);
-    TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-    });
+    TestBed.configureTestingModule({ imports: [HttpClientTestingModule] });
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    httpMock.verify();
-    localStorage.removeItem(CACHE_KEY);
-  });
+  afterEach(() => httpMock.verify());
 
-  it('rejects a cached entry missing a required currency and fetches fresh instead', () => {
-    const badCache = { rates: { EUR: 1, USD: 1.08 }, ts: Date.now() }; // missing TND/EGP/SAR/AED
-    localStorage.setItem(CACHE_KEY, JSON.stringify(badCache));
-
+  async function serviceWithCurrentMonth() {
     const service = TestBed.inject(CurrencyRateService);
+    await flushMicrotasks();
+    const req = httpMock.expectOne(r => r.url.endsWith('/api/fact/fx/display-rates') && r.params.get('month') === month);
+    req.flush({
+      month,
+      rates: { EUR: 1, TND: 3.4, USD: 1.1 },
+      approximate: ['USD'],
+      monthEndRates: { EUR: 1, TND: 3.5, USD: 1.1 },
+      monthEndApproximate: ['USD'],
+    });
+    return service;
+  }
 
-    const req = httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR');
-    req.flush({ conversion_rates: { EUR: 1, USD: 1.08, TND: 3.35, EGP: 52.4, SAR: 4.05, AED: 3.97 } });
-
-    expect(service.rates()['TND']).toBe(3.35);
-  });
-
-  it('rejects a cached entry where EUR is not ~1 and fetches fresh instead', () => {
-    const badCache = {
-      rates: { EUR: 1000, USD: 1080, TND: 3350, EGP: 52400, SAR: 4050, AED: 3970 },
-      ts: Date.now(),
-    };
-    localStorage.setItem(CACHE_KEY, JSON.stringify(badCache));
-
-    const service = TestBed.inject(CurrencyRateService);
-
-    const req = httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR');
-    req.flush({ conversion_rates: { EUR: 1, USD: 1.08, TND: 3.35, EGP: 52.4, SAR: 4.05, AED: 3.97 } });
-
-    expect(service.rates()['EUR']).toBe(1);
-  });
-
-  it('rejects a cached entry with a zero/negative rate and fetches fresh instead', () => {
-    const badCache = { rates: { EUR: 1, USD: 1.08, TND: 0, EGP: 52.4, SAR: 4.05, AED: 3.97 }, ts: Date.now() };
-    localStorage.setItem(CACHE_KEY, JSON.stringify(badCache));
-
-    const service = TestBed.inject(CurrencyRateService);
-
-    const req = httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR');
-    req.flush({ conversion_rates: { EUR: 1, USD: 1.08, TND: 3.35, EGP: 52.4, SAR: 4.05, AED: 3.97 } });
-
-    expect(service.rates()['TND']).toBe(3.35);
-  });
-
-  it('accepts a valid cached entry as-is, with no fetch', () => {
-    const goodCache = { rates: { EUR: 1, USD: 1.08, TND: 3.4, EGP: 52.0, SAR: 4.0, AED: 3.9 }, ts: Date.now() };
-    localStorage.setItem(CACHE_KEY, JSON.stringify(goodCache));
-
-    const service = TestBed.inject(CurrencyRateService);
-
-    httpMock.expectNone('https://open.exchangerate-api.com/v6/latest/EUR');
+  it('loads the current month from the monthly rates, never from a public API', async () => {
+    const service = await serviceWithCurrentMonth();
     expect(service.rates()['TND']).toBe(3.4);
+    httpMock.expectNone('https://open.exchangerate-api.com/v6/latest/EUR');
   });
 
-  it('ignores an invalid fetch response and keeps the existing rates', () => {
-    const service = TestBed.inject(CurrencyRateService);
-    const before = service.rates();
-
-    const req = httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR');
-    req.flush({ conversion_rates: { EUR: 1, USD: 1.08 } }); // missing TND/EGP/SAR/AED — invalid
-
-    expect(service.rates()).toEqual(before);
+  it('converts a flow at the average rate and a balance (stock) at the month-end rate', async () => {
+    const service = await serviceWithCurrentMonth();
+    expect(service.convert(340, 'TND', 'EUR')).toBeCloseTo(100, 6);
+    expect(service.convert(350, 'TND', 'EUR', 'stock')).toBeCloseTo(100, 6);
   });
 
-  it('accepts a valid fetch response and replaces the rates', () => {
-    const service = TestBed.inject(CurrencyRateService);
-
-    const req = httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR');
-    req.flush({ conversion_rates: { EUR: 1, USD: 1.09, TND: 3.4, EGP: 51.0, SAR: 4.1, AED: 3.95 } });
-
-    expect(service.rates()['USD']).toBe(1.09);
-  });
-
-  it('convert() uses the real rate for a currency present in rates()', () => {
-    const service = TestBed.inject(CurrencyRateService);
-    httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR')
-      .flush({ conversion_rates: { EUR: 1, USD: 1.08, TND: 3.4, EGP: 52.0, SAR: 4.0, AED: 3.9 } });
-
-    expect(service.convert(100, 'EUR', 'TND')).toBeCloseTo(340, 5);
-  });
-
-  it('convert() falls back to FALLBACK_RATES for a currency missing from rates(), not a blanket 1', () => {
-    const service = TestBed.inject(CurrencyRateService);
-    const req = httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR');
-    req.flush({ conversion_rates: { EUR: 1, USD: 1.08, TND: 3.4, EGP: 52.0, SAR: 4.0, AED: 3.9 } });
-
-    expect(service.convert(100, 'EUR', 'GBP')).toBe(100);
-  });
-
-  it('needsFallbackRate() reports true only for a currency absent from the current rates()', () => {
-    const service = TestBed.inject(CurrencyRateService);
-    httpMock.expectOne('https://open.exchangerate-api.com/v6/latest/EUR')
-      .flush({ conversion_rates: { EUR: 1, USD: 1.08, TND: 3.4, EGP: 52.0, SAR: 4.0, AED: 3.9 } });
-
+  it('flags provisional and unknown currencies as approximate', async () => {
+    const service = await serviceWithCurrentMonth();
     expect(service.needsFallbackRate('TND')).toBe(false);
-    expect(service.needsFallbackRate('GBP')).toBe(true);
+    expect(service.needsFallbackRate('USD')).toBe(true);   // taux non confirmé
+    expect(service.needsFallbackRate('XYZ')).toBe(true);   // aucun taux : jamais inventé
+    expect(service.needsFallbackRate('EUR')).toBe(false);
   });
 });

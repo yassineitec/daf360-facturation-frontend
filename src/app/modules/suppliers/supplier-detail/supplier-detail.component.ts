@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal, untracked } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
@@ -50,6 +50,10 @@ import { STATUS_BADGE_VARIANT, statusKey } from '../../cost/cost-display';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { ExportService } from '../../../core/export.service';
 import { CurrencyContextService } from '../../../core/currency-context.service';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { costPeriod } from '../../cost/tabs/cost-invoice-display';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 /**
  * Une ligne clé/valeur du panneau de détails. `label` est toujours une clé i18n.
@@ -133,7 +137,9 @@ const GUIDE_STEPS: GuideStep[] = [
     StatusBadgeComponent, SearchToolbarComponent, PaginationComponent,
     PageGuideComponent, DrawerComponent, SupplierHistoryComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : chaque facture au taux moyen du mois de sa période comptable (comme la
+  // page coûts, voir MonthlyCurrencyRateService) ; le total TTC est converti par le serveur.
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   host: { class: 'block' },
   templateUrl: './supplier-detail.component.html',
   /*
@@ -355,6 +361,28 @@ export class SupplierDetailComponent implements OnInit {
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
   private readonly currency  = inject(DisplayCurrencyPipe);
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private summaryCurrencyAsked: string | null = null;
+  /** Total TTC converti côté serveur : changer de devise le redemande. */
+  private readonly reloadSummaryOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.summaryCurrencyAsked === null || cur === this.summaryCurrencyAsked) return;
+    untracked(() => {
+      const sup = this.supplier();
+      if (!sup?.paysId) return;
+      const asked = this.askSummaryCurrency();
+      this.costSvc.getCostInvoicesBySupplier(sup.paysId, asked).subscribe(summaries => {
+        if (asked !== this.summaryCurrencyAsked || this.supplier()?.id !== sup.id) return;
+        this.summary.set(summaries.find(x => x.supplierId === sup.id) ?? null);
+      });
+    });
+  });
+
+  /** Devise d'affichage demandée au serveur pour le total (la dernière demandée fait foi). */
+  private askSummaryCurrency(): string {
+    this.summaryCurrencyAsked = this.displayCurrency.selectedCurrency();
+    return this.summaryCurrencyAsked;
+  }
 
   /**
    * Lu sur `paramMap` plutôt que par `input()` lié à la route : ce remote est monté par
@@ -565,7 +593,7 @@ export class SupplierDetailComponent implements OnInit {
         // TTC, comme la carte fournisseur de la page coûts et la tuile de la fiche
         // ligne de coût : les trois doivent s'accorder sur le total d'un fournisseur.
         label: 'SUPPLIERS.DETAIL.KPI.TOTAL_TTC',
-        value: this.currency.transform(s?.totalGrossEur ?? 0, 'EUR'),
+        value: this.currency.transform(s?.totalGrossEur ?? 0, s?.currency ?? 'EUR', undefined, !!s?.fxApproximate),
         delta: null,
         options: { icon: 'euro', iconColor: 'text-teal', iconBg: 'bg-teal/10' },
       },
@@ -886,8 +914,8 @@ export class SupplierDetailComponent implements OnInit {
       supplierNo: inv.supplierInvoiceNumber || '—',
       date:       this.formatDate(inv.invoiceDate),
       lineCount:  String((inv.lines ?? []).length),
-      net:        this.currency.transform(inv.netAmountLocal, inv.currency || this.currencyContext.defaultCurrency() || 'EUR'),
-      gross:      this.currency.transform(inv.grossAmountLocal, inv.currency || this.currencyContext.defaultCurrency() || 'EUR'),
+      net:        this.currency.transform(inv.netAmountLocal, inv.currency || this.currencyContext.defaultCurrency() || 'EUR', costPeriod(inv)),
+      gross:      this.currency.transform(inv.grossAmountLocal, inv.currency || this.currencyContext.defaultCurrency() || 'EUR', costPeriod(inv)),
       // Une colonne `badge` attend un objet `{ label, options }` — pas un libellé
       // plus un champ de variante à côté (cf. cost-lines-table-section).
       status: {
@@ -1093,7 +1121,7 @@ export class SupplierDetailComponent implements OnInit {
 
     this.loadingFinance.set(true);
     forkJoin({
-      summaries: this.costSvc.getCostInvoicesBySupplier(paysId),
+      summaries: this.costSvc.getCostInvoicesBySupplier(paysId, this.askSummaryCurrency()),
       invoices:  this.costSvc.getCostInvoices({ paysId, supplierId: s.id, size: SUPPLIER_COST_PAGE_SIZE }),
       ledger:    this.costSvc.getLedgerForSupplier(s.id),
     }).subscribe({

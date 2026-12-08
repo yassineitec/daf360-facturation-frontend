@@ -13,8 +13,12 @@ export class PaymentService {
    * KPI de recouvrement d'UN pays. Sans `paysId`, le serveur prend le pays de l'utilisateur :
    * les montants ne s'additionnent pas d'une devise à l'autre, il n'y a donc pas de « tous ».
    */
-  getStats(paysId?: number | null): Observable<PaymentsDashboardStats> {
-    const params = paysId ? new HttpParams().set('paysId', String(paysId)) : undefined;
+  getStats(paysId?: number | null, currency?: string): Observable<PaymentsDashboardStats> {
+    let params = new HttpParams();
+    if (paysId) params = params.set('paysId', String(paysId));
+    // Devise d'affichage : le serveur convertit comme le P&L (créances au taux de fin de mois,
+    // encaissements au taux de leur mois).
+    if (currency) params = params.set('currency', currency);
     return this.http.get<PaymentsDashboardStats>(`${this.base}/payments/stats`, { params });
   }
 

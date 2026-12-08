@@ -10,6 +10,9 @@ import {
 import { DepenseExportCriteria, DepenseLigne } from './depense.model';
 import { ExportService } from '../../../core/export.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
@@ -41,6 +44,8 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
 export class DepenseSummaryTableComponent {
   private readonly translate = inject(TranslateService);
   private readonly currency = inject(DisplayCurrencyPipe);
+  private readonly rates = inject(CurrencyRateService);
+  private readonly display = inject(CurrencyDisplayService);
   private readonly exportSvc = inject(ExportService);
   /** Export Excel en cours — état de chargement du bouton. */
   protected readonly exporting = signal(false);
@@ -168,13 +173,15 @@ export class DepenseSummaryTableComponent {
     const min = this.costMin();
     const max = this.costMax();
 
-    const byEmail = new Map<string, { email: string; userFullName: string; totalHours: number; totalCost: number; days: Set<string> }>();
+    const byEmail = new Map<string, { email: string; userFullName: string; totalHours: number; totalCost: number; days: Set<string>;
+      lines: { costAmount: number; date: string; fxApproximate?: boolean }[] }>();
     for (const l of this.lignes()) {
       if (disciplines.length > 0 && (l.disciplineLabel == null || !disciplines.includes(l.disciplineLabel))) continue;
-      const entry = byEmail.get(l.userEmail) ?? { email: l.userEmail, userFullName: l.userFullName, totalHours: 0, totalCost: 0, days: new Set<string>() };
+      const entry = byEmail.get(l.userEmail) ?? { email: l.userEmail, userFullName: l.userFullName, totalHours: 0, totalCost: 0, days: new Set<string>(), lines: [] };
       entry.totalHours += l.hours;
       entry.totalCost += l.costAmount;
       entry.days.add(l.date);
+      entry.lines.push(l);
       byEmail.set(l.userEmail, entry);
     }
     return [...byEmail.values()]
@@ -186,7 +193,7 @@ export class DepenseSummaryTableComponent {
         // Premier jour ISO (yyyy-mm-dd) : clé de tri chronologique de la colonne Période,
         // le libellé « jj/mm/aaaa – jj/mm/aaaa » se trierait jour d'abord.
         const periodStart = sorted[0] ?? null;
-        return { email: e.email, userFullName: e.userFullName, totalHours: e.totalHours, totalCost: e.totalCost, periodLabel, periodStart };
+        return { email: e.email, userFullName: e.userFullName, totalHours: e.totalHours, totalCost: e.totalCost, periodLabel, periodStart, lines: e.lines };
       })
       .filter(a => !q || a.userFullName.toLowerCase().includes(q) || a.email.toLowerCase().includes(q))
       .filter(a => (min == null || a.totalCost >= min) && (max == null || a.totalCost <= max))
@@ -226,7 +233,7 @@ export class DepenseSummaryTableComponent {
       user: a.userFullName,
       period: a.periodLabel,
       hours: a.totalHours.toFixed(2),
-      cost: this.fmtAmt(a.totalCost),
+      cost: this.fmtLines(a.lines),
       _hours: a.totalHours,
       _cost: a.totalCost,
       _periodStart: a.periodStart,
@@ -274,6 +281,15 @@ export class DepenseSummaryTableComponent {
 
   private fmtAmt(v: number): string {
     return this.currency.transform(v, this.devise());
+  }
+
+  /** Total d'un collaborateur dans la devise d'affichage : chaque ligne au taux du mois travaillé. */
+  private fmtLines(lines: { costAmount: number; date: string; fxApproximate?: boolean }[]): string {
+    const target = this.display.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, lines.map(l => ({
+      amount: l.costAmount, currency: this.devise(), at: l.date, approximate: l.fxApproximate,
+    })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 
   /** Same `dd/MM/yyyy`-style formatting `depense-collaborator-detail.component.ts`'s own

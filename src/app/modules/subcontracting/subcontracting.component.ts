@@ -12,6 +12,8 @@ import { CoutsAnalyseTabComponent } from './tabs/couts-analyse-tab.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../core/header-pays.service';
+import { CurrencyRateService } from '../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
 
 type TabId = 'st' | 'ordres' | 'analyse';
 const TAB_IDS: TabId[] = ['st', 'ordres', 'analyse'];
@@ -38,6 +40,9 @@ const GUIDE_STEPS: GuideStep[] = [
     SousTraitantsTabComponent, OrdresStTabComponent, CoutsAnalyseTabComponent, PageGuideComponent,
   ],
   host: { class: 'block' },
+  // Conversion du P&L pour les trois onglets : chaque coût au taux moyen de son mois, les totaux
+  // convertis par le serveur (voir MonthlyCurrencyRateService).
+  providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './subcontracting.component.html',
 })
 export class SubcontractingComponent {

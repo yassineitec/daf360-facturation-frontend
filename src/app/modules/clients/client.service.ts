@@ -32,6 +32,7 @@ export class ClientService {
       params = params.set('hasActiveAffaires', String(filter.hasActiveAffaires));
     }
     if (filter.clientType)        params = params.set('clientType', filter.clientType);
+    if (filter.displayCurrency)   params = params.set('displayCurrency', filter.displayCurrency);
     if (filter.sort)              params = params.set('sort',      filter.sort);
     return this.http.get<PageResponse<ClientListItemDto>>(`${this.base}/clients`, { params });
   }
@@ -48,8 +49,10 @@ export class ClientService {
     return this.http.get<ClientDetailDto>(`${this.base}/clients/${id}`);
   }
 
-  getClientStats(id: number): Observable<ClientStatsDto> {
-    return this.http.get<ClientStatsDto>(`${this.base}/clients/${id}/stats`);
+  /** `currency` : devise d'affichage ; le serveur convertit comme le P&L (taux mensuels). */
+  getClientStats(id: number, currency?: string): Observable<ClientStatsDto> {
+    const params = currency ? new HttpParams().set('currency', currency) : undefined;
+    return this.http.get<ClientStatsDto>(`${this.base}/clients/${id}/stats`, { params });
   }
 
   /** Historique de la fiche : client, KYC et contacts, du plus récent au plus ancien. */

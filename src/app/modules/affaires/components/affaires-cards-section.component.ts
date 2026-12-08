@@ -198,13 +198,13 @@ export class AffairesCardsSectionComponent {
         // Le RAF RG12 (rafDisponible) reste servi pour le blocage de facturation, mais
         // n'est pas affiché ici.
         metrics: [
-          { label: t('AFFAIRES.LIST.TABLE.CARD.BUDGET_LABEL'), value: this.currency.transform(a.budgetPrevisionnel, this.deviseOf(a)) },
-          { label: t('AFFAIRES.DETAIL.KPI.BACKLOG'),  value: this.currency.transform(a.backlog, this.deviseOf(a)) },
-          { label: t('AFFAIRES.DETAIL.KPI.INVOICED'), value: this.currency.transform(a.totalFacture, this.deviseOf(a)) },
-          { label: t('AFFAIRES.DETAIL.KPI.CA'),       value: this.currency.transform(a.totalEncaisse, this.deviseOf(a)) },
-          { label: t('AFFAIRES.DETAIL.KPI.WIP_RESTANT'), value: this.currency.transform(a.wipRestant, this.deviseOf(a)) },
-          { label: t('AFFAIRES.WIP.KPI_TS'),          value: this.currency.transform(a.totalTs, this.deviseOf(a)) },
-          { label: t('AFFAIRES.DETAIL.KPI.REVENUE'),  value: this.currency.transform(a.revenue, this.deviseOf(a)) },
+          { label: t('AFFAIRES.LIST.TABLE.CARD.BUDGET_LABEL'), value: this.currency.transform(a.budgetPrevisionnel, this.deviseOf(a), 'stock') },
+          { label: t('AFFAIRES.DETAIL.KPI.BACKLOG'),  value: this.currency.transform(a.backlog, this.deviseOf(a), 'stock') },
+          { label: t('AFFAIRES.DETAIL.KPI.INVOICED'), value: this.currency.transform(a.totalFacture, this.deviseOf(a), 'stock') },
+          { label: t('AFFAIRES.DETAIL.KPI.CA'),       value: this.currency.transform(a.totalEncaisse, this.deviseOf(a), 'stock') },
+          { label: t('AFFAIRES.DETAIL.KPI.WIP_RESTANT'), value: this.currency.transform(a.wipRestant, this.deviseOf(a), 'stock') },
+          { label: t('AFFAIRES.WIP.KPI_TS'),          value: this.currency.transform(a.totalTs, this.deviseOf(a), 'stock') },
+          { label: t('AFFAIRES.DETAIL.KPI.REVENUE'),  value: this.currency.transform(a.revenue, this.deviseOf(a), 'stock') },
         ],
         viewLabel: t('AFFAIRES.LIST.TABLE.SEE_DETAIL'),
       } satisfies EntityCardOptions,

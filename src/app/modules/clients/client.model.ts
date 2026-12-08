@@ -23,8 +23,12 @@ export interface ClientListItemDto {
   clientType:        ClientType;
   activeAffaireCount:number;
   totalCA:           number;
-  /** `totalCA` converted to EUR at the current configured rate — currency-safe for cross-client summing. */
+  /** CA dans la devise d'affichage demandée (`caCurrency`, EUR par défaut — nom historique) :
+   *  chaque mois d'émission converti à son taux mensuel, comme le P&L. */
   totalCaEur:        number;
+  caCurrency?:       string;
+  /** Au moins un taux provisoire dans le CA : « ≈ ». */
+  fxApproximate?:    boolean;
 }
 
 export type ClientType = 'INTER_COMPANY' | 'THIRD_PARTY';
@@ -87,6 +91,10 @@ export interface ClientStatsDto {
   pendingAmount:           number;
   averagePaymentDelayDays: number | null;
   lastActivityDate:        string | null;
+  /** Devise des montants (devise d'affichage demandée, sinon celle du client). */
+  currency?:               string;
+  /** Au moins un taux provisoire : « ≈ ». */
+  fxApproximate?:          boolean;
 }
 
 export interface CreateClientRequest {
@@ -138,6 +146,8 @@ export interface ClientFilter {
   countryId?: number | null;
   /** Devise par défaut du client (`defaultCurrency`). */
   currency?:  string | null;
+  /** Devise d'affichage du CA (pas un filtre). */
+  displayCurrency?: string | null;
   /** true = au moins une affaire EN_COURS, false = aucune. */
   hasActiveAffaires?: boolean | null;
   /** INTER_COMPANY ou THIRD_PARTY ; null = indifférent. */

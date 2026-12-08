@@ -23,6 +23,9 @@ import { flagDataUri } from '../../shared/country-flags';
 import { tableTools } from '../../shared/table-tools';
 import { UserStore } from '../../core/user.store';
 import { CurrencyContextService } from '../../core/currency-context.service';
+import { CurrencyRateService } from '../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../core/currency-display.service';
+import { sumInCurrency } from '../../shared/display-sum';
 import { PlPeriodService } from './pl-period.service';
 import { PlReportService } from './pl-report.service';
 import { PlCloseBlockingLine, PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
@@ -103,6 +106,8 @@ export class ReportingListComponent implements OnInit {
   private readonly userStore = inject(UserStore);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly currency  = inject(DisplayCurrencyPipe);
+  private readonly rates     = inject(CurrencyRateService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
   private readonly translate = inject(TranslateService);
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
@@ -310,10 +315,25 @@ export class ReportingListComponent implements OnInit {
 
   readonly pendingReportsCount = computed(() => this.pendingReports().length);
 
-  readonly kpiNetRevenueDisplay = computed(() =>
-    this.closedPeriodsOfYear().length ? this.currency.transform(this.kpiNetRevenue(), this.reportingCurrency()) : '—');
-  readonly kpiEbitdaDisplay = computed(() =>
-    this.closedPeriodsOfYear().length ? this.currency.transform(this.kpiEbitda(), this.reportingCurrency()) : '—');
+  /** Mois d'une période (« YYYY-MM ») : taux moyen de ce mois, comme le calcul du P&L. */
+  private periodAt(p: PlPeriodDto): string {
+    return `${p.periodYear}-${String(p.periodMonth).padStart(2, '0')}`;
+  }
+
+  /** Cumul de l'année dans la devise d'affichage : chaque période convertie au taux moyen de son
+   *  mois puis additionnée, comme le P&L — et non le total converti d'un seul taux. */
+  private yearTotalDisplay(selector: (p: PlPeriodDto) => number | null | undefined): string {
+    const periods = this.closedPeriodsOfYear();
+    if (!periods.length) return '—';
+    const target = this.displaySvc.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, periods.map(p => ({
+      amount: Number(selector(p) ?? 0), currency: this.reportingCurrency(), at: this.periodAt(p),
+    })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
+  }
+
+  readonly kpiNetRevenueDisplay = computed(() => this.yearTotalDisplay(p => p.netRevenueLocal));
+  readonly kpiEbitdaDisplay = computed(() => this.yearTotalDisplay(p => p.ebitda));
   readonly kpiMarginDisplay = computed(() => {
     const m = this.kpiMargin();
     return m == null ? '—' : `${m.toFixed(1)}%`;
@@ -539,8 +559,8 @@ export class ReportingListComponent implements OnInit {
             label:   t('REPORTING.NO_REPORT'),
             options: { variant: 'neutral', size: 'sm' },
           } satisfies BadgeCell),
-          netRevenue: open ? '—' : this.currency.transform(period.netRevenueLocal, this.reportingCurrency()),
-          ebitda:     open ? '—' : this.currency.transform(period.ebitda, this.reportingCurrency()),
+          netRevenue: open ? '—' : this.currency.transform(period.netRevenueLocal, this.reportingCurrency(), this.periodAt(period)),
+          ebitda:     open ? '—' : this.currency.transform(period.ebitda, this.reportingCurrency(), this.periodAt(period)),
           ebitdaPct:  open || period.ebitdaPct == null ? '—' : `${period.ebitdaPct.toFixed(1)}%`,
 
           // Sort keys (the displayed values are formatted strings) and the EBITDA % cell's colour.

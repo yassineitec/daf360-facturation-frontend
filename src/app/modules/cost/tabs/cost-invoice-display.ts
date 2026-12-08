@@ -1,4 +1,28 @@
 import { CostInvoiceDto, CostLineDto, costCategoryDisplay, localizedLabel } from '../cost.model';
+import type { CurrencyRateService, FxAt } from '../../../core/currency-rate.service';
+
+/**
+ * Mois de conversion d'une facture de coût : sa période comptable (« YYYY-MM »), celle où le P&L
+ * range la dépense — repli sur le mois de la date de facture.
+ */
+export function costPeriod(inv: Pick<CostInvoiceDto, 'periodYear' | 'periodMonth' | 'invoiceDate'>): string {
+  if (inv.periodYear && inv.periodMonth) return `${inv.periodYear}-${String(inv.periodMonth).padStart(2, '0')}`;
+  return (inv.invoiceDate ?? '').slice(0, 7);
+}
+
+/**
+ * Montant en EUR (pas dans la devise d'affichage : la colonne s'appelle « EUR »), converti au taux
+ * mensuel de `at` comme le P&L ; « ≈ » si ce taux est provisoire. Remplace l'EUR enregistré sur la
+ * facture (taux Admin du jour de saisie).
+ */
+export function formatEurAt(rates: CurrencyRateService, amount: number | null | undefined,
+                            currency: string | null | undefined, at: FxAt): string {
+  if (amount == null) return '—';
+  const cur = (currency || 'EUR').toUpperCase();
+  const eur = rates.convert(amount, cur, 'EUR', at);
+  const approx = cur !== 'EUR' && (rates.needsFallbackRate(cur, at) || rates.needsFallbackRate('EUR', at));
+  return (approx ? '≈ ' : '') + new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(eur);
+}
 
 /**
  * How a cost INVOICE (V93) is summarised on the list page and in the approval queue.

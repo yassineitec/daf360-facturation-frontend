@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import {
-  ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
+  ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent,
   ModalService, PageComponent, PageHeaderComponent, SelectComponent, SelectOption,
   StatusBadgeComponent, TabItem, TabsComponent, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
@@ -15,7 +15,6 @@ import { GroupCatalogueLineService } from '../group-catalogue-line.service';
 import { GroupCatalogueLineDto, PlPeriodDto } from '../pl-reporting.model';
 import { PlPeriodService } from '../pl-period.service';
 import { PlCatalogueAdminService } from '../pl-catalogue-admin.service';
-import { PlFxRateAdminService } from '../pl-fx-rate-admin.service';
 import { PlBudgetRowAdminService } from '../pl-budget-row-admin.service';
 import {
   PlBudgetRowDto, PlBudgetRowMappingDto, PlBudgetRowMappingEntryDto, PlBudgetRowTransform,
@@ -25,19 +24,14 @@ import {
   PlCatalogueStatusConfigDto, PlCatalogueStatusConfigVersionDto, PlCategoryLineMappingDto,
   PlCategoryLineMappingVersionDto, PlCategoryMappingRole, PlCostCategoryDto, PlCostLineDto,
 } from '../pl-catalogue.model';
-import { DeriveRatesRequest, PlMonthlyExchangeRateDto } from '../pl-fx-rate.model';
 import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-link-board.component';
-import { PlFxMonthPanelComponent } from './pl-fx-month-panel.component';
 
 /** Sentinel for the "Global Default" pays option — `paysId=null` server-side, never a real id. */
 const GLOBAL_DEFAULT = 0;
 
-/** WP6(i) — the only currency pair this dev environment has ever had real TND data for; the
- *  derive/list screens default to it but accept free text (the backend validates the pair, not
- *  this list). */
-const DEFAULT_FX_PAIR = 'TND/EUR';
-
-type CatalogueTab = 'status' | 'mapping' | 'fx';
+/** L'onglet « Taux de change » (taux mensuels) a été déplacé dans Administration → Taux mensuels
+ *  (`PlFxRatesAdminComponent`), pour regrouper tous les taux au même endroit. */
+type CatalogueTab = 'status' | 'mapping';
 type MappingSheet = 'template' | 'budget';
 
 /** `row['catalogueLineIds']` on the Budget mapping table is a `number[]`, but `daf-select`'s
@@ -80,14 +74,13 @@ export class PlAsStringsPipe implements PipeTransform {
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, SelectComponent,
     TabsComponent, CheckboxComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective,
-    FormFieldComponent, PlAsStringsPipe, PlCategoryLinkBoardComponent, PlFxMonthPanelComponent,
+    PlAsStringsPipe, PlCategoryLinkBoardComponent,
   ],
   host: { class: 'block' },
   templateUrl: './pl-catalogue-admin.component.html',
 })
 export class PlCatalogueAdminComponent implements OnInit {
   private readonly svc        = inject(PlCatalogueAdminService);
-  private readonly fxSvc      = inject(PlFxRateAdminService);
   private readonly clientSvc  = inject(ClientService);
   private readonly lineSvc    = inject(GroupCatalogueLineService);
   private readonly periodSvc  = inject(PlPeriodService);
@@ -101,10 +94,6 @@ export class PlCatalogueAdminComponent implements OnInit {
    *  DIFFERENT user holding this permission can activate it (server enforces `createdBy !=
    *  approvedBy`, see `activateErrorMessage`). */
   readonly canApprove = computed(() => this.userStore.hasPermission('FACT_APPROVE_PL_CATALOGUE'));
-  /** WP6(f,h,i)/DEC19 — Finance-Manager-only; gates the FX-rates tab's very existence, not just
-   *  an action inside it, since this table is Finance-internal (see `PlFxRateAdminController`'s
-   *  own doc comment). */
-  readonly canManageFxRates = computed(() => this.userStore.hasPermission('FACT_MANAGE_FX_RATES'));
 
   // ── Pays selector (shared by both tabs) ─────────────────────────────────────
   paysList = signal<PaysRefDto[]>([]);
@@ -162,20 +151,11 @@ export class PlCatalogueAdminComponent implements OnInit {
       { id: 'status',  label: this.translate.instant('REPORTING.PL_CATALOGUE.TAB_STATUS') },
       { id: 'mapping', label: this.translate.instant('REPORTING.PL_CATALOGUE.TAB_MAPPING') },
     ];
-    if (this.canManageFxRates()) {
-      tabs.push({ id: 'fx', label: this.translate.instant('REPORTING.PL_CATALOGUE.TAB_FX') });
-    }
     return tabs;
   });
 
-  private fxLoaded = false;
-
   onTabChange(id: string): void {
     this.activeTab.set(id as CatalogueTab);
-    if (id === 'fx' && !this.fxLoaded) {
-      this.fxLoaded = true;
-      this.loadFxRates();
-    }
   }
 
   firstLoad = signal(true);
@@ -885,160 +865,4 @@ export class PlCatalogueAdminComponent implements OnInit {
     loading: this.budgetRowMappingLoading() || this.budgetRowsLoading(),
     emptyMessage: this.translate.instant('REPORTING.PL_CATALOGUE.MAPPING.EMPTY'),
   }));
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // WP6(f,h,i)/DEC19: monthly FX rates (Finance Manager only, FACT_MANAGE_FX_RATES)
-  // Only ever shown/usable when `canManageFxRates()` — gated both by the tab's own visibility
-  // (see `tabs`) and server-side on every call in `PlFxRateAdminController`.
-  // ════════════════════════════════════════════════════════════════════════════
-
-  fxPair = signal<string>(DEFAULT_FX_PAIR);
-  fxRates = signal<PlMonthlyExchangeRateDto[]>([]);
-  fxLoading = signal(false);
-  fxError = signal<string | null>(null);
-  fxSuccess = signal<string | null>(null);
-
-  fxFromMonth = signal<string>('');
-  fxToMonth = signal<string>('');
-  fxDeriving = signal(false);
-  fxConfirming = signal(false);
-
-  /** Plain text inputs, not a native month/date picker — `FormFieldOptions`'s type union isn't
-   *  confirmed to include a month-only variant, and `YearMonth`-shaped "YYYY-MM" text is exactly
-   *  what `DeriveRatesRequest` needs on the wire anyway. `fxMonthPattern` below guards the format
-   *  client-side; the server validates `YearMonth` parsing regardless. */
-  readonly fxFromMonthFieldOptions = computed(() => ({
-    label: this.translate.instant('REPORTING.PL_CATALOGUE.FX.FROM_MONTH'), placeholder: 'YYYY-MM', required: true,
-  }));
-  readonly fxToMonthFieldOptions = computed(() => ({
-    label: this.translate.instant('REPORTING.PL_CATALOGUE.FX.TO_MONTH'), placeholder: 'YYYY-MM', required: true,
-  }));
-  readonly fxPairFieldOptions = computed(() => ({
-    label: this.translate.instant('REPORTING.PL_CATALOGUE.FX.PAIR'), placeholder: 'TND/EUR', required: true,
-  }));
-
-  private static readonly MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-  readonly fxCanDerive = computed(() =>
-    PlCatalogueAdminComponent.MONTH_PATTERN.test(this.fxFromMonth())
-    && PlCatalogueAdminComponent.MONTH_PATTERN.test(this.fxToMonth())
-    && this.fxPair().trim().length > 0);
-
-  readonly fxColumns = computed<TableColumn[]>(() => {
-    this.translate.currentLang();
-    const t = (key: string) => this.translate.instant(key);
-    return [
-      { key: 'month',       label: t('REPORTING.PL_CATALOGUE.FX.COL_MONTH') },
-      { key: 'rateMonthEnd', label: t('REPORTING.PL_CATALOGUE.FX.COL_MONTH_END') },
-      { key: 'rateMonthAvg', label: t('REPORTING.PL_CATALOGUE.FX.COL_MONTH_AVG') },
-      { key: 'minMax',       label: t('REPORTING.PL_CATALOGUE.FX.COL_MIN_MAX') },
-      { key: 'nLines',       label: t('REPORTING.PL_CATALOGUE.FX.COL_N_LINES') },
-      { key: 'status',       label: t('REPORTING.PL_CATALOGUE.FX.COL_STATUS'), type: 'custom' },
-      { key: 'source',       label: t('REPORTING.PL_CATALOGUE.FX.COL_SOURCE') },
-    ];
-  });
-
-  readonly fxRows = computed<TableRow[]>(() => this.fxRates().map(r => ({
-    id: r.id,
-    month: `${r.rateYear}-${String(r.rateMonth).padStart(2, '0')}`,
-    rateMonthEnd: r.rateMonthEnd != null ? r.rateMonthEnd.toFixed(4) : '—',
-    rateMonthAvg: r.rateMonthAvg != null ? r.rateMonthAvg.toFixed(4) : '—',
-    minMax: r.rateMin != null && r.rateMax != null ? `${r.rateMin.toFixed(4)} – ${r.rateMax.toFixed(4)}` : '—',
-    nLines: r.nLines ?? '—',
-    status: r.status,
-    source: r.source,
-  })));
-
-  readonly fxTableConfig = computed<TableConfig>(() => ({
-    showHeader: true,
-    hoverable: true,
-    loading: this.fxLoading(),
-    emptyMessage: this.translate.instant('REPORTING.PL_CATALOGUE.FX.EMPTY'),
-  }));
-
-  /** Only DERIVED/SEED rows are ever confirmable (CONFIRMED stays confirmed forever, per
-   *  WP6(i)'s idempotency rule; REVIEW needs a human to resolve the >2% spread first, not a
-   *  blind bulk-confirm). */
-  readonly fxConfirmableIds = computed(() =>
-    this.fxRates().filter(r => r.status === 'DERIVED' || r.status === 'SEED' || r.status === 'SOURCED').map(r => r.id));
-
-  fxStatusVariant(status: string): 'success' | 'neutral' | 'warning' | 'danger' {
-    if (status === 'CONFIRMED') return 'success';
-    if (status === 'REVIEW') return 'danger';
-    if (status === 'DERIVED' || status === 'SOURCED') return 'neutral';
-    return 'warning'; // SEED
-  }
-
-  onFxPairChange(value: string | number | null): void {
-    this.fxPair.set(value != null ? String(value) : '');
-  }
-
-  loadFxRates(): void {
-    const pair = this.fxPair().trim();
-    if (!pair) return;
-    this.fxLoading.set(true);
-    this.fxError.set(null);
-    this.fxSvc.listRates(pair).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: rates => {
-        this.fxRates.set(rates);
-        this.fxLoading.set(false);
-      },
-      error: err => {
-        this.fxError.set(this.backendErrorMessage(err, 'REPORTING.PL_CATALOGUE.LOAD_ERROR'));
-        this.fxLoading.set(false);
-      },
-    });
-  }
-
-  onFxFromMonthChange(value: string | number | null): void { this.fxFromMonth.set(value != null ? String(value) : ''); }
-  onFxToMonthChange(value: string | number | null): void { this.fxToMonth.set(value != null ? String(value) : ''); }
-
-  /** WP6(i) — proposes/updates DERIVED rows from this environment's own already-stored data
-   *  only; never overwrites a CONFIRMED row; writes no row for a month with no stored rate. */
-  deriveFxRates(): void {
-    if (!this.fxCanDerive()) return;
-    const pair = this.fxPair().trim();
-    const fromMonth = this.fxFromMonth();
-    const toMonth = this.fxToMonth();
-    this.fxDeriving.set(true);
-    this.fxError.set(null);
-    this.fxSuccess.set(null);
-    const req: DeriveRatesRequest = { currencyPair: pair, fromMonth, toMonth };
-    this.fxSvc.derive(req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: result => {
-        this.fxDeriving.set(false);
-        const skipped = result.skippedConfirmedMonths.length;
-        const noData = result.monthsWithNoData.length;
-        this.fxSuccess.set(this.translate.instant('REPORTING.PL_CATALOGUE.FX.DERIVE_SUCCESS', {
-          n: result.derivedOrUpdated.length, skipped, noData,
-        }));
-        this.loadFxRates();
-      },
-      error: err => {
-        this.fxError.set(this.backendErrorMessage(err, 'REPORTING.PL_CATALOGUE.LOAD_ERROR'));
-        this.fxDeriving.set(false);
-      },
-    });
-  }
-
-  /** DEC19 — bulk "Confirm" for every DERIVED/SEED/SOURCED row currently listed; never un-confirms, never
-   *  touches REVIEW rows (those need a human to resolve the spread first). */
-  confirmAllFxRates(): void {
-    const ids = this.fxConfirmableIds();
-    if (ids.length === 0) return;
-    this.fxConfirming.set(true);
-    this.fxError.set(null);
-    this.fxSuccess.set(null);
-    this.fxSvc.confirm(ids).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.fxConfirming.set(false);
-        this.fxSuccess.set(this.translate.instant('REPORTING.PL_CATALOGUE.FX.CONFIRM_SUCCESS', { n: ids.length }));
-        this.loadFxRates();
-      },
-      error: err => {
-        this.fxError.set(this.backendErrorMessage(err, 'REPORTING.PL_CATALOGUE.LOAD_ERROR'));
-        this.fxConfirming.set(false);
-      },
-    });
-  }
 }

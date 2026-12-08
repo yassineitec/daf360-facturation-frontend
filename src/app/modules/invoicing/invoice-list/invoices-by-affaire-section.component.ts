@@ -5,6 +5,9 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { CurrencyAmount, InvoiceAffaireGroup } from '../invoice.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService, FxAt } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 
 /** L'affaire choisie sur une carte : la page filtre alors sa liste dessus. */
 export interface AffairePick {
@@ -79,6 +82,9 @@ interface AffaireCard {
 export class InvoicesByAffaireSectionComponent {
   private readonly translate = inject(TranslateService);
   private readonly currency  = inject(DisplayCurrencyPipe);
+  // Fourni par la liste des factures : taux mensuels (voir MonthlyCurrencyRateService).
+  private readonly rates     = inject(CurrencyRateService);
+  private readonly display   = inject(CurrencyDisplayService);
 
   groups       = input.required<InvoiceAffaireGroup[]>();
   loading      = input(false);
@@ -121,8 +127,8 @@ export class InvoicesByAffaireSectionComponent {
           metricsColumns: 2,
           metrics: [
             { label: t('INVOICING.LIST.BY_AFFAIRE.M_INVOICES'), value: String(g.invoiceCount) },
-            { label: t('INVOICING.LIST.BY_AFFAIRE.M_BILLED'),   value: this.amounts(g.billed, g.billed) },
-            { label: t('INVOICING.LIST.BY_AFFAIRE.M_OPEN'),     value: this.amounts(g.toCollect, g.billed) },
+            { label: t('INVOICING.LIST.BY_AFFAIRE.M_BILLED'),   value: this.amounts(g.billed) },
+            { label: t('INVOICING.LIST.BY_AFFAIRE.M_OPEN'),     value: this.amounts(g.toCollect, 'stock') },
             { label: t('INVOICING.LIST.BY_AFFAIRE.M_OVERDUE'),  value: String(g.overdueCount) },
           ],
           viewLabel: noAff ? undefined : t('INVOICING.LIST.BY_AFFAIRE.VIEW'),
@@ -142,9 +148,14 @@ export class InvoicesByAffaireSectionComponent {
     if (card.affaireId != null) this.pick.emit({ id: card.affaireId, label: card.label });
   }
 
-  /** Montants par devise (une affaire n'en a presque toujours qu'une) ; « 0 » dans la devise facturée sinon. */
-  private amounts(list: CurrencyAmount[], billed: CurrencyAmount[]): string {
-    if (!list.length) return this.currency.transform(0, billed[0]?.currency);
-    return list.map(a => this.currency.transform(a.amount, a.currency)).join(' · ');
+  /** Somme dans la devise d'affichage, comme le P&L : le facturé arrive par devise et par mois
+   *  d'émission, chaque mois converti à son taux moyen ; le reste à encaisser (`at` = 'stock')
+   *  au taux de fin du mois en cours. */
+  private amounts(list: CurrencyAmount[], at?: FxAt): string {
+    const target = this.display.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, list.map(a => ({
+      amount: a.amount, currency: a.currency ?? target, at: at ?? a.month,
+    })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 }

@@ -35,7 +35,7 @@ import {
             <div class="flex min-w-0 flex-col gap-0.5">
               <span class="text-body-md font-bold text-on-surface">
                 {{ 'SUBCONTRACTING.LINK.LINKED_TO' | translate : { ost: l.referenceOst } }}
-                · {{ l.montant | displayCurrency : l.devise }}
+                · {{ l.montant | displayCurrency : l.devise : l.dateCout }}
               </span>
               <span class="text-body-sm text-on-surface-variant">
                 {{ 'SUBCONTRACTING.LINK.LINKED_AFFAIRE' | translate : { affaire: affaireLabel(l) } }}

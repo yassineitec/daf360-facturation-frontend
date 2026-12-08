@@ -17,6 +17,9 @@ import type {
 } from '@khalilrebhiitec/daf360';
 
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService, FxAt, stockAt } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 import { tableTools } from '../../../shared/table-tools';
 import { UserStore } from '../../../core/user.store';
 import { CurrencyContextService } from '../../../core/currency-context.service';
@@ -442,6 +445,8 @@ export class ReportDetailComponent implements OnInit {
   private readonly userStore     = inject(UserStore);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly fxRateSvc     = inject(PlFxRateAdminService);
+  private readonly rates         = inject(CurrencyRateService);
+  private readonly displaySvc    = inject(CurrencyDisplayService);
 
   /** WP6(h) -- gates the "rates used" button's very existence, same reasoning as the FX-rates
    *  admin tab (`pl-catalogue-admin.component.ts`): Finance-internal, not a general
@@ -506,6 +511,26 @@ export class ReportDetailComponent implements OnInit {
     const paysId = this.period()?.paysId ?? this.report()?.paysId;
     return this.entities().find(e => e.id === paysId)?.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR';
   });
+
+  /** Mois de la période (« YYYY-MM ») : les montants du P&L, calculés dans la devise de l'entité,
+   *  passent dans la devise d'affichage au taux moyen de CE mois (flux), comme le calcul du P&L —
+   *  et non au taux du mois en cours. */
+  readonly periodAt = computed<FxAt>(() => {
+    const y = this.period()?.periodYear ?? this.report()?.periodYear;
+    const m = this.period()?.periodMonth ?? this.report()?.periodMonth;
+    return y && m ? `${y}-${String(m).padStart(2, '0')}` : undefined;
+  });
+
+  /** Soldes de la période (créances, dettes, WIP) : taux de fin du mois de la période. */
+  readonly periodStockAt = computed<FxAt>(() => {
+    const at = this.periodAt();
+    return typeof at === 'string' ? stockAt(at) : 'stock';
+  });
+
+  /** Montant de la période dans la devise d'affichage. */
+  private money(v: number | null | undefined, at: FxAt = this.periodAt()): string {
+    return this.currency.transform(v ?? null, this.reportingCurrency(), at);
+  }
 
   readonly canManageCommentary = computed(() => this.userStore.hasPermission('FACT_MANAGE_PL_REPORT'));
 
@@ -773,14 +798,33 @@ export class ReportDetailComponent implements OnInit {
     if (row.style === 'PERCENT') return `${v.toFixed(1)}%`;
     // Average FTE is a headcount, not money: no currency, decimals only when it has some.
     if (row.style === 'COUNT') return Number.isInteger(v) ? String(v) : v.toFixed(2);
-    return this.currency.transform(v, this.reportingCurrency());
+    if (row.style === 'BALANCE') return this.money(v, this.periodStockAt());
+    return this.money(v);
+  }
+
+  /** YTD d'une ligne de flux : chaque mois converti à son propre taux moyen puis additionné, comme
+   *  le P&L ; sans détail mensuel (ancien serveur), au taux du mois de la période. */
+  private formatTemplateYtd(row: PlTemplateRowDto): string {
+    const v = row.ytd;
+    const months = row.monthly;
+    const y = this.period()?.periodYear ?? this.report()?.periodYear;
+    if (v == null || row.style === 'PERCENT' || row.style === 'COUNT' || row.style === 'BALANCE'
+        || !months?.length || !y) {
+      return this.formatTemplateValue(row, v);
+    }
+    const target = this.displaySvc.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, months
+      .map((amount, i) => ({ amount: amount ?? 0, currency: this.reportingCurrency(),
+                             at: `${y}-${String(i + 1).padStart(2, '0')}` }))
+      .filter(m => m.amount !== 0));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 
   readonly templateTableRows = computed<TableRow[]>(() => this.templateRows().map(row => ({
     id:     row.excelRow,
     label:  row.label,
     month:  this.formatTemplateValue(row, row.month),
-    ytd:    this.formatTemplateValue(row, row.ytd),
+    ytd:    this.formatTemplateYtd(row),
     _strong: row.style === 'SUBTOTAL' || row.style === 'TOTAL',
     _total:  row.style === 'TOTAL',
     _negative: (row.month ?? 0) < 0,
@@ -885,8 +929,8 @@ export class ReportDetailComponent implements OnInit {
   readonly recapRows = computed<TableRow[]>(() => this.filteredLines().map(line => ({
     id:       line.id,
     label:    line.catalogueLineLabelFr,
-    amount:   this.currency.transform(line.amountLocal, this.reportingCurrency()),
-    budget:   line.budgetAmountLocal != null ? this.currency.transform(line.budgetAmountLocal, this.reportingCurrency()) : '—',
+    amount:   this.money(line.amountLocal),
+    budget:   line.budgetAmountLocal != null ? this.money(line.budgetAmountLocal) : '—',
     variance: this.formatVariancePct(line.variancePct),
     _source:  line,
   })));
@@ -903,13 +947,13 @@ export class ReportDetailComponent implements OnInit {
   }));
 
   /** EBITDA total row — the joined `PlPeriodDto`'s own field, never recomputed client-side. */
-  readonly ebitdaDisplay = computed(() => this.currency.transform(this.period()?.ebitda ?? null, this.reportingCurrency()));
+  readonly ebitdaDisplay = computed(() => this.money(this.period()?.ebitda));
 
   /** Revenue waterfall rows — all sourced straight from the joined `PlPeriodDto`, never
    *  recomputed client-side (same approach as `ebitdaDisplay` above). */
-  readonly grossRevenue1Display = computed(() => this.currency.transform(this.period()?.grossRevenue1Local ?? null, this.reportingCurrency()));
-  readonly grossRevenue2Display = computed(() => this.currency.transform(this.period()?.grossRevenue2Local ?? null, this.reportingCurrency()));
-  readonly netRevenueDisplay    = computed(() => this.currency.transform(this.period()?.netRevenueLocal ?? null, this.reportingCurrency()));
+  readonly grossRevenue1Display = computed(() => this.money(this.period()?.grossRevenue1Local));
+  readonly grossRevenue2Display = computed(() => this.money(this.period()?.grossRevenue2Local));
+  readonly netRevenueDisplay    = computed(() => this.money(this.period()?.netRevenueLocal));
   readonly ebitdaPctDisplay     = computed(() => {
     const pct = this.period()?.ebitdaPct;
     return pct == null ? '—' : `${pct.toFixed(1)}%`;
@@ -1040,7 +1084,7 @@ export class ReportDetailComponent implements OnInit {
       return {
         label:      this.translate.instant(b.label),
         value,
-        valueLabel: this.currency.transform(value, this.reportingCurrency()),
+        valueLabel: this.money(value),
       };
     });
   });
@@ -1057,7 +1101,7 @@ export class ReportDetailComponent implements OnInit {
   });
 
   readonly costTotalDisplay = computed(() =>
-    this.currency.transform(this.period()?.totalOperatingCost ?? null, this.reportingCurrency()));
+    this.money(this.period()?.totalOperatingCost));
 
   readonly hasCosts = computed(() => this.costBars().some(b => b.value !== 0));
 
@@ -1732,7 +1776,8 @@ export class ReportDetailComponent implements OnInit {
     invoiceNumber:  r.invoiceNumber,
     clientName:     r.clientName,
     clientType:     r.clientType,
-    amountIncTax:   this.currency.transform(r.amountIncTax, r.currency),
+    // Créance ouverte à la clôture : solde, taux de fin du mois de la période (comme le P&L).
+    amountIncTax:   this.currency.transform(r.amountIncTax, r.currency, this.periodStockAt()),
     dueDate:        this.formatDate(r.dueDate),
     daysAgeing:     String(r.daysAgeing),
     ageingCategory: this.ageingBadge(r.ageingCategory),
@@ -1837,16 +1882,16 @@ export class ReportDetailComponent implements OnInit {
     id:                m.projectRef,
     _source:           m,
     projectRef:        m.projectRef,
-    arTotal:           this.currency.transform(m.arTotal, this.reportingCurrency()),
-    arNotOverdue:      this.currency.transform(m.arNotOverdue, this.reportingCurrency()),
-    arLt1Month:        this.currency.transform(m.arLt1Month, this.reportingCurrency()),
-    ar1To2Months:      this.currency.transform(m.ar1To2Months, this.reportingCurrency()),
-    ar2To3Months:      this.currency.transform(m.ar2To3Months, this.reportingCurrency()),
-    ar3To6Months:      this.currency.transform(m.ar3To6Months, this.reportingCurrency()),
-    ar6To12Months:     this.currency.transform(m.ar6To12Months, this.reportingCurrency()),
-    arGt1Year:         this.currency.transform(m.arGt1Year, this.reportingCurrency()),
-    wipTotal:          this.currency.transform(m.wipTotal, this.reportingCurrency()),
-    missingCashTotal:  this.currency.transform(m.missingCashTotal, this.reportingCurrency()),
+    arTotal:           this.money(m.arTotal, this.periodStockAt()),
+    arNotOverdue:      this.money(m.arNotOverdue, this.periodStockAt()),
+    arLt1Month:        this.money(m.arLt1Month, this.periodStockAt()),
+    ar1To2Months:      this.money(m.ar1To2Months, this.periodStockAt()),
+    ar2To3Months:      this.money(m.ar2To3Months, this.periodStockAt()),
+    ar3To6Months:      this.money(m.ar3To6Months, this.periodStockAt()),
+    ar6To12Months:     this.money(m.ar6To12Months, this.periodStockAt()),
+    arGt1Year:         this.money(m.arGt1Year, this.periodStockAt()),
+    wipTotal:          this.money(m.wipTotal, this.periodStockAt()),
+    missingCashTotal:  this.money(m.missingCashTotal, this.periodStockAt()),
   })));
 
   readonly missingCashConfig = computed<TableConfig>(() => ({

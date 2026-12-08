@@ -102,10 +102,15 @@ export class WizardStepTmComponent implements OnInit {
       r.tauxVente  = r.rateAmount;
       r.rateSource = 'EXTERNAL';
     };
+    // Collaborateur de chaque ligne AU MOMENT de la demande : une ligne changée pendant le
+    // chargement est laissée à onUserChange, qui pose ses propres taux.
+    const requested = new Map(rows.map(r => [r, r.userId]));
+    const untouched = (r: AffaireDraftState['ressources'][0]) => requested.get(r) === r.userId;
     this.livrableSvc.calculateTaux(affaireId, this.draft.paysId, [...new Set(rows.map(r => r.userId))]).subscribe({
       next: results => {
         const byUser = new Map(results.map(t => [t.userId, t]));
         for (const r of rows) {
+          if (!untouched(r)) continue;
           const t = byUser.get(r.userId);
           if (!t || t.sourceCalcul === 'AUCUNE_DONNEE') { keepSaved(r); continue; }
           r.tauxVente        = t.tauxVente;
@@ -116,7 +121,7 @@ export class WizardStepTmComponent implements OnInit {
         }
         this.emit();
       },
-      error: () => { rows.forEach(keepSaved); this.emit(); },
+      error: () => { rows.filter(untouched).forEach(keepSaved); this.emit(); },
     });
   }
 
@@ -157,9 +162,14 @@ export class WizardStepTmComponent implements OnInit {
     r.rateAmount = 0;
     this.emit(); // propagate the name change immediately, even if no cost lookup follows
     if (!userId || !this.draft.id) return;
-    this.livrableSvc.calculateTaux(this.draft.id, this.draft.paysId, [Number(userId)]).subscribe({
+    const requestedUserId = Number(userId);
+    this.livrableSvc.calculateTaux(this.draft.id, this.draft.paysId, [requestedUserId]).subscribe({
       next: results => {
-        const t = results[0];
+        // Réponse périmée : la ligne a changé de collaborateur entre-temps (choix rapide
+        // A puis B, réseau lent). Sans ce garde, les taux de A arrivés après ceux de B
+        // écrasaient la ligne de B.
+        if (Number(r.userId) !== requestedUserId) return;
+        const t = results.find(x => x.userId === requestedUserId) ?? results[0];
         if (!t || t.sourceCalcul === 'AUCUNE_DONNEE') {
           // No employee_costs row for this person yet — leave fields empty for manual
           // entry; saving this resource will write the entered value back (see

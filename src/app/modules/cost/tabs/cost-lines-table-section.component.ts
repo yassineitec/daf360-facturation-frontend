@@ -6,6 +6,7 @@ import {
 import { CostInvoiceDto } from '../cost.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyContextService } from '../../../core/currency-context.service';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { TableActionComponent } from '../../../shared/table-action.component';
 import { tableTools } from '../../../shared/table-tools';
 import { UserStore } from '../../../core/user.store';
@@ -13,7 +14,7 @@ import {
   APPROVAL_BADGE_VARIANT, STATUS_BADGE_VARIANT, approvalLevelKey, formatDate, statusKey,
 } from '../cost-display';
 import {
-  canEditInvoice, canReglementInvoice, canSubmitInvoice, invoiceCategorySummary,
+  canEditInvoice, canReglementInvoice, canSubmitInvoice, costPeriod, formatEurAt, invoiceCategorySummary,
 } from './cost-invoice-display';
 
 /** L'en-tête de tri tel que la page le garde — `null` = l'ordre du serveur. */
@@ -115,6 +116,8 @@ export class CostLinesTableSectionComponent {
   readonly table = viewChild(DataTableComponent);
   private readonly currency  = inject(DisplayCurrencyPipe);
   private readonly currencyContext = inject(CurrencyContextService);
+  // Taux mensuels quand la page les fournit (liste et détail des coûts) : comme le P&L.
+  private readonly rates     = inject(CurrencyRateService);
   private readonly userStore = inject(UserStore);
 
   invoices     = input.required<CostInvoiceDto[]>();
@@ -207,9 +210,9 @@ export class CostLinesTableSectionComponent {
         date:          formatDate(inv.invoiceDate),
         lines:         String(inv.lines?.length ?? 0),
         category:      invoiceCategorySummary(inv, lang, tp),
-        net:           this.currency.transform(inv.netAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR'),
-        ttc:           this.currency.transform(inv.grossAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR'),
-        eur:           this.currency.transform(inv.grossAmountEur, 'EUR'),
+        net:           this.currency.transform(inv.netAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR', costPeriod(inv)),
+        ttc:           this.currency.transform(inv.grossAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR', costPeriod(inv)),
+        eur:           formatEurAt(this.rates, inv.grossAmountLocal, inv.currency ?? this.currencyContext.defaultCurrency(), costPeriod(inv)),
         status: {
           label:   t(statusKey(inv.status)),
           options: { variant: STATUS_BADGE_VARIANT[inv.status] ?? 'neutral', dot: true, size: 'sm' },

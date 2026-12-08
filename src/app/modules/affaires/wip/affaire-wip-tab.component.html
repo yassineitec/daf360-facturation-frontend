@@ -172,7 +172,7 @@
           <div>
             <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
             <p class="text-[20px] font-black text-success">
-              {{ avWipPreview() | displayCurrency : affaire.devise }}
+              {{ avWipPreview() | displayCurrency : affaire.devise : 'stock' }}
             </p>
           </div>
         }
@@ -235,7 +235,7 @@
                              error: isAvClientAmountValid($any(row['_line'])) ? '' : ('AFFAIRES.WIP.CLIENT_AMOUNT_HINT' | translate) }" />
             </div>
           } @else if ($any(row['_line'])?.clientApprovedAmount != null) {
-            {{ $any(row['_line']).clientApprovedAmount | displayCurrency : affaire.devise }}
+            {{ $any(row['_line']).clientApprovedAmount | displayCurrency : affaire.devise : wipPeriodAt($any(row['_line'])) }}
           } @else {
             —
           }
@@ -371,11 +371,11 @@
               <p class="text-[12px] font-semibold text-warning">{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TITLE' | translate }}</p>
               <div class="grid grid-cols-3 gap-2 text-[12px]">
                 <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_PREVIOUS' | translate }}:
-                  <strong>{{ tmPreview()!.carriedForwardAmount | displayCurrency : affaire.devise }}</strong></span>
+                  <strong>{{ tmPreview()!.carriedForwardAmount | displayCurrency : affaire.devise : 'stock' }}</strong></span>
                 <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_NEW' | translate }}:
-                  <strong>{{ tmPreview()!.totalSell | displayCurrency : affaire.devise }}</strong></span>
+                  <strong>{{ tmPreview()!.totalSell | displayCurrency : affaire.devise : 'stock' }}</strong></span>
                 <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TOTAL' | translate }}:
-                  <strong>{{ (tmPreview()!.totalSell + tmPreview()!.carriedForwardAmount) | displayCurrency : affaire.devise }}</strong></span>
+                  <strong>{{ (tmPreview()!.totalSell + tmPreview()!.carriedForwardAmount) | displayCurrency : affaire.devise : 'stock' }}</strong></span>
               </div>
             </div>
           }
@@ -393,7 +393,7 @@
             <div style="grid-column:1">
               <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
               <p class="text-[20px] font-black text-success">
-                {{ (tmPreview()!.totalSell + tmPreview()!.carriedForwardAmount) | displayCurrency : affaire.devise }}
+                {{ (tmPreview()!.totalSell + tmPreview()!.carriedForwardAmount) | displayCurrency : affaire.devise : 'stock' }}
               </p>
             </div>
 
@@ -550,7 +550,7 @@
                   @if (l.periodDateFrom && l.periodDateTo) { {{ formatWipPeriod(l.periodDateFrom, l.periodDateTo) }} }
                   @else { {{ l.periodMonth }}/{{ l.periodYear }} }
                 </span>
-                <span>{{ 'AFFAIRES.WIP.CALCULATED' | translate }}: <strong>{{ l.montantHt | displayCurrency : affaire.devise }}</strong></span>
+                <span>{{ 'AFFAIRES.WIP.CALCULATED' | translate }}: <strong>{{ l.montantHt | displayCurrency : affaire.devise : wipPeriodAt(l) }}</strong></span>
               </div>
               <div class="flex items-end gap-2">
                 <daf-form-field
@@ -713,7 +713,7 @@
             <div style="grid-column:1">
               <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.TOTAL_SELECTED' | translate }}</p>
               <p class="text-[20px] font-black text-success">
-                {{ totalToInvoice() | displayCurrency : affaire.devise }}
+                {{ totalToInvoice() | displayCurrency : affaire.devise : 'stock' }}
               </p>
             </div>
             <!-- TOUJOURS visible (plus de révélation au survol, livrablePendingCardHovered) :
@@ -765,7 +765,7 @@
                 <div style="grid-column:1">
                   <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
                   <p class="text-[20px] font-black text-success">
-                    {{ b.combinedMontant | displayCurrency : affaire.devise }}
+                    {{ b.combinedMontant | displayCurrency : affaire.devise : 'stock' }}
                   </p>
                 </div>
                 <div style="grid-column:3" class="wip-icon-actions flex items-center gap-1 transition-opacity duration-200
@@ -808,7 +808,7 @@
             <div class="rounded-lg bg-surface-variant/30 p-3 flex flex-col gap-2">
               <div class="flex items-center justify-between text-[12px]">
                 <span>{{ b.entries.length }} {{ 'AFFAIRES.WIP.DOCUMENTS' | translate }}</span>
-                <span>{{ 'AFFAIRES.WIP.CALCULATED' | translate }}: <strong>{{ b.combinedMontant | displayCurrency : affaire.devise }}</strong></span>
+                <span>{{ 'AFFAIRES.WIP.CALCULATED' | translate }}: <strong>{{ b.combinedMontant | displayCurrency : affaire.devise : 'stock' }}</strong></span>
               </div>
               <div class="flex items-end gap-2">
                 <daf-form-field

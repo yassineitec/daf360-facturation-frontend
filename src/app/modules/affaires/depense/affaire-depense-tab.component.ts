@@ -7,6 +7,9 @@ import { DepenseSummaryTableComponent } from './depense-summary-table.component'
 import { DepenseCollaboratorDetailComponent } from './depense-collaborator-detail.component';
 import { AffaireDetail } from '../affaire.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { sumInCurrency } from '../../../shared/display-sum';
 import { HeaderPaysService } from '../../../core/header-pays.service';
 
 /** Filter value for lines whose collaborator has no country (no matching DAF360 user_ref). */
@@ -34,6 +37,9 @@ export class AffaireDepenseTabComponent implements OnInit {
   private readonly svc = inject(DepenseService);
   private readonly translate = inject(TranslateService);
   private readonly currency = inject(DisplayCurrencyPipe);
+  // Fourni par la fiche affaire : taux mensuels (voir MonthlyCurrencyRateService).
+  private readonly rates = inject(CurrencyRateService);
+  private readonly display = inject(CurrencyDisplayService);
 
   protected readonly loading = signal(false);
   protected readonly preview = signal<DepensePreview | null>(null);
@@ -80,12 +86,22 @@ export class AffaireDepenseTabComponent implements OnInit {
     return [
       { label: t('AFFAIRES.DEPENSE.KPI_HOURS'), value: loading ? '—' : totalHours.toFixed(2) + ' h',
         options: { icon: 'schedule', iconColor: 'text-primary', iconBg: 'bg-primary/10' } },
-      { label: t('AFFAIRES.DEPENSE.KPI_COST'), value: loading ? '—' : this.currency.transform(totalCost, this.affaire.devise),
+      { label: t('AFFAIRES.DEPENSE.KPI_COST'), value: loading ? '—' : this.displayedCost(lignes),
         options: { icon: 'payments', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' } },
       { label: t('AFFAIRES.DEPENSE.KPI_COLLABORATORS'), value: loading ? '—' : collaboratorCount,
         options: { icon: 'groups', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10' } },
     ];
   });
+
+  /** Coût total dans la devise d'affichage : chaque ligne convertie au taux du mois travaillé,
+   *  comme le P&L, puis additionnée — plutôt que le total converti d'un seul taux. */
+  private displayedCost(lignes: { costAmount: number; date: string; fxApproximate?: boolean }[]): string {
+    const target = this.display.selectedCurrency();
+    const sum = sumInCurrency(this.rates, target, lignes.map(l => ({
+      amount: l.costAmount, currency: this.affaire.devise, at: l.date, approximate: l.fxApproximate,
+    })));
+    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
+  }
 
   /** ISO `YYYY-MM-DD`, local calendar date, no time component — same shape as
    * `DepenseLigne.date`, and the same conversion the WIP tab's own AV date-range picker

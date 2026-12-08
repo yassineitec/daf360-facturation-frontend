@@ -80,11 +80,11 @@
         [options]="kpiOrders" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.OST.KPI.BUDGET' | translate"
-        [value]="totalBudget() | displayCurrency : (selectedAffaire()?.devise ?? 'EUR')"
+        [value]="totalBudget() | displayCurrency : totalsCurrency() : undefined : totalsApprox()"
         [options]="kpiBudget" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.OST.KPI.REALIZED' | translate"
-        [value]="totalRealise() | displayCurrency : (selectedAffaire()?.devise ?? 'EUR')"
+        [value]="totalRealise() | displayCurrency : totalsCurrency() : undefined : totalsApprox()"
         [options]="kpiRealized" />
       <daf-metric-card
         [label]="'SUBCONTRACTING.OST.KPI.OVERRUNS' | translate"
@@ -156,7 +156,7 @@
       <div class="flex flex-col">
         <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.OST.BUDGET' | translate }}</span>
         <span class="text-body-md font-bold text-on-surface">
-          {{ ost.montantRealise | displayCurrency : ost.devise }} / {{ ost.montantBudget | displayCurrency : ost.devise }}
+          {{ ostRealized(ost) }} / {{ ostBudget(ost) }}
         </span>
       </div>
       <div class="flex flex-wrap justify-end gap-2" *appHasPermission="'FACT_MANAGE_ST'">
@@ -213,7 +213,7 @@
                       border-outline-variant/30 px-3 py-2">
             <div class="flex min-w-0 flex-col">
               <span class="text-body-md font-bold text-on-surface">
-                {{ c.montant | displayCurrency : c.devise }}
+                {{ c.montant | displayCurrency : c.devise : c.dateCout }}
               </span>
               <span class="text-[11px] text-on-surface-variant">
                 {{ fmtDate(c.dateCout) }}@if (c.description) { · {{ c.description }} }

@@ -116,10 +116,10 @@ export class AgingTableSectionComponent {
         } satisfies BadgeCell,
 
         // Rendered by the projected cells above.
-        _outstanding: this.currency.transform(row.montantRestant, row.devise),
+        _outstanding: this.currency.transform(row.montantRestant, row.devise, 'stock'),
         _billed: partiallyPaid(row)
           ? this.translate.instant('PAYMENTS.DASHBOARD.TABLE.OF_BILLED',
-              { amount: this.currency.transform(row.montantTtc, row.devise) })
+              { amount: this.currency.transform(row.montantTtc, row.devise, row.dateEmission) })
           : '',
         _reminderLabel: reminder ?? '—',
         _reminderDate:  row.lastReminderSentAt ? formatDate(row.lastReminderSentAt, lang) : '',

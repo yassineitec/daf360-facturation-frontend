@@ -1,5 +1,5 @@
 import { CostActivityComponent } from '../cost-activity.component';
-import { Component, DestroyRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -32,6 +32,10 @@ import {
   approvalLevelKey, decisionKey, formatDate, statusKey,
 } from '../cost-display';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { costPeriod, formatEurAt } from '../tabs/cost-invoice-display';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { TableActionComponent } from '../../../shared/table-action.component';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
@@ -132,7 +136,9 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
     CostLinesTableSectionComponent, ReglementModalComponent, CostRemindersPanelComponent,
     PageGuideComponent, CostInvoiceOstLinkComponent, DrawerComponent, CostActivityComponent,
   ],
-  providers: [DisplayCurrencyPipe],
+  // Conversion du P&L : la facture au taux moyen du mois de sa période comptable (voir
+  // MonthlyCurrencyRateService) ; le total fournisseur est converti par le serveur.
+  providers: [DisplayCurrencyPipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   host: { class: 'block' },
   templateUrl: './cost-line-detail.component.html',
 })
@@ -144,6 +150,21 @@ export class CostLineDetailComponent implements OnInit {
   private readonly supplierSvc = inject(SupplierService);
   private readonly translate   = inject(TranslateService);
   private readonly currency    = inject(DisplayCurrencyPipe);
+  private readonly rates       = inject(CurrencyRateService);
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private summaryCurrencyAsked: string | null = null;
+  /** Total fournisseur converti côté serveur : changer de devise le redemande (modes fournisseur). */
+  private readonly reloadSummaryOnCurrency = effect(() => {
+    const cur = this.displayCurrency.selectedCurrency();
+    if (this.summaryCurrencyAsked === null || cur === this.summaryCurrencyAsked) return;
+    this.summaryCurrencyAsked = cur;
+    const isUnassigned = this.mode === 'unassigned';
+    untracked(() => this.svc.getCostInvoicesBySupplier(this.paysId(), cur).subscribe(summaries => {
+      if (cur !== this.summaryCurrencyAsked) return;
+      this.supplierSummary.set(
+        summaries.find(s => isUnassigned ? s.supplierId == null : s.supplierId === this.supplierIdParam) ?? null);
+    }));
+  });
   private readonly router      = inject(Router);
   private readonly route       = inject(ActivatedRoute);
   private readonly userStore   = inject(UserStore);
@@ -317,6 +338,11 @@ export class CostLineDetailComponent implements OnInit {
     return s === 'APPROVED' || s === 'PARTIALLY_PAID' || s === 'POSTED';
   });
 
+  private askSummaryCurrency(): string {
+    this.summaryCurrencyAsked = this.displayCurrency.selectedCurrency();
+    return this.summaryCurrencyAsked;
+  }
+
   /** An amount in this invoice's currency. */
   money(v: number | null | undefined): string {
     return v == null ? '—' : formatAmount(v, this.invoice()?.currency || 'EUR');
@@ -428,7 +454,8 @@ export class CostLineDetailComponent implements OnInit {
         },
         {
           // TTC, like the list page's supplier card it mirrors.
-          label: 'COST.DETAIL.KPI.EUR_TTC', value: this.currency.transform(s?.totalGrossEur ?? 0, 'EUR'),
+          label: 'COST.DETAIL.KPI.EUR_TTC',
+          value: this.currency.transform(s?.totalGrossEur ?? 0, s?.currency ?? 'EUR', undefined, !!s?.fxApproximate),
           delta: null, options: { icon: 'euro', iconColor: 'text-on-surface-variant', iconBg: 'bg-surface-container' },
         },
       ];
@@ -436,31 +463,32 @@ export class CostLineDetailComponent implements OnInit {
     const inv = this.invoice();
     if (!inv) return [];
     const cur = inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR';
+    const at = costPeriod(inv);
     const tiles: KpiTile[] = [
       {
-        label: 'COST.DETAIL.KPI.NET', value: this.currency.transform(inv.netAmountLocal, cur),
+        label: 'COST.DETAIL.KPI.NET', value: this.currency.transform(inv.netAmountLocal, cur, at),
         delta: null, options: { icon: 'receipt_long', iconColor: 'text-primary', iconBg: 'bg-primary/10' },
       },
       {
-        label: 'COST.DETAIL.KPI.VAT', value: this.currency.transform(inv.vatAmountLocal, cur),
+        label: 'COST.DETAIL.KPI.VAT', value: this.currency.transform(inv.vatAmountLocal, cur, at),
         delta: null, options: { icon: 'percent', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' },
       },
       {
-        label: 'COST.DETAIL.KPI.GROSS', value: this.currency.transform(inv.grossAmountLocal, cur),
+        label: 'COST.DETAIL.KPI.GROSS', value: this.currency.transform(inv.grossAmountLocal, cur, at),
         delta: null, options: { icon: 'payments', iconColor: 'text-teal', iconBg: 'bg-teal/10' },
       },
       {
-        label: 'COST.DETAIL.KPI.EUR', value: this.currency.transform(inv.netAmountEur, 'EUR'),
+        label: 'COST.DETAIL.KPI.EUR', value: formatEurAt(this.rates, inv.netAmountLocal, cur, at),
         delta: null, options: { icon: 'euro', iconColor: 'text-on-surface-variant', iconBg: 'bg-surface-container' },
       },
       {
-        label: 'COST.DETAIL.KPI.EUR_TTC', value: this.currency.transform(inv.grossAmountEur, 'EUR'),
+        label: 'COST.DETAIL.KPI.EUR_TTC', value: formatEurAt(this.rates, inv.grossAmountLocal, cur, at),
         delta: null, options: { icon: 'euro', iconColor: 'text-on-surface-variant', iconBg: 'bg-surface-container' },
       },
     ];
     if (inv.rsAmount) {
       tiles.push({
-        label: 'COST.FORM.NET_TO_PAY', value: this.currency.transform(invoicePayableAmount(inv), cur),
+        label: 'COST.FORM.NET_TO_PAY', value: this.currency.transform(invoicePayableAmount(inv), cur, at),
         delta: null, options: { icon: 'account_balance_wallet', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10' },
       });
     }
@@ -495,7 +523,9 @@ export class CostLineDetailComponent implements OnInit {
   // ── Tab 1, mode 'line' : lignes de la facture ──────────────────────────────
 
   private fmtCur(v: number | null | undefined): string {
-    return this.currency.transform(v ?? null, this.invoice()?.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR');
+    const inv = this.invoice();
+    return this.currency.transform(v ?? null, inv?.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR',
+      inv ? costPeriod(inv) : undefined);
   }
 
   private fmtPct(fraction: number | null | undefined): string {
@@ -1019,7 +1049,7 @@ export class CostLineDetailComponent implements OnInit {
         ? of<SupplierLedgerDto>({ supplier: null, rows: [] })
         : this.svc.getLedgerForSupplier(this.supplierIdParam),
       users:          this.affaireSvc.getUsers(),
-      summaries:      this.svc.getCostInvoicesBySupplier(paysId),
+      summaries:      this.svc.getCostInvoicesBySupplier(paysId, this.askSummaryCurrency()),
       supplierDetail: isUnassigned
         ? of<SupplierDto | null>(null)
         : this.supplierSvc.getSupplier(this.supplierIdParam),
