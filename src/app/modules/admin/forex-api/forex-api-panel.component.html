@@ -178,17 +178,21 @@
           @if (runMode() === 'last') {
             <daf-field-message [hint]="'ADMIN.FOREX_API.MODE_LAST_DESC' | translate: { month: monthLong(lastFinishedMonth()) }" />
           } @else {
+            <!-- Période : calendrier de mois, 1er clic = début, 2e clic = fin. -->
             <div class="fx-period">
-              <daf-select
-                [options]="monthOptions()"
-                [config]="{ label: ('ADMIN.FOREX_API.FROM_MONTH' | translate), required: true, searchable: true }"
-                [selected]="[fromMonth()]"
-                (selectedChange)="fromMonth.set($event[0] || fromMonth())" />
-              <daf-select
-                [options]="monthOptions()"
-                [config]="{ label: ('ADMIN.FOREX_API.TO_MONTH' | translate), required: true, searchable: true }"
-                [selected]="[toMonth()]"
-                (selectedChange)="toMonth.set($event[0] || toMonth())" />
+              <div class="fx-period__range">
+                <span class="fx-period__label">{{ 'ADMIN.FOREX_API.FROM_MONTH' | translate }}</span>
+                <span class="fx-period__value">{{ monthLong(fromMonth()) }}</span>
+                <span class="material-symbols-outlined fx-period__arrow">arrow_forward</span>
+                <span class="fx-period__label">{{ 'ADMIN.FOREX_API.TO_MONTH' | translate }}</span>
+                <span class="fx-period__value">{{ monthLong(toMonth()) }}</span>
+              </div>
+              <app-month-calendar mode="range"
+                [selected]="[fromMonth(), toMonth()]"
+                [min]="firstSelectableMonth()"
+                [max]="lastFinishedMonth()"
+                [locale]="locale()"
+                (selectedChange)="setPeriod($event)" />
             </div>
             @if (periodError(); as e) {
               <daf-field-message [error]="e | translate: { last: monthLong(lastFinishedMonth()) }" />

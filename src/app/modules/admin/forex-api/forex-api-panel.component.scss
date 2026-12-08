@@ -13,6 +13,22 @@
   min-height: calc(100vh - 17rem);
 }
 
+// ── Liste des devises (daf-tag-input) ──
+// daf-card pose `overflow-hidden` sur son conteneur : la liste de suggestions, en
+// `position:absolute`, était rognée par l'accordéon « Devises suivies » et la carte de
+// section. Seules les cartes qui contiennent le champ laissent déborder.
+:host ::ng-deep daf-card:has(daf-tag-input) > div {
+  overflow: visible;
+}
+
+// Chaque carte de la lib forme son propre contexte d'empilement : le `z-9999` de la liste
+// ne vaut qu'à l'intérieur, et l'accordéon suivant (« Planification ») se peignait par-dessus.
+// L'accordéon qui contient le champ passe donc devant ses voisins.
+:host ::ng-deep daf-accordion-card:has(daf-tag-input) {
+  position: relative;
+  z-index: 20;
+}
+
 // ── Sections dépliables (daf-accordion-card « outlined », comme les documents RH) ──
 .fx-accordions {
   display: flex;
@@ -113,10 +129,37 @@
 }
 
 .fx-period {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 760px;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--color-outline-variant) 40%, transparent);
+}
+
+.fx-period__range {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.fx-period__label {
+  font-size: var(--text-body-sm);
+  color: var(--color-on-surface-variant);
+}
+
+.fx-period__value {
+  font-weight: 700;
+  color: var(--color-on-surface);
+}
+
+.fx-period__arrow {
+  font-size: 18px;
+  align-self: center;
+  margin: 0 0.25rem;
+  color: var(--color-outline);
 }
 
 .fx-cell {

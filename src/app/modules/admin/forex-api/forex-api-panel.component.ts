@@ -12,6 +12,7 @@ import {
 import {
   ForexApiConfigService, ForexApiStatusDto, ForexAutoFrequency, ForexRefreshLogDto,
 } from '../../../core/forex-api-config.service';
+import { MonthCalendarComponent } from '../../../shared/month-calendar.component';
 import { ParameterSetService } from '../../../core/parameter-set.service';
 import { ToastService } from '../../../core/toast.service';
 import { PlFxRateAdminService } from '../../reporting/pl-fx-rate-admin.service';
@@ -37,7 +38,7 @@ const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
  * dépliables daf-accordion-card (fournisseur, devises suivies, planification, dernière mise à
  * jour, mettre à jour maintenant), accordéon exclusif. Uniquement des composants de la lib :
  * daf-radio-group (fournisseur), daf-badge + daf-tag-input (devises), daf-field-message (messages),
- * daf-select (mois d'une période), pop-ups ModalService (planifier, confirmer, journal),
+ * app-month-calendar (mois d'une période), pop-ups ModalService (planifier, confirmer, journal),
  * daf-bulk-action-bar (modifications non enregistrées). Seule entorse : la taille des
  * sections, agrandie par surcharge de style (la lib n'a pas d'option de taille).
  *
@@ -50,6 +51,7 @@ const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
     TranslatePipe, AccordionCardComponent, BulkActionBarComponent, ButtonComponent, ChipGroupComponent, DafCellDirective,
     DataTableComponent, FieldMessageComponent, FormFieldComponent, RadioGroupComponent, SectionCardComponent,
     SelectComponent, SkeletonComponent, StatusBadgeComponent, TagInputComponent, TimePickerComponent, ToggleComponent,
+    MonthCalendarComponent,
   ],
   host: { '[class.has-bar]': 'dirty()' },
   templateUrl: './forex-api-panel.component.html',
@@ -441,16 +443,17 @@ export class ForexApiPanelComponent implements OnInit {
 
   readonly lastFinishedMonth = computed(() => ForexApiPanelComponent.defaultRange().to);
 
-  /** Les 36 derniers mois terminés, du plus récent au plus ancien (selects de la période). */
-  readonly monthOptions = computed<SelectOption[]>(() => {
-    this.translate.currentLang();
+  /** Calendrier de la période : les 36 derniers mois terminés sont cliquables. */
+  readonly firstSelectableMonth = computed(() => {
     const [y, m] = this.lastFinishedMonth().split('-').map(Number);
-    return Array.from({ length: 36 }, (_, i) => {
-      const d = new Date(y, m - 1 - i, 1);
-      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      return { value: ym, label: this.monthLong(ym) };
-    });
+    const d = new Date(y, m - 36, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
+
+  setPeriod([from, to]: string[]): void {
+    if (from) this.fromMonth.set(from);
+    if (to) this.toMonth.set(to);
+  }
 
   /** Période valide : AAAA-MM, début ≤ fin ≤ dernier mois terminé, 24 mois au plus. */
   readonly periodError = computed<string | null>(() => {
@@ -597,7 +600,7 @@ export class ForexApiPanelComponent implements OnInit {
   }
 
   // ── Formats ──────────────────────────────────────────────────────────────
-  private locale(): string {
+  protected locale(): string {
     return this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
   }
 

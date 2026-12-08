@@ -5,13 +5,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuComponent, ActionMenuItem, BulkAction, BulkActionBarComponent, ButtonComponent, CheckboxComponent,
-  ChipGroupComponent, ChipOption,
   DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent, MetricCardComponent, ModalRef, ModalService, PaginationComponent, PaginationConfig, SearchToolbarComponent, SearchToolbarFilterConfig,
   SectionCardComponent, SectionTitleComponent, StatusBadgeComponent, StepperComponent, StepperConfig, StepperStep, TableColumn,
   TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { ToastService } from '../../../core/toast.service';
 import { BodyPortalDirective } from '../../../shared/body-portal.directive';
+import { MonthCalendarComponent } from '../../../shared/month-calendar.component';
 import { PlFxRateAdminService } from '../pl-fx-rate-admin.service';
 import {
   FxImportAction, FxImportPreviewDto, FxImportResultDto, FxImportRowDto, PlMonthlyExchangeRateDto,
@@ -66,7 +66,7 @@ function formatRate(v: number | null | undefined): string {
     TranslatePipe, ButtonComponent, CheckboxComponent, DataTableComponent, DafCellDirective,
     FormFieldComponent, StatusBadgeComponent,
     SearchToolbarComponent, ActionMenuComponent, BulkActionBarComponent, BodyPortalDirective,
-    ChipGroupComponent, SectionCardComponent, SectionTitleComponent, StepperComponent, MetricCardComponent, PaginationComponent,
+    MonthCalendarComponent, SectionCardComponent, SectionTitleComponent, StepperComponent, MetricCardComponent, PaginationComponent,
   ],
   host: { class: 'flex flex-col gap-4' },
   template: `
@@ -343,8 +343,10 @@ function formatRate(v: number | null | undefined): string {
                       (onClick)="applyMonths.set([p.months[p.months.length - 1]])" />
                   </div>
                 </div>
-                <daf-chip-group [options]="monthChips()" [config]="{ multiple: true }"
-                                [selected]="applyMonths()" (selectedChange)="applyMonths.set($event)" />
+                <app-month-calendar mode="multiple" [years]="3"
+                                    [available]="p.months" [selected]="applyMonths()"
+                                    [locale]="calendarLocale()"
+                                    (selectedChange)="applyMonths.set($event)" />
                 <span class="text-body-sm text-outline">
                   {{ (applyMonths().length ? 'REPORTING.PL_CATALOGUE.FX_IMPORT.MONTHS_HINT' : 'REPORTING.PL_CATALOGUE.FX_IMPORT.MONTHS_NONE') | translate }}
                 </span>
@@ -661,10 +663,8 @@ export class PlFxMonthPanelComponent implements OnInit {
   readonly replaceConfirmed = signal(false);
   /** Mois du fichier retenus (« YYYY-MM ») : tous par défaut, à l'arrivée de l'aperçu. */
   readonly applyMonths = signal<string[]>([]);
-  readonly monthChips = computed<ChipOption[]>(() => {
-    this.translate.currentLang();
-    return (this.preview()?.months ?? []).map(m => ({ value: m, label: this.monthName(m) }));
-  });
+  /** Locale du calendrier de mois (noms courts des mois). */
+  readonly calendarLocale = computed(() => (this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR'));
   /** Lignes du fichier dont le mois est coché. */
   private readonly selectedRows = computed<FxImportRowDto[]>(() => {
     const months = new Set(this.applyMonths());
