@@ -3838,6 +3838,9 @@
           "resp_alloc": "Chaque responsable doit avoir un utilisateur et une allocation > 0.",
           "resp_total": "Total des allocations ({{total}}) doit égaler le budget ({{budget}}).",
           "planning": "Date de début de facturation et durée du contrat (en mois) requises.",
+          "first_due_range": "La date de première échéance doit être comprise entre le début de facturation ({{start}}) et la fin contractuelle ({{end}}).",
+          "resp_activite": "Choisissez une activité pour : {{names}}.",
+          "resp_duplicate": "{{name}} figure deux fois sur l'activité « {{activite}} » : changez l'activité ou supprimez la ligne en double.",
           "incomplete": "Veuillez compléter tous les champs obligatoires avant de continuer.",
           "pays": "entité productrice"
         },

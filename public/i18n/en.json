@@ -3838,6 +3838,9 @@
           "resp_alloc": "Each manager must have a user and an allocation > 0.",
           "resp_total": "Total allocations ({{total}}) must equal the budget ({{budget}}).",
           "planning": "Billing start date and contract duration (in months) are required.",
+          "first_due_range": "The first due date must fall between the billing start ({{start}}) and the contract end ({{end}}).",
+          "resp_activite": "Choose an activity for: {{names}}.",
+          "resp_duplicate": "{{name}} appears twice on the activity \"{{activite}}\": change the activity or remove the duplicate row.",
           "incomplete": "Please complete all required fields before continuing.",
           "pays": "producing entity"
         },

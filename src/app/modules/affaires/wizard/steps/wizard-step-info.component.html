@@ -30,7 +30,7 @@
       <div class="field field-full">
         <daf-form-field
           [(value)]="intitule"
-          [options]="{label: ('AFFAIRES.wizard.info.intitule_label' | translate), required: true, placeholder: ('AFFAIRES.wizard.info.intitule_ph' | translate), fullWidth: true}"
+          [options]="{label: ('AFFAIRES.wizard.info.intitule_label' | translate), required: true, placeholder: '', fullWidth: true}"
           (valueChange)="emit()">
         </daf-form-field>
       </div>
@@ -252,7 +252,7 @@
         <div class="field">
           <daf-form-field
             [(value)]="reference"
-            [options]="{label: ('AFFAIRES.wizard.info.reference_label' | translate), placeholder: 'AFF-2026-0001', fullWidth: true}"
+            [options]="{label: ('AFFAIRES.wizard.info.reference_label' | translate), placeholder: 'AFF-2026-0001', fullWidth: true, maxLength: 30}"
             (valueChange)="emit()">
           </daf-form-field>
         </div>
