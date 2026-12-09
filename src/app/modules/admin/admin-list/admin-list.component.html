@@ -97,9 +97,20 @@
 
           <div class="section-header">
             <h3 class="section-header-title">{{ activeListTypeLabel() }}</h3>
-            <daf-button [label]="'ADMIN.COMMON.ADD' | translate" variant="teal"
-              [options]="{ size: 'sm', iconStart: 'add' }"
-              (onClick)="openCreateValueModal()" />
+            <!-- Filtre Pays (tous les pays, y compris hors sélecteur de la barre) à côté
+                 d'« Ajouter » : l'ajout pré-coche les pays filtrés. -->
+            <div class="section-header-actions">
+              @if (showsPaysPicker()) {
+                <daf-select class="list-pays-filter"
+                  [options]="valuePaysOptions()"
+                  [config]="{ placeholder: ('ADMIN.LISTS.FILTER_PAYS_ALL' | translate), searchable: true, multiple: true, showSelectAll: false }"
+                  [selected]="listPaysFilter()"
+                  (selectedChange)="listPaysFilter.set($event)" />
+              }
+              <daf-button [label]="'ADMIN.COMMON.ADD' | translate" variant="teal"
+                [options]="{ size: 'sm', iconStart: 'add' }"
+                (onClick)="openCreateValueModal()" />
+            </div>
           </div>
 
           <!-- Catégories / sous-catégories de coût : la portée d'une modification n'est pas

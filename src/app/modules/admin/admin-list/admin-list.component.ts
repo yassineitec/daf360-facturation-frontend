@@ -480,7 +480,17 @@ export class AdminListComponent implements OnInit {
    * - aucun (« Tous les pays ») → tous les pays du sélecteur de la barre ;
    * - en attendant cette liste (ou si elle est vide) → l'entité `paysId`, comme avant.
    */
+  /**
+   * Filtre « Pays » de la page des valeurs (ids finance en chaîne, pour `daf-select`). Il
+   * prime sur les drapeaux de la barre et propose TOUS les pays : c'est le seul moyen de voir
+   * les valeurs d'un pays absent du sélecteur (France, Turquie… : aucun collaborateur RH).
+   * Vide = règle des drapeaux ci-dessous.
+   */
+  readonly listPaysFilter = signal<string[]>([]);
+
   readonly listPaysIds = computed<number[]>(() => {
+    const picked = this.listPaysFilter().map(Number).filter(id => Number.isInteger(id) && id > 0);
+    if (picked.length) return picked;
     const flags = (this.headerPaysSvc.paysList() ?? '').split(',')
       .map(Number).filter(id => Number.isInteger(id) && id > 0);
     if (flags.length) return flags;

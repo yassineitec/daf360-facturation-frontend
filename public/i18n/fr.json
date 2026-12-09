@@ -8018,6 +8018,8 @@
       "SCOPE_GLOBAL": "Globale",
       "SCOPE_PAYS": "Entité",
       "COL_PAYS": "Pays",
+      "FILTER_PAYS": "Pays",
+      "FILTER_PAYS_ALL": "Tous les pays du sélecteur",
       "YES": "Oui",
       "NO": "Non",
       "SOURCE_MANUAL": "Saisie manuelle",

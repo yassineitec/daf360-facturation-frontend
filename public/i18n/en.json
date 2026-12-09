@@ -8039,6 +8039,8 @@
       "SCOPE_GLOBAL": "Global",
       "SCOPE_PAYS": "Entity",
       "COL_PAYS": "Country",
+      "FILTER_PAYS": "Country",
+      "FILTER_PAYS_ALL": "All countries in the selector",
       "YES": "Yes",
       "NO": "No",
       "SOURCE_MANUAL": "Manual entry",

@@ -654,3 +654,12 @@
   color: var(--color-on-tertiary-container);
   font-size: var(--text-body-sm);
 }
+
+// Filtre Pays à côté du bouton « Ajouter » (en-tête de la page des valeurs).
+.section-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  .list-pays-filter { width: 280px; min-width: 0; }
+}
