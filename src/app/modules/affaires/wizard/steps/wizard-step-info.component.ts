@@ -141,6 +141,11 @@ export class WizardStepInfoComponent implements OnInit {
    */
   ngOnInit(): void {
     this.clientInputValue.set(this.draft.clientName ?? '');
+    // État enregistré, base de la proposition de référence au changement d'entité.
+    if (this.draft.id) {
+      this.savedPaysId    = this.draft.paysId || null;
+      this.savedReference = this.draft.reference;
+    }
 
     this.loadCurrencies(this.draft.paysId);
 
@@ -218,6 +223,58 @@ export class WizardStepInfoComponent implements OnInit {
     this.draft = { ...this.draft, paysId: id || 0, paysLabel: pays?.frenchLabel };
     this.emit();
     this.loadCurrencies(id);
+    this.proposeReferenceFor(id);
+  }
+
+  /** Pays et référence ENREGISTRÉS à l'ouverture de l'étape (affaire déjà créée seulement). */
+  private savedPaysId: number | null = null;
+  private savedReference: string | undefined;
+  private referenceSeq = 0;
+
+  /** Référence automatique : AFF-2026-0001 (ancien format) ou AFF-TN-2026-0001. */
+  private static readonly AUTO_REF = /^AFF-([A-Z]{2}-)?\d{4}-\d{4,}$/;
+
+  /**
+   * Changement d'entité d'une affaire qui existe déjà : la référence automatique prend le
+   * PROCHAIN numéro libre de la nouvelle entité (aperçu serveur), jamais le même numéro sous
+   * un autre code pays — c'est ce qui heurtait une affaire existante. Revenir à l'entité
+   * d'origine rend la référence d'origine. Une référence saisie à la main (AF001) ou venue
+   * de DOC360 n'est pas touchée : le contrôle de doublon habituel s'applique.
+   */
+  private proposeReferenceFor(paysId: number): void {
+    const seq = ++this.referenceSeq;
+    if (!this.draft.id || this.draft.doc360ServerReference
+        || !this.savedReference || !WizardStepInfoComponent.AUTO_REF.test(this.savedReference)) return;
+    if (!paysId || paysId === this.savedPaysId) {
+      this.draft = { ...this.draft, reference: this.savedReference, autoReference: undefined };
+      this.emit();
+      return;
+    }
+    this.affaireSvc.nextReference(paysId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ reference }) => {
+          if (seq !== this.referenceSeq || !reference) return;
+          this.draft = { ...this.draft, reference, autoReference: reference };
+          this.emit();
+        },
+        // Aperçu indisponible : on vide le champ, le serveur numérote quand même à
+        // l'enregistrement (pays changé + référence vide = prochain numéro libre).
+        error: () => {
+          if (seq !== this.referenceSeq) return;
+          this.draft = { ...this.draft, reference: undefined, autoReference: undefined };
+          this.emit();
+        },
+      });
+  }
+
+  /** Message sous le champ Référence quand la proposition est gardée telle quelle. */
+  get referenceProposalHint(): string | null {
+    const auto = this.draft.autoReference;
+    if (!auto || this.draft.reference !== auto) return null;
+    return this.translate.instant('AFFAIRES.wizard.info.reference_renumber_hint', {
+      reference: auto, pays: this.paysDisplay(),
+    });
   }
 
   /**

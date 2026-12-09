@@ -252,9 +252,16 @@
         <div class="field">
           <daf-form-field
             [(value)]="reference"
-            [options]="{label: ('AFFAIRES.wizard.info.reference_label' | translate), placeholder: 'AFF-2026-0001', fullWidth: true, maxLength: 30}"
+            [options]="{label: ('AFFAIRES.wizard.info.reference_label' | translate), placeholder: 'AFF-TN-2026-0001', fullWidth: true, maxLength: 30}"
             (valueChange)="emit()">
           </daf-form-field>
+          <!-- Changement d'entité : prochain numéro libre de la nouvelle entité. -->
+          @if (referenceProposalHint; as hint) {
+            <p class="field-hint">
+              <span class="material-symbols-outlined" style="font-size:16px;vertical-align:text-bottom">info</span>
+              {{ hint }}
+            </p>
+          }
         </div>
       }
 

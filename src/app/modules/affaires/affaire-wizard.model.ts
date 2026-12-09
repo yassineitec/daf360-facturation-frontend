@@ -126,6 +126,12 @@ export interface AffaireDraftState {
   billingContactId?: number;
   intitule: string;
   reference?: string;
+  /**
+   * Référence PROPOSÉE après un changement d'entité (prochain numéro libre de la nouvelle
+   * entité, ex. AFF-EG-2026-0008). Tant que `reference` lui est égale, l'enregistrement
+   * laisse le serveur attribuer le numéro définitif (il a pu avancer entre-temps).
+   */
+  autoReference?: string;
   doc360Ref?: string;
   erpReference?: string | null;
   notes?: string;

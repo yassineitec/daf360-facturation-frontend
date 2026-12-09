@@ -3887,6 +3887,7 @@
         "reference": "Reference",
         "from_doc360": "from DOC360",
         "reference_label": "Reference (auto if empty)",
+        "reference_renumber_hint": "The reference will become {{reference}} (next free number of the {{pays}} entity). The final number is assigned on save.",
         "erp_reference_label": "ERP Ref.",
         "billing_mode_label": "Billing mode",
         "billing_mode_sub": "Select the contractual mode for this project",
