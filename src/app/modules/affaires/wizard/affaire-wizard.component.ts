@@ -587,8 +587,12 @@ export class AffaireWizardComponent implements OnInit {
       this.isSaving.set(true);
       // Bascule de l'entité propriétaire d'abord (route dédiée, garde anti-collision de
       // référence côté serveur) : la devise et les listes suivent l'entité, l'enregistrement
-      // des infos générales doit donc partir sur la nouvelle. Modification seulement.
-      const ownerChanged = this.editMode() && this.canChangeOwner && !!d.paysId && d.paysId !== this.originalPaysId;
+      // des infos générales doit donc partir sur la nouvelle. Affaire active seulement : un
+      // brouillon repris change de pays par updateInfo, avec sa référence dans le même
+      // appel (la route admin garde l'ancienne référence et la heurte dans la nouvelle
+      // entité, ex. AFF-2026-0016 qui existe des deux côtés).
+      const ownerChanged = this.editMode() && !this.resumeDraft() && this.canChangeOwner
+        && !!d.paysId && d.paysId !== this.originalPaysId;
       const owner$: Observable<unknown> = ownerChanged
         ? this.affaireSvc.changeOwnerEntity(id, d.paysId)
         : of(null);
@@ -617,7 +621,7 @@ export class AffaireWizardComponent implements OnInit {
             // message. Le pays ne part qu'en création : en modification, il passe par la
             // route admin ci-dessus (le serveur le refuse hors brouillon).
             reference:          d.doc360ServerReference ? null : (d.reference?.trim() || null),
-            paysId:             !this.editMode() && d.paysId ? d.paysId : null,
+            paysId:             (!this.editMode() || this.resumeDraft()) && d.paysId ? d.paysId : null,
           });
         }),
         // Les contacts suivent l'info générale : le client peut avoir changé dans le
