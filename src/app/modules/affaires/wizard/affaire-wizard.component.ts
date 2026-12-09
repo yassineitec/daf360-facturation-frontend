@@ -593,8 +593,15 @@ export class AffaireWizardComponent implements OnInit {
       // entité, ex. AFF-2026-0016 qui existe des deux côtés).
       const ownerChanged = this.editMode() && !this.resumeDraft() && this.canChangeOwner
         && !!d.paysId && d.paysId !== this.originalPaysId;
+      // Proposition de l'étape 2 gardée telle quelle (prochain numéro libre de la nouvelle
+      // entité) : c'est le serveur qui attribue le numéro définitif — il a pu avancer
+      // depuis l'aperçu. Une référence retouchée part telle quelle, avec le contrôle de doublon.
+      const keepProposal = !!d.autoReference && d.reference === d.autoReference;
       const owner$: Observable<unknown> = ownerChanged
-        ? this.affaireSvc.changeOwnerEntity(id, d.paysId)
+        ? this.affaireSvc.changeOwnerEntity(id, d.paysId, {
+            renumber:  keepProposal,
+            reference: keepProposal || d.doc360ServerReference ? null : (d.reference?.trim() || null),
+          })
         : of(null);
       // Client changé : le serveur refuse le changement tant que des contacts de l'ancien
       // client sont rattachés (FK composite affaire/client) — on les détache d'abord, la
@@ -620,7 +627,10 @@ export class AffaireWizardComponent implements OnInit {
             // correction au retour sur l'étape 2 (ou en modification) se perdait sans
             // message. Le pays ne part qu'en création : en modification, il passe par la
             // route admin ci-dessus (le serveur le refuse hors brouillon).
-            reference:          d.doc360ServerReference ? null : (d.reference?.trim() || null),
+            // Référence vide quand la route admin vient de la poser (ownerChanged) ou quand
+            // la proposition est gardée : pays changé + vide = prochain numéro libre.
+            reference:          d.doc360ServerReference || ownerChanged || keepProposal
+                                  ? null : (d.reference?.trim() || null),
             paysId:             (!this.editMode() || this.resumeDraft()) && d.paysId ? d.paysId : null,
           });
         }),
@@ -636,6 +646,7 @@ export class AffaireWizardComponent implements OnInit {
               ...prev,
               reference: saved.reference ?? prev.reference,
               paysId:    saved.paysId    ?? prev.paysId,
+              autoReference: undefined,
             }));
             if (saved.paysId) this.originalPaysId = saved.paysId;
           }

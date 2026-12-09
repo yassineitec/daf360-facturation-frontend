@@ -100,8 +100,16 @@ export class AffaireService {
    * à `FACT_SUPER_ADMIN` côté serveur, et protégée par une garde anti-collision de
    * référence (le serveur refuse si `(reference, nouveau pays)` existe déjà).
    */
-  changeOwnerEntity(id: number, paysId: number): Observable<AffaireDetail> {
-    return this.http.patch<AffaireDetail>(`${this.base}/affaires/${id}/owner-entity`, { paysId });
+  changeOwnerEntity(id: number, paysId: number,
+                    opts: { renumber?: boolean; reference?: string | null } = {}): Observable<AffaireDetail> {
+    return this.http.patch<AffaireDetail>(`${this.base}/affaires/${id}/owner-entity`, {
+      paysId, renumber: opts.renumber ?? false, reference: opts.reference ?? null,
+    });
+  }
+
+  /** Aperçu de la prochaine référence automatique d'une entité (AFF-EG-2026-0008) — non réservée. */
+  nextReference(paysId: number): Observable<{ reference: string }> {
+    return this.http.get<{ reference: string }>(`${this.base}/affaires/next-reference`, { params: { paysId } });
   }
 
   validerBudget(id: number): Observable<void> {

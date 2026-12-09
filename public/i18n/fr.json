@@ -3878,6 +3878,7 @@
         "reference": "Référence",
         "from_doc360": "issu de DOC360",
         "reference_label": "Référence (auto si vide)",
+        "reference_renumber_hint": "La référence deviendra {{reference}} (prochain numéro libre de l’entité {{pays}}). Le numéro définitif est attribué à l’enregistrement.",
         "erp_reference_label": "Réf. ERP",
         "billing_mode_label": "Mode de facturation",
         "billing_mode_sub": "Sélectionnez le mode contractuel de cette affaire",
