@@ -3449,7 +3449,30 @@
         "HISTORY_FIELD_RESSOURCES": "Collaborateurs (régie)",
         "COL_HOURS": "Heures (régie)",
         "COL_COST": "Coût (régie)",
-        "COST_MIXED": "Plusieurs devises"
+        "COST_MIXED": "Plusieurs devises",
+        "VIEW": {
+          "SECTION_GENERAL": "Informations",
+          "SECTION_PLANNING": "Planning",
+          "SECTION_REPARTITION": "Répartition contractuelle",
+          "SECTION_RESSOURCES": "Collaborateurs, taux et consommation",
+          "SECTION_RESPONSABLES": "Responsables et budget",
+          "SECTION_TIMELINE": "Suivi",
+          "MONTHS": "{{n}} mois",
+          "END": "Fin contractuelle",
+          "PER_DAY": "/ jour",
+          "PER_HOUR": "/ h",
+          "RATE": "Taux",
+          "COST_RATE": "coût",
+          "TOTAL": "Total",
+          "REGIE_NOTE": "Heures approuvées du timesheet saisies sur l’affaire parente pendant la période du TS, valorisées au coût de référence. Information seulement : elles comptent aussi dans le WIP régie de l’affaire.",
+          "NO_CONFIG": "TS créé avant la configuration « sous-affaire » : pas de mode, de responsables ni de planning enregistrés.",
+          "STEP_CREATED": "Créé",
+          "STEP_TECH": "Validation technique",
+          "STEP_COMM": "Validation commerciale",
+          "STEP_INTEGRATED": "Intégré au budget",
+          "STEP_INVOICED": "Facturé",
+          "STEP_CANCELLED": "Annulé"
+        }
       },
       "BUDGET_NOT_VALIDATED": "Budget non validé",
       "ORIGIN": {

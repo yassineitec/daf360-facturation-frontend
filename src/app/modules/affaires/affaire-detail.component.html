@@ -998,6 +998,185 @@
   </div>
 </ng-template>
 
+<!-- « Consulter » un TS : en-tête (statut, mode, montant), puis les sections d'une
+     sous-affaire — informations, planning, facturation (répartition ou collaborateurs et
+     consommation), responsables et budget, suivi des validations. Données : tsView(). -->
+<ng-template #tsViewTpl>
+  @if (tsView(); as v) {
+    <div class="flex flex-col gap-6">
+
+      <!-- En-tête -->
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-container-low px-4 py-3">
+        <div class="flex min-w-0 flex-col gap-1">
+          <span class="text-body-lg font-bold text-on-surface">{{ v.ts.intitule }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <daf-badge [label]="v.statut.label" [options]="v.statut.options" />
+            @if (v.mode) { <daf-badge [label]="v.mode.label" [options]="v.mode.options" /> }
+          </div>
+        </div>
+        <div class="flex flex-col items-end">
+          <span class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+            {{ 'AFFAIRES.DETAIL.MODAL.TS_AMOUNT' | translate }}
+          </span>
+          <span class="text-headline-sm font-extrabold text-on-surface">{{ v.montant }}</span>
+        </div>
+      </div>
+
+      @if (!v.ts.config) {
+        <p class="rounded-xl bg-warning/10 px-4 py-3 text-body-sm text-on-surface-variant">
+          {{ 'AFFAIRES.DETAIL.TS.VIEW.NO_CONFIG' | translate }}
+        </p>
+      }
+
+      <!-- Informations + planning -->
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <section class="flex flex-col">
+          <p class="mb-1 text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.TS.VIEW.SECTION_GENERAL' | translate }}</p>
+          @for (f of v.general; track f.label) {
+            <div class="flex items-baseline justify-between gap-4 border-b border-outline-variant/30 py-2 last:border-0">
+              <span class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">{{ f.label | translate }}</span>
+              <span class="text-right text-body-md font-bold text-on-surface">{{ f.value }}</span>
+            </div>
+          }
+        </section>
+        @if (v.planning) {
+          <section class="flex flex-col">
+            <p class="mb-1 text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.TS.VIEW.SECTION_PLANNING' | translate }}</p>
+            @for (f of v.planning; track f.label) {
+              <div class="flex items-baseline justify-between gap-4 border-b border-outline-variant/30 py-2 last:border-0">
+                <span class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">{{ f.label | translate }}</span>
+                <span class="text-right text-body-md font-bold text-on-surface">{{ f.value }}</span>
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      @if (v.description) {
+        <section class="flex flex-col gap-1">
+          <p class="text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.INFO.NOTES' | translate }}</p>
+          <p class="whitespace-pre-line text-body-md text-on-surface-variant">{{ v.description }}</p>
+        </section>
+      }
+
+      <!-- Forfait : répartition contractuelle -->
+      @if (v.repartitions.length) {
+        <section class="flex flex-col gap-2">
+          <p class="text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.TS.VIEW.SECTION_REPARTITION' | translate }}</p>
+          @for (r of v.repartitions; track r.label) {
+            <div class="flex flex-col gap-1">
+              <div class="flex items-baseline justify-between gap-4 text-body-md">
+                <span class="font-semibold text-on-surface">{{ r.label }}</span>
+                <span class="text-on-surface-variant"><span class="font-bold text-on-surface">{{ r.pct }}</span> · {{ r.amount }}</span>
+              </div>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+                <div class="h-full rounded-full bg-tertiary" [style.width.%]="r.width"></div>
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Régie : collaborateurs, taux, consommation -->
+      @if (v.ressources.length) {
+        <section class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p class="text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.TS.VIEW.SECTION_RESSOURCES' | translate }}</p>
+            @if (v.regieTotal) {
+              <span class="text-body-sm text-on-surface-variant">
+                {{ v.regieTotal.period }} ·
+                <span class="font-bold text-on-surface">{{ v.regieTotal.hours }}</span> ·
+                <span class="font-bold text-on-surface">{{ v.regieTotal.cost }}</span>
+              </span>
+            }
+          </div>
+          @for (r of v.ressources; track r.person.name) {
+            <div class="flex items-center gap-3 border-b border-outline-variant/30 py-2 last:border-0">
+              <daf-avatar [data]="r.person" size="sm" />
+              <div class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate text-body-md font-bold text-on-surface">{{ r.person.name }}</span>
+                <span class="text-body-sm text-on-surface-variant">
+                  {{ 'AFFAIRES.DETAIL.TS.VIEW.RATE' | translate }} {{ r.rate }}
+                  @if (r.costRate) { · {{ 'AFFAIRES.DETAIL.TS.VIEW.COST_RATE' | translate }} {{ r.costRate }} }
+                </span>
+              </div>
+              <div class="flex flex-col items-end">
+                <span class="text-body-md font-bold text-on-surface">{{ r.hours }}</span>
+                <span class="text-body-sm text-on-surface-variant">{{ r.usedCost }}</span>
+              </div>
+            </div>
+          }
+          <p class="text-body-sm text-on-surface-variant">{{ 'AFFAIRES.DETAIL.TS.VIEW.REGIE_NOTE' | translate }}</p>
+        </section>
+      }
+
+      <!-- Responsables et budget -->
+      @if (v.responsables.length) {
+        <section class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p class="text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.TS.VIEW.SECTION_RESPONSABLES' | translate }}</p>
+            <span class="text-body-sm text-on-surface-variant">
+              {{ 'AFFAIRES.DETAIL.TS.VIEW.TOTAL' | translate }} <span class="font-bold text-on-surface">{{ v.responsablesTotal }}</span>
+            </span>
+          </div>
+          @for (r of v.responsables; track $index) {
+            <div class="flex items-center gap-3 border-b border-outline-variant/30 py-2 last:border-0">
+              <daf-avatar [data]="r.person" size="sm" />
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <div class="flex flex-wrap items-baseline gap-x-2">
+                  <span class="truncate text-body-md font-bold text-on-surface">{{ r.person.name }}</span>
+                  @if (r.role) { <span class="text-body-sm text-on-surface-variant">{{ r.role }}</span> }
+                </div>
+                @if (r.activite || r.discipline) {
+                  <span class="text-body-sm text-on-surface-variant">
+                    {{ r.activite || '—' }}@if (r.discipline) { · {{ r.discipline }} }
+                  </span>
+                }
+                <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-high">
+                  <div class="h-full rounded-full bg-primary" [style.width.%]="r.width"></div>
+                </div>
+              </div>
+              <div class="flex flex-col items-end">
+                <span class="text-body-md font-bold text-on-surface">{{ r.budget }}</span>
+                @if (r.share) { <span class="text-body-sm text-on-surface-variant">{{ r.share }}</span> }
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Suivi : création, validations, intégration, facture -->
+      <section class="flex flex-col gap-1">
+        <p class="mb-1 text-body-md font-bold text-on-surface">{{ 'AFFAIRES.DETAIL.TS.VIEW.SECTION_TIMELINE' | translate }}</p>
+        @for (s of v.steps; track s.label) {
+          <div class="flex gap-3">
+            <span class="material-symbols-outlined text-headline-md"
+                  [class]="s.state === 'done' ? 'text-tertiary' : s.state === 'cancelled' ? 'text-danger' : 'text-outline'">
+              {{ s.state === 'done' ? 'check_circle' : s.state === 'cancelled' ? 'cancel' : 'radio_button_unchecked' }}
+            </span>
+            <div class="flex min-w-0 flex-1 flex-col pb-2">
+              <span class="text-body-md font-bold"
+                    [class]="s.state === 'pending' ? 'text-on-surface-variant' : 'text-on-surface'">{{ s.label | translate }}</span>
+              @if (s.date || s.by) {
+                <span class="flex flex-wrap items-center gap-2 text-body-sm text-on-surface-variant">
+                  @if (s.date) { <span>{{ s.date }}</span> }
+                  @if (s.by) {
+                    <daf-avatar [data]="s.by" size="xs" />
+                    <span>{{ s.by.name }}</span>
+                  }
+                </span>
+              }
+              @if (s.notes) {
+                <span class="mt-1 whitespace-pre-line rounded-lg bg-surface-container-low px-3 py-2 text-body-sm text-on-surface-variant">{{ s.notes }}</span>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</ng-template>
+
 <!-- Historique d'un TS (fact_audit_log), du plus récent au plus ancien — dans sa propre
      fenêtre (openTsHistory), séparée de « Consulter ». -->
 <ng-template #tsHistoryTpl>

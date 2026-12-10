@@ -847,6 +847,7 @@ export class AffaireDetailComponent implements OnInit {
   private readonly expensesTpl    = viewChild.required<TemplateRef<unknown>>('expensesTpl');
   private readonly tsDeleteTpl    = viewChild.required<TemplateRef<unknown>>('tsDeleteTpl');
   private readonly tsHistoryTpl   = viewChild.required<TemplateRef<unknown>>('tsHistoryTpl');
+  private readonly tsViewTpl      = viewChild.required<TemplateRef<unknown>>('tsViewTpl');
   /** Le formulaire de frais remboursable : la modale délègue Confirmer / Annuler à ses méthodes. */
   private readonly expenseForm    = viewChild<ExpenseFormComponent>('expenseForm');
 
@@ -3986,37 +3987,25 @@ export class AffaireDetailComponent implements OnInit {
    * n'apparaissent que lorsqu'elles existent.
    */
   openTsView(ts: TsDto): void {
-    const fields: DetailField[] = [
-      { label: 'AFFAIRES.DETAIL.MODAL.TS_INTITULE',      value: ts.intitule },
-      { label: 'AFFAIRES.DETAIL.MODAL.TS_AMOUNT',        value: this.money(ts.montantEstime, ts.devise || this.affaireDevise(), (ts.integreAuBudgetAt ?? ts.createdAt)) },
-      { label: 'AFFAIRES.DETAIL.INVOICES.STATUS',        value: this.enumText('TS_STATUT', ts.statut) },
-      { label: 'AFFAIRES.DETAIL.MODAL.TS_PERIMETRE',     value: ts.perimetre ?? '—' },
-      { label: 'AFFAIRES.DETAIL.MODAL.TS_IMPACT',        value: ts.impactBudgetaire ?? '—' },
-      { label: 'AFFAIRES.DETAIL.TS.VALID_TECH_AT',       value: this.formatDate(ts.validTechniqueAt) },
-    ];
-    if (ts.validTechniqueNotes) {
-      fields.push({ label: 'AFFAIRES.DETAIL.TS.VALID_TECH_NOTES', value: ts.validTechniqueNotes });
-    }
-    fields.push({ label: 'AFFAIRES.DETAIL.TS.VALID_COMM_AT', value: this.formatDate(ts.validCommercialeAt) });
-    if (ts.validCommercialeNotes) {
-      fields.push({ label: 'AFFAIRES.DETAIL.TS.VALID_COMM_NOTES', value: ts.validCommercialeNotes });
-    }
-    fields.push(
-      { label: 'AFFAIRES.DETAIL.MODAL.TS_INTEGRATED_AT', value: this.formatDate(ts.integreAuBudgetAt) },
-      { label: 'AFFAIRES.DETAIL.SIDEBAR.CREATED_AT',     value: this.formatDate(ts.createdAt) },
-      { label: 'AFFAIRES.DETAIL.INFO.NOTES',             value: ts.description ?? '—' },
-    );
-
-    // Fenêtre propre au TS (et non `openRowModal`) : Modifier / Supprimer au pied,
-    // affichés selon les mêmes règles que le serveur. L'historique a sa propre fenêtre.
-    this.modalRowState.set({ titleKey: 'AFFAIRES.DETAIL.MODAL.TS_TITLE', ref: ts.referenceTs, fields });
+    // Fenêtre propre au TS (et non `openRowModal`) : sections, photos des personnes, suivi
+    // des validations ; Modifier / Supprimer au pied, selon les mêmes règles que le serveur.
+    // L'historique a sa propre fenêtre.
+    this.tsViewTarget.set(ts);
     this.modalError.set(null);
+    this.loadTsViewAvatars(ts);
 
     type Btn = { label: string; variant: 'primary' | 'secondary'; icon?: string;
                  action: (r: { close: () => void }) => void };
     // Pas de bouton « Fermer » : la croix de l'en-tête suffit. Sans action possible
     // (TS validé, intégré, annulé…), la modale n'a donc pas de pied du tout.
     const buttons: Btn[] = [];
+    if (ts.invoiceId) {
+      const invoiceId = ts.invoiceId;
+      buttons.push({
+        label: this.translate.instant('AFFAIRES.DETAIL.MODAL.OPEN_INVOICE'), variant: 'secondary', icon: 'receipt_long',
+        action: r => { r.close(); this.goToInvoice(invoiceId); },
+      });
+    }
     if (this.canDeleteTs(ts)) {
       buttons.push({
         label: this.translate.instant('AFFAIRES.DETAIL.TS.DELETE'), variant: 'secondary',
@@ -4038,10 +4027,165 @@ export class AffaireDetailComponent implements OnInit {
       title: `${this.translate.instant('AFFAIRES.DETAIL.MODAL.TS_TITLE')} — ${ts.referenceTs}`,
       icon:  'visibility',
       size:  'lg',
-      body:  this.rowDetailTpl(),
+      body:  this.tsViewTpl(),
       buttons: buttons.length ? buttons : undefined,
     });
   }
+
+  // ── Fenêtre « Consulter » d'un TS ───────────────────────────────────────
+
+  private readonly tsViewTarget = signal<TsDto | null>(null);
+  /** Photos RH des personnes du TS ouvert (responsables, collaborateurs, auteurs). */
+  private readonly tsViewAvatars = signal<Map<number, EmployeeAvatar>>(new Map());
+
+  /** Une seule requête pour toutes les personnes du TS ; sans réponse : initiales. */
+  private loadTsViewAvatars(ts: TsDto): void {
+    const ids = [
+      ...(ts.config?.responsables ?? []).map(r => r.userId),
+      ...(ts.config?.ressources ?? []).map(r => r.userId),
+      ts.createdBy ?? 0,
+    ].filter(id => !!id);
+    this.tsViewAvatars.set(new Map());
+    if (ids.length === 0) return;
+    this.avatarSvc.resolve(ids).subscribe({
+      next: rows => this.tsViewAvatars.set(new Map(rows.map(r => [r.userId, r]))),
+    });
+  }
+
+  private tsPerson(userId: number | null | undefined, name: string | null | undefined, subtitle?: string): AvatarData {
+    return {
+      name: name || (userId ? `#${userId}` : '—'),
+      avatarUrl: userId ? this.avatarSvc.photoUrl(this.tsViewAvatars().get(userId)) : null,
+      subtitle,
+    };
+  }
+
+  private tsHours(h: number): string {
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(h) + ' h';
+  }
+
+  /** Tout ce que la fenêtre affiche, calculé une fois (et recalculé quand les photos ou la
+   *  consommation régie arrivent). */
+  readonly tsView = computed(() => {
+    const ts = this.tsViewTarget();
+    if (!ts) return null;
+    this.translate.currentLang();
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
+    const devise = ts.devise || this.affaireDevise();
+    const at = ts.integreAuBudgetAt ?? ts.createdAt;
+    const cfg = ts.config ?? null;
+    const amount = ts.montantEstime || 0;
+    const pct = (v: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(v) + ' %';
+
+    const general: { label: string; value: string }[] = [
+      { label: 'AFFAIRES.DETAIL.MODAL.TS_PERIMETRE', value: ts.perimetre || '—' },
+      { label: 'AFFAIRES.DETAIL.MODAL.TS_IMPACT',    value: ts.impactBudgetaire || '—' },
+      { label: 'AFFAIRES.ts.form.devise',            value: devise },
+    ];
+
+    const planning = cfg?.dateDebutFacturation ? [
+      { label: 'AFFAIRES.DETAIL.TS.HISTORY_FIELD_START',    value: this.tsDay(cfg.dateDebutFacturation) },
+      { label: 'AFFAIRES.DETAIL.TS.HISTORY_FIELD_DURATION',
+        value: cfg.dureeMois != null ? t('AFFAIRES.DETAIL.TS.VIEW.MONTHS', { n: cfg.dureeMois }) : '—' },
+      { label: 'AFFAIRES.DETAIL.TS.VIEW.END',               value: this.tsDay(cfg.dateFinContractuelle) },
+      { label: 'AFFAIRES.DETAIL.TS.HISTORY_FIELD_FIRST_DUE', value: this.tsDay(cfg.datePremiereEcheance) },
+    ] : null;
+
+    const repartitions = cfg?.billingMode === 'FORFAIT'
+      ? cfg.repartitions.map(r => ({
+          label: r.label ?? `#${r.repartitionTypeId}`,
+          pct: pct(r.percentage),
+          amount: this.money(amount * r.percentage / 100, devise, at),
+          width: Math.max(0, Math.min(100, r.percentage)),
+        }))
+      : [];
+
+    // Régie : taux convenu + consommation (timesheet) par collaborateur.
+    const regie = cfg?.billingMode === 'REGIE' && ts.statut !== 'ANNULE' ? this.tsRegie().get(ts.id) ?? null : null;
+    const regieLoading = cfg?.billingMode === 'REGIE' && !regie && this.tsRegieLoading();
+    const byUser = new Map((regie?.byUser ?? []).map(u => [u.userId, u]));
+    const ressources = cfg?.billingMode === 'REGIE'
+      ? cfg.ressources.map(r => {
+          const used = byUser.get(r.userId);
+          const unit = t(r.rateType === 'HOURLY' ? 'AFFAIRES.DETAIL.TS.VIEW.PER_HOUR' : 'AFFAIRES.DETAIL.TS.VIEW.PER_DAY');
+          let usedCost = '—';
+          if (used) {
+            usedCost = used.costCurrency
+              ? (used.costIncomplete ? '≥ ' : '') + this.money(used.cost, used.costCurrency, regie!.periodTo)
+              : (used.cost > 0 ? t('AFFAIRES.DETAIL.TS.COST_MIXED') : '—');
+          }
+          return {
+            person: this.tsPerson(r.userId, r.fullName),
+            rate: `${this.money(r.rateAmount, r.rateCurrency, at)} ${unit}`,
+            costRate: r.costAmount != null ? `${this.money(r.costAmount, r.rateCurrency, at)} ${unit}` : null,
+            hours: regie ? this.tsHours(used?.hours ?? 0) : (regieLoading ? '…' : '—'),
+            usedCost: regie ? usedCost : (regieLoading ? '…' : '—'),
+          };
+        })
+      : [];
+    const regieTotal = regie ? {
+      period: `${this.tsDay(regie.periodFrom)} → ${this.tsDay(regie.periodTo)}`,
+      hours: this.tsHours(regie.hours),
+      cost: this.tsCostText(ts),
+    } : null;
+
+    const responsables = (cfg?.responsables ?? []).map(r => ({
+      person: this.tsPerson(r.userId, r.fullName, r.role ?? undefined),
+      role: r.role,
+      activite: r.activiteLabel,
+      discipline: r.disciplineLabel,
+      budget: this.money(r.budgetAllocation, devise, at),
+      share: amount > 0 ? pct(r.budgetAllocation / amount * 100) : null,
+      width: amount > 0 ? Math.max(0, Math.min(100, r.budgetAllocation / amount * 100)) : 0,
+    }));
+
+    // Suivi : création → validations → intégration → facture. Un TS annulé s'arrête là où
+    // il en était, avec une étape « Annulé » en rouge.
+    type Step = { label: string; state: 'done' | 'pending' | 'cancelled'; date: string | null;
+                  by: AvatarData | null; notes: string | null };
+    const steps: Step[] = [
+      { label: 'AFFAIRES.DETAIL.TS.VIEW.STEP_CREATED', state: 'done', date: this.formatDate(ts.createdAt),
+        by: ts.createdByName || ts.createdBy ? this.tsPerson(ts.createdBy, ts.createdByName) : null, notes: null },
+      { label: 'AFFAIRES.DETAIL.TS.VIEW.STEP_TECH', state: ts.validTechniqueAt ? 'done' : 'pending',
+        date: ts.validTechniqueAt ? this.formatDate(ts.validTechniqueAt) : null,
+        by: ts.validTechniqueParName ? this.tsPerson(null, ts.validTechniqueParName) : null,
+        notes: ts.validTechniqueNotes || null },
+      { label: 'AFFAIRES.DETAIL.TS.VIEW.STEP_COMM', state: ts.validCommercialeAt ? 'done' : 'pending',
+        date: ts.validCommercialeAt ? this.formatDate(ts.validCommercialeAt) : null,
+        by: ts.validCommercialeParName ? this.tsPerson(null, ts.validCommercialeParName) : null,
+        notes: ts.validCommercialeNotes || null },
+      { label: 'AFFAIRES.DETAIL.TS.VIEW.STEP_INTEGRATED', state: ts.integreAuBudgetAt ? 'done' : 'pending',
+        date: ts.integreAuBudgetAt ? this.formatDate(ts.integreAuBudgetAt) : null, by: null, notes: null },
+      { label: 'AFFAIRES.DETAIL.TS.VIEW.STEP_INVOICED', state: ts.invoiceId ? 'done' : 'pending',
+        date: null, by: null, notes: null },
+    ];
+    if (ts.statut === 'ANNULE') {
+      // Les étapes jamais atteintes n'ont plus de sens : on garde ce qui a eu lieu, puis « Annulé ».
+      const reached = steps.filter(s => s.state === 'done');
+      reached.push({ label: 'AFFAIRES.DETAIL.TS.VIEW.STEP_CANCELLED', state: 'cancelled', date: null, by: null, notes: null });
+      steps.splice(0, steps.length, ...reached);
+    }
+
+    return {
+      ts,
+      statut: { label: this.enumText('TS_STATUT', ts.statut),
+                options: { variant: TS_STATUT_BADGE[ts.statut] ?? 'neutral', dot: true } as BadgeOptions },
+      mode: cfg ? { label: t(`AFFAIRES.wizard.shell.mode.${cfg.billingMode}`),
+                    options: { variant: cfg.billingMode === 'REGIE' ? 'info' : 'teal' } as BadgeOptions } : null,
+      montant: this.money(ts.montantEstime, devise, at),
+      general,
+      description: ts.description || null,
+      planning,
+      repartitions,
+      ressources,
+      regieTotal,
+      regieLoading,
+      responsables,
+      responsablesTotal: this.money(cfg?.responsables.reduce((s, r) => s + (r.budgetAllocation || 0), 0) ?? 0, devise, at),
+      steps,
+      invoiceId: ts.invoiceId,
+    };
+  });
 
   // ── Édition d'une ligne ──────────────────────────────────────────────────
   //

@@ -300,6 +300,9 @@ export interface TsDto {
   createdByName?:      string | null;
   /** Configuration « sous-affaire » (V149) ; null sur un TS créé avant. */
   config?:             TsConfigDto | null;
+  /** Auteurs des deux validations (users_ref), pour la fenêtre « Consulter ». */
+  validTechniqueParName?:   string | null;
+  validCommercialeParName?: string | null;
 }
 
 /** Mode d'un TS : les deux modes d'affaire qu'un TS peut prendre. */
@@ -335,6 +338,9 @@ export interface TsRegieConsumption {
   costCurrency:   string | null;
   /** Au moins une heure sans coût de référence, comptée à 0. */
   costIncomplete: boolean;
+  /** Le même calcul par collaborateur ; un collaborateur sans heure n'y figure pas. */
+  byUser?: { userId: number; hours: number; cost: number; costCurrency: string | null;
+             costIncomplete: boolean }[];
 }
 
 /** `TsConfigRequest.java` — envoyée avec la création / modification, en une fois. */

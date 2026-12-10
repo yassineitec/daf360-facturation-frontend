@@ -3449,7 +3449,30 @@
         "HISTORY_FIELD_RESSOURCES": "Collaborators (T&M)",
         "COL_HOURS": "Hours (T&M)",
         "COL_COST": "Cost (T&M)",
-        "COST_MIXED": "Several currencies"
+        "COST_MIXED": "Several currencies",
+        "VIEW": {
+          "SECTION_GENERAL": "Details",
+          "SECTION_PLANNING": "Schedule",
+          "SECTION_REPARTITION": "Contract split",
+          "SECTION_RESSOURCES": "Collaborators, rates and consumption",
+          "SECTION_RESPONSABLES": "Managers and budget",
+          "SECTION_TIMELINE": "Progress",
+          "MONTHS": "{{n}} months",
+          "END": "Contract end",
+          "PER_DAY": "/ day",
+          "PER_HOUR": "/ h",
+          "RATE": "Rate",
+          "COST_RATE": "cost",
+          "TOTAL": "Total",
+          "REGIE_NOTE": "Approved timesheet hours booked on the parent project during the VO period, valued at reference cost. Information only: they also count in the project’s T&M WIP.",
+          "NO_CONFIG": "VO created before the sub-project configuration: no mode, managers or schedule recorded.",
+          "STEP_CREATED": "Created",
+          "STEP_TECH": "Technical validation",
+          "STEP_COMM": "Commercial validation",
+          "STEP_INTEGRATED": "Added to budget",
+          "STEP_INVOICED": "Invoiced",
+          "STEP_CANCELLED": "Cancelled"
+        }
       },
       "BUDGET_NOT_VALIDATED": "Budget not validated",
       "ORIGIN": {
