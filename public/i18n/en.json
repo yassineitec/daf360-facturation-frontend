@@ -3437,7 +3437,19 @@
           "VALIDER_TS_COMMERCIALE": "Commercial validation",
           "ANNULER_TS": "Deleted (cancelled)",
           "TS_INTEGRATED": "Added to budget"
-        }
+        },
+        "COL_MODE": "Mode",
+        "COL_PERIOD": "Period",
+        "COL_RESPONSABLES": "Managers",
+        "COL_CREATED": "Created on",
+        "HISTORY_FIELD_START": "Billing start",
+        "HISTORY_FIELD_DURATION": "Duration (months)",
+        "HISTORY_FIELD_FIRST_DUE": "First due date",
+        "HISTORY_FIELD_REPARTITION": "Split",
+        "HISTORY_FIELD_RESSOURCES": "Collaborators (T&M)",
+        "COL_HOURS": "Hours (T&M)",
+        "COL_COST": "Cost (T&M)",
+        "COST_MIXED": "Several currencies"
       },
       "BUDGET_NOT_VALIDATED": "Budget not validated",
       "ORIGIN": {
@@ -4284,6 +4296,52 @@
         "notes_placeholder": "Validation comments…",
         "confirm_technique": "Validate technically",
         "confirm_commerciale": "Validate commercially"
+      },
+      "wizard": {
+        "step": {
+          "infos": "VO details"
+        },
+        "card": {
+          "t1": "Variation order details",
+          "s1": "Title, billing mode, amount and scope of the variation order.",
+          "t2": "Billing mode",
+          "s2": "Set the split (lump sum) or the collaborators and their rates (time & materials).",
+          "t3": "Managers & Budget",
+          "s3": "Assign the managers and split the VO amount between them.",
+          "t4": "Planning",
+          "s4": "Set the billing start and the duration of the VO.",
+          "t5": "Summary",
+          "s5": "Check the VO before saving it. It then goes through technical and commercial validation."
+        },
+        "info": {
+          "identity_title": "Variation order",
+          "identity_sub": "The client, entity and contacts are those of the parent project.",
+          "mode_sub": "Like a project: lump sum (progress on the amount) or time & materials (collaborators and rates).",
+          "amount_title": "VO amount",
+          "amount_hint_forfait": "Contract amount of the VO: progress declarations in VO WIP are made against it.",
+          "amount_hint_regie": "Time & materials envelope: the managers split this amount between them.",
+          "description_sub": "Additional details (optional)."
+        },
+        "val": {
+          "amount": "VO amount",
+          "resp_total": "The allocated total ({{total}}) must equal the VO amount ({{amount}})."
+        },
+        "recap": {
+          "title": "The VO",
+          "parent": "Parent project"
+        },
+        "err": {
+          "load": "Unable to load the project or the VO.",
+          "not_editable": "This VO has already been validated and can no longer be edited.",
+          "parent_not_active": "The project is not in progress: a VO cannot be created on it."
+        },
+        "inherit": {
+          "parent": "Parent project {{ref}}: {{details}}. The VO uses the project’s client, entity and contacts.",
+          "repartition": "Split taken from project {{ref}} — adjust it for this VO if needed.",
+          "ressources": "Collaborators and rates taken from project {{ref}} — remove or adjust what does not apply to this VO.",
+          "responsables": "Managers, activities and disciplines taken from project {{ref}}; the VO amount is split by their share of the project.",
+          "period": "Contract period of project {{ref}}: {{period}}."
+        }
       }
     },
     "ost": {

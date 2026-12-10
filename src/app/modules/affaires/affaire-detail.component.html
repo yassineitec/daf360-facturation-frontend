@@ -366,7 +366,7 @@
               <div class="grid grid-cols-2 gap-2">
                 <daf-button *appHasPermission="'FACT_CREATE_TS'"
                   [options]="tsButtonOptions()"
-                  (onClick)="openTsForm()" />
+                  (onClick)="goToNewTs()" />
 
                 <!-- Frais : ce n'est plus un mode de facturation mais une action de la
                      fiche, disponible sur TOUTE affaire quel que soit son mode. -->
@@ -976,17 +976,8 @@
   </div>
 </ng-template>
 
-<!-- Création d'un TS — composant applicatif existant, hors périmètre de cette passe -->
-<!-- Corps du formulaire TS — rendu par `daf-modal` via ModalService, comme les autres
-     modales de la page. Le composant ne dessine plus sa propre fenêtre. -->
-<ng-template #tsFormTpl>
-  <app-ts-form #tsForm
-    [affaireId]="numId"
-    [defaultDevise]="affaireDevise()"
-    [paysId]="affaire()?.paysId ?? null"
-    [ts]="tsEditTarget()"
-    (closed)="onTsFormClosed($event)" />
-</ng-template>
+<!-- Création / modification d'un TS : plus de modale, une page à part entière aux étapes
+     d'une affaire (affaires/:id/ts/new, affaires/:id/ts/:tsId/edit — TsWizardComponent). -->
 
 <!-- Suppression d'un TS : logique côté serveur (statut ANNULE), l'historique est gardé. -->
 <ng-template #tsDeleteTpl>

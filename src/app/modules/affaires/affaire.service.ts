@@ -10,7 +10,7 @@ export interface EmployeeCostRates {
 import { environment } from '../../../environments/environment';
 import {
   AffaireListItem, AffaireDetail, RafDetailsDto, AffaireKpisDto,
-  TsDto, UpdateAffaireRequest, ChangerStatutRequest,
+  TsDto, TsRegieConsumption, UpdateAffaireRequest, ChangerStatutRequest,
   CreateTsRequest, UpdateTsRequest, TsHistoryEntry, AffaireHistoryEntry, ValiderTsRequest, AffaireFilter,
   ClientDto, UserRefDto, PaysRefDto, PageResponse, AffairesSummary,
   AffaireInvoiceItem, AffairePaymentItem,
@@ -128,6 +128,15 @@ export class AffaireService {
 
   getTS(affaireId: number): Observable<TsDto[]> {
     return this.http.get<TsDto[]>(`${this.base}/affaires/${affaireId}/ts`);
+  }
+
+  /** Heures et coût des TS en régie (timesheet) — à part de `getTS` : le timesheet peut être lent. */
+  getTsRegieConsumption(affaireId: number): Observable<TsRegieConsumption[]> {
+    return this.http.get<TsRegieConsumption[]>(`${this.base}/affaires/${affaireId}/ts/regie-consumption`);
+  }
+
+  getTsById(tsId: number): Observable<TsDto> {
+    return this.http.get<TsDto>(`${this.base}/ts/${tsId}`);
   }
 
   createTS(affaireId: number, dto: CreateTsRequest): Observable<TsDto> {

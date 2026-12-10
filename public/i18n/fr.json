@@ -3437,7 +3437,19 @@
           "VALIDER_TS_COMMERCIALE": "Validation commerciale",
           "ANNULER_TS": "Suppression (annulation)",
           "TS_INTEGRATED": "Intégration au budget"
-        }
+        },
+        "COL_MODE": "Mode",
+        "COL_PERIOD": "Période",
+        "COL_RESPONSABLES": "Responsables",
+        "COL_CREATED": "Créé le",
+        "HISTORY_FIELD_START": "Début de facturation",
+        "HISTORY_FIELD_DURATION": "Durée (mois)",
+        "HISTORY_FIELD_FIRST_DUE": "Première échéance",
+        "HISTORY_FIELD_REPARTITION": "Répartition",
+        "HISTORY_FIELD_RESSOURCES": "Collaborateurs (régie)",
+        "COL_HOURS": "Heures (régie)",
+        "COL_COST": "Coût (régie)",
+        "COST_MIXED": "Plusieurs devises"
       },
       "BUDGET_NOT_VALIDATED": "Budget non validé",
       "ORIGIN": {
@@ -4284,6 +4296,52 @@
         "notes_placeholder": "Commentaires de validation…",
         "confirm_technique": "Valider techniquement",
         "confirm_commerciale": "Valider commercialement"
+      },
+      "wizard": {
+        "step": {
+          "infos": "Infos du TS"
+        },
+        "card": {
+          "t1": "Informations du TS",
+          "s1": "Intitulé, mode de facturation, montant et périmètre du travail supplémentaire.",
+          "t2": "Mode de facturation",
+          "s2": "Définissez la répartition (forfait) ou les collaborateurs et leurs taux (régie).",
+          "t3": "Responsables & Budget",
+          "s3": "Affectez les responsables et répartissez entre eux le montant du TS.",
+          "t4": "Planning",
+          "s4": "Fixez le début de facturation et la durée du TS.",
+          "t5": "Récapitulatif",
+          "s5": "Vérifiez le TS avant de l’enregistrer. Il partira ensuite en validation technique puis commerciale."
+        },
+        "info": {
+          "identity_title": "Travail supplémentaire",
+          "identity_sub": "Le client, l'entité et les contacts sont ceux de l'affaire parente.",
+          "mode_sub": "Comme une affaire : au forfait (avancement sur le montant) ou en régie (collaborateurs et taux).",
+          "amount_title": "Montant du TS",
+          "amount_hint_forfait": "Montant contractuel du TS : les déclarations d’avancement du TS WIP portent sur ce montant.",
+          "amount_hint_regie": "Enveloppe du TS en régie : c’est ce montant que les responsables se répartissent.",
+          "description_sub": "Détails complémentaires (facultatif)."
+        },
+        "val": {
+          "amount": "Montant du TS",
+          "resp_total": "Le total alloué ({{total}}) doit être égal au montant du TS ({{amount}})."
+        },
+        "recap": {
+          "title": "Le TS",
+          "parent": "Affaire parente"
+        },
+        "err": {
+          "load": "Impossible de charger l'affaire ou le TS.",
+          "not_editable": "Ce TS a déjà été validé : il ne peut plus être modifié.",
+          "parent_not_active": "L'affaire n'est pas en cours : un TS ne peut pas y être créé."
+        },
+        "inherit": {
+          "parent": "Affaire parente {{ref}} : {{details}}. Client, entité et contacts du TS sont ceux de l’affaire.",
+          "repartition": "Répartition reprise de l’affaire {{ref}} — ajustez-la pour ce TS si besoin.",
+          "ressources": "Collaborateurs et taux repris de l’affaire {{ref}} — retirez ou ajustez ce qui ne concerne pas ce TS.",
+          "responsables": "Responsables, activités et disciplines repris de l’affaire {{ref}} ; le montant du TS est réparti au prorata de leur part sur l’affaire.",
+          "period": "Période contractuelle de l’affaire {{ref}} : {{period}}."
+        }
       }
     },
     "ost": {

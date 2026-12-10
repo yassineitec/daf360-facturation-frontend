@@ -295,6 +295,62 @@ export interface TsDto {
   createdAt:           string;
   /** Set once this TS is actually billed through the TS WIP tab — null until FACTURE. */
   invoiceId:           number | null;
+  createdBy?:          number | null;
+  /** Nom complet du créateur (users_ref). */
+  createdByName?:      string | null;
+  /** Configuration « sous-affaire » (V149) ; null sur un TS créé avant. */
+  config?:             TsConfigDto | null;
+}
+
+/** Mode d'un TS : les deux modes d'affaire qu'un TS peut prendre. */
+export type TsBillingMode = 'FORFAIT' | 'REGIE';
+
+/** `TsConfigDto.java` — la configuration d'un TS telle que relue, libellés résolus. */
+export interface TsConfigDto {
+  billingMode:          TsBillingMode;
+  dateDebutFacturation: string | null;
+  dureeMois:            number | null;
+  dateFinContractuelle: string | null;
+  datePremiereEcheance: string | null;
+  repartitions: { repartitionTypeId: number; label: string | null; percentage: number }[];
+  ressources:   { userId: number; fullName: string | null; rateType: string; rateAmount: number;
+                  rateCurrency: string; costAmount: number | null }[];
+  responsables: { userId: number; fullName: string | null; role: string | null; budgetAllocation: number;
+                  activiteId: number | null; activiteLabel: string | null;
+                  disciplineId: number | null; disciplineLabel: string | null }[];
+}
+
+/**
+ * `GET /affaires/{id}/ts/regie-consumption` — heures APPROUVÉES du timesheet des
+ * collaborateurs d'un TS en régie, sur l'affaire parente, pendant la période du TS, et leur
+ * coût. Information seulement : ces heures comptent aussi dans le WIP régie de l'affaire.
+ */
+export interface TsRegieConsumption {
+  tsId:           number;
+  periodFrom:     string;
+  periodTo:       string;
+  hours:          number;
+  cost:           number;
+  /** Null quand les coûts sont dans plusieurs devises : le total n'est alors pas affiché. */
+  costCurrency:   string | null;
+  /** Au moins une heure sans coût de référence, comptée à 0. */
+  costIncomplete: boolean;
+}
+
+/** `TsConfigRequest.java` — envoyée avec la création / modification, en une fois. */
+export interface TsConfigRequest {
+  billingMode:  TsBillingMode;
+  repartitions: { repartitionTypeId: number; percentage: number }[];
+  ressources:   { userId: number; rateType: string; rateAmount: number; rateCurrency: string;
+                  costAmount: number | null }[];
+  responsables: { userId: number; role: string | null; budgetAllocation: number;
+                  activiteId: number | null; disciplineId: number | null; disciplineLabel: string | null }[];
+  planning: {
+    dateDebutFacturation: string;
+    dureeMois:            number;
+    dateFinContractuelle: string | null;
+    datePremireEcheance:  string | null;
+  };
 }
 
 // Correspond exactement à UpdateAffaireRequest.java côté backend (PATCH
@@ -329,6 +385,8 @@ export interface CreateTsRequest {
   perimetre?:        string | null;
   description?:      string | null;
   impactBudgetaire?: string | null;
+  /** Mode, facturation, responsables et planning — la page TS les envoie toujours. */
+  config:            TsConfigRequest;
 }
 
 /** Mêmes champs que la création : la référence, le statut et les validations ne bougent pas. */

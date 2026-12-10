@@ -1,0 +1,107 @@
+<!-- Étape 1 de la page TS. Mêmes sections, cartes de mode et encadré « montant » que
+     l'étape « Infos générales » de l'affaire (feuille de style partagée). Le client, le
+     pays et les contacts viennent de l'affaire parente : ils ne se ressaisissent pas. -->
+<div class="step-form">
+
+  <!-- Identification du TS -->
+  <div class="step-section">
+    <div class="section-header">
+      <span class="material-symbols-outlined section-icon">post_add</span>
+      <div>
+        <p class="section-title">{{ 'AFFAIRES.ts.wizard.info.identity_title' | translate }}</p>
+        <p class="section-sub">{{ 'AFFAIRES.ts.wizard.info.identity_sub' | translate }}</p>
+      </div>
+    </div>
+
+    <div class="field-grid">
+      <div class="field field-full">
+        <daf-form-field
+          [options]="intituleOptions()"
+          [value]="draft.intitule || null"
+          (valueChange)="onIntitule($event)" />
+      </div>
+      <div class="field">
+        <daf-form-field
+          [options]="textOptions('AFFAIRES.ts.form.perimetre', 'AFFAIRES.ts.form.perimetre_placeholder')"
+          [value]="extras.perimetre || null"
+          (valueChange)="onExtra('perimetre', $event)" />
+      </div>
+      <div class="field">
+        <daf-form-field
+          [options]="textOptions('AFFAIRES.ts.form.impact', 'AFFAIRES.ts.form.impact_placeholder')"
+          [value]="extras.impactBudgetaire || null"
+          (valueChange)="onExtra('impactBudgetaire', $event)" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode de facturation + montant -->
+  <div class="step-section">
+    <div class="section-header">
+      <span class="material-symbols-outlined section-icon">receipt_long</span>
+      <div>
+        <p class="section-title">{{ 'AFFAIRES.wizard.info.billing_mode_label' | translate }} *</p>
+        <p class="section-sub">{{ 'AFFAIRES.ts.wizard.info.mode_sub' | translate }}</p>
+      </div>
+    </div>
+
+    <div class="billing-grid">
+      @for (mode of modes; track mode.code) {
+        <button type="button"
+          class="billing-mode-card"
+          [class.selected]="draft.billingMode === mode.code"
+          [attr.data-mode]="mode.code"
+          [attr.aria-pressed]="draft.billingMode === mode.code"
+          (click)="selectMode(mode.code)">
+          <span class="mode-icon material-symbols-outlined">{{ mode.icon }}</span>
+          <span class="mode-name">{{ mode.labelKey | translate }}</span>
+          <span class="mode-desc">{{ mode.descKey | translate }}</span>
+        </button>
+      }
+    </div>
+    @if (showErrors && !draft.billingMode) {
+      <p class="field-warning">{{ 'AFFAIRES.wizard.shell.val.select_mode_prev' | translate }}</p>
+    }
+
+    @if (draft.billingMode) {
+      <div class="contract-box" [class.contract-box--budget]="draft.billingMode === 'REGIE'">
+        <div class="contract-box-header">
+          <span class="material-symbols-outlined">{{ draft.billingMode === 'REGIE' ? 'account_balance_wallet' : 'payments' }}</span>
+          {{ 'AFFAIRES.ts.wizard.info.amount_title' | translate }} *
+        </div>
+        <div class="field-grid" style="padding: 20px">
+          <div class="field">
+            <daf-form-field
+              [options]="amountOptions()"
+              [value]="draft.budgetPrevisionnel ?? null"
+              (valueChange)="onAmount($event)" />
+          </div>
+          <div class="field">
+            <daf-select
+              [options]="currencyOptions()"
+              [config]="{ label: ('AFFAIRES.ts.form.devise' | translate), fullWidth: true }"
+              [selected]="draft.contractCurrency ? [draft.contractCurrency] : []"
+              (selectedChange)="onCurrency($event[0])" />
+          </div>
+          <p class="field-hint field-full" style="margin:0">{{ amountHintKey() | translate }}</p>
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Description -->
+  <div class="step-section">
+    <div class="section-header">
+      <span class="material-symbols-outlined section-icon">notes</span>
+      <div>
+        <p class="section-title">{{ 'AFFAIRES.ts.form.description' | translate }}</p>
+        <p class="section-sub">{{ 'AFFAIRES.ts.wizard.info.description_sub' | translate }}</p>
+      </div>
+    </div>
+    <daf-form-field
+      [options]="descriptionOptions()"
+      [value]="draft.notes || null"
+      (valueChange)="onDescription($event)" />
+  </div>
+
+</div>

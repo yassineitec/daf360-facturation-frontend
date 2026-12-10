@@ -1,0 +1,156 @@
+<!-- Page « Nouveau TS » / « Modifier le TS ». Même squelette que l'assistant affaire
+     (daf-page, daf-page-header sans icône, carte d'étape, barre d'actions sticky avec le
+     rail au centre) et mêmes composants d'étape à partir de l'étape 2. -->
+
+<daf-page [loading]="isLoading()" [kpis]="0" [breadcrumbs]="true"
+          [loadingLabel]="'AFFAIRES.wizard.shell.loading' | translate">
+
+  <daf-page-header
+    [title]="pageTitle()"
+    [subtitle]="pageSubtitle()"
+    [badges]="headerBadges()"
+    [breadcrumbs]="breadcrumbs()"
+    [breadcrumbLabel]="'AFFAIRES.wizard.shell.breadcrumb_aria' | translate" />
+
+  <div style="display:flex; flex-direction:column; gap:1rem">
+
+    @if (blockedReason()) {
+      <div class="error-banner" style="margin:0">
+        <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">lock</span>
+        <span>{{ blockedReason() }}</span>
+      </div>
+    }
+
+    <div class="form-card">
+
+      <div class="card-head">
+        <div class="card-head__icon">
+          <span class="material-symbols-outlined">{{ cardIcon() }}</span>
+        </div>
+        <div>
+          <h2 class="card-head__title">{{ cardTitle() }}</h2>
+          <p class="card-head__sub">{{ cardSub() }}</p>
+        </div>
+      </div>
+
+      <div class="step-body">
+        @if (!isLoading()) {
+
+          @if (inheritedNote()) {
+            <p class="ts-inherited">
+              <span class="material-symbols-outlined">account_tree</span>
+              <span>{{ inheritedNote() }}</span>
+            </p>
+          }
+
+          @if (currentStep() === 1) {
+            <app-ts-wizard-step-info
+              [draft]="draft()"
+              [extras]="extras()"
+              [showErrors]="showInfoErrors()"
+              (draftChange)="onDraftChange($event)"
+              (extrasChange)="onExtrasChange($event)" />
+          }
+
+          @if (currentStep() === 2) {
+            <app-wizard-step-billing
+              [draft]="draft()"
+              [locked]="false"
+              (draftChange)="onDraftChange($event)" />
+          }
+
+          @if (currentStep() === 3) {
+            <app-wizard-step-responsables
+              [draft]="draft()"
+              (draftChange)="onDraftChange($event)" />
+          }
+
+          @if (currentStep() === 4) {
+            <app-wizard-step-planning
+              [draft]="draft()"
+              (draftChange)="onDraftChange($event)" />
+          }
+
+          @if (currentStep() === 5) {
+            <!-- Ce que le récapitulatif affaire ne montre pas, puis le récapitulatif affaire
+                 lui-même. `draftId` = l'affaire parente : les contacts affichés sont ceux
+                 qui recevront les déclarations d'avancement du TS. -->
+            <section class="ts-recap" [attr.aria-label]="'AFFAIRES.ts.wizard.recap.title' | translate">
+              <p class="ts-recap__title">
+                <span class="material-symbols-outlined">post_add</span>
+                {{ 'AFFAIRES.ts.wizard.recap.title' | translate }}
+              </p>
+              <dl class="ts-recap__grid">
+                @for (f of recapTsFields(); track f.labelKey) {
+                  <div class="ts-recap__field">
+                    <dt>{{ f.labelKey | translate }}</dt>
+                    <dd>{{ f.value }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+            <app-wizard-step-recap
+              [draft]="draft()"
+              [draftId]="draft().id ?? null" />
+          }
+        }
+      </div>
+
+      @if (!canGoNext() && !isSaving() && !isLoading()) {
+        <div class="validation-hint">
+          <span class="material-symbols-outlined">info</span>
+          <span>{{ stepValidationError() }}</span>
+        </div>
+      }
+
+      @if (serverError()) {
+        <div class="error-banner">
+          <span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1">error</span>
+          <span>{{ serverError() }}</span>
+        </div>
+      }
+
+      @if (isSaving()) {
+        <div class="saving-hint">
+          <span class="material-symbols-outlined saving-spin">progress_activity</span>
+          <span>{{ 'AFFAIRES.wizard.shell.saving' | translate }}</span>
+        </div>
+      }
+
+    </div>
+  </div>
+
+  <daf-card class="action-bar" [options]="{ variant: 'floating', radius: 'lg', padding: 'sm' }">
+    <div class="action-bar__inner">
+
+      <div class="action-bar__side">
+        @if (currentStep() > 1) {
+          <button type="button" class="footer-action" (click)="goPrev()">
+            <span class="material-symbols-outlined">arrow_back</span>
+            {{ stepperConfig().prevLabel }}
+          </button>
+        } @else {
+          <button type="button" class="footer-action" (click)="backToParent()">
+            <span class="material-symbols-outlined">close</span>
+            {{ stepperConfig().cancelLabel }}
+          </button>
+        }
+      </div>
+
+      <div class="action-bar__rail">
+        <daf-stepper
+          orientation="horizontal"
+          [steps]="stepperSteps()"
+          [currentStep]="currentStep() - 1"
+          [config]="stepperConfig()"
+          (stepClick)="onStepClick($event)" />
+      </div>
+
+      <div class="action-bar__side action-bar__side--end">
+        <daf-button [options]="nextButtonOptions()" (onClick)="goNext()" />
+      </div>
+
+    </div>
+  </daf-card>
+
+</daf-page>

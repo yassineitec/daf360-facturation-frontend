@@ -26,7 +26,7 @@ import { AffaireService } from './affaire.service';
 import { AffaireWizardService } from './affaire-wizard.service';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import {
-  AffaireDetail, RafDetailsDto, AffaireKpisDto, TsDto, TsHistoryEntry,
+  AffaireDetail, RafDetailsDto, AffaireKpisDto, TsDto, TsHistoryEntry, TsRegieConsumption,
   AffaireInvoiceItem, AffairePaymentItem, PaysRefDto, paysLabel,
   AffaireChartBucket, AffaireChartsDto, AffaireChartsQuery, ChartGranularity, ChartWipAmounts, ChartWipStatus,
   AFFAIRE_STATUTS, STATUT_LABELS,
@@ -37,7 +37,6 @@ import { ToastService } from '../../core/toast.service';
 import { InvoiceTypeLabels } from '../../core/invoice-type-labels.service';
 import { ExportService } from '../../core/export.service';
 import { PermissionDirective } from '../../shared/permission.directive';
-import { TsFormComponent } from './ts/ts-form.component';
 import { TsRowMenuComponent, TsRowMenuItem } from './ts/ts-row-menu.component';
 import { AffaireTsWipTabComponent } from './ts/affaire-ts-wip-tab.component';
 import { AffaireWipTabComponent } from './wip/affaire-wip-tab.component';
@@ -315,7 +314,7 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
     DrawerComponent, RadioGroupComponent, FormFieldComponent, SelectComponent,
     BarChartComponent, AvatarComponent, FilterComponent, FilterChipsComponent, SkeletonComponent,
     HelpPopoverComponent, PageGuideComponent,
-    PaginationComponent, TsFormComponent, TsRowMenuComponent, AffaireTsWipTabComponent, AffaireWipTabComponent, AffaireRessourcesTabComponent, AffaireDepenseTabComponent, AffaireOstComponent,
+    PaginationComponent, TsRowMenuComponent, AffaireTsWipTabComponent, AffaireWipTabComponent, AffaireRessourcesTabComponent, AffaireDepenseTabComponent, AffaireOstComponent,
     // La fiche utilise les deux morceaux séparément : le formulaire dans la modale
     // « Frais remboursables », l'historique dans l'onglet « Frais ».
     ExpenseFormComponent, ExpenseHistoryComponent,
@@ -846,14 +845,10 @@ export class AffaireDetailComponent implements OnInit {
   private readonly statutTpl      = viewChild.required<TemplateRef<unknown>>('statutTpl');
   private readonly tsValidationTpl = viewChild.required<TemplateRef<unknown>>('tsValidationTpl');
   private readonly expensesTpl    = viewChild.required<TemplateRef<unknown>>('expensesTpl');
-  private readonly tsFormTpl      = viewChild.required<TemplateRef<unknown>>('tsFormTpl');
   private readonly tsDeleteTpl    = viewChild.required<TemplateRef<unknown>>('tsDeleteTpl');
   private readonly tsHistoryTpl   = viewChild.required<TemplateRef<unknown>>('tsHistoryTpl');
-  /** Le corps du formulaire TS : la modale délègue Confirmer / Annuler à ses méthodes. */
-  private readonly tsForm         = viewChild<TsFormComponent>('tsForm');
-  /** Idem pour le formulaire de frais remboursable. */
+  /** Le formulaire de frais remboursable : la modale délègue Confirmer / Annuler à ses méthodes. */
   private readonly expenseForm    = viewChild<ExpenseFormComponent>('expenseForm');
-  private tsFormModalRef: { close: () => void } | null = null;
 
   affaire  = signal<AffaireDetail | null>(null);
   /** Libellés INVOICE_TYPE (/finance/admin) du pays de l'affaire — onglet Factures. */
@@ -881,8 +876,8 @@ export class AffaireDetailComponent implements OnInit {
   /** Panneau « Activité » (journal affaire_events, ex-onglet « Historique »). */
   activityLogOpen    = signal(false);
   budgetLoading      = signal(false);
-  // `showTsForm` a disparu avec la fenêtre maison : la modale TS est portée par
-  // ModalService, dont la référence suffit à savoir si elle est ouverte.
+  // La création / modification d'un TS n'est plus une modale : c'est une page
+  // (affaires/:id/ts/new, affaires/:id/ts/:tsId/edit) — voir goToNewTs / goToEditTs.
 
   // Statut modal
   targetStatut = signal('');
@@ -891,9 +886,6 @@ export class AffaireDetailComponent implements OnInit {
   // TS validation modal
   private tsValidationTarget = signal<{ ts: TsDto; step: 'technique' | 'commerciale' } | null>(null);
   tsNotes = signal('');
-
-  /** TS ouvert dans le formulaire en modification — `null` pour une création. */
-  readonly tsEditTarget = signal<TsDto | null>(null);
 
   // Suppression (logique) d'un TS
   private tsDeleteTarget = signal<TsDto | null>(null);
@@ -1121,8 +1113,8 @@ export class AffaireDetailComponent implements OnInit {
    * longueurs différentes donnent deux boutons de largeurs différentes sur la même ligne.
    */
   /**
-   * Le bouton disait « Saisir du temps » avec une icône d'horloge, mais il appelle
-   * `openTsForm()` et il est gardé par `FACT_CREATE_TS` : il crée un TRAVAIL
+   * Le bouton disait « Saisir du temps » avec une icône d'horloge, mais il ouvre la page
+   * « Nouveau TS » et il est gardé par `FACT_CREATE_TS` : il crée un TRAVAIL
    * SUPPLÉMENTAIRE, pas une saisie de temps. Le libellé et l'icône disaient donc une
    * fonctionnalité qui n'existe pas sur cette fiche. Il reprend maintenant le libellé
    * déjà employé partout ailleurs pour la même action (`ACTIONS.NEW_TS`).
@@ -2943,8 +2935,22 @@ export class AffaireDetailComponent implements OnInit {
       (!statut || t.statut === statut) &&
       inDayRange(t.createdAt, range) &&
       inAmountRange(t.montantEstime, min, max) &&
-      (!q || `${t.referenceTs} ${t.intitule}`.toLowerCase().includes(q)));
+      (!q || `${t.referenceTs} ${t.intitule} ${this.tsResponsablesText(t)}`.toLowerCase().includes(q)));
   });
+
+  /** Responsables d'un TS (configuration V149), en une ligne ; « — » sans configuration. */
+  private tsResponsablesText(ts: TsDto): string {
+    const list = ts.config?.responsables ?? [];
+    return list.length ? list.map(r => r.fullName ?? `#${r.userId}`).join(', ') : '—';
+  }
+
+  /** Jour d'une date sans heure (« 2027-01-01 ») lu en calendrier local, pas en minuit UTC :
+   *  sinon un navigateur à décalage négatif l'afficherait la veille. */
+  private tsDay(iso: string | null | undefined): string {
+    if (!iso) return '—';
+    const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
 
   readonly filteredInvoices = computed(() => {
     const q = this.invoiceSearch().trim().toLowerCase(), statut = this.invoiceStatut();
@@ -2983,11 +2989,25 @@ export class AffaireDetailComponent implements OnInit {
     return [
       { key: 'reference', label: t('AFFAIRES.DETAIL.MODAL.TS_TITLE'), sortable: true },
       { key: 'intitule',  label: t('AFFAIRES.DETAIL.MODAL.TS_INTITULE'), sortable: true },
+      // Un TS est une sous-affaire (V149) : son mode, sa période et ses responsables se
+      // lisent ici comme sur la liste des affaires. « — » sur un TS créé avant.
+      { key: 'mode',      label: t('AFFAIRES.DETAIL.TS.COL_MODE'), type: 'badge', sortable: true },
       // Clé propre au TS : `INVOICES.AMOUNT` est le montant d'une facture, or c'est ici
       // le `montant_estime` d'un travail supplémentaire, qui n'est pas encore facturé.
       { key: 'montant',   label: t('AFFAIRES.DETAIL.MODAL.TS_AMOUNT'), align: 'right', sortable: true,
         sortAccessor: row => src(row).montantEstime },
+      { key: 'periode',   label: t('AFFAIRES.DETAIL.TS.COL_PERIOD'), sortable: true,
+        sortAccessor: row => src(row).config?.dateDebutFacturation ?? '' },
+      { key: 'responsables', label: t('AFFAIRES.DETAIL.TS.COL_RESPONSABLES') },
+      // Régie seulement : heures approuvées du timesheet des collaborateurs du TS sur la
+      // période du TS, et leur coût de référence. « — » au forfait.
+      { key: 'heures',    label: t('AFFAIRES.DETAIL.TS.COL_HOURS'), align: 'right', sortable: true,
+        sortAccessor: row => this.tsRegie().get(src(row).id)?.hours ?? -1 },
+      { key: 'cout',      label: t('AFFAIRES.DETAIL.TS.COL_COST'), align: 'right', sortable: true,
+        sortAccessor: row => this.tsRegie().get(src(row).id)?.cost ?? -1 },
       { key: 'statut',    label: t('AFFAIRES.DETAIL.INVOICES.STATUS'), type: 'badge', sortable: true },
+      { key: 'cree',      label: t('AFFAIRES.DETAIL.TS.COL_CREATED'), sortable: true,
+        sortAccessor: row => src(row).createdAt },
       { key: 'integre',   label: t('AFFAIRES.DETAIL.MODAL.TS_INTEGRATED_AT'), sortable: true,
         sortAccessor: row => src(row).integreAuBudgetAt },
       // Custom, not a plain text/link column type: the « Ouvrir la facture » link (only once
@@ -3020,7 +3040,7 @@ export class AffaireDetailComponent implements OnInit {
   onTsMenu(ts: TsDto, id: string): void {
     if (id === 'validate-tech') this.openTsValidation(ts, 'technique');
     if (id === 'validate-comm') this.openTsValidation(ts, 'commerciale');
-    if (id === 'edit')    this.openTsForm(ts);
+    if (id === 'edit')    this.goToEditTs(ts);
     if (id === 'delete')  this.openTsDelete(ts);
     // Deux fenêtres distinctes : « Consulter » (détails) et « Historique ».
     if (id === 'view')    this.openTsView(ts);
@@ -3031,9 +3051,22 @@ export class AffaireDetailComponent implements OnInit {
     id:        ts.id,
     reference: ts.referenceTs,
     intitule:  ts.intitule,
+    mode:      ts.config
+      ? { label: this.translate.instant(`AFFAIRES.wizard.shell.mode.${ts.config.billingMode}`),
+          options: { variant: ts.config.billingMode === 'REGIE' ? 'info' : 'teal' } } satisfies BadgeCell
+      : '—',
     montant:   this.currency.transform(ts.montantEstime, ts.devise || this.affaireDevise(), (ts.integreAuBudgetAt ?? ts.createdAt)),
+    periode:   ts.config?.dateDebutFacturation
+      ? `${this.tsDay(ts.config.dateDebutFacturation)} → ${this.tsDay(ts.config.dateFinContractuelle)}`
+      : '—',
+    responsables: this.tsResponsablesText(ts),
+    heures:    this.tsHoursText(ts),
+    cout:      this.tsCostText(ts),
     statut:    { label: this.enumText('TS_STATUT', ts.statut),
                  options: { variant: TS_STATUT_BADGE[ts.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
+    cree:      ts.createdByName
+      ? `${this.formatDateShort(ts.createdAt)} · ${ts.createdByName}`
+      : this.formatDateShort(ts.createdAt),
     integre:   this.formatDate(ts.integreAuBudgetAt),
     invoiceId: ts.invoiceId,
     // Calculés ici, une fois par ligne : un appel dans le template recréerait le tableau
@@ -3450,7 +3483,52 @@ export class AffaireDetailComponent implements OnInit {
 
   loadRaf():      void { this.svc.getAffaireRaf(this.numId).subscribe({ next: r => this.raf.set(r) }); }
   loadKpis():     void { this.svc.getAffaireKpis(this.numId).subscribe({ next: k => this.kpis.set(k) }); }
-  loadTs():       void { this.svc.getTS(this.numId).subscribe({ next: ts => this.tsList.set(ts) }); }
+  loadTs():       void {
+    this.svc.getTS(this.numId).subscribe({
+      next: ts => {
+        this.tsList.set(ts);
+        // Heures / coût des TS en régie : chargés ensuite et à part — le timesheet peut être
+        // lent ou injoignable, le tableau s'affiche sans l'attendre (« … » puis la valeur).
+        if (ts.some(t => t.config?.billingMode === 'REGIE' && t.statut !== 'ANNULE')) {
+          this.tsRegieLoading.set(true);
+          this.svc.getTsRegieConsumption(this.numId).subscribe({
+            next: list => {
+              this.tsRegie.set(new Map(list.map(c => [c.tsId, c])));
+              this.tsRegieLoading.set(false);
+            },
+            error: () => { this.tsRegie.set(new Map()); this.tsRegieLoading.set(false); },
+          });
+        } else {
+          this.tsRegie.set(new Map());
+        }
+      },
+    });
+  }
+
+  /** Consommation des TS en régie (timesheet), par id de TS. */
+  readonly tsRegie        = signal<Map<number, TsRegieConsumption>>(new Map());
+  readonly tsRegieLoading = signal(false);
+
+  /** Heures d'un TS en régie ; « — » pour un TS au forfait ou sans configuration. */
+  private tsHoursText(ts: TsDto): string {
+    if (ts.config?.billingMode !== 'REGIE' || ts.statut === 'ANNULE') return '—';
+    const c = this.tsRegie().get(ts.id);
+    if (!c) return this.tsRegieLoading() ? '…' : '—';
+    return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(c.hours) + ' h';
+  }
+
+  /** Coût de ces heures (coût de référence des collaborateurs). Plusieurs devises : pas de
+   *  total. Une heure sans coût de référence : valeur précédée de « ≥ », c'est un minimum. */
+  private tsCostText(ts: TsDto): string {
+    if (ts.config?.billingMode !== 'REGIE' || ts.statut === 'ANNULE') return '—';
+    const c = this.tsRegie().get(ts.id);
+    if (!c) return this.tsRegieLoading() ? '…' : '—';
+    if (!c.costCurrency) {
+      return c.cost > 0 ? this.translate.instant('AFFAIRES.DETAIL.TS.COST_MIXED') : this.money(0, ts.devise || this.affaireDevise());
+    }
+    const text = this.money(c.cost, c.costCurrency, c.periodTo);
+    return c.costIncomplete ? `≥ ${text}` : text;
+  }
   loadInvoices(): void { this.svc.getAffaireInvoices(this.numId).subscribe({ next: i => this.invoices.set(i) }); }
   loadPayments(): void { this.svc.getAffairePayments(this.numId).subscribe({ next: p => this.payments.set(p) }); }
 
@@ -3779,6 +3857,14 @@ export class AffaireDetailComponent implements OnInit {
     description:      'AFFAIRES.ts.form.description',
     motif:            'AFFAIRES.DETAIL.TS.HISTORY_FIELD_MOTIF',
     detail:           'AFFAIRES.DETAIL.TS.HISTORY_FIELD_DETAIL',
+    // Configuration « sous-affaire » (V149), résumée côté serveur (TsConfigService.summary).
+    billingMode:          'AFFAIRES.DETAIL.TS.COL_MODE',
+    dateDebutFacturation: 'AFFAIRES.DETAIL.TS.HISTORY_FIELD_START',
+    dureeMois:            'AFFAIRES.DETAIL.TS.HISTORY_FIELD_DURATION',
+    datePremiereEcheance: 'AFFAIRES.DETAIL.TS.HISTORY_FIELD_FIRST_DUE',
+    repartition:          'AFFAIRES.DETAIL.TS.HISTORY_FIELD_REPARTITION',
+    ressources:           'AFFAIRES.DETAIL.TS.HISTORY_FIELD_RESSOURCES',
+    responsables:         'AFFAIRES.DETAIL.TS.COL_RESPONSABLES',
   };
 
   tsHistoryActionText(action: string): string {
@@ -3940,7 +4026,7 @@ export class AffaireDetailComponent implements OnInit {
     if (this.canEditTs(ts)) {
       buttons.push({
         label: this.translate.instant('AFFAIRES.DETAIL.TS.EDIT'), variant: 'primary', icon: 'edit',
-        action: r => { r.close(); this.openTsForm(ts); },
+        action: r => { r.close(); this.goToEditTs(ts); },
       });
     }
 
@@ -4009,34 +4095,16 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   /**
-   * Nouveau TS — le corps du formulaire dans une `daf-modal`, avec le bouton de
-   * confirmation de la modale plutôt qu'un pied de page interne.
-   *
-   * `submit()` renvoie `false` quand la saisie est incomplète : la fenêtre reste alors
-   * ouverte sur ses messages d'erreur, au lieu de se refermer en silence.
+   * Un TS est une sous-affaire : il se crée et se modifie sur sa propre page, aux étapes
+   * d'une affaire (mode FORFAIT / REGIE, facturation, responsables, planning, récap), et
+   * non plus dans une modale. La page revient ici, sur l'onglet TS, après enregistrement.
    */
-  openTsForm(ts: TsDto | null = null): void {
-    // Lu par le template au moment où la modale crée le formulaire : le poser avant `open`.
-    this.tsEditTarget.set(ts);
-    this.tsFormModalRef = this.modals.open({
-      ...MODAL_RESIZE,
-      title: this.translate.instant(ts ? 'AFFAIRES.ts.form.edit_title' : 'AFFAIRES.ts.form.title'),
-      icon:  ts ? 'edit' : 'post_add',
-      size:  'md',
-      body:  this.tsFormTpl(),
-      buttons: [
-        {
-          label: this.translate.instant('AFFAIRES.ts.actions.cancel'),
-          variant: 'secondary',
-          action: r => { this.tsForm()?.cancel(); r.close(); },
-        },
-        {
-          label: this.translate.instant(ts ? 'AFFAIRES.ts.form.save' : 'AFFAIRES.ts.form.create'),
-          variant: 'primary',
-          action: () => { this.tsForm()?.submit(); },
-        },
-      ],
-    });
+  goToNewTs(): void {
+    this.router.navigate(['ts', 'new'], { relativeTo: this.route });
+  }
+
+  goToEditTs(ts: TsDto): void {
+    this.router.navigate(['ts', ts.id, 'edit'], { relativeTo: this.route });
   }
 
   /**
@@ -4078,13 +4146,6 @@ export class AffaireDetailComponent implements OnInit {
 
   goToPayments(): void {
     this.router.navigate(['../../recouvrement'], { relativeTo: this.route, queryParams: { affaire: this.numId } });
-  }
-
-  onTsFormClosed(saved: boolean): void {
-    this.tsFormModalRef?.close();
-    this.tsFormModalRef = null;
-    this.tsEditTarget.set(null);
-    if (saved) { this.loadTs(); this.refreshIndicators(); }
   }
 
   // ═══ Export Excel ═════════════════════════════════════════════════════════
