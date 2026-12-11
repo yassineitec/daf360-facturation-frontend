@@ -133,8 +133,12 @@
     </div>
   }
 
-  <!-- Coûts réalisés -->
+  <!-- Exécution (chantier 2) : budget, paramétrage, situations, avenants, coûts réalisés -->
   @if (is('ACTIVE') || is('SUSPENDUE') || is('CLOTUREE')) {
+    <app-ost-budget-section [ordre]="o" />
+    @if (o.typeContrat === 'REGIE' || o.typeContrat === 'LIVRABLE') {
+      <app-ost-tarifs-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
+    }
     <app-ost-couts-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
   }
 

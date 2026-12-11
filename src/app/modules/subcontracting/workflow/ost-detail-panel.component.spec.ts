@@ -89,6 +89,20 @@ describe('OstDetailPanelComponent', () => {
     expect(has(el, 'add-cout')).toBe(false);
   });
 
+  it('exécution : budget pour une sous-traitance active, paramétrage seulement en régie / livrable', () => {
+    const forfait = render(detail('ACTIVE'));
+    expect(!!forfait.querySelector('[data-section="budget"]')).toBe(true);
+    expect(!!forfait.querySelector('[data-section="tarifs"]')).toBe(false);
+
+    const regie = detail('ACTIVE');
+    regie.ordre.typeContrat = 'REGIE';
+    const el = render(regie);
+    expect(!!el.querySelector('[data-section="tarifs"]')).toBe(true);
+    expect(has(el, 'add-tarif')).toBe(true);
+
+    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="budget"]')).toBe(false);
+  });
+
   it('sans FACT_MANAGE_ST : aucune action de gestion', () => {
     perms.set([]);
     const el = render(detail('BROUILLON'));

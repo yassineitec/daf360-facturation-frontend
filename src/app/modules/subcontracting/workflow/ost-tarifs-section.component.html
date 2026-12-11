@@ -1,0 +1,78 @@
+@let o = ordre();
+<div data-section="tarifs">
+  <div class="flex items-center gap-2 mb-2">
+    <h4 class="text-sm font-semibold text-slate-700">{{ ('SUBCONTRACTING.TARIF.TITLE_' + o.typeContrat) | translate }}</h4>
+    <span class="flex-1"></span>
+    @if (editable() && editing() === null) {
+      <button type="button" class="btn-primary" data-action="add-tarif" (click)="openNew()">{{ 'SUBCONTRACTING.TARIF.ADD' | translate }}</button>
+    }
+  </div>
+  @if (error()) { <p class="text-sm text-red-600 mb-2" role="alert">{{ error() }}</p> }
+
+  @if (editing() !== null) {
+    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-2xl mb-2">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+        <label class="flex flex-col gap-1 text-xs text-slate-600 md:col-span-2">{{ 'SUBCONTRACTING.TARIF.LIBELLE' | translate }}
+          <input class="input" type="text" maxlength="200" [(ngModel)]="form.libelle" name="tLibelle" />
+        </label>
+        @if (!isLivrable()) {
+          <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.TARIF.UNITE' | translate }}
+            <input class="input" type="text" maxlength="30" list="st-unites" [(ngModel)]="form.unite" name="tUnite" />
+            <datalist id="st-unites"><option value="HEURE"></option><option value="JOUR"></option></datalist>
+          </label>
+        }
+        <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }} ({{ o.devise }})
+          <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.tarif" name="tTarif" />
+        </label>
+        @if (isLivrable()) {
+          <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.TARIF.QTE_PREVUE' | translate }}
+            <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.quantitePrevue" name="tQte" />
+          </label>
+        }
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="btn-primary" data-action="save-tarif" [disabled]="busy() || !form.libelle.trim()" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
+        <button type="button" class="btn-ghost" (click)="editing.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+      </div>
+    </div>
+  }
+
+  @if (!lignes().length) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.TARIF.EMPTY' | translate }}</p>
+  } @else {
+    <table class="w-full max-w-3xl text-sm">
+      <thead class="text-left text-slate-500">
+        <tr>
+          <th class="p-1">{{ 'SUBCONTRACTING.TARIF.LIBELLE' | translate }}</th>
+          @if (!isLivrable()) { <th class="p-1">{{ 'SUBCONTRACTING.TARIF.UNITE' | translate }}</th> }
+          <th class="p-1 text-right">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }}</th>
+          @if (isLivrable()) { <th class="p-1 text-right">{{ 'SUBCONTRACTING.TARIF.QTE_PREVUE' | translate }}</th> }
+          <th class="p-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of lignes(); track l.id) {
+          <tr class="border-t" [class.text-slate-400]="!l.isActive" [attr.data-tarif-id]="l.id">
+            <td class="p-1">{{ l.libelle }}
+              @if (!l.isActive) { <span class="text-xs"> ({{ 'SUBCONTRACTING.TARIF.INACTIVE' | translate }})</span> }</td>
+            @if (!isLivrable()) { <td class="p-1">{{ l.unite ?? '—' }}</td> }
+            <td class="p-1 text-right">{{ fmtAmt(l.tarif, o.devise) }}</td>
+            @if (isLivrable()) { <td class="p-1 text-right">{{ l.quantitePrevue ?? '—' }}</td> }
+            <td class="p-1 text-right whitespace-nowrap">
+              @if (editable()) {
+                <button type="button" class="btn-ghost" data-action="edit-tarif" (click)="openEdit(l)">{{ 'SUBCONTRACTING.TARIF.EDIT' | translate }}</button>
+                @if (l.isActive) {
+                  <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete-tarif" [disabled]="busy()" (click)="remove(l)">
+                    {{ (l.used ? 'SUBCONTRACTING.TARIF.DEACTIVATE' : 'SUBCONTRACTING.WF.ACTION.DELETE') | translate }}</button>
+                } @else {
+                  <button type="button" class="btn-ghost" data-action="reactivate-tarif" [disabled]="busy()" (click)="reactivate(l)">{{ 'SUBCONTRACTING.TARIF.REACTIVATE' | translate }}</button>
+                }
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+  @if (editable()) { <p class="text-xs text-slate-500 mt-1">{{ 'SUBCONTRACTING.TARIF.HINT' | translate }}</p> }
+</div>

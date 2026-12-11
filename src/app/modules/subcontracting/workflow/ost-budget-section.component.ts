@@ -1,0 +1,31 @@
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { TranslatePipe } from '@ngx-translate/core';
+import { StExecutionService } from '../st-execution.service';
+import { fmtAmt, fmtPct, OSTDto, StBudgetDto } from '../subcontracting.model';
+
+/** Indicateurs budgétaires (section 7) et historique des budgets d'une sous-traitance engagée. */
+@Component({
+  selector: 'app-ost-budget-section',
+  imports: [DatePipe, TranslatePipe],
+  templateUrl: './ost-budget-section.component.html',
+})
+export class OstBudgetSectionComponent {
+  readonly ordre = input.required<OSTDto>();
+
+  private readonly exec = inject(StExecutionService);
+
+  readonly budget = signal<StBudgetDto | null>(null);
+  readonly failed = signal(false);
+  readonly fmtAmt = fmtAmt;
+  readonly fmtPct = fmtPct;
+
+  /** Rechargé à chaque nouvelle version du détail (situation validée, avenant approuvé…). */
+  private readonly reload = effect(() => {
+    const id = this.ordre().id;
+    untracked(() => this.exec.budget(id).subscribe({
+      next: b => { if (this.ordre().id === id) { this.budget.set(b); this.failed.set(false); } },
+      error: () => this.failed.set(true),
+    }));
+  });
+}

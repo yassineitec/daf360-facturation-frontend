@@ -10,6 +10,8 @@ import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
 import { OST_BADGE_VARIANT } from '../subcontracting-display';
 import { OstCoutsSectionComponent } from './ost-couts-section.component';
+import { OstBudgetSectionComponent } from './ost-budget-section.component';
+import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { fmtAmt, CreatePropositionRequest, OstDetailDto, StPropositionDto } from '../subcontracting.model';
 
 type Dialog = null
@@ -23,7 +25,7 @@ type Dialog = null
 @Component({
   selector: 'app-ost-detail-panel',
   imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent,
-            OstCoutsSectionComponent],
+            OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent],
   templateUrl: './ost-detail-panel.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
