@@ -28,9 +28,15 @@ export function ostRealizedText(pipe: DisplayCurrencyPipe, o: OSTDto): string {
 
 /** Badge variant for an OST status. */
 export const OST_BADGE_VARIANT: Record<string, BadgeVariant> = {
-  EN_COURS: 'teal',
-  SUSPENDU: 'warning',
-  CLOTURE:  'neutral',
+  BROUILLON: 'neutral',
+  VALIDATION_INITIALE: 'warning',
+  EN_NEGOCIATION: 'info',
+  VALIDATION_FINALE: 'warning',
+  CONTRAT_EN_ATTENTE: 'info',
+  ACTIVE: 'success',
+  SUSPENDUE: 'warning',
+  REFUSEE: 'danger',
+  CLOTUREE: 'neutral',
 };
 
 /**
@@ -38,14 +44,20 @@ export const OST_BADGE_VARIANT: Record<string, BadgeVariant> = {
  * warning, anything else → green (UI-PLAYBOOK §6). The precision stays in `statusLabel`.
  */
 export const OST_ENTITY_STATUS: Record<string, 'active' | 'inactive' | 'pending'> = {
-  EN_COURS: 'active',
-  SUSPENDU: 'pending',
-  CLOTURE:  'inactive',
+  BROUILLON: 'inactive',
+  VALIDATION_INITIALE: 'pending',
+  EN_NEGOCIATION: 'pending',
+  VALIDATION_FINALE: 'pending',
+  CONTRAT_EN_ATTENTE: 'pending',
+  ACTIVE: 'active',
+  SUSPENDUE: 'pending',
+  REFUSEE: 'inactive',
+  CLOTUREE: 'inactive',
 };
 
 /** i18n key for an OST status — replaces the hardcoded-French `OST_STATUT_LABELS`. */
 export function ostStatutKey(statut: string): string {
-  return `SUBCONTRACTING.OST.STATUT.${statut}`;
+  return `SUBCONTRACTING.WF.STATUT.${statut}`;
 }
 
 export const budgetPct = ostBudgetPct;

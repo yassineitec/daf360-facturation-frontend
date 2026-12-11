@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   SousTraitantDto, OSTDto, CoutSTDto, MarginDto,
   LinkableCostInvoiceDto, CostInvoiceOstLinkDto, OstCandidateDto,
-  CreateSousTraitantRequest, CreateOSTRequest, CreateCoutSTRequest,
+  CreateSousTraitantRequest, CreateCoutSTRequest, OstListDto,
 } from './subcontracting.model';
 
 @Injectable({ providedIn: 'root' })
@@ -42,23 +42,9 @@ export class SubcontractingService {
   // ── Ordres ST ──────────────────────────────────────────────────────────
 
   /** `currency` : devise d'affichage des montants convertis (taux mensuels du P&L). */
-  listOSTByAffaire(affaireId: number, currency?: string): Observable<OSTDto[]> {
+  listOSTByAffaire(affaireId: number, currency?: string | null): Observable<OstListDto> {
     const params = currency ? new HttpParams().set('currency', currency) : undefined;
-    return this.http.get<OSTDto[]>(`${this.base}/affaires/${affaireId}/ordres-st`, { params });
-  }
-
-  createOST(affaireId: number, req: CreateOSTRequest): Observable<OSTDto> {
-    return this.http.post<OSTDto>(`${this.base}/affaires/${affaireId}/ordres-st`, req);
-  }
-
-  updateOST(ordreId: number, req: CreateOSTRequest): Observable<OSTDto> {
-    return this.http.patch<OSTDto>(`${this.base}/ordres-st/${ordreId}`, req);
-  }
-
-  changerStatutOST(ordreId: number, statut: string): Observable<OSTDto> {
-    return this.http.post<OSTDto>(`${this.base}/ordres-st/${ordreId}/changer-statut`, {}, {
-      params: new HttpParams().set('statut', statut),
-    });
+    return this.http.get<OstListDto>(`${this.base}/affaires/${affaireId}/ordres-st`, { params });
   }
 
   // ── Coûts ──────────────────────────────────────────────────────────────

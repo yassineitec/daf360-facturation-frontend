@@ -13,6 +13,10 @@ export interface SousTraitantDto {
   /** Fournisseur associé (V145), facultatif. */
   supplierId: number | null;
   supplierName: string | null;
+  contactName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
 }
 
 export interface OSTDto {
@@ -34,10 +38,17 @@ export interface OSTDto {
   /** Au moins un taux provisoire dans les montants convertis : « ≈ ». */
   fxApproximate?: boolean;
   devise: string;
-  statut: 'EN_COURS' | 'SUSPENDU' | 'CLOTURE';
+  statut: StStatut;
   alerteDepassementPct: number;
   createdBy: number;
   createdAt: string;
+  titre: string | null;
+  dateDebut: string | null;
+  dateFin: string | null;
+  typeContrat: StTypeContrat | null;
+  montantPropose: number | null;
+  montantValide: number | null;
+  currentStepLabel: string | null;
 }
 
 export interface CoutSTDto {
@@ -129,14 +140,10 @@ export interface CreateSousTraitantRequest {
   country?: string | null;
   /** Fournisseur associé ; sur une mise à jour, null le détache. */
   supplierId?: number | null;
-}
-
-export interface CreateOSTRequest {
-  sousTraitantId: number;
-  perimetre: string;
-  montantBudget: number;
-  devise?: string | null;
-  alerteDepassementPct?: number | null;
+  contactName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
 }
 
 export interface CreateCoutSTRequest {
@@ -147,17 +154,60 @@ export interface CreateCoutSTRequest {
   description?: string | null;
 }
 
-export const OST_STATUT_LABELS: Record<string, string> = {
-  EN_COURS: 'En cours',
-  SUSPENDU: 'Suspendu',
-  CLOTURE:  'Clôturé',
-};
+export type StStatut = 'BROUILLON' | 'VALIDATION_INITIALE' | 'EN_NEGOCIATION' | 'VALIDATION_FINALE'
+  | 'CONTRAT_EN_ATTENTE' | 'ACTIVE' | 'SUSPENDUE' | 'REFUSEE' | 'CLOTUREE';
+export type StTypeContrat = 'FORFAIT' | 'REGIE' | 'LIVRABLE';
 
-export const OST_VALID_TRANSITIONS: Record<string, string[]> = {
-  EN_COURS: ['CLOTURE', 'SUSPENDU'],
-  SUSPENDU: ['EN_COURS', 'CLOTURE'],
-  CLOTURE:  [],
-};
+/** Clé i18n du libellé : `SUBCONTRACTING.WF.STATUT.<code>`. */
+export const ST_STATUTS: StStatut[] = ['BROUILLON', 'VALIDATION_INITIALE', 'EN_NEGOCIATION', 'VALIDATION_FINALE',
+  'CONTRAT_EN_ATTENTE', 'ACTIVE', 'SUSPENDUE', 'REFUSEE', 'CLOTUREE'];
+
+export interface SaveSousTraitanceRequest {
+  sousTraitantId: number; titre: string; perimetre: string;
+  dateDebut: string; dateFin: string; typeContrat: StTypeContrat;
+  montantPropose: number; devise?: string | null; alerteDepassementPct?: number | null;
+}
+export interface StStepDto {
+  id: number; stepOrder: number; roleCode: string; statut: 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE' | 'ANNULE';
+  acteurId: number | null; acteurName: string | null; actedAt: string | null; commentaire: string | null;
+  noRecipient: boolean;
+}
+export interface StCircuitDto {
+  id: number; phase: 'INITIALE' | 'FINALE'; montant: number; devise: string; montantEur: number;
+  statut: 'EN_COURS' | 'APPROUVE' | 'REFUSE'; startedAt: string; closedAt: string | null; steps: StStepDto[];
+}
+export interface StPropositionDto {
+  id: number; emetteur: 'ARX' | 'SOUS_TRAITANT'; montant: number; canal: 'EMAIL' | 'TELEPHONE' | 'AUTRE';
+  dateProposition: string; commentaire: string | null;
+  issue: 'EN_ATTENTE' | 'CONTRE_PROPOSEE' | 'ACCEPTEE' | 'REFUSEE_DEFINITIVEMENT';
+  saisiParName: string | null; createdAt: string;
+}
+export interface StContratDto {
+  id: number; description: string; fileName: string; fileSize: number | null;
+  uploadedByName: string | null; uploadedAt: string;
+}
+export interface OstDetailDto {
+  ordre: OSTDto; circuits: StCircuitDto[]; propositions: StPropositionDto[];
+  contrat: StContratDto | null; actionableStepId: number | null;
+}
+export interface AffaireStKpiDto {
+  count: number; totalRetenu: number; totalRealise: number; partBudgetPct: number | null; currency: string;
+}
+export interface OstListDto { ordres: OSTDto[]; kpi: AffaireStKpiDto; }
+export interface CreatePropositionRequest {
+  emetteur: 'ARX' | 'SOUS_TRAITANT'; montant: number; canal: 'EMAIL' | 'TELEPHONE' | 'AUTRE';
+  dateProposition: string; commentaire?: string | null;
+}
+export interface StPendingApprovalDto {
+  stepId: number; ordreId: number; referenceOst: string; titre: string | null;
+  affaireId: number; affaireReference: string; sousTraitantName: string | null;
+  phase: 'INITIALE' | 'FINALE'; montant: number; devise: string; montantEur: number;
+  stepOrder: number; stepCount: number; roleCode: string; submittedAt: string;
+}
+export interface StApprovalTierDto {
+  id: number | null; paysId: number; minAmountEur: number; maxAmountEur: number | null;
+  isActive: boolean; roles: string[];
+}
 
 export function ostBudgetPct(ost: OSTDto): number {
   if (!ost.montantBudget) return 0;

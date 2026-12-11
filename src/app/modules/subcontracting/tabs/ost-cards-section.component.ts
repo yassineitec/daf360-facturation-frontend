@@ -58,13 +58,10 @@ export class OstCardsSectionComponent {
   ordres        = input.required<OSTDto[]>();
   loading       = input(false);
   emptyMessage  = input('');
-  canManage     = input(false);
   exportingId   = input<number | null>(null);
   skeletonCount = input(6);
 
   readonly costs        = output<OSTDto>();
-  readonly edit         = output<OSTDto>();
-  readonly changeStatus = output<OSTDto>();
   readonly exportCsv    = output<OSTDto>();
 
   protected readonly skeletonSlots = computed(() =>
@@ -113,10 +110,6 @@ export class OstCardsSectionComponent {
 
   private actionsFor(o: OSTDto, t: (key: string) => string): EntityCardAction[] {
     const actions: EntityCardAction[] = [];
-    if (this.canManage()) {
-      actions.push({ id: 'edit',   icon: 'stylus',       tooltip: t('SUBCONTRACTING.OST.EDIT')       });
-      actions.push({ id: 'status', icon: 'swap_horiz',   tooltip: t('SUBCONTRACTING.OST.STATUS_BTN') });
-    }
     actions.push({
       id: 'export',
       icon: this.exportingId() === o.id ? 'progress_activity' : 'download',
@@ -127,8 +120,6 @@ export class OstCardsSectionComponent {
 
   protected onAction(o: OSTDto, id: string): void {
     switch (id) {
-      case 'edit':   this.edit.emit(o);         break;
-      case 'status': this.changeStatus.emit(o); break;
       case 'export': this.exportCsv.emit(o);    break;
     }
   }

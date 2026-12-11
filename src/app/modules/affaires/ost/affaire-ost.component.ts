@@ -1,6 +1,6 @@
-import { Component, OnInit, effect, inject, input, signal, computed, untracked } from '@angular/core';
+import { Component, OnInit, effect, inject, input, signal, untracked } from '@angular/core';
+import { TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { SelectComponent, SelectOption } from '@khalilrebhiitec/daf360';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
@@ -10,15 +10,14 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
 import { StInvoicePickerComponent } from '../../subcontracting/components/st-invoice-picker.component';
 import {
-  OSTDto, CoutSTDto, SousTraitantDto,
-  CreateOSTRequest, CreateCoutSTRequest,
-  OST_STATUT_LABELS, OST_VALID_TRANSITIONS,
+  OSTDto, CoutSTDto,
+  CreateCoutSTRequest,
   ostBudgetPct, ostIsOver, fmtAmt,
 } from '../../subcontracting/subcontracting.model';
 
 @Component({
   selector: 'app-affaire-ost',
-  imports: [FormsModule, PermissionDirective, BodyPortalDirective, SelectComponent, DisplayCurrencyPipe, StInvoicePickerComponent],
+  imports: [FormsModule, PermissionDirective, BodyPortalDirective, DisplayCurrencyPipe, StInvoicePickerComponent],
   templateUrl: './affaire-ost.component.html',
   styleUrl: './affaire-ost.component.scss',
   providers: [DisplayCurrencyPipe],
@@ -30,6 +29,7 @@ export class AffaireOstComponent implements OnInit {
   affaireStatut = input<string>('');
 
   private readonly svc = inject(SubcontractingService);
+  private readonly translate = inject(TranslateService);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly currencyPipe = inject(DisplayCurrencyPipe);
   private readonly displayCurrency = inject(CurrencyDisplayService);
@@ -49,37 +49,9 @@ export class AffaireOstComponent implements OnInit {
   ostBudget(o: OSTDto | null): string { return o ? ostBudgetText(this.currencyPipe, o) : '—'; }
   ostRealized(o: OSTDto | null): string { return o ? ostRealizedText(this.currencyPipe, o) : '—'; }
 
-  // daf-select options for the sous-traitant picker.
-  readonly stOptions = computed<SelectOption[]>(() =>
-    this.stList().map(s => ({ value: String(s.id), label: s.name })));
-  readonly stSelectConfig = { placeholder: 'Sélectionner un sous-traitant', searchable: true, fullWidth: true };
-
-  onStSelect(values: string[]): void {
-    this.ostForm.sousTraitantId = values[0] ? Number(values[0]) : 0;
-  }
-
   ordres  = signal<OSTDto[]>([]);
   loading = signal(true);
   error   = signal<string | null>(null);
-
-  // Create / edit OST modal
-  showOstModal  = signal(false);
-  editOstTarget = signal<OSTDto | null>(null);
-  stList        = signal<SousTraitantDto[]>([]);
-  stLoading     = signal(false);
-  // Unreachable in practice -- openCreateOst() always resets devise from this.devise() before
-  // the modal opens -- but kept country-neutral rather than a hardcoded literal regardless.
-  ostForm       = { sousTraitantId: 0, perimetre: '', montantBudget: 0,
-                     devise: inject(CurrencyContextService).defaultCurrency() ?? 'EUR', alerteDepassementPct: 10 };
-  ostSaving     = signal(false);
-  ostError      = signal<string | null>(null);
-
-  // Changer statut
-  showStatutModal = signal(false);
-  statutTarget    = signal<OSTDto | null>(null);
-  newStatut       = '';
-  statutSaving    = signal(false);
-  statutError     = signal<string | null>(null);
 
   // Costs drawer
   drawerOpen   = signal(false);
@@ -99,7 +71,6 @@ export class AffaireOstComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadOrdres();
-    this.loadSousTraitants();
   }
 
   loadOrdres(): void {
@@ -109,96 +80,13 @@ export class AffaireOstComponent implements OnInit {
     this.svc.listOSTByAffaire(this.affaireId(), currency).subscribe({
       next: l => {
         if (currency !== this.ordresCurrencyAsked) return;
-        this.ordres.set(l); this.loading.set(false);
+        this.ordres.set(l.ordres); this.loading.set(false);
         // Le tiroir garde l'OST ouvert à jour (montants convertis dans la nouvelle devise).
         const open = this.drawerOst();
-        if (open) this.drawerOst.set(l.find(o => o.id === open.id) ?? open);
+        if (open) this.drawerOst.set(l.ordres.find(o => o.id === open.id) ?? open);
       },
       error: () => { this.error.set('Impossible de charger les ordres ST.'); this.loading.set(false); },
     });
-  }
-
-  private loadSousTraitants(): void {
-    this.stLoading.set(true);
-    // Affaire-scoped endpoint (pays resolved server-side) → no pays-isolation 403.
-    this.svc.listSousTraitantsForAffaire(this.affaireId()).subscribe({
-      next: l => { this.stList.set(l.filter(s => s.isActive)); this.stLoading.set(false); },
-      error: () => this.stLoading.set(false),
-    });
-  }
-
-  // ── Create / Edit OST ────────────────────────────────────────────────
-
-  openCreateOst(): void {
-    this.editOstTarget.set(null);
-    const firstSt = this.stList()[0];
-    this.ostForm = {
-      sousTraitantId:       firstSt?.id ?? 0,
-      perimetre:            '',
-      montantBudget:        0,
-      devise:               this.devise(),
-      alerteDepassementPct: 10,
-    };
-    this.ostError.set(null);
-    this.showOstModal.set(true);
-  }
-
-  openEditOst(o: OSTDto): void {
-    this.editOstTarget.set(o);
-    this.ostForm = {
-      sousTraitantId:       o.sousTraitantId,
-      perimetre:            o.perimetre,
-      montantBudget:        o.montantBudget,
-      devise:               o.devise,
-      alerteDepassementPct: o.alerteDepassementPct,
-    };
-    this.ostError.set(null);
-    this.showOstModal.set(true);
-  }
-
-  saveOst(): void {
-    if (!this.ostForm.perimetre.trim() || !this.ostForm.sousTraitantId || this.ostForm.montantBudget <= 0) return;
-    this.ostSaving.set(true);
-    this.ostError.set(null);
-    const req: CreateOSTRequest = {
-      sousTraitantId:       +this.ostForm.sousTraitantId,
-      perimetre:            this.ostForm.perimetre.trim(),
-      montantBudget:        +this.ostForm.montantBudget,
-      devise:               this.ostForm.devise || null,
-      alerteDepassementPct: this.ostForm.alerteDepassementPct != null ? +this.ostForm.alerteDepassementPct : null,
-    };
-    const edit = this.editOstTarget();
-    const call$ = edit
-      ? this.svc.updateOST(edit.id, req)
-      : this.svc.createOST(this.affaireId(), req);
-    call$.subscribe({
-      next: () => { this.ostSaving.set(false); this.showOstModal.set(false); this.loadOrdres(); },
-      error: err => { this.ostSaving.set(false); this.ostError.set(err?.error?.message ?? 'Erreur lors de l\'enregistrement.'); },
-    });
-  }
-
-  // ── Changer statut ────────────────────────────────────────────────────
-
-  openStatutModal(o: OSTDto): void {
-    this.statutTarget.set(o);
-    const transitions = OST_VALID_TRANSITIONS[o.statut] ?? [];
-    this.newStatut = transitions[0] ?? '';
-    this.statutError.set(null);
-    this.showStatutModal.set(true);
-  }
-
-  submitStatut(): void {
-    const target = this.statutTarget();
-    if (!target || !this.newStatut) return;
-    this.statutSaving.set(true);
-    this.svc.changerStatutOST(target.id, this.newStatut).subscribe({
-      next: () => { this.statutSaving.set(false); this.showStatutModal.set(false); this.loadOrdres(); },
-      error: err => { this.statutSaving.set(false); this.statutError.set(err?.error?.message ?? 'Erreur.'); },
-    });
-  }
-
-  validTransitionsFor(o: OSTDto): string[] {
-    return OST_VALID_TRANSITIONS[o.statut] ?? [];
   }
 
   // ── Costs drawer ──────────────────────────────────────────────────────
@@ -267,15 +155,16 @@ export class AffaireOstComponent implements OnInit {
 
   budgetPct(o: OSTDto): number { return ostBudgetPct(o); }
   isOver(o: OSTDto): boolean   { return ostIsOver(o); }
-  statLabel(s: string): string { return OST_STATUT_LABELS[s] ?? s; }
+  statLabel(s: string): string { return this.translate.instant('SUBCONTRACTING.WF.STATUT.' + s); }
   amt(v: number | null, d?: string): string { return fmtAmt(v, d ?? this.devise()); }
   fmtDate(d: string): string { return new Date(d).toLocaleDateString('fr-FR'); }
 
   statColor(statut: string): { bg: string; color: string; border: string } {
     const map: Record<string, { bg: string; color: string; border: string }> = {
-      EN_COURS: { bg: '#e0f5f8', color: '#1a6b7c', border: '#1a6b7c' },
-      SUSPENDU: { bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
-      CLOTURE:  { bg: '#f1f5f9', color: '#475569', border: '#94a3b8' },
+      ACTIVE:   { bg: '#e0f5f8', color: '#1a6b7c', border: '#1a6b7c' },
+      SUSPENDUE: { bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
+      REFUSEE:  { bg: '#fee2e2', color: '#991b1b', border: '#ef4444' },
+      CLOTUREE: { bg: '#f1f5f9', color: '#475569', border: '#94a3b8' },
     };
     return map[statut] ?? { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
   }

@@ -1,0 +1,74 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import {
+  CreatePropositionRequest, OstDetailDto, SaveSousTraitanceRequest,
+  StApprovalTierDto, StPendingApprovalDto,
+} from './subcontracting.model';
+
+/** Cycle de vie d'une sous-traitance (chantier 1) et matrice de validation. */
+@Injectable({ providedIn: 'root' })
+export class StWorkflowService {
+  private readonly http = inject(HttpClient);
+  private readonly base = `${environment.factApiUrl}/api/fact`;
+
+  detail(id: number): Observable<OstDetailDto> { return this.http.get<OstDetailDto>(`${this.base}/ordres-st/${id}`); }
+  create(affaireId: number, req: SaveSousTraitanceRequest): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/affaires/${affaireId}/ordres-st`, req);
+  }
+  update(id: number, req: SaveSousTraitanceRequest): Observable<OstDetailDto> {
+    return this.http.put<OstDetailDto>(`${this.base}/ordres-st/${id}`, req);
+  }
+  remove(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/ordres-st/${id}`); }
+  submit(id: number): Observable<OstDetailDto> { return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/soumettre`, {}); }
+  approve(id: number, stepId: number, commentaire?: string | null): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/valider`, { commentaire: commentaire ?? null });
+  }
+  reject(id: number, stepId: number, commentaire: string): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/refuser`, { commentaire });
+  }
+  propose(id: number, req: CreatePropositionRequest): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/propositions`, req);
+  }
+  accept(id: number, propositionId: number): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/propositions/${propositionId}/accepter`, {});
+  }
+  refuseDefinitively(id: number, commentaire?: string | null): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/refus-definitif`, { commentaire: commentaire ?? null });
+  }
+  attachContract(id: number, description: string, file: File): Observable<OstDetailDto> {
+    const fd = new FormData();
+    fd.append('description', description);
+    fd.append('file', file);
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/contrat`, fd);
+  }
+  contractUrl(id: number): string { return `${this.base}/ordres-st/${id}/contrat`; }
+  downloadContract(id: number): Observable<Blob> {
+    return this.http.get(this.contractUrl(id), { responseType: 'blob' });
+  }
+  changeStatus(id: number, action: 'suspendre' | 'reactiver' | 'cloturer'): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/${action}`, {});
+  }
+  pending(): Observable<StPendingApprovalDto[]> {
+    return this.http.get<StPendingApprovalDto[]>(`${this.base}/ordres-st/a-valider`);
+  }
+
+  listTiers(paysId: number): Observable<StApprovalTierDto[]> {
+    return this.http.get<StApprovalTierDto[]>(`${this.base}/st-approval-tiers`, { params: new HttpParams().set('paysId', paysId) });
+  }
+  roles(): Observable<string[]> { return this.http.get<string[]>(`${this.base}/st-approval-tiers/roles`); }
+  saveTier(t: StApprovalTierDto): Observable<StApprovalTierDto> {
+    const body = { paysId: t.paysId, minAmountEur: t.minAmountEur, maxAmountEur: t.maxAmountEur, isActive: t.isActive, roles: t.roles };
+    return t.id ? this.http.put<StApprovalTierDto>(`${this.base}/st-approval-tiers/${t.id}`, body)
+                : this.http.post<StApprovalTierDto>(`${this.base}/st-approval-tiers`, body);
+  }
+  deleteTier(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/st-approval-tiers/${id}`); }
+
+  /** Message d'erreur affichable : clé i18n `SUBCONTRACTING.WF.ERR.<rule>` si connue, sinon le détail serveur. */
+  static errorKey(err: unknown): { key: string | null; detail: string } {
+    const e = err as { error?: { rule?: string; detail?: string }; message?: string };
+    return { key: e?.error?.rule ? `SUBCONTRACTING.WF.ERR.${e.error.rule}` : null,
+             detail: e?.error?.detail ?? e?.message ?? '' };
+  }
+}

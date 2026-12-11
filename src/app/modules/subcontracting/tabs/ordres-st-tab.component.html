@@ -107,10 +107,6 @@
         [disabled]="!visibleOrdres().length"
         [loading]="exportingXlsx()"
         (pressed)="exportExcel()" />
-      <daf-button
-        *appHasPermission="'FACT_MANAGE_ST'"
-        [options]="{ variant: 'teal', label: 'SUBCONTRACTING.OST.NEW' | translate, iconStart: 'add' }"
-        (onClick)="openCreateOst()" />
     </daf-search-toolbar>
 
     @if (error()) {
@@ -124,23 +120,17 @@
       <app-ost-cards-section
         [ordres]="visibleOrdres()"
         [loading]="loading()"
-        [canManage]="canManage()"
         [exportingId]="exporting()"
         [emptyMessage]="'SUBCONTRACTING.OST.EMPTY' | translate"
         (costs)="openDrawer($event)"
-        (edit)="openEditOst($event)"
-        (changeStatus)="openStatutModal($event)"
         (exportCsv)="exportCsv($event)" />
     } @else {
       <app-ost-table-section
         [ordres]="visibleOrdres()"
         [loading]="loading()"
-        [canManage]="canManage()"
         [exportingId]="exporting()"
         [emptyMessage]="'SUBCONTRACTING.OST.EMPTY' | translate"
         (costs)="openDrawer($event)"
-        (edit)="openEditOst($event)"
-        (changeStatus)="openStatutModal($event)"
         (exportCsv)="exportCsv($event)" />
     }
 
@@ -243,59 +233,3 @@
 </daf-drawer>
 
 <!-- Modal bodies. ModalService projects these into its own host (§10e). -->
-<ng-template #ostTpl>
-  <div class="flex flex-col gap-4">
-    @if (ostError()) {
-      <div class="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">{{ ostError() }}</div>
-    }
-
-    @if (stLoading()) {
-      <daf-skeleton variant="block" radius="lg" width="100%" height="56px" />
-    } @else if (stList().length === 0) {
-      <p class="text-body-md text-on-surface-variant">{{ 'SUBCONTRACTING.OST.MODAL.ST_EMPTY' | translate }}</p>
-    } @else {
-      <daf-select
-        [options]="stOptions()"
-        [config]="{ label: ('SUBCONTRACTING.OST.MODAL.SUBCONTRACTOR' | translate), fullWidth: true }"
-        [selected]="[ostForm.sousTraitantId ? ostForm.sousTraitantId.toString() : '']"
-        (selectedChange)="ostForm.sousTraitantId = +$event[0]" />
-    }
-
-    <daf-form-field
-      [value]="ostForm.perimetre"
-      (valueChange)="ostForm.perimetre = asStr($event)"
-      [options]="{ type: 'textarea', rows: 3, required: true,
-        label: ('SUBCONTRACTING.OST.MODAL.PERIMETER' | translate),
-        placeholder: ('SUBCONTRACTING.OST.MODAL.PERIMETER_PLACEHOLDER' | translate) }" />
-
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <daf-form-field
-        [value]="ostForm.montantBudget"
-        (valueChange)="ostForm.montantBudget = +($any($event) ?? 0)"
-        [options]="{ type: 'number', required: true,
-          label: ('SUBCONTRACTING.OST.MODAL.BUDGET_AMOUNT' | translate) }" />
-      <daf-select
-        [options]="ostCurrencyOptions()"
-        [config]="{ label: ('SUBCONTRACTING.OST.MODAL.CURRENCY' | translate), fullWidth: true }"
-        [selected]="ostForm.devise ? [ostForm.devise] : []"
-        (selectedChange)="ostForm.devise = $event[0] || ''" />
-      <daf-form-field
-        [value]="ostForm.alerteDepassementPct"
-        (valueChange)="ostForm.alerteDepassementPct = +($any($event) ?? 0)"
-        [options]="{ type: 'number', label: ('SUBCONTRACTING.OST.MODAL.ALERT_THRESHOLD' | translate) }" />
-    </div>
-  </div>
-</ng-template>
-
-<ng-template #statutTpl>
-  <div class="flex flex-col gap-4">
-    @if (statutError()) {
-      <div class="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">{{ statutError() }}</div>
-    }
-    <daf-select
-      [options]="transitionOptions()"
-      [config]="{ label: ('SUBCONTRACTING.OST.STATUT_MODAL.NEW_STATUS' | translate), fullWidth: true }"
-      [selected]="newStatut() ? [newStatut()] : []"
-      (selectedChange)="newStatut.set($event[0])" />
-  </div>
-</ng-template>
