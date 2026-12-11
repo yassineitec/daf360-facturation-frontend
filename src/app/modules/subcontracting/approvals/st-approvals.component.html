@@ -27,7 +27,7 @@
               <td class="p-2">{{ r.affaireReference }}</td>
               <td class="p-2">{{ r.sousTraitantName }}</td>
               <td class="p-2">{{ r.referenceOst }} — {{ r.titre }}</td>
-              <td class="p-2">{{ ('SUBCONTRACTING.WF.PHASE.' + r.phase) | translate }}</td>
+              <td class="p-2" data-col="phase">{{ phaseLabel(r) }}</td>
               <td class="p-2 text-right">{{ fmtAmt(r.montant, r.devise) }}</td>
               <td class="p-2 text-right">{{ fmtAmt(r.montantEur) }}</td>
               <td class="p-2">{{ r.roleCode }} ({{ r.stepOrder }}/{{ r.stepCount }})</td>

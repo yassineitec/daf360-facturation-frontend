@@ -54,6 +54,14 @@ export class StApprovalsComponent {
     this.router.navigate(this.paths.affaire(r.affaireId) as string[], { queryParams: { tab: 'sous-traitance' } });
   }
 
+  /** « Validation finale », « Avenant n°2 »… */
+  phaseLabel(r: StPendingApprovalDto): string {
+    const phase = this.translate.instant('SUBCONTRACTING.WF.PHASE.' + r.phase);
+    return r.avenantNumero
+      ? `${phase} ${this.translate.instant('SUBCONTRACTING.AV.NUMERO_SHORT', { n: r.avenantNumero })}`
+      : phase;
+  }
+
   /** 422 → libellé de la règle s'il existe, sinon `detail` ; 403 → accès refusé. */
   private fail(e: unknown): void {
     this.busy.set(false);

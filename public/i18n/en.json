@@ -7708,6 +7708,7 @@
         "RG_ST_AVENANT_NOT_DELETABLE": "An amendment can only be deleted as a draft or once rejected.",
         "RG_ST_AVENANT_TRANSITION": "Only a draft amendment can be submitted.",
         "RG_ST_AVENANT_EN_COURS": "An amendment of this subcontract is already being validated.",
+        "RG_ST_AVENANT_SOUS_VALIDE": "The new budget is below the amount already validated on the situations.",
         "RG_COUT_SITUATION": "This cost comes from a validated progress claim: it cannot be deleted by hand.",
         "RG_COUT_SITUATION_DOUBLON": "This progress claim already has its actual cost."
       }

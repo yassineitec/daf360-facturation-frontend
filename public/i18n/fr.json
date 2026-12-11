@@ -7708,6 +7708,7 @@
         "RG_ST_AVENANT_NOT_DELETABLE": "Un avenant ne peut être supprimé qu'en brouillon ou refusé.",
         "RG_ST_AVENANT_TRANSITION": "Seul un avenant en brouillon peut être soumis.",
         "RG_ST_AVENANT_EN_COURS": "Un avenant de cette sous-traitance est déjà en cours de validation.",
+        "RG_ST_AVENANT_SOUS_VALIDE": "Le nouveau budget est inférieur au montant déjà validé sur les situations.",
         "RG_COUT_SITUATION": "Ce coût provient d'une situation validée : il ne se supprime pas à la main.",
         "RG_COUT_SITUATION_DOUBLON": "Cette situation a déjà son coût réalisé."
       }
