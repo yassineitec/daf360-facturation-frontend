@@ -1,0 +1,174 @@
+@let d = detail();
+@let o = d.ordre;
+<section class="rounded-xl border border-slate-200 bg-white p-4 flex flex-col gap-5">
+  <header class="flex flex-wrap items-center gap-3">
+    <h3 class="text-base font-semibold">{{ o.referenceOst }} — {{ o.titre }}</h3>
+    <daf-badge [label]="('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate" [options]="{ variant: badge[o.statut] }" />
+    @if (o.currentStepLabel) {
+      <span class="text-sm text-slate-500">{{ 'SUBCONTRACTING.WF.STEP_WAITING' | translate: { label: o.currentStepLabel } }}</span>
+    }
+    <span class="flex-1"></span>
+    @if (canManage()) {
+      @if (is('BROUILLON')) {
+        <button type="button" class="btn-ghost" data-action="edit" (click)="editRequested.emit(d)">{{ 'SUBCONTRACTING.OST.EDIT' | translate }}</button>
+        <button type="button" class="btn-primary" data-action="submit" [disabled]="busy()" (click)="submit()">{{ 'SUBCONTRACTING.WF.ACTION.SUBMIT' | translate }}</button>
+      }
+      @if (is('BROUILLON') || is('REFUSEE')) {
+        <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete" (click)="open({ kind: 'delete' })">{{ 'SUBCONTRACTING.WF.ACTION.DELETE' | translate }}</button>
+      }
+      @if (is('ACTIVE')) {
+        <button type="button" class="btn-ghost" data-action="suspend" [disabled]="busy()" (click)="status('suspendre')">{{ 'SUBCONTRACTING.WF.ACTION.SUSPEND' | translate }}</button>
+      }
+      @if (is('SUSPENDUE')) {
+        <button type="button" class="btn-ghost" data-action="reactivate" [disabled]="busy()" (click)="status('reactiver')">{{ 'SUBCONTRACTING.WF.ACTION.REACTIVATE' | translate }}</button>
+      }
+      @if (is('ACTIVE') || is('SUSPENDUE')) {
+        <button type="button" class="btn-ghost" data-action="close" [disabled]="busy()" (click)="status('cloturer')">{{ 'SUBCONTRACTING.WF.ACTION.CLOSE' | translate }}</button>
+      }
+    }
+  </header>
+
+  @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
+
+  <!-- Informations -->
+  <div>
+    <h4 class="text-sm font-semibold text-slate-700 mb-2">{{ 'SUBCONTRACTING.WF.SECTION.INFO' | translate }}</h4>
+    <dl class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 text-sm">
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }}</dt><dd>{{ o.sousTraitantName }}</dd></div>
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</dt><dd>{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</dd></div>
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.DATES' | translate }}</dt><dd>{{ o.dateDebut | date: 'dd/MM/yyyy' }} → {{ o.dateFin | date: 'dd/MM/yyyy' }}</dd></div>
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</dt><dd>{{ o.montantPropose | number: '1.2-2' }} {{ o.devise }}</dd></div>
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</dt><dd>{{ o.montantBudget | number: '1.2-2' }} {{ o.devise }}</dd></div>
+      <div class="col-span-2 md:col-span-3"><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.SCOPE' | translate }}</dt><dd class="whitespace-pre-line">{{ o.perimetre }}</dd></div>
+    </dl>
+  </div>
+
+  <!-- Circuit -->
+  @if (d.circuits.length) {
+    <div>
+      <h4 class="text-sm font-semibold text-slate-700 mb-2">{{ 'SUBCONTRACTING.WF.SECTION.CIRCUIT' | translate }}</h4>
+      @for (c of d.circuits; track c.id) {
+        <div class="mb-3 rounded-lg bg-slate-50 p-3">
+          <p class="text-xs text-slate-500 mb-2">
+            {{ ('SUBCONTRACTING.WF.PHASE.' + c.phase) | translate }} · {{ c.montant | number: '1.2-2' }} {{ c.devise }}
+            ({{ c.montantEur | number: '1.2-2' }} €) · {{ c.startedAt | date: 'dd/MM/yyyy HH:mm' }}
+          </p>
+          <ol class="flex flex-wrap gap-2">
+            @for (s of c.steps; track s.id) {
+              <li class="rounded-md border px-3 py-2 text-sm min-w-44"
+                  [class.border-teal-500]="s.statut === 'APPROUVE'" [class.border-red-400]="s.statut === 'REFUSE'">
+                <div class="font-medium">{{ s.stepOrder }}. {{ s.roleCode }}</div>
+                <div class="text-xs text-slate-500">{{ ('SUBCONTRACTING.WF.STEP_STATUT.' + s.statut) | translate }}
+                  @if (s.acteurName) { · {{ s.acteurName }} · {{ s.actedAt | date: 'dd/MM HH:mm' }} }</div>
+                @if (s.commentaire) { <div class="text-xs mt-1 italic">« {{ s.commentaire }} »</div> }
+                @if (s.noRecipient) {
+                  <div class="text-xs mt-1 text-amber-700">{{ 'SUBCONTRACTING.WF.NO_RECIPIENT' | translate: { role: s.roleCode } }}</div>
+                }
+                @if (s.id === d.actionableStepId) {
+                  <div class="flex gap-2 mt-2">
+                    <button type="button" class="btn-primary" data-action="approve" (click)="open({ kind: 'approve', stepId: s.id })">{{ 'SUBCONTRACTING.WF.ACTION.APPROVE' | translate }}</button>
+                    <button type="button" class="btn-ghost btn-ghost--danger" data-action="reject" (click)="open({ kind: 'reject', stepId: s.id })">{{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }}</button>
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Négociation -->
+  @if (is('EN_NEGOCIATION') || d.propositions.length) {
+    <div>
+      <div class="flex items-center gap-2 mb-2">
+        <h4 class="text-sm font-semibold text-slate-700">{{ 'SUBCONTRACTING.WF.SECTION.NEGO' | translate }}</h4>
+        <span class="flex-1"></span>
+        @if (canManage() && is('EN_NEGOCIATION')) {
+          <button type="button" class="btn-ghost" data-action="st-reply" (click)="open({ kind: 'proposal', emetteur: 'SOUS_TRAITANT' })">{{ 'SUBCONTRACTING.WF.ACTION.ST_REPLY' | translate }}</button>
+          <button type="button" class="btn-ghost" data-action="arx-counter" (click)="open({ kind: 'proposal', emetteur: 'ARX' })">{{ 'SUBCONTRACTING.WF.ACTION.ARX_COUNTER' | translate }}</button>
+          <button type="button" class="btn-ghost btn-ghost--danger" data-action="refuse-def" (click)="open({ kind: 'refuse-def' })">{{ 'SUBCONTRACTING.WF.ACTION.REFUSE_DEF' | translate }}</button>
+        }
+      </div>
+      <ul class="flex flex-col gap-2">
+        @for (p of d.propositions; track p.id) {
+          <li class="max-w-md rounded-lg px-3 py-2 text-sm"
+              [class.self-start]="p.emetteur === 'ARX'" [class.bg-teal-50]="p.emetteur === 'ARX'"
+              [class.self-end]="p.emetteur === 'SOUS_TRAITANT'" [class.bg-slate-100]="p.emetteur === 'SOUS_TRAITANT'">
+            <div class="font-medium">{{ ('SUBCONTRACTING.WF.EMETTEUR.' + p.emetteur) | translate }} · {{ p.montant | number: '1.2-2' }} {{ o.devise }}</div>
+            <div class="text-xs text-slate-500">{{ ('SUBCONTRACTING.WF.CANAL.' + p.canal) | translate }} · {{ p.dateProposition | date: 'dd/MM/yyyy' }}
+              · {{ ('SUBCONTRACTING.WF.ISSUE.' + p.issue) | translate }}</div>
+            @if (p.commentaire) { <div class="text-xs mt-1">{{ p.commentaire }}</div> }
+            @if (canManage() && is('EN_NEGOCIATION') && p.issue === 'EN_ATTENTE') {
+              <button type="button" class="btn-primary mt-2" data-action="accept" [disabled]="busy()" (click)="accept(p)">{{ 'SUBCONTRACTING.WF.ACTION.ACCEPT' | translate }}</button>
+            }
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  <!-- Contrat -->
+  @if (is('CONTRAT_EN_ATTENTE') || d.contrat) {
+    <div>
+      <h4 class="text-sm font-semibold text-slate-700 mb-2">{{ 'SUBCONTRACTING.WF.SECTION.CONTRAT' | translate }}</h4>
+      @if (d.contrat) {
+        <p class="text-sm">{{ d.contrat.description }} — {{ d.contrat.fileName }}
+          <span class="text-slate-500">({{ d.contrat.uploadedByName }}, {{ d.contrat.uploadedAt | date: 'dd/MM/yyyy' }})</span>
+          <button type="button" class="btn-ghost ml-2" data-action="download" (click)="download()">{{ 'SUBCONTRACTING.WF.ACTION.DOWNLOAD' | translate }}</button>
+        </p>
+      }
+      @if (canManage() && (is('CONTRAT_EN_ATTENTE') || is('ACTIVE') || is('SUSPENDUE'))) {
+        <div class="flex flex-col gap-2 mt-2 max-w-xl">
+          <textarea class="input" rows="2" [(ngModel)]="contratDescription" name="contratDescription"
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate"></textarea>
+          <daf-file-upload [config]="uploadConfig" [(files)]="contratFiles" />
+          <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.WF.CONTRAT_HINT' | translate }}</p>
+          <button type="button" class="btn-primary self-start" data-action="attach" [disabled]="busy() || !contratDescription.trim() || !contratFiles().length"
+                  (click)="attachContract()">
+            {{ (d.contrat ? 'SUBCONTRACTING.WF.ACTION.REPLACE' : 'SUBCONTRACTING.WF.ACTION.ATTACH') | translate }}
+          </button>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Dialogue en ligne (pas de confirm() natif : bloqué dans l'iframe MFE) -->
+  @if (dialog(); as dlg) {
+    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-xl">
+      @switch (dlg.kind) {
+        @case ('proposal') {
+          <div class="grid grid-cols-2 gap-2">
+            <input class="input" type="number" min="0" step="0.001" [(ngModel)]="proposal.montant" name="pMontant" />
+            <select class="input" [(ngModel)]="proposal.canal" name="pCanal">
+              <option value="EMAIL">{{ 'SUBCONTRACTING.WF.CANAL.EMAIL' | translate }}</option>
+              <option value="TELEPHONE">{{ 'SUBCONTRACTING.WF.CANAL.TELEPHONE' | translate }}</option>
+              <option value="AUTRE">{{ 'SUBCONTRACTING.WF.CANAL.AUTRE' | translate }}</option>
+            </select>
+            <input class="input" type="date" [(ngModel)]="proposal.dateProposition" name="pDate" />
+          </div>
+          <textarea class="input" rows="2" [(ngModel)]="proposal.commentaire" name="pComment"
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
+        }
+        @case ('reject') {
+          <textarea class="input" rows="2" [(ngModel)]="comment" name="rejectReason"
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate"></textarea>
+        }
+        @case ('approve') {
+          <textarea class="input" rows="2" [(ngModel)]="comment" name="approveComment"
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
+        }
+        @case ('refuse-def') {
+          <p class="text-sm">{{ 'SUBCONTRACTING.WF.PROMPT.REFUSE_CONFIRM' | translate }}</p>
+          <textarea class="input" rows="2" [(ngModel)]="comment" name="refuseComment"
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
+        }
+        @case ('delete') { <p class="text-sm">{{ 'SUBCONTRACTING.WF.PROMPT.DELETE_CONFIRM' | translate }}</p> }
+      }
+      <div class="flex gap-2">
+        <button type="button" class="btn-primary" data-action="confirm" [disabled]="busy()" (click)="confirm()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+        <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+      </div>
+    </div>
+  }
+</section>

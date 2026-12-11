@@ -1,171 +1,161 @@
-import { Component, OnInit, effect, inject, input, signal, untracked } from '@angular/core';
-import { TranslateService } from '@ngx-translate/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { SelectComponent, SelectOption, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import { PermissionDirective } from '../../../shared/permission.directive';
-import { BodyPortalDirective } from '../../../shared/body-portal.directive';
-import { SubcontractingService } from '../../subcontracting/subcontracting.service';
-import { CurrencyContextService } from '../../../core/currency-context.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyContextService } from '../../../core/currency-context.service';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
-import { ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
-import { StInvoicePickerComponent } from '../../subcontracting/components/st-invoice-picker.component';
+import { SubcontractingService } from '../../subcontracting/subcontracting.service';
+import { StWorkflowService } from '../../subcontracting/st-workflow.service';
+import { OST_BADGE_VARIANT, ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
+import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
-  OSTDto, CoutSTDto,
-  CreateCoutSTRequest,
-  ostBudgetPct, ostIsOver, fmtAmt,
+  AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StTypeContrat,
 } from '../../subcontracting/subcontracting.model';
 
+/** Onglet « Sous-traitance » de la fiche affaire : KPI, tableau, création/modification de brouillon
+ *  et panneau de détail (circuit, négociation, contrat, actions). */
 @Component({
   selector: 'app-affaire-ost',
-  imports: [FormsModule, PermissionDirective, BodyPortalDirective, DisplayCurrencyPipe, StInvoicePickerComponent],
+  imports: [FormsModule, DatePipe, DecimalPipe, TranslatePipe, StatusBadgeComponent, SelectComponent,
+            PermissionDirective, DisplayCurrencyPipe, OstDetailPanelComponent],
   templateUrl: './affaire-ost.component.html',
-  styleUrl: './affaire-ost.component.scss',
+  styleUrls: ['../../subcontracting/st-buttons.scss', './affaire-ost.component.scss'],
   providers: [DisplayCurrencyPipe],
 })
-export class AffaireOstComponent implements OnInit {
-  affaireId     = input.required<number>();
-  paysId        = input.required<number>();
-  devise        = input<string>(inject(CurrencyContextService).defaultCurrency() ?? 'EUR');
-  affaireStatut = input<string>('');
+export class AffaireOstComponent {
+  affaireId        = input.required<number>();
+  paysId           = input.required<number>();
+  devise           = input<string>(inject(CurrencyContextService).defaultCurrency() ?? 'EUR');
+  affaireStatut    = input<string>('');
+  affaireDateDebut = input<string | null>(null);
+  affaireDateFin   = input<string | null>(null);
 
   private readonly svc = inject(SubcontractingService);
-  private readonly translate = inject(TranslateService);
-  private readonly currencyContext = inject(CurrencyContextService);
-  private readonly currencyPipe = inject(DisplayCurrencyPipe);
+  private readonly wf = inject(StWorkflowService);
   private readonly displayCurrency = inject(CurrencyDisplayService);
+  private readonly currencyPipe = inject(DisplayCurrencyPipe);
+  private readonly translate = inject(TranslateService);
 
-  /** Devise dans laquelle les OST ont été demandés au serveur (null = pas encore chargés). */
-  private ordresCurrencyAsked: string | null = null;
-  /** Budget et réalisé convertis côté serveur, comme sur la page Sous-traitance : changer de
-   *  devise redemande les OST. */
-  private readonly reloadOrdresOnCurrency = effect(() => {
-    const cur = this.displayCurrency.selectedCurrency();
-    if (this.ordresCurrencyAsked === null || cur === this.ordresCurrencyAsked) return;
-    untracked(() => this.loadOrdres());
+  readonly String = String;
+  readonly badge = OST_BADGE_VARIANT;
+  readonly ordres = signal<OSTDto[]>([]);
+  readonly kpi = signal<AffaireStKpiDto | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly selected = signal<OstDetailDto | null>(null);
+
+  // formulaire création / modification (brouillon)
+  readonly formOpen = signal(false);
+  readonly editingId = signal<number | null>(null);
+  readonly stList = signal<SousTraitantDto[]>([]);
+  readonly stOptions = computed<SelectOption[]>(() => this.stList().map(s => ({ value: String(s.id), label: s.name })));
+  readonly types: StTypeContrat[] = ['FORFAIT', 'REGIE', 'LIVRABLE'];
+  form: SaveSousTraitanceRequest = this.emptyForm();
+  readonly formError = signal<string | null>(null);
+  readonly saving = signal(false);
+
+  /** Budget retenu et réalisé dans la devise d'affichage, convertis par le serveur (mêmes helpers
+   *  que la page Sous-traitance et le P&L). */
+  ostBudget(o: OSTDto): string { return ostBudgetText(this.currencyPipe, o); }
+  ostRealized(o: OSTDto): string { return ostRealizedText(this.currencyPipe, o); }
+
+  /** RG-01/02 en direct ; le serveur revérifie. */
+  dateError(): string | null {
+    const f = this.form, s = this.affaireDateDebut(), e = this.affaireDateFin();
+    if (f.dateDebut && f.dateFin && f.dateFin < f.dateDebut) return 'SUBCONTRACTING.WF.ERR.RG_ST_DATES_ORDER';
+    if (s && f.dateDebut && f.dateDebut < s.slice(0, 10)) return 'SUBCONTRACTING.WF.ERR.RG_01';
+    if (e && f.dateFin && f.dateFin > e.slice(0, 10)) return 'SUBCONTRACTING.WF.ERR.RG_02';
+    return null;
+  }
+
+  /** Affaire + devise d'affichage de la dernière demande : changer de devise redemande la liste
+   *  (montants convertis côté serveur). */
+  private asked: string | null = null;
+  private readonly reload = effect(() => {
+    const key = `${this.affaireId()}|${this.displayCurrency.selectedCurrency()}`;
+    untracked(() => { if (this.asked !== key) this.load(); });
   });
 
-  /** Budget (taux de fin de mois) et réalisé (coût par coût, au taux de son mois), comme le P&L
-   *  et la page Sous-traitance (mêmes helpers). */
-  ostBudget(o: OSTDto | null): string { return o ? ostBudgetText(this.currencyPipe, o) : '—'; }
-  ostRealized(o: OSTDto | null): string { return o ? ostRealizedText(this.currencyPipe, o) : '—'; }
-
-  ordres  = signal<OSTDto[]>([]);
-  loading = signal(true);
-  error   = signal<string | null>(null);
-
-  // Costs drawer
-  drawerOpen   = signal(false);
-  drawerOst    = signal<OSTDto | null>(null);
-  coutsList    = signal<CoutSTDto[]>([]);
-  coutsLoading = signal(false);
-  showAddCout  = signal(false);
-  /** Sélecteur « Depuis une facture fournisseur » (V145). */
-  showInvoicePicker = signal(false);
-  // Unreachable in practice -- openAddCout() (below) always resets devise from the parent
-  // OST's own devise before the drawer opens.
-  coutForm     = { montant: 0, dateCout: '', devise: inject(CurrencyContextService).defaultCurrency() ?? 'EUR', description: '' };
-  coutSaving   = signal(false);
-  coutError    = signal<string | null>(null);
-
-  readonly today = new Date().toISOString().slice(0, 10);
-
-  ngOnInit(): void {
-    this.loadOrdres();
-  }
-
-  loadOrdres(): void {
+  load(): void {
     this.loading.set(true);
+    this.error.set(null);
     const currency = this.displayCurrency.selectedCurrency();
-    this.ordresCurrencyAsked = currency;
+    const key = `${this.affaireId()}|${currency}`;
+    this.asked = key;
     this.svc.listOSTByAffaire(this.affaireId(), currency).subscribe({
-      next: l => {
-        if (currency !== this.ordresCurrencyAsked) return;
-        this.ordres.set(l.ordres); this.loading.set(false);
-        // Le tiroir garde l'OST ouvert à jour (montants convertis dans la nouvelle devise).
-        const open = this.drawerOst();
-        if (open) this.drawerOst.set(l.ordres.find(o => o.id === open.id) ?? open);
+      next: r => {
+        if (this.asked !== key) return;
+        this.ordres.set(r.ordres); this.kpi.set(r.kpi); this.loading.set(false);
       },
-      error: () => { this.error.set('Impossible de charger les ordres ST.'); this.loading.set(false); },
-    });
-  }
-
-  // ── Costs drawer ──────────────────────────────────────────────────────
-
-  openDrawer(o: OSTDto): void {
-    this.drawerOst.set(o);
-    this.drawerOpen.set(true);
-    this.showAddCout.set(false);
-    this.showInvoicePicker.set(false);
-    this.coutError.set(null);
-    this.coutForm = { montant: 0, dateCout: this.today, devise: o.devise, description: '' };
-    this.coutsLoading.set(true);
-    this.svc.listCouts(o.id).subscribe({
-      next: l => { this.coutsList.set(l); this.coutsLoading.set(false); },
-      error: () => this.coutsLoading.set(false),
-    });
-  }
-
-  closeDrawer(): void {
-    this.drawerOpen.set(false);
-    this.drawerOst.set(null);
-  }
-
-  addCout(): void {
-    const ost = this.drawerOst();
-    if (!ost || !this.coutForm.montant || !this.coutForm.dateCout) return;
-    this.coutSaving.set(true);
-    this.coutError.set(null);
-    const req: CreateCoutSTRequest = {
-      montant:     +this.coutForm.montant,
-      dateCout:    this.coutForm.dateCout,
-      devise:      this.coutForm.devise || null,
-      description: this.coutForm.description || null,
-    };
-    this.svc.addCout(ost.id, req).subscribe({
-      next: () => {
-        this.coutSaving.set(false);
-        this.showAddCout.set(false);
-        this.svc.listCouts(ost.id).subscribe(l => this.coutsList.set(l));
-        this.loadOrdres();
-      },
-      error: err => { this.coutSaving.set(false); this.coutError.set(err?.error?.message ?? 'Erreur lors de l\'ajout.'); },
-    });
-  }
-
-  /** Un coût vient d'être créé depuis une facture : recharge les coûts et les ordres. */
-  onInvoiceLinked(): void {
-    const ost = this.drawerOst();
-    if (!ost) return;
-    this.svc.listCouts(ost.id).subscribe(l => this.coutsList.set(l));
-    this.loadOrdres();
-  }
-
-  removeCout(cout: CoutSTDto): void {
-    const ost = this.drawerOst();
-    if (!ost) return;
-    this.svc.removeCout(ost.id, cout.id).subscribe({
-      next: () => {
-        this.svc.listCouts(ost.id).subscribe(l => this.coutsList.set(l));
-        this.loadOrdres();
+      error: () => {
+        if (this.asked !== key) return;
+        this.error.set(this.translate.instant('SUBCONTRACTING.OST.ERROR_LOAD')); this.loading.set(false);
       },
     });
   }
 
-  // ── Utilities ─────────────────────────────────────────────────────────
+  select(o: OSTDto): void {
+    if (this.selected()?.ordre.id === o.id) { this.selected.set(null); return; }
+    this.wf.detail(o.id).subscribe({
+      next: d => this.selected.set(d),
+      error: e => this.error.set(this.errorText(e)),
+    });
+  }
 
-  budgetPct(o: OSTDto): number { return ostBudgetPct(o); }
-  isOver(o: OSTDto): boolean   { return ostIsOver(o); }
-  statLabel(s: string): string { return this.translate.instant('SUBCONTRACTING.WF.STATUT.' + s); }
-  amt(v: number | null, d?: string): string { return fmtAmt(v, d ?? this.devise()); }
-  fmtDate(d: string): string { return new Date(d).toLocaleDateString('fr-FR'); }
+  onPanelChanged(d: OstDetailDto | null): void {
+    this.selected.set(d);
+    this.load();
+  }
 
-  statColor(statut: string): { bg: string; color: string; border: string } {
-    const map: Record<string, { bg: string; color: string; border: string }> = {
-      ACTIVE:   { bg: '#e0f5f8', color: '#1a6b7c', border: '#1a6b7c' },
-      SUSPENDUE: { bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
-      REFUSEE:  { bg: '#fee2e2', color: '#991b1b', border: '#ef4444' },
-      CLOTUREE: { bg: '#f1f5f9', color: '#475569', border: '#94a3b8' },
-    };
-    return map[statut] ?? { bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' };
+  openCreate(): void {
+    this.editingId.set(null);
+    this.form = this.emptyForm();
+    this.openForm();
+  }
+
+  openEdit(d: OstDetailDto): void {
+    const o = d.ordre;
+    this.editingId.set(o.id);
+    this.form = { sousTraitantId: o.sousTraitantId, titre: o.titre ?? '', perimetre: o.perimetre ?? '',
+      dateDebut: o.dateDebut ?? '', dateFin: o.dateFin ?? '', typeContrat: o.typeContrat ?? 'FORFAIT',
+      montantPropose: o.montantPropose ?? o.montantBudget, devise: o.devise, alerteDepassementPct: o.alerteDepassementPct };
+    this.openForm();
+  }
+
+  onStSelect(values: string[]): void { this.form.sousTraitantId = values[0] ? Number(values[0]) : 0; }
+
+  save(): void {
+    if (this.dateError()) return;
+    this.saving.set(true);
+    this.formError.set(null);
+    const id = this.editingId();
+    const req: SaveSousTraitanceRequest = { ...this.form, montantPropose: Number(this.form.montantPropose) };
+    (id ? this.wf.update(id, req) : this.wf.create(this.affaireId(), req)).subscribe({
+      next: d => { this.saving.set(false); this.formOpen.set(false); this.selected.set(d); this.load(); },
+      error: e => { this.saving.set(false); this.formError.set(this.errorText(e)); },
+    });
+  }
+
+  /** 422 → libellé de la règle (`rule`) s'il existe, sinon `detail` ; 403 → accès refusé. */
+  private errorText(e: unknown): string {
+    const { key, detail } = StWorkflowService.errorKey(e);
+    const t = key ? this.translate.instant(key) : null;
+    if (t && t !== key) return t;
+    if ((e as { status?: number })?.status === 403) return this.translate.instant('ERRORS.FORBIDDEN');
+    return detail || this.translate.instant('ERRORS.SERVER');
+  }
+
+  private openForm(): void {
+    this.formError.set(null);
+    this.formOpen.set(true);
+    if (!this.stList().length) this.svc.listSousTraitantsForAffaire(this.affaireId()).subscribe(l => this.stList.set(l));
+  }
+
+  private emptyForm(): SaveSousTraitanceRequest {
+    return { sousTraitantId: 0, titre: '', perimetre: '', dateDebut: '', dateFin: '', typeContrat: 'FORFAIT',
+             montantPropose: 0, devise: this.devise(), alerteDepassementPct: 10 };
   }
 }

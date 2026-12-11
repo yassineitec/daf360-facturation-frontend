@@ -1,186 +1,96 @@
-<div class="aff-ost">
+<div class="flex flex-col gap-4">
+  @if (kpi(); as k) {
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.COUNT' | translate }}</span><strong>{{ k.count }}</strong></div>
+      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.RETENU' | translate }}</span><strong>{{ k.totalRetenu | displayCurrency: k.currency }}</strong></div>
+      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.REALISE' | translate }}</span><strong>{{ k.totalRealise | displayCurrency: k.currency }}</strong></div>
+      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.PART' | translate }}</span><strong>{{ k.partBudgetPct === null ? '—' : (k.partBudgetPct | number: '1.1-1') + ' %' }}</strong></div>
+    </div>
+  }
 
-  <!-- Toolbar -->
-  <div class="ost-toolbar">
-    <span class="ost-count">
-      @if (!loading()) { {{ ordres().length }} ordre(s) ST }
-    </span>
+  <div class="flex items-center">
+    <h3 class="text-base font-semibold">{{ 'SUBCONTRACTING.WF.TAB_TITLE' | translate }}</h3>
+    <span class="flex-1"></span>
+    @if (affaireStatut() === 'EN_COURS') {
+      <button *appHasPermission="'FACT_MANAGE_ST'" type="button" class="btn-primary" (click)="openCreate()">{{ 'SUBCONTRACTING.WF.NEW' | translate }}</button>
+    }
   </div>
 
+  @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
 
-  @if (error()) {
-    <div class="alert-error">{{ error() }}</div>
+  @if (formOpen()) {
+    <form class="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-1 md:grid-cols-2 gap-3" (ngSubmit)="save()">
+      <div class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }}
+        <daf-select [options]="stOptions()" [selected]="form.sousTraitantId ? [String(form.sousTraitantId)] : []"
+                    [config]="{ searchable: true, fullWidth: true }" (selectedChange)="onStSelect($event)" />
+      </div>
+      <label class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.TITRE' | translate }}
+        <input class="input" [(ngModel)]="form.titre" name="titre" maxlength="200" required />
+      </label>
+      <label class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.SCOPE' | translate }}
+        <textarea class="input" rows="3" [(ngModel)]="form.perimetre" name="perimetre" maxlength="500" required></textarea>
+      </label>
+      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.DATE_DEBUT' | translate }}
+        <input class="input" type="date" [(ngModel)]="form.dateDebut" name="dateDebut" [min]="affaireDateDebut()?.slice(0, 10) ?? ''" required />
+      </label>
+      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.DATE_FIN' | translate }}
+        <input class="input" type="date" [(ngModel)]="form.dateFin" name="dateFin" [max]="affaireDateFin()?.slice(0, 10) ?? ''" required />
+      </label>
+      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}
+        <select class="input" [(ngModel)]="form.typeContrat" name="typeContrat">
+          @for (t of types; track t) { <option [value]="t">{{ ('SUBCONTRACTING.WF.TYPE.' + t) | translate }}</option> }
+        </select>
+      </label>
+      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.MONTANT_PROPOSE' | translate }} ({{ form.devise }})
+        <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.montantPropose" name="montantPropose" required />
+      </label>
+      @if (dateError(); as err) { <p class="md:col-span-2 text-sm text-red-600">{{ err | translate }}</p> }
+      @if (formError()) { <p class="md:col-span-2 text-sm text-red-600" role="alert">{{ formError() }}</p> }
+      <div class="md:col-span-2 flex gap-2">
+        <button class="btn-primary" type="submit" [disabled]="saving() || !!dateError() || !form.sousTraitantId || !form.titre || !form.perimetre || !form.dateDebut || !form.dateFin || !(form.montantPropose > 0)">
+          {{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
+        <button class="btn-ghost" type="button" (click)="formOpen.set(false)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+      </div>
+    </form>
   }
 
   @if (loading()) {
-    <div class="ost-loading"><div class="spinner"></div><span>Chargement…</span></div>
-  } @else if (ordres().length === 0) {
-    <div class="ost-empty">Aucun ordre de sous-traitance associé à cette affaire.</div>
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.OST.LOADING' | translate }}</p>
+  } @else if (!ordres().length) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.WF.EMPTY' | translate }}</p>
   } @else {
-    <div class="ost-list">
-      @for (o of ordres(); track o.id) {
-        <div class="ost-row">
-          <div class="ost-row-left">
-            <div class="ost-row-header">
-              <span class="ost-ref">{{ o.referenceOst }}</span>
-              <span class="ost-chip"
-                    [style.background]="statColor(o.statut).bg"
-                    [style.color]="statColor(o.statut).color"
-                    [style.border-color]="statColor(o.statut).border">
-                {{ statLabel(o.statut) }}
-              </span>
-            </div>
-            <div class="ost-row-meta">
-              <span class="ost-name">{{ o.sousTraitantName }}</span>
-              <span class="ost-sep">·</span>
-              <span class="ost-perim">{{ o.perimetre }}</span>
-            </div>
-            <!-- Budget bar -->
-            <div class="budget-row">
-              <div class="budget-bar-track">
-                <div class="budget-bar-fill" [class.over]="isOver(o)" [style.width.%]="budgetPct(o)"></div>
-              </div>
-              <span class="budget-pct" [class.over]="isOver(o)">{{ budgetPct(o).toFixed(0) }}%</span>
-            </div>
-            <div class="budget-amounts">
-              <span>Réalisé: <strong>{{ ostRealized(o) }}</strong></span>
-              <span>Budget: <strong>{{ ostBudget(o) }}</strong></span>
-              @if (isOver(o)) { <span class="over-badge">⚠ Dépassement</span> }
-            </div>
-          </div>
-
-          <div class="ost-row-actions">
-            <button class="btn-ghost" title="Voir les coûts" (click)="openDrawer(o)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
-                <line x1="8" y1="18" x2="21" y2="18"/>
-                <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/>
-                <line x1="3" y1="18" x2="3.01" y2="18"/>
-              </svg>
-              Coûts
-            </button>
-          </div>
-        </div>
-      }
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-500">
+          <tr>
+            <th>{{ 'SUBCONTRACTING.WF.COL.REF' | translate }}</th><th>{{ 'SUBCONTRACTING.WF.COL.TITRE' | translate }}</th>
+            <th>{{ 'SUBCONTRACTING.WF.COL.ST' | translate }}</th><th>{{ 'SUBCONTRACTING.WF.COL.TYPE' | translate }}</th>
+            <th>{{ 'SUBCONTRACTING.WF.COL.DATES' | translate }}</th>
+            <th class="text-right">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</th>
+            <th class="text-right">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</th>
+            <th class="text-right">{{ 'SUBCONTRACTING.WF.COL.REALISE' | translate }}</th>
+            <th>{{ 'SUBCONTRACTING.WF.COL.STATUT' | translate }}</th><th>{{ 'SUBCONTRACTING.WF.COL.STEP' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of ordres(); track o.id) {
+            <tr class="cursor-pointer border-t hover:bg-slate-50" [class.bg-teal-50]="selected()?.ordre?.id === o.id" (click)="select(o)">
+              <td>{{ o.referenceOst }}</td><td>{{ o.titre ?? '—' }}</td><td>{{ o.sousTraitantName }}</td>
+              <td>{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</td>
+              <td>{{ o.dateDebut | date: 'dd/MM/yy' }} → {{ o.dateFin | date: 'dd/MM/yy' }}</td>
+              <td class="text-right">{{ o.montantPropose | displayCurrency: o.devise }}</td>
+              <td class="text-right">{{ ostBudget(o) }}</td>
+              <td class="text-right">{{ ostRealized(o) }}</td>
+              <td><daf-badge [label]="('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate" [options]="{ variant: badge[o.statut] }" /></td>
+              <td class="text-slate-500">{{ o.currentStepLabel ?? '' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   }
 
+  @if (selected(); as d) {
+    <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)" />
+  }
 </div>
-
-<!-- Overlays are portaled to <body> so their fixed positioning escapes the
-     detail page's backdrop-filter card (containing block) and overflow:hidden. -->
-<div appBodyPortal>
-
-<!-- ─── Costs Drawer ─────────────────────────────────────────────────────────── -->
-@if (drawerOpen()) {
-  <div class="drawer-overlay" (click)="$event.target === $event.currentTarget && closeDrawer()">
-    <div class="drawer-panel" role="dialog">
-      <div class="drawer-header">
-        <div>
-          <h3 class="drawer-title">Coûts réalisés</h3>
-          <span class="drawer-ref">{{ drawerOst()?.referenceOst }}</span>
-        </div>
-        <button class="close-btn" (click)="closeDrawer()">&times;</button>
-      </div>
-
-      <div class="drawer-summary">
-        <div class="sum-item">
-          <span>Budget</span>
-          <strong>{{ ostBudget(drawerOst()) }}</strong>
-        </div>
-        <div class="sum-item">
-          <span>Réalisé</span>
-          <strong [class.over]="drawerOst() && isOver(drawerOst()!)">
-            {{ ostRealized(drawerOst()) }}
-          </strong>
-        </div>
-      </div>
-
-      <div class="drawer-body">
-        @if (coutsLoading()) {
-          <div class="drawer-loading"><div class="spinner"></div><span>Chargement…</span></div>
-        } @else if (coutsList().length === 0) {
-          <div class="drawer-empty">Aucun coût enregistré.</div>
-        } @else {
-          @for (c of coutsList(); track c.id) {
-            <div class="cout-row">
-              <div class="cout-info">
-                <span class="cout-date">{{ fmtDate(c.dateCout) }}</span>
-                <span class="cout-desc">{{ c.description || '—' }}</span>
-                @if (c.costInvoiceReference) {
-                  <span class="cout-invoice">Facture {{ c.costInvoiceReference }}</span>
-                }
-              </div>
-              <span class="cout-amount">{{ c.montant | displayCurrency : c.devise : c.dateCout }}</span>
-              <button class="btn-icon btn-icon--danger" *appHasPermission="'FACT_MANAGE_ST'"
-                      title="Supprimer" (click)="removeCout(c)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
-                  <polyline points="3 6 5 6 21 6"/>
-                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                  <path d="M10 11v6"/><path d="M14 11v6"/>
-                </svg>
-              </button>
-            </div>
-          }
-        }
-      </div>
-
-      <div class="drawer-footer">
-        @if (coutError()) { <div class="alert-error">{{ coutError() }}</div> }
-        @if (showInvoicePicker() && drawerOst(); as ost) {
-          <app-st-invoice-picker [ordreId]="ost.id"
-            (linked)="onInvoiceLinked()" (closed)="showInvoicePicker.set(false)" />
-        } @else if (!showAddCout()) {
-          <div class="footer-actions">
-            <button class="btn-primary" *appHasPermission="'FACT_MANAGE_ST'"
-                    [disabled]="drawerOst()?.statut !== 'ACTIVE'"
-                    (click)="showAddCout.set(true)">
-              Ajouter un coût
-            </button>
-            <button class="btn-ghost" *appHasPermission="'FACT_MANAGE_ST'"
-                    [disabled]="drawerOst()?.statut !== 'ACTIVE'"
-                    (click)="showInvoicePicker.set(true)">
-              Depuis une facture fournisseur
-            </button>
-          </div>
-          @if (drawerOst()?.statut !== 'ACTIVE') {
-            <span class="hint">L'ordre doit être ACTIVE pour ajouter des coûts.</span>
-          }
-        } @else {
-          <div class="add-form">
-            <div class="field-row">
-              <div class="field">
-                <label>Montant *</label>
-                <input type="number" [(ngModel)]="coutForm.montant" min="0.001" step="0.001" />
-              </div>
-              <div class="field">
-                <label>Devise</label>
-                <input type="text" [(ngModel)]="coutForm.devise" maxlength="5" placeholder="TND" />
-              </div>
-            </div>
-            <div class="field-row">
-              <div class="field">
-                <label>Date *</label>
-                <input type="date" [(ngModel)]="coutForm.dateCout" [max]="today" />
-              </div>
-              <div class="field">
-                <label>Description</label>
-                <input type="text" [(ngModel)]="coutForm.description" placeholder="Libellé" />
-              </div>
-            </div>
-            <div class="add-form-actions">
-              <button class="btn-cancel" (click)="showAddCout.set(false)">Annuler</button>
-              <button class="btn-save" [disabled]="coutSaving() || !coutForm.montant || !coutForm.dateCout" (click)="addCout()">
-                @if (coutSaving()) { Ajout… } @else { Ajouter }
-              </button>
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-}
-
-</div>
-<!-- /appBodyPortal -->
-
