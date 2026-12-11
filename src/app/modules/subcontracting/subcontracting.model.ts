@@ -64,6 +64,8 @@ export interface CoutSTDto {
   /** Facture fournisseur dont le coût est issu (V145) — null pour un coût saisi à la main. */
   costInvoiceId: number | null;
   costInvoiceReference: string | null;
+  /** Situation validée dont le coût est issu (chantier 2) — non supprimable à la main. */
+  situationId?: number | null;
 }
 
 /** Facture fournisseur rattachable à un OST. */
@@ -172,9 +174,12 @@ export interface StStepDto {
   acteurId: number | null; acteurName: string | null; actedAt: string | null; commentaire: string | null;
   noRecipient: boolean;
 }
+export type StCircuitPhase = 'INITIALE' | 'FINALE' | 'AVENANT';
 export interface StCircuitDto {
-  id: number; phase: 'INITIALE' | 'FINALE'; montant: number; devise: string; montantEur: number;
+  id: number; phase: StCircuitPhase; montant: number; devise: string; montantEur: number;
   statut: 'EN_COURS' | 'APPROUVE' | 'REFUSE'; startedAt: string; closedAt: string | null; steps: StStepDto[];
+  /** Phase AVENANT : l'avenant et son numéro. */
+  avenantId?: number | null; avenantNumero?: number | null;
 }
 export interface StPropositionDto {
   id: number; emetteur: 'ARX' | 'SOUS_TRAITANT'; montant: number; canal: 'EMAIL' | 'TELEPHONE' | 'AUTRE';
@@ -201,8 +206,9 @@ export interface CreatePropositionRequest {
 export interface StPendingApprovalDto {
   stepId: number; ordreId: number; referenceOst: string; titre: string | null;
   affaireId: number; affaireReference: string; sousTraitantName: string | null;
-  phase: 'INITIALE' | 'FINALE'; montant: number; devise: string; montantEur: number;
+  phase: StCircuitPhase; montant: number; devise: string; montantEur: number;
   stepOrder: number; stepCount: number; roleCode: string; submittedAt: string;
+  avenantId?: number | null; avenantNumero?: number | null;
 }
 export interface StApprovalTierDto {
   id: number | null; paysId: number; minAmountEur: number; maxAmountEur: number | null;
@@ -236,3 +242,101 @@ export function fmtPct(v: number | null, digits = 1): string {
   if (v == null) return '—';
   return `${v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
 }
+
+// ── Chantier 2 : paramétrage, situations, budget, avenants ─────────────────
+
+export type StSituationStatut = 'BROUILLON' | 'EN_VALIDATION' | 'REFUSEE' | 'VALIDEE' | 'EN_ATTENTE_PAIEMENT' | 'PAYEE';
+export type StAvenantStatut = 'BROUILLON' | 'EN_VALIDATION' | 'APPROUVE' | 'REFUSE';
+
+export interface StTarifLigneDto {
+  id: number; typeLigne: 'POSITION' | 'LIVRABLE'; libelle: string; unite: string | null; tarif: number;
+  quantitePrevue: number | null; ordreAffichage: number; isActive: boolean;
+  /** Utilisée par une situation : tarif et unité figés, désactivation seulement. */
+  used: boolean;
+}
+export interface SaveStTarifLigneRequest {
+  libelle: string; unite?: string | null; tarif: number; quantitePrevue?: number | null;
+  ordreAffichage?: number | null; isActive?: boolean | null;
+}
+export interface StSituationLigneDto {
+  id: number; tarifLigneId: number | null; libelle: string; unite: string | null;
+  tarif: number; quantite: number; montant: number;
+}
+export interface StSituationVersionDto {
+  id: number; numero: number; evenement: 'SOUMISSION' | 'REFUS'; snapshotJson: string;
+  motif: string | null; createdByName: string | null; createdAt: string;
+}
+export interface StSituationDto {
+  id: number; ordreId: number; periode: string; statut: StSituationStatut;
+  pctAvancement: number | null; montantInitial: number;
+  modeValidation: 'MONTANT' | 'POURCENTAGE' | null; pctValide: number | null; montantValide: number | null;
+  motifRefus: string | null; budgetReference: number | null;
+  factureNumero: string | null; factureDate: string | null; factureMontant: number | null; factureFileName: string | null;
+  datePaiement: string | null; referencePaiement: string | null;
+  validatedByName: string | null; validatedAt: string | null; createdByName: string | null; createdAt: string;
+  version: number; lignes: StSituationLigneDto[]; versions: StSituationVersionDto[];
+}
+export interface SaveStSituationRequest {
+  /** Premier jour du mois (`YYYY-MM-01`). */
+  periode: string;
+  /** Forfait. */
+  pctAvancement?: number | null;
+  /** Régie / livrable : quantité par ligne de paramétrage active. */
+  lignes?: { tarifLigneId: number; quantite: number }[];
+}
+export interface ValidateStSituationRequest {
+  mode: 'MONTANT' | 'POURCENTAGE'; montant?: number | null; pourcentage?: number | null;
+}
+export interface PayStSituationRequest { datePaiement: string; referencePaiement?: string | null; }
+export interface StBudgetHistoryDto { numero: number | null; date: string | null; montant: number; motif: string | null; }
+export interface StBudgetDto {
+  devise: string; budgetEnVigueur: number; budgetInitial: number; montantFacture: number;
+  montantValide: number; montantPaye: number; resteAFacturer: number; resteAPayer: number;
+  pctAvancement: number | null; historique: StBudgetHistoryDto[];
+}
+export interface StAvenantDto {
+  id: number; ordreId: number; numero: number; dateAvenant: string; ancienMontant: number; nouveauMontant: number;
+  motif: string; statut: StAvenantStatut; createdByName: string | null; createdAt: string; decidedAt: string | null;
+}
+export interface SaveStAvenantRequest { dateAvenant: string; nouveauMontant: number; motif: string; }
+
+// ── Chantier 3 : synthèse des sous-traitants ───────────────────────────────
+
+export interface StSyntheseMontantsDto {
+  budget: number; valide: number; paye: number; resteAFacturer: number; resteAPayer: number; pctAvancement: number | null;
+}
+export interface StSyntheseOrdreDto {
+  ordreId: number; referenceOst: string; titre: string | null; statut: StStatut; typeContrat: StTypeContrat | null;
+  devise: string; montants: StSyntheseMontantsDto;
+}
+export interface StSyntheseAffaireDto {
+  affaireId: number; affaireReference: string | null; affaireIntitule: string | null;
+  montants: StSyntheseMontantsDto; ordres: StSyntheseOrdreDto[];
+}
+export interface StSyntheseLigneDto {
+  sousTraitantId: number; name: string; paysId: number; isActive: boolean;
+  nbAffaires: number; nbSousTraitances: number; montants: StSyntheseMontantsDto;
+}
+export interface StSyntheseDto {
+  currency: string; fxApproximate: boolean; sousTraitants: StSyntheseLigneDto[]; total: StSyntheseMontantsDto;
+}
+export interface StSyntheseDetailDto {
+  sousTraitantId: number; name: string; currency: string; fxApproximate: boolean;
+  affaires: StSyntheseAffaireDto[]; total: StSyntheseMontantsDto;
+}
+
+/** Aperçu d'une situation au forfait (le serveur recalcule) : budget × % / 100, 3 décimales. */
+export function forfaitAmount(budget: number, pct: number | null): number {
+  if (!pct || !budget) return 0;
+  return Math.round(budget * pct * 10) / 1000;
+}
+
+/** Aperçu d'une situation régie / livrable : Σ quantité × tarif, 3 décimales. */
+export function linesAmount(lines: { quantite: number | null; tarif: number }[]): number {
+  const total = lines.reduce((s, l) => s + Math.round((Number(l.quantite) || 0) * l.tarif * 1000) / 1000, 0);
+  return Math.round(total * 1000) / 1000;
+}
+
+/** `<input type="month">` (`YYYY-MM`) → période (`YYYY-MM-01`). */
+export function monthToPeriode(month: string): string { return `${month}-01`; }
+export function periodeToMonth(periode: string): string { return periode.slice(0, 7); }

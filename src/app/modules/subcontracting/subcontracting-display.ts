@@ -82,3 +82,21 @@ export function formatDate(d: string | null): string {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
+
+/** Badge d'une situation de facturation (chantier 2). */
+export const SITUATION_BADGE_VARIANT: Record<string, BadgeVariant> = {
+  BROUILLON: 'neutral',
+  EN_VALIDATION: 'warning',
+  REFUSEE: 'danger',
+  VALIDEE: 'info',
+  EN_ATTENTE_PAIEMENT: 'warning',
+  PAYEE: 'success',
+};
+
+/** Badge d'un avenant (chantier 2). */
+export const AVENANT_BADGE_VARIANT: Record<string, BadgeVariant> = {
+  BROUILLON: 'neutral',
+  EN_VALIDATION: 'warning',
+  APPROUVE: 'success',
+  REFUSE: 'danger',
+};
