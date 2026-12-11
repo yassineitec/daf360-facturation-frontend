@@ -10,6 +10,7 @@ const STEP = 0.001;
 export function matrixWarnings(tiers: StApprovalTierDto[]): MatrixWarning[] {
   const active = tiers.filter(t => t.isActive).sort((a, b) => a.minAmountEur - b.minAmountEur);
   const out: MatrixWarning[] = [];
+  if (active.length && active[0].minAmountEur > STEP + 1e-9) out.push({ kind: 'gap', from: 0, to: active[0].minAmountEur });
   for (let i = 1; i < active.length; i++) {
     const prev = active[i - 1], cur = active[i];
     if (prev.maxAmountEur === null || cur.minAmountEur <= prev.maxAmountEur) {

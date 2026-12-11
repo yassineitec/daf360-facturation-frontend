@@ -13,6 +13,9 @@ describe('matrixWarnings', () => {
   it('signale un chevauchement', () => {
     expect(matrixWarnings([t(0, 1000), t(500, null)])).toEqual([{ kind: 'overlap', a: '0 – 1000', b: '500 – ∞' }]);
   });
+  it('signale un trou initial si la première tranche ne commence pas à 0', () => {
+    expect(matrixWarnings([t(100, null)])).toEqual([{ kind: 'gap', from: 0, to: 100 }]);
+  });
   it('ignore les tranches inactives', () => {
     expect(matrixWarnings([t(0, 1000), t(500, 900, false), t(1000.001, null)])).toEqual([]);
   });

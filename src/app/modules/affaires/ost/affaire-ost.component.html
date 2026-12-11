@@ -74,7 +74,7 @@
         </thead>
         <tbody>
           @for (o of ordres(); track o.id) {
-            <tr class="cursor-pointer border-t hover:bg-slate-50" [class.bg-teal-50]="selected()?.ordre?.id === o.id" (click)="select(o)">
+            <tr tabindex="0" class="cursor-pointer border-t hover:bg-slate-50" [class.bg-teal-50]="selected()?.ordre?.id === o.id" (click)="select(o)" (keydown.enter)="select(o)">
               <td>{{ o.referenceOst }}</td><td>{{ o.titre ?? '—' }}</td><td>{{ o.sousTraitantName }}</td>
               <td>{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</td>
               <td>{{ o.dateDebut | date: 'dd/MM/yy' }} → {{ o.dateFin | date: 'dd/MM/yy' }}</td>

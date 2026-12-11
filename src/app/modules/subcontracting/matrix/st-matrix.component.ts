@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { StWorkflowService } from '../st-workflow.service';
@@ -7,7 +8,7 @@ import { matrixWarnings } from './st-matrix.util';
 
 @Component({
   selector: 'app-st-matrix',
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, NgTemplateOutlet, TranslatePipe],
   templateUrl: './st-matrix.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
@@ -22,14 +23,29 @@ export class StMatrixComponent {
   readonly editing = signal<StApprovalTierDto | null>(null);
   readonly confirmDelete = signal<number | null>(null);
   readonly error = signal<string | null>(null);
-  readonly warnings = computed(() => matrixWarnings(this.tiers()));
+  /** Avertissements sur la matrice telle qu'elle serait une fois la tranche en cours d'édition enregistrée. */
+  readonly warnings = computed(() => {
+    const e = this.editing();
+    let list = this.tiers();
+    if (e) {
+      const draft = { ...e, minAmountEur: Number(e.minAmountEur ?? 0) };
+      list = e.id != null ? list.map(t => t.id === e.id ? draft : t) : [...list, draft];
+    }
+    return matrixWarnings(list);
+  });
   roleToAdd = '';
 
   private readonly reload = effect(() => { this.paysId(); this.load(); });
 
-  constructor() { this.wf.roles().subscribe(r => this.roles.set(r)); }
+  constructor() { this.wf.roles().subscribe({ next: r => this.roles.set(r), error: e => this.fail(e) }); }
 
-  load(): void { this.wf.listTiers(this.paysId()).subscribe(t => this.tiers.set(t)); }
+  load(): void { this.wf.listTiers(this.paysId()).subscribe({ next: t => this.tiers.set(t), error: e => this.fail(e) }); }
+
+  /** Modifie un champ de la tranche en cours d'édition (met à jour le signal, donc les avertissements). */
+  patch(change: Partial<StApprovalTierDto>): void {
+    const e = this.editing();
+    if (e) this.editing.set({ ...e, ...change });
+  }
 
   add(): void {
     const last = [...this.tiers()].filter(t => t.isActive).sort((a, b) => a.minAmountEur - b.minAmountEur).at(-1);

@@ -6,12 +6,15 @@
 
   @if (error() && !editing()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
 
-  @for (w of warnings(); track $index) {
-    <p class="text-sm text-amber-700">
-      @if (w.kind === 'gap') { {{ 'SUBCONTRACTING.MATRIX.GAP' | translate: { from: w.from, to: w.to } }} }
-      @else { {{ 'SUBCONTRACTING.MATRIX.OVERLAP' | translate: { a: w.a, b: w.b } }} }
-    </p>
-  }
+  <ng-template #warningList>
+    @for (w of warnings(); track $index) {
+      <p class="text-sm text-amber-700">
+        @if (w.kind === 'gap') { {{ 'SUBCONTRACTING.MATRIX.GAP' | translate: { from: w.from, to: w.to } }} }
+        @else { {{ 'SUBCONTRACTING.MATRIX.OVERLAP' | translate: { a: w.a, b: w.b } }} }
+      </p>
+    }
+  </ng-template>
+  @if (!editing()) { <ng-container *ngTemplateOutlet="warningList" /> }
 
   <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
     <table class="w-full text-sm">
@@ -31,13 +34,13 @@
             </td>
             <td class="p-2">{{ t.isActive ? '✓' : '—' }}</td>
             <td class="p-2 flex gap-2 justify-end">
-              <button class="btn-ghost" (click)="edit(t)">✎</button>
+              <button type="button" class="btn-ghost" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.EDIT' | translate" (click)="edit(t)">✎</button>
               @if (confirmDelete() === t.id) {
                 <span class="text-xs">{{ 'SUBCONTRACTING.MATRIX.DELETE_CONFIRM' | translate }}</span>
-                <button class="btn-ghost btn-ghost--danger" (click)="remove(t.id!)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
-                <button class="btn-ghost" (click)="confirmDelete.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+                <button type="button" class="btn-ghost btn-ghost--danger" (click)="remove(t.id!)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+                <button type="button" class="btn-ghost" (click)="confirmDelete.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
               } @else {
-                <button class="btn-ghost btn-ghost--danger" (click)="confirmDelete.set(t.id)">🗑</button>
+                <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DELETE' | translate" (click)="confirmDelete.set(t.id)">🗑</button>
               }
             </td>
           </tr>
@@ -46,40 +49,41 @@
     </table>
   </div>
 
-  <button class="btn-primary self-start" (click)="add()">{{ 'SUBCONTRACTING.MATRIX.ADD' | translate }}</button>
+  <button type="button" class="btn-primary self-start" (click)="add()">{{ 'SUBCONTRACTING.MATRIX.ADD' | translate }}</button>
 
   @if (editing(); as e) {
     <div class="rounded-xl border border-slate-300 bg-slate-50 p-4 flex flex-col gap-3 max-w-2xl">
       <div class="grid grid-cols-3 gap-3 items-end">
         <label class="text-sm">{{ 'SUBCONTRACTING.MATRIX.COL.MIN' | translate }}
-          <input class="input" type="number" min="0" step="0.001" [(ngModel)]="e.minAmountEur" name="min" /></label>
+          <input class="input" type="number" min="0" step="0.001" [ngModel]="e.minAmountEur" (ngModelChange)="patch({ minAmountEur: $event })" name="min" /></label>
         <label class="text-sm">{{ 'SUBCONTRACTING.MATRIX.COL.MAX' | translate }}
-          <input class="input" type="number" min="0" step="0.001" [(ngModel)]="e.maxAmountEur" name="max"
+          <input class="input" type="number" min="0" step="0.001" [ngModel]="e.maxAmountEur" (ngModelChange)="patch({ maxAmountEur: $event === '' ? null : $event })" name="max"
                  [placeholder]="'SUBCONTRACTING.MATRIX.NO_MAX' | translate" /></label>
-        <label class="text-sm flex items-center gap-2"><input type="checkbox" [(ngModel)]="e.isActive" name="active" />
+        <label class="text-sm flex items-center gap-2"><input type="checkbox" [ngModel]="e.isActive" (ngModelChange)="patch({ isActive: $event })" name="active" />
           {{ 'SUBCONTRACTING.MATRIX.COL.ACTIVE' | translate }}</label>
       </div>
+      <ng-container *ngTemplateOutlet="warningList" />
       <ol class="flex flex-col gap-1">
         @for (r of e.roles; track r; let i = $index; let first = $first; let last = $last) {
           <li class="flex items-center gap-2 text-sm">
             <span class="w-6 text-slate-500">{{ i + 1 }}.</span><span class="flex-1">{{ r }}</span>
-            <button class="btn-ghost" [disabled]="first" (click)="move(i, -1)">↑</button>
-            <button class="btn-ghost" [disabled]="last" (click)="move(i, 1)">↓</button>
-            <button class="btn-ghost btn-ghost--danger" (click)="removeRole(i)">✕</button>
+            <button type="button" class="btn-ghost" [disabled]="first" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.UP' | translate" (click)="move(i, -1)">↑</button>
+            <button type="button" class="btn-ghost" [disabled]="last" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DOWN' | translate" (click)="move(i, 1)">↓</button>
+            <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.REMOVE_ROLE' | translate" (click)="removeRole(i)">✕</button>
           </li>
         }
       </ol>
       <div class="flex gap-2">
-        <select class="input flex-1" [(ngModel)]="roleToAdd" name="roleToAdd">
+        <select class="input flex-1" [attr.aria-label]="'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate" [(ngModel)]="roleToAdd" name="roleToAdd">
           <option value="">—</option>
           @for (r of availableRoles(); track r) { <option [value]="r">{{ r }}</option> }
         </select>
-        <button class="btn-ghost" (click)="addRole()">{{ 'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate }}</button>
+        <button type="button" class="btn-ghost" (click)="addRole()">{{ 'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate }}</button>
       </div>
       @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
       <div class="flex gap-2">
-        <button class="btn-primary" [disabled]="!e.roles.length" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
-        <button class="btn-ghost" (click)="editing.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+        <button type="button" class="btn-primary" [disabled]="!e.roles.length" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
+        <button type="button" class="btn-ghost" (click)="editing.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
       </div>
     </div>
   }

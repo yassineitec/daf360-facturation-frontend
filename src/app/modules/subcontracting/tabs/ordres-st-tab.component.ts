@@ -8,7 +8,6 @@ import {
   SkeletonComponent, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PermissionDirective } from '../../../shared/permission.directive';
-import { UserStore } from '../../../core/user.store';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { AffaireService } from '../../affaires/affaire.service';
 import { AffaireListItem } from '../../affaires/affaire.model';
@@ -48,7 +47,6 @@ export class OrdresStTabComponent {
   private readonly svc        = inject(SubcontractingService);
   private readonly affaireSvc = inject(AffaireService);
   private readonly translate  = inject(TranslateService);
-  private readonly userStore  = inject(UserStore);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly exportSvc  = inject(ExportService);
   private readonly displayCurrency = inject(CurrencyDisplayService);
@@ -80,7 +78,6 @@ export class OrdresStTabComponent {
       `Ordres_ST_${affaire.reference.replace(/[^\w.-]+/g, '_')}.xlsx`, this.exportingXlsx);
   }
 
-  readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
   readonly asStr = (v: string | number | null): string => (v == null ? '' : String(v));
 
   // ── Affaire search ───────────────────────────────────────────────────
@@ -268,7 +265,7 @@ export class OrdresStTabComponent {
         a.href = url;
         a.download = `couts_${o.referenceOst}.csv`;
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 0);
         this.exporting.set(null);
       },
       error: () => this.exporting.set(null),

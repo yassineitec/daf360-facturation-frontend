@@ -7631,6 +7631,7 @@
         "CONFIRM": "Confirmer"
       },
       "PROMPT": {
+        "AMOUNT": "Montant", "CANAL": "Canal", "DATE": "Date de la proposition",
         "REJECT_REASON": "Motif du refus (obligatoire)",
         "COMMENT": "Commentaire (facultatif)",
         "CONTRAT_DESC": "Description du contrat",
@@ -7653,7 +7654,24 @@
         "RG_ST_CIRCUIT_MISMATCH": "Cette étape n'appartient pas à cette sous-traitance.",
         "RG_ST_CIRCUIT_CLOSED": "Ce circuit de validation n'est plus en cours.",
         "RG_ST_TIER_OVERLAP": "Cette tranche chevauche une tranche existante.",
-        "RG_ST_TIER_NO_ROLE": "La tranche doit avoir au moins un rôle."
+        "RG_ST_TIER_NO_ROLE": "La tranche doit avoir au moins un rôle.",
+        "RG_ST_NOT_EDITABLE": "Cette sous-traitance n'est plus modifiable dans son statut actuel.",
+        "RG_ST_NOT_DELETABLE": "Cette sous-traitance ne peut plus être supprimée dans son statut actuel.",
+        "RG_ST_NOT_IN_VALIDATION": "Cette sous-traitance n'est pas en cours de validation.",
+        "RG_ST_NOT_NEGOTIATING": "Cette sous-traitance n'est pas en négociation.",
+        "RG_ST_PROP_NOT_PENDING": "Cette proposition a déjà été traitée.",
+        "RG_ST_CONTRAT_STATUT": "Le contrat ne peut être joint qu'à une sous-traitance dont le prix est accordé.",
+        "RG_ST_CONTRAT_DESC": "La description du contrat est obligatoire.",
+        "RG_ST_CONTRAT_FILE": "Le fichier du contrat est obligatoire.",
+        "RG_ST_CONTRAT_READ": "Fichier de contrat introuvable.",
+        "RG_ST_CONTRAT_STORE": "Impossible d'enregistrer le fichier du contrat.",
+        "RG_ST_TIER_BOUNDS": "Le maximum d'une tranche doit être supérieur à son minimum.",
+        "RG_ST_TIER_ROLE_DUP": "Un rôle ne peut figurer qu'une fois dans une tranche.",
+        "RG_ST_INACTIVE": "Ce sous-traitant est désactivé.",
+        "RG_ST_ACTIVE_OST": "Ce sous-traitant a des sous-traitances actives : il ne peut pas être désactivé.",
+        "RG_ST_DUPLICATE_NAME": "Un sous-traitant portant ce nom existe déjà.",
+        "RG_OST_STATUT": "Ce changement de statut n'est pas autorisé depuis le statut actuel.",
+        "RG_OST_PAYS": "Le sous-traitant appartient à une entité différente de celle de l'affaire."
       }
     },
     "APPROVALS": {
@@ -7672,6 +7690,7 @@
       "OPEN": "Ouvrir dans l'affaire"
     },
     "MATRIX": {
+      "A11Y": { "EDIT": "Modifier la tranche", "DELETE": "Supprimer la tranche", "UP": "Monter", "DOWN": "Descendre", "REMOVE_ROLE": "Retirer le rôle" },
       "TITLE": "Matrice de validation de la sous-traitance",
       "HINT": "Pour chaque tranche de montant (en EUR), les rôles valident un par un, dans l'ordre indiqué.",
       "COL": {

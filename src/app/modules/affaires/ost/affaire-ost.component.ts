@@ -151,7 +151,7 @@ export class AffaireOstComponent {
   private openForm(): void {
     this.formError.set(null);
     this.formOpen.set(true);
-    if (!this.stList().length) this.svc.listSousTraitantsForAffaire(this.affaireId()).subscribe(l => this.stList.set(l));
+    if (!this.stList().length) this.svc.listSousTraitantsForAffaire(this.affaireId()).subscribe({ next: l => this.stList.set(l), error: e => this.formError.set((e as { error?: { detail?: string } })?.error?.detail ?? null) });
   }
 
   private emptyForm(): SaveSousTraitanceRequest {

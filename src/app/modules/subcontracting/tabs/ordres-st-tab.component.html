@@ -152,10 +152,10 @@
       <div class="flex flex-wrap justify-end gap-2" *appHasPermission="'FACT_MANAGE_ST'">
         <daf-button
           [options]="{ variant: 'secondary', size: 'sm', label: 'SUBCONTRACTING.LINK.FROM_INVOICE' | translate,
-                       iconStart: 'receipt_long', disabled: ost.statut !== 'EN_COURS' }"
+                       iconStart: 'receipt_long', disabled: ost.statut !== 'ACTIVE' }"
           (onClick)="showInvoicePicker.set(!showInvoicePicker()); showAddCout.set(false)" />
         <daf-button
-          [options]="{ variant: 'teal', size: 'sm', label: 'SUBCONTRACTING.OST.COST_MODAL.ADD' | translate, iconStart: 'add' }"
+          [options]="{ variant: 'teal', size: 'sm', label: 'SUBCONTRACTING.OST.COST_MODAL.ADD' | translate, iconStart: 'add', disabled: ost.statut !== 'ACTIVE' }"
           (onClick)="showAddCout.set(!showAddCout()); showInvoicePicker.set(false)" />
       </div>
     </section>

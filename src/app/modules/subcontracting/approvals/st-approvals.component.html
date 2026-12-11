@@ -33,13 +33,13 @@
               <td class="p-2">{{ r.roleCode }} ({{ r.stepOrder }}/{{ r.stepCount }})</td>
               <td class="p-2">{{ r.submittedAt | date: 'dd/MM/yyyy' }}</td>
               <td class="p-2 flex flex-wrap gap-2">
-                <button class="btn-primary" (click)="approve(r)">{{ 'SUBCONTRACTING.WF.ACTION.APPROVE' | translate }}</button>
-                <button class="btn-ghost btn-ghost--danger" (click)="rejecting.set(r.stepId); reason = ''">{{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }}</button>
-                <button class="btn-ghost" (click)="open(r)">{{ 'SUBCONTRACTING.APPROVALS.OPEN' | translate }}</button>
+                <button type="button" class="btn-primary" [disabled]="busy()" (click)="approve(r)">{{ 'SUBCONTRACTING.WF.ACTION.APPROVE' | translate }}</button>
+                <button type="button" class="btn-ghost btn-ghost--danger" [disabled]="busy()" (click)="rejecting.set(r.stepId); reason = ''">{{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }}</button>
+                <button type="button" class="btn-ghost" (click)="open(r)">{{ 'SUBCONTRACTING.APPROVALS.OPEN' | translate }}</button>
                 @if (rejecting() === r.stepId) {
                   <div class="w-full flex gap-2">
                     <input class="input flex-1" [(ngModel)]="reason" name="reason" [placeholder]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate" />
-                    <button class="btn-primary" (click)="confirmReject(r)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+                    <button type="button" class="btn-primary" [disabled]="busy()" (click)="confirmReject(r)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
                   </div>
                 }
               </td>

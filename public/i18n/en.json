@@ -7631,6 +7631,7 @@
         "CONFIRM": "Confirm"
       },
       "PROMPT": {
+        "AMOUNT": "Amount", "CANAL": "Channel", "DATE": "Proposal date",
         "REJECT_REASON": "Reason for rejection (required)",
         "COMMENT": "Comment (optional)",
         "CONTRAT_DESC": "Contract description",
@@ -7653,7 +7654,24 @@
         "RG_ST_CIRCUIT_MISMATCH": "This step does not belong to this subcontract.",
         "RG_ST_CIRCUIT_CLOSED": "This approval workflow is no longer running.",
         "RG_ST_TIER_OVERLAP": "This tier overlaps an existing tier.",
-        "RG_ST_TIER_NO_ROLE": "A tier needs at least one role."
+        "RG_ST_TIER_NO_ROLE": "A tier needs at least one role.",
+        "RG_ST_NOT_EDITABLE": "This subcontract can no longer be edited in its current status.",
+        "RG_ST_NOT_DELETABLE": "This subcontract can no longer be deleted in its current status.",
+        "RG_ST_NOT_IN_VALIDATION": "This subcontract is not under approval.",
+        "RG_ST_NOT_NEGOTIATING": "This subcontract is not being negotiated.",
+        "RG_ST_PROP_NOT_PENDING": "This proposal has already been handled.",
+        "RG_ST_CONTRAT_STATUT": "A contract can only be attached once the price has been agreed.",
+        "RG_ST_CONTRAT_DESC": "The contract description is required.",
+        "RG_ST_CONTRAT_FILE": "The contract file is required.",
+        "RG_ST_CONTRAT_READ": "Contract file not found.",
+        "RG_ST_CONTRAT_STORE": "The contract file could not be saved.",
+        "RG_ST_TIER_BOUNDS": "A tier's maximum must be greater than its minimum.",
+        "RG_ST_TIER_ROLE_DUP": "A role can only appear once in a tier.",
+        "RG_ST_INACTIVE": "This subcontractor is deactivated.",
+        "RG_ST_ACTIVE_OST": "This subcontractor has active subcontracts and cannot be deactivated.",
+        "RG_ST_DUPLICATE_NAME": "A subcontractor with this name already exists.",
+        "RG_OST_STATUT": "This status change is not allowed from the current status.",
+        "RG_OST_PAYS": "The subcontractor belongs to a different entity than the project."
       }
     },
     "APPROVALS": {
@@ -7672,6 +7690,7 @@
       "OPEN": "Open in project"
     },
     "MATRIX": {
+      "A11Y": { "EDIT": "Edit tier", "DELETE": "Delete tier", "UP": "Move up", "DOWN": "Move down", "REMOVE_ROLE": "Remove role" },
       "TITLE": "Subcontracting approval matrix",
       "HINT": "For each amount tier (in EUR), roles approve one by one, in the order shown.",
       "COL": {

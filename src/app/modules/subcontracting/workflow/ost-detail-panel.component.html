@@ -61,7 +61,7 @@
                 <div class="text-xs text-slate-500">{{ ('SUBCONTRACTING.WF.STEP_STATUT.' + s.statut) | translate }}
                   @if (s.acteurName) { · {{ s.acteurName }} · {{ s.actedAt | date: 'dd/MM HH:mm' }} }</div>
                 @if (s.commentaire) { <div class="text-xs mt-1 italic">« {{ s.commentaire }} »</div> }
-                @if (s.noRecipient) {
+                @if (s.noRecipient && s.statut === 'EN_ATTENTE') {
                   <div class="text-xs mt-1 text-amber-700">{{ 'SUBCONTRACTING.WF.NO_RECIPIENT' | translate: { role: s.roleCode } }}</div>
                 }
                 @if (s.id === d.actionableStepId) {
@@ -121,10 +121,10 @@
       @if (canManage() && (is('CONTRAT_EN_ATTENTE') || is('ACTIVE') || is('SUSPENDUE'))) {
         <div class="flex flex-col gap-2 mt-2 max-w-xl">
           <textarea class="input" rows="2" [(ngModel)]="contratDescription" name="contratDescription"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate"></textarea>
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate"></textarea>
           <daf-file-upload [config]="uploadConfig" [(files)]="contratFiles" />
           <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.WF.CONTRAT_HINT' | translate }}</p>
-          <button type="button" class="btn-primary self-start" data-action="attach" [disabled]="busy() || !contratDescription.trim() || !contratFiles().length"
+          <button type="button" class="btn-primary self-start" data-action="attach" [disabled]="busy() || !contratDescription.trim() || !contratFiles().some(f => !f.error)"
                   (click)="attachContract()">
             {{ (d.contrat ? 'SUBCONTRACTING.WF.ACTION.REPLACE' : 'SUBCONTRACTING.WF.ACTION.ATTACH') | translate }}
           </button>
@@ -144,29 +144,29 @@
       @switch (dlg.kind) {
         @case ('proposal') {
           <div class="grid grid-cols-2 gap-2">
-            <input class="input" type="number" min="0" step="0.001" [(ngModel)]="proposal.montant" name="pMontant" />
-            <select class="input" [(ngModel)]="proposal.canal" name="pCanal">
+            <input class="input" type="number" min="0" step="0.001" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.AMOUNT' | translate" [(ngModel)]="proposal.montant" name="pMontant" />
+            <select class="input" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.CANAL' | translate" [(ngModel)]="proposal.canal" name="pCanal">
               <option value="EMAIL">{{ 'SUBCONTRACTING.WF.CANAL.EMAIL' | translate }}</option>
               <option value="TELEPHONE">{{ 'SUBCONTRACTING.WF.CANAL.TELEPHONE' | translate }}</option>
               <option value="AUTRE">{{ 'SUBCONTRACTING.WF.CANAL.AUTRE' | translate }}</option>
             </select>
-            <input class="input" type="date" [(ngModel)]="proposal.dateProposition" name="pDate" />
+            <input class="input" type="date" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.DATE' | translate" [(ngModel)]="proposal.dateProposition" name="pDate" />
           </div>
           <textarea class="input" rows="2" [(ngModel)]="proposal.commentaire" name="pComment"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
         }
         @case ('reject') {
           <textarea class="input" rows="2" [(ngModel)]="comment" name="rejectReason"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate"></textarea>
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate"></textarea>
         }
         @case ('approve') {
           <textarea class="input" rows="2" [(ngModel)]="comment" name="approveComment"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
         }
         @case ('refuse-def') {
           <p class="text-sm">{{ 'SUBCONTRACTING.WF.PROMPT.REFUSE_CONFIRM' | translate }}</p>
           <textarea class="input" rows="2" [(ngModel)]="comment" name="refuseComment"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
+                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
         }
         @case ('delete') { <p class="text-sm">{{ 'SUBCONTRACTING.WF.PROMPT.DELETE_CONFIRM' | translate }}</p> }
       }

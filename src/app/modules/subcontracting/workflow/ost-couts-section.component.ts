@@ -107,7 +107,7 @@ export class OstCoutsSectionComponent {
   /** Recharge les coûts et le détail (réalisé, KPI de l'onglet). */
   private refresh(): void {
     this.loadCouts();
-    this.wf.detail(this.ordre().id).subscribe({ next: d => this.changed.emit(d) });
+    this.wf.detail(this.ordre().id).subscribe({ next: d => this.changed.emit(d), error: () => { /* la liste des coûts est déjà rechargée ; le détail se rafraîchira à la prochaine action */ } });
   }
 
   private errorText(e: unknown, fallbackKey: string): string {
