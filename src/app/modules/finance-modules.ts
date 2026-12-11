@@ -209,15 +209,32 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
     // Sur deux parts, comme dans l'ancienne mise en page (`wide: true`).
     homeSpan: 2,
   },
-  // Masqué du menu en attendant les prochaines évolutions du module (la route reste active).
-  // {
-  //   id: 'subcontracting',
-  //   route: 'subcontracting',
-  //   icon: 'group',
-  //   tone: 'teal',
-  //   labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING',
-  //   descKey: 'HOME.MODULES.SUBCONTRACTING.DESC',
-  // },
+  {
+    id: 'subcontracting',
+    route: 'subcontracting',
+    icon: 'group',
+    tone: 'teal',
+    labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING',
+    descKey: 'HOME.MODULES.SUBCONTRACTING.DESC',
+    children: [
+      {
+        id: 'subcontracting-list',
+        route: 'subcontracting',
+        icon: 'group',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING',
+      },
+      {
+        id: 'subcontracting-approvals',
+        route: 'subcontracting/a-valider',
+        icon: 'task_alt',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.ST_APPROVALS',
+        descKey: 'HOME.MODULES.ST_APPROVALS.DESC',
+        permissions: ['FACT_VIEW_AFFAIRE'],
+      },
+    ],
+  },
   {
     id: 'reporting',
     route: 'reporting',

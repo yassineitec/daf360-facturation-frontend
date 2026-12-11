@@ -1,0 +1,52 @@
+<div class="p-6 flex flex-col gap-4">
+  <h1 class="text-xl font-semibold">{{ 'SUBCONTRACTING.APPROVALS.TITLE' | translate }}</h1>
+  @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
+  @if (loading()) {
+    <p class="text-sm text-slate-500">…</p>
+  } @else if (!rows().length) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.APPROVALS.EMPTY' | translate }}</p>
+  } @else {
+    <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-500">
+          <tr>
+            <th class="p-2">{{ 'SUBCONTRACTING.APPROVALS.COL.AFFAIRE' | translate }}</th>
+            <th class="p-2">{{ 'SUBCONTRACTING.APPROVALS.COL.ST' | translate }}</th>
+            <th class="p-2">{{ 'SUBCONTRACTING.APPROVALS.COL.OST' | translate }}</th>
+            <th class="p-2">{{ 'SUBCONTRACTING.APPROVALS.COL.PHASE' | translate }}</th>
+            <th class="p-2 text-right">{{ 'SUBCONTRACTING.APPROVALS.COL.MONTANT' | translate }}</th>
+            <th class="p-2 text-right">{{ 'SUBCONTRACTING.APPROVALS.COL.EUR' | translate }}</th>
+            <th class="p-2">{{ 'SUBCONTRACTING.APPROVALS.COL.STEP' | translate }}</th>
+            <th class="p-2">{{ 'SUBCONTRACTING.APPROVALS.COL.SUBMITTED' | translate }}</th>
+            <th class="p-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.stepId) {
+            <tr class="border-t align-top">
+              <td class="p-2">{{ r.affaireReference }}</td>
+              <td class="p-2">{{ r.sousTraitantName }}</td>
+              <td class="p-2">{{ r.referenceOst }} — {{ r.titre }}</td>
+              <td class="p-2">{{ ('SUBCONTRACTING.WF.PHASE.' + r.phase) | translate }}</td>
+              <td class="p-2 text-right">{{ r.montant | number: '1.2-2' }} {{ r.devise }}</td>
+              <td class="p-2 text-right">{{ r.montantEur | number: '1.2-2' }} €</td>
+              <td class="p-2">{{ r.roleCode }} ({{ r.stepOrder }}/{{ r.stepCount }})</td>
+              <td class="p-2">{{ r.submittedAt | date: 'dd/MM/yyyy' }}</td>
+              <td class="p-2 flex flex-wrap gap-2">
+                <button class="btn-primary" (click)="approve(r)">{{ 'SUBCONTRACTING.WF.ACTION.APPROVE' | translate }}</button>
+                <button class="btn-ghost btn-ghost--danger" (click)="rejecting.set(r.stepId); reason = ''">{{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }}</button>
+                <button class="btn-ghost" (click)="open(r)">{{ 'SUBCONTRACTING.APPROVALS.OPEN' | translate }}</button>
+                @if (rejecting() === r.stepId) {
+                  <div class="w-full flex gap-2">
+                    <input class="input flex-1" [(ngModel)]="reason" name="reason" [placeholder]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate" />
+                    <button class="btn-primary" (click)="confirmReject(r)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

@@ -80,7 +80,7 @@ export const routes: Routes = [
       {
         path: 'subcontracting',
         canActivate: [permissionGuard],
-        data: { permissions: ['FACT_VIEW_AFFAIRE', 'FACT_MANAGE_AFFAIRE'] },
+        data: { permissions: ['FACT_VIEW_AFFAIRE', 'FACT_MANAGE_ST'] },
         loadChildren: () =>
           import('./modules/subcontracting/subcontracting.routes').then(m => m.SUBCONTRACTING_ROUTES),
       },
