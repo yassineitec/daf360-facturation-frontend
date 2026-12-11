@@ -78,7 +78,8 @@
         "ADMIN": "Administration",
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Salary advances",
-        "RATE_COMPUTATIONS": "Rate computations"
+        "RATE_COMPUTATIONS": "Rate computations",
+        "ST_APPROVALS": "Subcontracts to approve"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -2340,6 +2341,9 @@
         "LABEL": "Administration",
         "DESC": "System settings, currencies and approval workflows.",
         "STAT": "Secure settings"
+      },
+      "ST_APPROVALS": {
+        "DESC": "Approve the subcontracts waiting for your role."
       }
     },
     "ACTIVITY": {
@@ -7522,6 +7526,162 @@
       "ST": "Directory of external providers approved for the selected entity. A subcontractor must exist here before it can receive an order.",
       "ORDRES": "A subcontracting order commits a provider to a project, with a budget and an alert threshold. Pick the project first, then track the costs logged under each order.",
       "ANALYSE": "Margin for one project: collected payments minus subcontracting costs. Pick a project to analyse it."
+    },
+    "WF": {
+      "TAB_TITLE": "Subcontracting",
+      "NEW": "New subcontract",
+      "KPI": {
+        "COUNT": "Subcontracts",
+        "RETENU": "Total agreed",
+        "REALISE": "Total incurred",
+        "PART": "Share of project budget"
+      },
+      "COL": {
+        "REF": "Reference",
+        "TITRE": "Title",
+        "ST": "Subcontractor",
+        "TYPE": "Type",
+        "DATES": "Period",
+        "PROPOSE": "Proposed amount",
+        "RETENU": "Agreed amount",
+        "REALISE": "Incurred",
+        "STATUT": "Status",
+        "STEP": "Current step"
+      },
+      "FIELD": {
+        "ST": "Subcontractor",
+        "TITRE": "Title",
+        "SCOPE": "Scope of work",
+        "DATE_DEBUT": "Start date",
+        "DATE_FIN": "End date",
+        "TYPE": "Type",
+        "MONTANT_PROPOSE": "Amount proposed by ARX",
+        "DEVISE": "Currency"
+      },
+      "TYPE": {
+        "FORFAIT": "Fixed price",
+        "REGIE": "Time & materials",
+        "LIVRABLE": "Deliverables"
+      },
+      "STATUT": {
+        "BROUILLON": "Draft",
+        "VALIDATION_INITIALE": "Initial approval",
+        "EN_NEGOCIATION": "Negotiating",
+        "VALIDATION_FINALE": "Final approval",
+        "CONTRAT_EN_ATTENTE": "Awaiting contract",
+        "ACTIVE": "Active",
+        "SUSPENDUE": "Suspended",
+        "REFUSEE": "Refused",
+        "CLOTUREE": "Closed"
+      },
+      "STEP_WAITING": "Waiting for: {{label}}",
+      "SECTION": {
+        "INFO": "Details",
+        "CIRCUIT": "Approval workflow",
+        "NEGO": "Negotiation",
+        "CONTRAT": "Contract"
+      },
+      "PHASE": {
+        "INITIALE": "Initial approval",
+        "FINALE": "Final approval"
+      },
+      "STEP_STATUT": {
+        "EN_ATTENTE": "Pending",
+        "APPROUVE": "Approved",
+        "REFUSE": "Rejected",
+        "ANNULE": "Cancelled"
+      },
+      "NO_RECIPIENT": "No active user has the “{{role}}” role in this country: nobody can approve this step.",
+      "EMETTEUR": {
+        "ARX": "ARX",
+        "SOUS_TRAITANT": "Subcontractor"
+      },
+      "CANAL": {
+        "EMAIL": "Email",
+        "TELEPHONE": "Phone",
+        "AUTRE": "Other"
+      },
+      "ISSUE": {
+        "EN_ATTENTE": "Awaiting reply",
+        "CONTRE_PROPOSEE": "Countered",
+        "ACCEPTEE": "Accepted",
+        "REFUSEE_DEFINITIVEMENT": "Final refusal"
+      },
+      "ACTION": {
+        "SAVE": "Save",
+        "SUBMIT": "Submit for approval",
+        "DELETE": "Delete",
+        "APPROVE": "Approve",
+        "REJECT": "Reject",
+        "ST_REPLY": "Subcontractor reply",
+        "ARX_COUNTER": "ARX counter-offer",
+        "ACCEPT": "Mark as accepted",
+        "REFUSE_DEF": "Final refusal",
+        "ATTACH": "Attach contract",
+        "REPLACE": "Replace contract",
+        "DOWNLOAD": "Download",
+        "SUSPEND": "Suspend",
+        "REACTIVATE": "Reactivate",
+        "CLOSE": "Close",
+        "CANCEL": "Cancel",
+        "CONFIRM": "Confirm"
+      },
+      "PROMPT": {
+        "REJECT_REASON": "Reason for rejection (required)",
+        "COMMENT": "Comment (optional)",
+        "CONTRAT_DESC": "Contract description",
+        "DELETE_CONFIRM": "Delete this subcontract?",
+        "REFUSE_CONFIRM": "The subcontractor refuses for good: the subcontract will be closed."
+      },
+      "CONTRAT_HINT": "PDF, Word or image, 10 MB max. The contract is required to activate the subcontract.",
+      "EMPTY": "No subcontract on this project.",
+      "ERR": {
+        "RG_01": "The start date is before the project start.",
+        "RG_02": "The end date is after the project end.",
+        "RG_ST_DATES_ORDER": "The end date is before the start date.",
+        "RG_ST_NO_TIER": "No tier of the approval matrix covers this amount. Configure the matrix.",
+        "RG_ST_STEP_NOT_OPEN": "This is not the current step.",
+        "RG_ST_REFUS_MOTIF": "A reason is required to reject.",
+        "RG_ST_TRANSITION": "This action is not possible in the current status.",
+        "RG_ST_CONTRAT_TYPE": "This file type is not accepted (PDF, Word or image).",
+        "RG_ST_CONTRAT_SIZE": "The file exceeds 10 MB.",
+        "CONFLICT_STALE": "This item was just changed by someone else. Refresh the page.",
+        "RG_ST_CIRCUIT_MISMATCH": "This step does not belong to this subcontract.",
+        "RG_ST_CIRCUIT_CLOSED": "This approval workflow is no longer running.",
+        "RG_ST_TIER_OVERLAP": "This tier overlaps an existing tier.",
+        "RG_ST_TIER_NO_ROLE": "A tier needs at least one role."
+      }
+    },
+    "APPROVALS": {
+      "TITLE": "Subcontracts to approve",
+      "EMPTY": "Nothing to approve right now.",
+      "COL": {
+        "AFFAIRE": "Project",
+        "ST": "Subcontractor",
+        "OST": "Subcontract",
+        "PHASE": "Phase",
+        "MONTANT": "Amount",
+        "EUR": "EUR equivalent",
+        "STEP": "Step",
+        "SUBMITTED": "Submitted on"
+      },
+      "OPEN": "Open in project"
+    },
+    "MATRIX": {
+      "TITLE": "Subcontracting approval matrix",
+      "HINT": "For each amount tier (in EUR), roles approve one by one, in the order shown.",
+      "COL": {
+        "MIN": "Min (€)",
+        "MAX": "Max (€)",
+        "ROLES": "Roles, in order",
+        "ACTIVE": "Active"
+      },
+      "NO_MAX": "No cap",
+      "ADD": "Add a tier",
+      "ADD_ROLE": "Add a role",
+      "GAP": "No tier between €{{from}} and €{{to}}.",
+      "OVERLAP": "Tiers {{a}} and {{b}} overlap.",
+      "DELETE_CONFIRM": "Delete this tier?"
     }
   },
   "SUPPLIERS": {
@@ -7811,7 +7971,8 @@
       "WIP_EMAIL_TEMPLATES": "WIP Emails",
       "AUDIT": "Audit",
       "NAV_LABEL": "Admin navigation",
-      "HELP_FAQ": "Assistant & FAQ"
+      "HELP_FAQ": "Assistant & FAQ",
+      "ST_MATRIX": "Subcontracting matrix"
     },
     "AUDIT_TRAIL": {
       "COL_DATE": "Date",

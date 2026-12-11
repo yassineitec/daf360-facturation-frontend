@@ -78,7 +78,8 @@
         "ADMIN": "Administration",
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Avances sur salaire",
-        "RATE_COMPUTATIONS": "Barèmes de taux"
+        "RATE_COMPUTATIONS": "Barèmes de taux",
+        "ST_APPROVALS": "Sous-traitances à valider"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -2340,6 +2341,9 @@
         "LABEL": "Administration",
         "DESC": "Réglages système, devises et workflows de validation.",
         "STAT": "Paramètres sécurisés"
+      },
+      "ST_APPROVALS": {
+        "DESC": "Valider les sous-traitances qui attendent votre rôle."
       }
     },
     "ACTIVITY": {
@@ -7522,6 +7526,162 @@
       "ST": "Annuaire des prestataires externes autorisés pour l'entité sélectionnée. Un sous-traitant doit exister ici avant de pouvoir recevoir un ordre.",
       "ORDRES": "Un ordre ST engage un sous-traitant sur une affaire, avec un budget et un seuil d'alerte. Choisissez d'abord l'affaire, puis suivez les coûts saisis sous chaque ordre.",
       "ANALYSE": "Marge d'une affaire : encaissements moins coûts de sous-traitance. Choisissez une affaire pour l'analyser."
+    },
+    "WF": {
+      "TAB_TITLE": "Sous-traitance",
+      "NEW": "Nouvelle sous-traitance",
+      "KPI": {
+        "COUNT": "Sous-traitances",
+        "RETENU": "Total retenu",
+        "REALISE": "Total réalisé",
+        "PART": "Part du budget de l'affaire"
+      },
+      "COL": {
+        "REF": "Référence",
+        "TITRE": "Titre",
+        "ST": "Sous-traitant",
+        "TYPE": "Type",
+        "DATES": "Période",
+        "PROPOSE": "Montant proposé",
+        "RETENU": "Montant retenu",
+        "REALISE": "Réalisé",
+        "STATUT": "Statut",
+        "STEP": "Étape en cours"
+      },
+      "FIELD": {
+        "ST": "Sous-traitant",
+        "TITRE": "Titre",
+        "SCOPE": "Scope of work",
+        "DATE_DEBUT": "Date de début",
+        "DATE_FIN": "Date de fin",
+        "TYPE": "Type",
+        "MONTANT_PROPOSE": "Montant proposé par ARX",
+        "DEVISE": "Devise"
+      },
+      "TYPE": {
+        "FORFAIT": "Forfait",
+        "REGIE": "Régie",
+        "LIVRABLE": "Livrable"
+      },
+      "STATUT": {
+        "BROUILLON": "Brouillon",
+        "VALIDATION_INITIALE": "Validation initiale",
+        "EN_NEGOCIATION": "En négociation",
+        "VALIDATION_FINALE": "Validation finale",
+        "CONTRAT_EN_ATTENTE": "Contrat en attente",
+        "ACTIVE": "Active",
+        "SUSPENDUE": "Suspendue",
+        "REFUSEE": "Refusée",
+        "CLOTUREE": "Clôturée"
+      },
+      "STEP_WAITING": "En attente : {{label}}",
+      "SECTION": {
+        "INFO": "Informations",
+        "CIRCUIT": "Circuit de validation",
+        "NEGO": "Négociation",
+        "CONTRAT": "Contrat"
+      },
+      "PHASE": {
+        "INITIALE": "Validation initiale",
+        "FINALE": "Validation finale"
+      },
+      "STEP_STATUT": {
+        "EN_ATTENTE": "En attente",
+        "APPROUVE": "Validé",
+        "REFUSE": "Refusé",
+        "ANNULE": "Annulé"
+      },
+      "NO_RECIPIENT": "Aucun utilisateur actif n'a le rôle « {{role}} » dans ce pays : personne ne peut valider cette étape.",
+      "EMETTEUR": {
+        "ARX": "ARX",
+        "SOUS_TRAITANT": "Sous-traitant"
+      },
+      "CANAL": {
+        "EMAIL": "Email",
+        "TELEPHONE": "Téléphone",
+        "AUTRE": "Autre"
+      },
+      "ISSUE": {
+        "EN_ATTENTE": "En attente de réponse",
+        "CONTRE_PROPOSEE": "Contre-proposée",
+        "ACCEPTEE": "Acceptée",
+        "REFUSEE_DEFINITIVEMENT": "Refus définitif"
+      },
+      "ACTION": {
+        "SAVE": "Enregistrer",
+        "SUBMIT": "Soumettre à validation",
+        "DELETE": "Supprimer",
+        "APPROVE": "Valider",
+        "REJECT": "Refuser",
+        "ST_REPLY": "Réponse du sous-traitant",
+        "ARX_COUNTER": "Contre-proposition ARX",
+        "ACCEPT": "Marquer comme accepté",
+        "REFUSE_DEF": "Refus définitif",
+        "ATTACH": "Joindre le contrat",
+        "REPLACE": "Remplacer le contrat",
+        "DOWNLOAD": "Télécharger",
+        "SUSPEND": "Suspendre",
+        "REACTIVATE": "Réactiver",
+        "CLOSE": "Clôturer",
+        "CANCEL": "Annuler",
+        "CONFIRM": "Confirmer"
+      },
+      "PROMPT": {
+        "REJECT_REASON": "Motif du refus (obligatoire)",
+        "COMMENT": "Commentaire (facultatif)",
+        "CONTRAT_DESC": "Description du contrat",
+        "DELETE_CONFIRM": "Supprimer cette sous-traitance ?",
+        "REFUSE_CONFIRM": "Le sous-traitant refuse définitivement : la sous-traitance sera fermée."
+      },
+      "CONTRAT_HINT": "PDF, Word ou image, 10 Mo maximum. Le contrat est obligatoire pour activer la sous-traitance.",
+      "EMPTY": "Aucune sous-traitance sur cette affaire.",
+      "ERR": {
+        "RG_01": "La date de début est antérieure au début de l'affaire.",
+        "RG_02": "La date de fin est postérieure à la fin de l'affaire.",
+        "RG_ST_DATES_ORDER": "La date de fin est antérieure à la date de début.",
+        "RG_ST_NO_TIER": "Aucune tranche de la matrice de validation ne couvre ce montant. Configurez la matrice.",
+        "RG_ST_STEP_NOT_OPEN": "Ce n'est pas l'étape en cours.",
+        "RG_ST_REFUS_MOTIF": "Le motif du refus est obligatoire.",
+        "RG_ST_TRANSITION": "Cette action n'est pas possible dans le statut actuel.",
+        "RG_ST_CONTRAT_TYPE": "Ce type de fichier n'est pas accepté (PDF, Word ou image).",
+        "RG_ST_CONTRAT_SIZE": "Le fichier dépasse 10 Mo.",
+        "CONFLICT_STALE": "Cet élément vient d'être modifié par quelqu'un d'autre. Rafraîchissez la page.",
+        "RG_ST_CIRCUIT_MISMATCH": "Cette étape n'appartient pas à cette sous-traitance.",
+        "RG_ST_CIRCUIT_CLOSED": "Ce circuit de validation n'est plus en cours.",
+        "RG_ST_TIER_OVERLAP": "Cette tranche chevauche une tranche existante.",
+        "RG_ST_TIER_NO_ROLE": "La tranche doit avoir au moins un rôle."
+      }
+    },
+    "APPROVALS": {
+      "TITLE": "Sous-traitances à valider",
+      "EMPTY": "Rien à valider pour le moment.",
+      "COL": {
+        "AFFAIRE": "Affaire",
+        "ST": "Sous-traitant",
+        "OST": "Sous-traitance",
+        "PHASE": "Phase",
+        "MONTANT": "Montant",
+        "EUR": "Équivalent EUR",
+        "STEP": "Étape",
+        "SUBMITTED": "Soumise le"
+      },
+      "OPEN": "Ouvrir dans l'affaire"
+    },
+    "MATRIX": {
+      "TITLE": "Matrice de validation de la sous-traitance",
+      "HINT": "Pour chaque tranche de montant (en EUR), les rôles valident un par un, dans l'ordre indiqué.",
+      "COL": {
+        "MIN": "Min (€)",
+        "MAX": "Max (€)",
+        "ROLES": "Rôles, dans l'ordre",
+        "ACTIVE": "Active"
+      },
+      "NO_MAX": "Sans plafond",
+      "ADD": "Ajouter une tranche",
+      "ADD_ROLE": "Ajouter un rôle",
+      "GAP": "Aucune tranche entre {{from}} € et {{to}} €.",
+      "OVERLAP": "Les tranches {{a}} et {{b}} se chevauchent.",
+      "DELETE_CONFIRM": "Supprimer cette tranche ?"
     }
   },
   "SUPPLIERS": {
@@ -7811,7 +7971,8 @@
       "WIP_EMAIL_TEMPLATES": "Emails WIP",
       "AUDIT": "Audit",
       "NAV_LABEL": "Navigation de l'administration",
-      "HELP_FAQ": "Assistant & FAQ"
+      "HELP_FAQ": "Assistant & FAQ",
+      "ST_MATRIX": "Matrice sous-traitance"
     },
     "AUDIT_TRAIL": {
       "COL_DATE": "Date",
