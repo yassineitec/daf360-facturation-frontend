@@ -28,8 +28,8 @@
               <td class="p-2">{{ r.sousTraitantName }}</td>
               <td class="p-2">{{ r.referenceOst }} — {{ r.titre }}</td>
               <td class="p-2">{{ ('SUBCONTRACTING.WF.PHASE.' + r.phase) | translate }}</td>
-              <td class="p-2 text-right">{{ r.montant | number: '1.2-2' }} {{ r.devise }}</td>
-              <td class="p-2 text-right">{{ r.montantEur | number: '1.2-2' }} €</td>
+              <td class="p-2 text-right">{{ fmtAmt(r.montant, r.devise) }}</td>
+              <td class="p-2 text-right">{{ fmtAmt(r.montantEur) }}</td>
               <td class="p-2">{{ r.roleCode }} ({{ r.stepOrder }}/{{ r.stepCount }})</td>
               <td class="p-2">{{ r.submittedAt | date: 'dd/MM/yyyy' }}</td>
               <td class="p-2 flex flex-wrap gap-2">

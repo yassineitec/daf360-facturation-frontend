@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectComponent, SelectOption, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import { PermissionDirective } from '../../../shared/permission.directive';
@@ -12,14 +12,14 @@ import { StWorkflowService } from '../../subcontracting/st-workflow.service';
 import { OST_BADGE_VARIANT, ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
 import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
-  AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StTypeContrat,
+  fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StTypeContrat,
 } from '../../subcontracting/subcontracting.model';
 
 /** Onglet « Sous-traitance » de la fiche affaire : KPI, tableau, création/modification de brouillon
  *  et panneau de détail (circuit, négociation, contrat, actions). */
 @Component({
   selector: 'app-affaire-ost',
-  imports: [FormsModule, DatePipe, DecimalPipe, TranslatePipe, StatusBadgeComponent, SelectComponent,
+  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, SelectComponent,
             PermissionDirective, DisplayCurrencyPipe, OstDetailPanelComponent],
   templateUrl: './affaire-ost.component.html',
   styleUrls: ['../../subcontracting/st-buttons.scss', './affaire-ost.component.scss'],
@@ -41,6 +41,7 @@ export class AffaireOstComponent {
 
   readonly String = String;
   readonly badge = OST_BADGE_VARIANT;
+  readonly fmtPct = fmtPct;
   readonly ordres = signal<OSTDto[]>([]);
   readonly kpi = signal<AffaireStKpiDto | null>(null);
   readonly loading = signal(true);

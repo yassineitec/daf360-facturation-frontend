@@ -230,3 +230,9 @@ export function fmtAmt(v: number | null, devise = 'EUR'): string {
     return `${v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${devise}`;
   }
 }
+
+/** Pourcentage au format français (« 0,6 % »), même convention `fr-FR` que {@link fmtAmt}. */
+export function fmtPct(v: number | null, digits = 1): string {
+  if (v == null) return '—';
+  return `${v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
+}

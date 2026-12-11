@@ -34,13 +34,13 @@
             </td>
             <td class="p-2">{{ t.isActive ? '✓' : '—' }}</td>
             <td class="p-2 flex gap-2 justify-end">
-              <button type="button" class="btn-ghost" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.EDIT' | translate" (click)="edit(t)">✎</button>
+              <button type="button" class="btn-ghost" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.EDIT' | translate" (click)="edit(t)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">edit</span></button>
               @if (confirmDelete() === t.id) {
                 <span class="text-xs">{{ 'SUBCONTRACTING.MATRIX.DELETE_CONFIRM' | translate }}</span>
                 <button type="button" class="btn-ghost btn-ghost--danger" (click)="remove(t.id!)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
                 <button type="button" class="btn-ghost" (click)="confirmDelete.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
               } @else {
-                <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DELETE' | translate" (click)="confirmDelete.set(t.id)">🗑</button>
+                <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DELETE' | translate" (click)="confirmDelete.set(t.id)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">delete</span></button>
               }
             </td>
           </tr>
@@ -67,9 +67,9 @@
         @for (r of e.roles; track r; let i = $index; let first = $first; let last = $last) {
           <li class="flex items-center gap-2 text-sm">
             <span class="w-6 text-slate-500">{{ i + 1 }}.</span><span class="flex-1">{{ r }}</span>
-            <button type="button" class="btn-ghost" [disabled]="first" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.UP' | translate" (click)="move(i, -1)">↑</button>
-            <button type="button" class="btn-ghost" [disabled]="last" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DOWN' | translate" (click)="move(i, 1)">↓</button>
-            <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.REMOVE_ROLE' | translate" (click)="removeRole(i)">✕</button>
+            <button type="button" class="btn-ghost" [disabled]="first" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.UP' | translate" (click)="move(i, -1)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">arrow_upward</span></button>
+            <button type="button" class="btn-ghost" [disabled]="last" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DOWN' | translate" (click)="move(i, 1)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">arrow_downward</span></button>
+            <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.REMOVE_ROLE' | translate" (click)="removeRole(i)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">close</span></button>
           </li>
         }
       </ol>

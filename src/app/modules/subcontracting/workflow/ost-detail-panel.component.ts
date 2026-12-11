@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -10,7 +10,7 @@ import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
 import { OST_BADGE_VARIANT } from '../subcontracting-display';
 import { OstCoutsSectionComponent } from './ost-couts-section.component';
-import { CreatePropositionRequest, OstDetailDto, StPropositionDto } from '../subcontracting.model';
+import { fmtAmt, CreatePropositionRequest, OstDetailDto, StPropositionDto } from '../subcontracting.model';
 
 type Dialog = null
   | { kind: 'reject' | 'approve'; stepId: number }
@@ -22,7 +22,7 @@ type Dialog = null
  *  (pas de daf-drawer : collision avec le tiroir « Traçabilité » de la fiche affaire). */
 @Component({
   selector: 'app-ost-detail-panel',
-  imports: [FormsModule, DatePipe, DecimalPipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent,
+  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent,
             OstCoutsSectionComponent],
   templateUrl: './ost-detail-panel.component.html',
   styleUrls: ['../st-buttons.scss'],
@@ -38,6 +38,7 @@ export class OstDetailPanelComponent {
   private readonly translate = inject(TranslateService);
 
   readonly badge = OST_BADGE_VARIANT;
+  readonly fmtAmt = fmtAmt;
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
   readonly statut = computed(() => this.detail().ordre.statut);
   readonly is = (s: string) => this.statut() === s;

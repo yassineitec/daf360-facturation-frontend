@@ -1,15 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FinancePaths } from '../../../core/finance-paths';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { StWorkflowService } from '../st-workflow.service';
-import { StPendingApprovalDto } from '../subcontracting.model';
+import { fmtAmt, StPendingApprovalDto } from '../subcontracting.model';
 
 @Component({
   selector: 'app-st-approvals',
-  imports: [FormsModule, DatePipe, DecimalPipe, TranslatePipe],
+  imports: [FormsModule, DatePipe, TranslatePipe],
   templateUrl: './st-approvals.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
@@ -24,6 +24,7 @@ export class StApprovalsComponent {
   readonly rejecting = signal<number | null>(null);
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
+  readonly fmtAmt = fmtAmt;
   reason = '';
 
   constructor() { this.load(); }

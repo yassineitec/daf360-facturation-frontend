@@ -37,8 +37,8 @@
       <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }}</dt><dd>{{ o.sousTraitantName }}</dd></div>
       <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</dt><dd>{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</dd></div>
       <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.DATES' | translate }}</dt><dd>{{ o.dateDebut | date: 'dd/MM/yyyy' }} → {{ o.dateFin | date: 'dd/MM/yyyy' }}</dd></div>
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</dt><dd>{{ o.montantPropose | number: '1.2-2' }} {{ o.devise }}</dd></div>
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</dt><dd>{{ o.montantBudget | number: '1.2-2' }} {{ o.devise }}</dd></div>
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</dt><dd>{{ fmtAmt(o.montantPropose, o.devise) }}</dd></div>
+      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</dt><dd>{{ fmtAmt(o.montantBudget, o.devise) }}</dd></div>
       <div class="col-span-2 md:col-span-3"><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.SCOPE' | translate }}</dt><dd class="whitespace-pre-line">{{ o.perimetre }}</dd></div>
     </dl>
   </div>
@@ -50,8 +50,8 @@
       @for (c of d.circuits; track c.id) {
         <div class="mb-3 rounded-lg bg-slate-50 p-3">
           <p class="text-xs text-slate-500 mb-2">
-            {{ ('SUBCONTRACTING.WF.PHASE.' + c.phase) | translate }} · {{ c.montant | number: '1.2-2' }} {{ c.devise }}
-            ({{ c.montantEur | number: '1.2-2' }} €) · {{ c.startedAt | date: 'dd/MM/yyyy HH:mm' }}
+            {{ ('SUBCONTRACTING.WF.PHASE.' + c.phase) | translate }} · {{ fmtAmt(c.montant, c.devise) }}
+            ({{ fmtAmt(c.montantEur) }}) · {{ c.startedAt | date: 'dd/MM/yyyy HH:mm' }}
           </p>
           <ol class="flex flex-wrap gap-2">
             @for (s of c.steps; track s.id) {
@@ -95,7 +95,7 @@
           <li class="max-w-md rounded-lg px-3 py-2 text-sm"
               [class.self-start]="p.emetteur === 'ARX'" [class.bg-teal-50]="p.emetteur === 'ARX'"
               [class.self-end]="p.emetteur === 'SOUS_TRAITANT'" [class.bg-slate-100]="p.emetteur === 'SOUS_TRAITANT'">
-            <div class="font-medium">{{ ('SUBCONTRACTING.WF.EMETTEUR.' + p.emetteur) | translate }} · {{ p.montant | number: '1.2-2' }} {{ o.devise }}</div>
+            <div class="font-medium">{{ ('SUBCONTRACTING.WF.EMETTEUR.' + p.emetteur) | translate }} · {{ fmtAmt(p.montant, o.devise) }}</div>
             <div class="text-xs text-slate-500">{{ ('SUBCONTRACTING.WF.CANAL.' + p.canal) | translate }} · {{ p.dateProposition | date: 'dd/MM/yyyy' }}
               · {{ ('SUBCONTRACTING.WF.ISSUE.' + p.issue) | translate }}</div>
             @if (p.commentaire) { <div class="text-xs mt-1">{{ p.commentaire }}</div> }

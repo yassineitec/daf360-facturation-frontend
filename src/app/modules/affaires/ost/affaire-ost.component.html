@@ -4,7 +4,7 @@
       <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.COUNT' | translate }}</span><strong>{{ k.count }}</strong></div>
       <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.RETENU' | translate }}</span><strong>{{ k.totalRetenu | displayCurrency: k.currency }}</strong></div>
       <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.REALISE' | translate }}</span><strong>{{ k.totalRealise | displayCurrency: k.currency }}</strong></div>
-      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.PART' | translate }}</span><strong>{{ k.partBudgetPct === null ? '—' : (k.partBudgetPct | number: '1.1-1') + ' %' }}</strong></div>
+      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.PART' | translate }}</span><strong>{{ fmtPct(k.partBudgetPct) }}</strong></div>
     </div>
   }
 

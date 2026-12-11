@@ -7555,7 +7555,7 @@
       "FIELD": {
         "ST": "Sous-traitant",
         "TITRE": "Titre",
-        "SCOPE": "Scope of work",
+        "SCOPE": "Périmètre (scope of work)",
         "DATE_DEBUT": "Date de début",
         "DATE_FIN": "Date de fin",
         "TYPE": "Type",
