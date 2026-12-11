@@ -37,16 +37,21 @@ export class OstCoutsSectionComponent {
   readonly today = new Date().toISOString().slice(0, 10);
   form = { montant: 0, dateCout: this.today, devise: '', description: '' };
 
-  /** Recharge à chaque changement d'ordre (pas à chaque nouvelle version du même ordre). */
+  /** Recharge à chaque nouvelle version du détail (situation validée → coût automatique, paiement…) ;
+   *  les formulaires ouverts ne sont refermés que lorsqu'on change d'ordre. */
   private loadedId: number | null = null;
+  /** Réponses périmées ignorées (plusieurs rechargements peuvent se croiser). */
+  private requestSeq = 0;
   private readonly reload = effect(() => {
     const id = this.ordre().id;
     untracked(() => {
-      if (id === this.loadedId) return;
-      this.loadedId = id;
-      this.showAdd.set(false);
-      this.showInvoicePicker.set(false);
-      this.error.set(null);
+      if (id !== this.loadedId) {
+        this.loadedId = id;
+        this.couts.set([]);
+        this.showAdd.set(false);
+        this.showInvoicePicker.set(false);
+        this.error.set(null);
+      }
       this.loadCouts();
     });
   });
@@ -97,17 +102,18 @@ export class OstCoutsSectionComponent {
 
   private loadCouts(): void {
     const id = this.ordre().id;
+    const seq = ++this.requestSeq;
     this.loading.set(true);
     this.svc.listCouts(id).subscribe({
-      next: l => { if (id === this.loadedId) { this.couts.set(l); this.loading.set(false); } },
-      error: () => { if (id === this.loadedId) this.loading.set(false); },
+      next: l => { if (seq === this.requestSeq) { this.couts.set(l); this.loading.set(false); } },
+      error: () => { if (seq === this.requestSeq) this.loading.set(false); },
     });
   }
 
-  /** Recharge les coûts et le détail (réalisé, KPI de l'onglet). */
+  /** Recharge le détail (réalisé, KPI de l'onglet) : la nouvelle version recharge la liste des
+   *  coûts ; détail indisponible → au moins la liste. */
   private refresh(): void {
-    this.loadCouts();
-    this.wf.detail(this.ordre().id).subscribe({ next: d => this.changed.emit(d), error: () => { /* la liste des coûts est déjà rechargée ; le détail se rafraîchira à la prochaine action */ } });
+    this.wf.detail(this.ordre().id).subscribe({ next: d => this.changed.emit(d), error: () => this.loadCouts() });
   }
 
   private errorText(e: unknown, fallbackKey: string): string {

@@ -56,9 +56,14 @@ export class OstAvenantsSectionComponent {
 
   openDelete(a: StAvenantDto): void { this.error.set(null); this.dialog.set({ kind: 'delete', avenant: a }); }
 
+  /** Formulaire complet : motif, date et nouveau montant strictement positif (RG_ST_AVENANT_MONTANT). */
+  canSave(): boolean {
+    return !!this.form.motif.trim() && !!this.form.dateAvenant && Number(this.form.nouveauMontant) > 0;
+  }
+
   save(): void {
     const d = this.dialog();
-    if (d?.kind !== 'form' || !this.form.motif.trim() || !this.form.dateAvenant) return;
+    if (d?.kind !== 'form' || !this.canSave()) return;
     const req: SaveStAvenantRequest = { dateAvenant: this.form.dateAvenant, nouveauMontant: Number(this.form.nouveauMontant),
                                         motif: this.form.motif.trim() };
     this.run(d.avenant ? this.exec.updateAvenant(d.avenant.id, req) : this.exec.createAvenant(this.ordre().id, req));

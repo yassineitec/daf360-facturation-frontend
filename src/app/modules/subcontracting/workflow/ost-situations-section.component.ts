@@ -46,6 +46,8 @@ export class OstSituationsSectionComponent {
   readonly fmtPct = fmtPct;
   readonly situations = signal<StSituationDto[]>([]);
   readonly tarifs = signal<StTarifLigneDto[]>([]);
+  /** Ordre dont le paramétrage est chargé (régie / livrable) : « Nouvelle situation » attend ce chargement. */
+  private readonly tarifsFor = signal<number | null>(null);
   readonly dialog = signal<SitDialog>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -58,6 +60,7 @@ export class OstSituationsSectionComponent {
   readonly byLines = computed(() => this.ordre().typeContrat === 'REGIE' || this.ordre().typeContrat === 'LIVRABLE');
   readonly isActive = computed(() => this.ordre().statut === 'ACTIVE');
   readonly manage = computed(() => this.canManage() && this.isActive());
+  readonly tarifsReady = computed(() => !this.byLines() || this.tarifsFor() === this.ordre().id);
 
   // formulaire de situation
   month = '';
@@ -121,6 +124,13 @@ export class OstSituationsSectionComponent {
     this.run(d.situation ? this.exec.updateSituation(d.situation.id, req) : this.exec.createSituation(this.ordre().id, req));
   }
 
+  /** Bouton « Confirmer » : la facture exige un fichier valide, un numéro et une date. */
+  canConfirm(): boolean {
+    const d = this.dialog();
+    if (d?.kind !== 'invoice') return true;
+    return !!this.invoiceFiles().find(x => !x.error)?.file && !!this.invoice.numero.trim() && !!this.invoice.date;
+  }
+
   submit(s: StSituationDto): void { this.run(this.exec.submitSituation(s.id)); }
   correct(s: StSituationDto): void { this.run(this.exec.correctSituation(s.id)); }
 
@@ -162,7 +172,10 @@ export class OstSituationsSectionComponent {
         a.href = url; a.download = s.factureFileName ?? 'facture'; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
       },
-      error: e => this.error.set(stErrorText(this.translate, e)),
+      // 404 : corps blob illisible → message dédié plutôt que le texte générique.
+      error: e => this.error.set((e as { status?: number })?.status === 404
+        ? this.translate.instant('SUBCONTRACTING.SIT.NO_INVOICE')
+        : stErrorText(this.translate, e)),
     });
   }
 
@@ -190,8 +203,8 @@ export class OstSituationsSectionComponent {
     });
     if (this.byLines()) {
       this.exec.tarifs(id).subscribe({
-        next: t => { if (this.ordre().id === id) this.tarifs.set(t); },
-        error: () => { /* le formulaire affichera « aucune ligne active » */ },
+        next: t => { if (this.ordre().id === id) { this.tarifs.set(t); this.tarifsFor.set(id); } },
+        error: e => { if (this.ordre().id === id) this.error.set(stErrorText(this.translate, e)); },
       });
     }
   }

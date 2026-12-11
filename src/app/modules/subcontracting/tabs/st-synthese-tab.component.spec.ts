@@ -89,4 +89,41 @@ describe('StSyntheseTabComponent', () => {
     expect(row12.textContent).toContain('—');
     expect(el.querySelector('[data-ordre-id="11"] [data-missing-fx]')).toBeNull();
   });
+
+  it('réponse périmée ignorée quand les drapeaux changent pendant le chargement', () => {
+    const f = TestBed.createComponent(StSyntheseTabComponent);
+    f.componentRef.setInput('listPays', '179');
+    f.detectChanges();
+    const first = http.expectOne(r => r.url === `${base}/sous-traitants/synthese` && r.params.get('paysId') === '179');
+    f.componentRef.setInput('listPays', '63');
+    f.detectChanges();
+    http.expectOne(r => r.url === `${base}/sous-traitants/synthese` && r.params.get('paysId') === '63')
+      .flush({ currency: 'EUR', fxApproximate: false, total: m, missingFxOrdres: [], sousTraitants: [
+        { sousTraitantId: 2, name: 'Beta', paysId: 63, isActive: true, nbAffaires: 1, nbSousTraitances: 1, montants: m,
+          missingFx: false }] });
+    first.flush({ currency: 'EUR', fxApproximate: false, total: m, missingFxOrdres: [], sousTraitants: [
+      { sousTraitantId: 1, name: 'Alpha', paysId: 179, isActive: true, nbAffaires: 1, nbSousTraitances: 1, montants: m,
+        missingFx: false }] });
+    f.detectChanges();
+    const text = (f.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Beta');
+    expect(text).not.toContain('Alpha');
+  });
+
+  it('détail en erreur : ligne repliée et message affiché', () => {
+    const f = TestBed.createComponent(StSyntheseTabComponent);
+    f.detectChanges();
+    http.expectOne(r => r.url === `${base}/sous-traitants/synthese`)
+      .flush({ currency: 'EUR', fxApproximate: false, total: m, missingFxOrdres: [], sousTraitants: [
+        { sousTraitantId: 1, name: 'Alpha', paysId: 179, isActive: true, nbAffaires: 1, nbSousTraitances: 1, montants: m,
+          missingFx: false }] });
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    (el.querySelector('[data-action="expand-st"]') as HTMLButtonElement).click();
+    http.expectOne(`${base}/sous-traitants/1/synthese?currency=EUR`)
+      .flush({ detail: 'boom' }, { status: 500, statusText: 'Server Error' });
+    f.detectChanges();
+    expect(f.componentInstance.expanded()).toBeNull();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+  });
 });

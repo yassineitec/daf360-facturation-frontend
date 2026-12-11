@@ -52,48 +52,53 @@
                 <td class="p-2 text-right">{{ fmtAmt(r.montants.resteAPayer, d.currency) }}</td>
               </tr>
               @if (expanded() === r.sousTraitantId) {
-                <tr class="bg-slate-50">
-                  <td class="p-3" colspan="9">
-                    @if (detail(); as det) {
-                      @for (a of det.affaires; track a.affaireId) {
-                        <div class="mb-3">
-                          <div class="flex flex-wrap items-center gap-2 font-medium">
-                            {{ a.affaireReference }} — {{ a.affaireIntitule }}
-                            <button type="button" class="btn-ghost" data-action="open-affaire" (click)="openAffaire(a.affaireId)">{{ 'SUBCONTRACTING.SYN.OPEN_AFFAIRE' | translate }}</button>
-                            @if (a.missingFx) {
-                              <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
-                            }
-                            <span class="flex-1"></span>
-                            <span class="text-xs text-slate-500">{{ fmtAmt(a.montants.valide, det.currency) }} / {{ fmtAmt(a.montants.budget, det.currency) }} · {{ fmtPct(a.montants.pctAvancement) }}</span>
-                          </div>
-                          <table class="w-full text-xs mt-1">
-                            <tbody>
-                              @for (o of a.ordres; track o.ordreId) {
-                                <tr class="border-t" [attr.data-ordre-id]="o.ordreId">
-                                  <td class="p-1">
-                                    {{ o.referenceOst }} — {{ o.titre }}
-                                    @if (o.missingFx) {
-                                      <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
-                                    }
-                                  </td>
-                                  <td class="p-1">{{ ('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate }}</td>
-                                  <td class="p-1 text-right">{{ fmtAmt(o.montants?.budget ?? null, det.currency) }}</td>
-                                  <td class="p-1 text-right">{{ fmtAmt(o.montants?.valide ?? null, det.currency) }}</td>
-                                  <td class="p-1 text-right">{{ fmtAmt(o.montants?.paye ?? null, det.currency) }}</td>
-                                  <td class="p-1 text-right">{{ fmtPct(o.montants?.pctAvancement ?? null) }}</td>
-                                  <td class="p-1 text-right">{{ fmtAmt(o.montants?.resteAFacturer ?? null, det.currency) }}</td>
-                                  <td class="p-1 text-right">{{ fmtAmt(o.montants?.resteAPayer ?? null, det.currency) }}</td>
-                                </tr>
-                              }
-                            </tbody>
-                          </table>
+                @if (detail(); as det) {
+                  <!-- Lignes du tableau parent : colonnes alignées sur son en-tête (statut sur Affaires + Sous-traitances). -->
+                  @for (a of det.affaires; track a.affaireId) {
+                    <tr class="bg-slate-50 border-t" [attr.data-affaire-id]="a.affaireId">
+                      <td class="p-2 pl-6" colspan="9">
+                        <div class="flex flex-wrap items-center gap-2 font-medium">
+                          {{ a.affaireReference }} — {{ a.affaireIntitule }}
+                          <button type="button" class="btn-ghost" data-action="open-affaire" (click)="openAffaire(a.affaireId)">{{ 'SUBCONTRACTING.SYN.OPEN_AFFAIRE' | translate }}</button>
+                          @if (a.missingFx) {
+                            <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
+                          }
+                          <span class="flex-1"></span>
+                          <span class="text-xs text-slate-500">{{ fmtAmt(a.montants.valide, det.currency) }} / {{ fmtAmt(a.montants.budget, det.currency) }} · {{ fmtPct(a.montants.pctAvancement) }}</span>
                         </div>
-                      }
-                    } @else {
-                      <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.SYN.LOADING' | translate }}</p>
+                      </td>
+                    </tr>
+                    <tr class="bg-slate-50 text-xs text-slate-500" data-ordre-header>
+                      <th class="p-1 pl-6 text-left font-medium">{{ 'SUBCONTRACTING.SYN.COL.ORDRE' | translate }}</th>
+                      <th class="p-1 text-left font-medium" colspan="2">{{ 'SUBCONTRACTING.SYN.COL.STATUT' | translate }}</th>
+                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.BUDGET' | translate }}</th>
+                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.VALIDE' | translate }}</th>
+                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.PAYE' | translate }}</th>
+                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.AVANCEMENT' | translate }}</th>
+                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.RESTE_FACTURER' | translate }}</th>
+                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.RESTE_PAYER' | translate }}</th>
+                    </tr>
+                    @for (o of a.ordres; track o.ordreId) {
+                      <tr class="bg-slate-50 text-xs" [attr.data-ordre-id]="o.ordreId">
+                        <td class="p-1 pl-6">
+                          {{ o.referenceOst }} — {{ o.titre }}
+                          @if (o.missingFx) {
+                            <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
+                          }
+                        </td>
+                        <td class="p-1" colspan="2">{{ ('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate }}</td>
+                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.budget ?? null, det.currency) }}</td>
+                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.valide ?? null, det.currency) }}</td>
+                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.paye ?? null, det.currency) }}</td>
+                        <td class="p-1 text-right">{{ fmtPct(o.montants?.pctAvancement ?? null) }}</td>
+                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.resteAFacturer ?? null, det.currency) }}</td>
+                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.resteAPayer ?? null, det.currency) }}</td>
+                      </tr>
                     }
-                  </td>
-                </tr>
+                  }
+                } @else {
+                  <tr class="bg-slate-50"><td class="p-3 text-xs text-slate-500" colspan="9">{{ 'SUBCONTRACTING.SYN.LOADING' | translate }}</td></tr>
+                }
               }
             }
           </tbody>

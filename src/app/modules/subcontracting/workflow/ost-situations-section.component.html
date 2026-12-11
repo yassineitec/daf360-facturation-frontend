@@ -4,7 +4,7 @@
     <h4 class="text-sm font-semibold text-slate-700">{{ 'SUBCONTRACTING.SIT.TITLE' | translate }}</h4>
     <span class="flex-1"></span>
     @if (manage() && dialog()?.kind !== 'form') {
-      <button type="button" class="btn-primary" data-action="new-situation" (click)="openForm(null)">{{ 'SUBCONTRACTING.SIT.NEW' | translate }}</button>
+      <button type="button" class="btn-primary" data-action="new-situation" [disabled]="!tarifsReady()" (click)="openForm(null)">{{ 'SUBCONTRACTING.SIT.NEW' | translate }}</button>
     }
   </div>
   @if (canManage() && !isActive()) { <p class="text-xs text-slate-500 mb-2">{{ 'SUBCONTRACTING.SIT.READ_ONLY' | translate }}</p> }
@@ -107,7 +107,7 @@
         @if (dlg.kind === 'form') {
           <button type="button" class="btn-primary" data-action="save-situation" [disabled]="busy() || !month" (click)="saveForm()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
         } @else if (dlg.kind !== 'versions') {
-          <button type="button" class="btn-primary" data-action="confirm-situation" [disabled]="busy()" (click)="confirm()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+          <button type="button" class="btn-primary" data-action="confirm-situation" [disabled]="busy() || !canConfirm()" (click)="confirm()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
         }
         <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ (dlg.kind === 'versions' ? 'SUBCONTRACTING.SIT.CLOSE' : 'SUBCONTRACTING.WF.ACTION.CANCEL') | translate }}</button>
       </div>

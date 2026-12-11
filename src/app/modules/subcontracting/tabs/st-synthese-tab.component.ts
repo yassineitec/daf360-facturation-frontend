@@ -35,6 +35,8 @@ export class StSyntheseTabComponent {
   readonly expanded = signal<number | null>(null);
   readonly detail = signal<StSyntheseDetailDto | null>(null);
   readonly currency = computed(() => this.displayCurrency.selectedCurrency());
+  /** Réponses périmées ignorées (drapeaux / devise changés pendant un chargement). */
+  private loadSeq = 0;
 
   /** Rechargé quand les drapeaux ou la devise d'affichage changent. */
   private readonly reload = effect(() => {
@@ -54,7 +56,11 @@ export class StSyntheseTabComponent {
     this.detail.set(null);
     this.exec.syntheseDetail(r.sousTraitantId, this.currency()).subscribe({
       next: d => { if (this.expanded() === r.sousTraitantId) this.detail.set(d); },
-      error: e => this.error.set(stErrorText(this.translate, e)),
+      error: e => {
+        if (this.expanded() !== r.sousTraitantId) return;
+        this.expanded.set(null);
+        this.error.set(stErrorText(this.translate, e));
+      },
     });
   }
 
@@ -68,9 +74,10 @@ export class StSyntheseTabComponent {
     this.data.set(null);
     this.expanded.set(null);
     this.detail.set(null);
+    const seq = ++this.loadSeq;
     this.exec.synthese(pays, cur).subscribe({
-      next: d => { this.data.set(d); this.loading.set(false); },
-      error: e => { this.loading.set(false); this.error.set(stErrorText(this.translate, e)); },
+      next: d => { if (seq === this.loadSeq) { this.data.set(d); this.loading.set(false); } },
+      error: e => { if (seq === this.loadSeq) { this.loading.set(false); this.error.set(stErrorText(this.translate, e)); } },
     });
   }
 }

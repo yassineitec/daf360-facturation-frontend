@@ -7710,7 +7710,8 @@
         "RG_ST_AVENANT_EN_COURS": "An amendment of this subcontract is already being validated.",
         "RG_ST_AVENANT_SOUS_VALIDE": "The new budget is below the amount already validated on the situations.",
         "RG_COUT_SITUATION": "This cost comes from a validated progress claim: it cannot be deleted by hand.",
-        "RG_COUT_SITUATION_DOUBLON": "This progress claim already has its actual cost."
+        "RG_COUT_SITUATION_DOUBLON": "This progress claim already has its actual cost.",
+        "RG_ST_SITUATION_MONTANT_NUL": "The situation's initial amount is zero."
       }
     },
     "APPROVALS": {
@@ -7777,7 +7778,8 @@
       "INACTIVE": "deactivated",
       "DEACTIVATE": "Deactivate",
       "REACTIVATE": "Reactivate",
-      "HINT": "A line already used by a progress claim keeps its rate: deactivate it, then create a new one."
+      "HINT": "A line already used by a progress claim keeps its rate: deactivate it, then create a new one.",
+      "DELETE_CONFIRM": "Permanently delete this rate line?"
     },
     "SIT": {
       "TITLE": "Progress claims",
@@ -7839,7 +7841,8 @@
         "PAY": "Mark as paid",
         "DOWNLOAD": "Invoice",
         "VERSIONS": "Versions"
-      }
+      },
+      "NO_INVOICE": "No invoice is attached to this progress claim."
     },
     "AV": {
       "TITLE": "Amendments",
@@ -7889,7 +7892,9 @@
         "PAYE": "Paid",
         "AVANCEMENT": "Progress",
         "RESTE_FACTURER": "Remaining to claim",
-        "RESTE_PAYER": "Remaining to pay"
+        "RESTE_PAYER": "Remaining to pay",
+        "ORDRE": "Subcontract",
+        "STATUT": "Status"
       }
     }
   },

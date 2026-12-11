@@ -98,4 +98,39 @@ describe('OstSituationsSectionComponent', () => {
     http.expectNone(`${base}/situations-st/2/refuser`);
     expect(c.error()).toBeTruthy();
   });
+
+  it('régie : « Nouvelle situation » désactivée tant que le paramétrage n’est pas chargé', () => {
+    const f = TestBed.createComponent(OstSituationsSectionComponent);
+    f.componentRef.setInput('ordre', ordre('ACTIVE', 'REGIE'));
+    f.componentRef.setInput('canManage', true);
+    f.detectChanges();
+    http.expectOne(`${base}/ordres-st/7/situations`).flush([]);
+    f.detectChanges();
+    const btn = () => (f.nativeElement as HTMLElement).querySelector('[data-action="new-situation"]') as HTMLButtonElement;
+    expect(btn().disabled).toBe(true);
+    http.expectOne(`${base}/ordres-st/7/tarifs`).flush([]);
+    f.detectChanges();
+    expect(btn().disabled).toBe(false);
+  });
+
+  it('facture : « Confirmer » désactivé sans fichier ni numéro', () => {
+    const { f, el } = render(ordre('ACTIVE'), [sit(3, 'VALIDEE')]);
+    const c = f.componentInstance;
+    c.open('invoice', sit(3, 'VALIDEE'));
+    f.detectChanges();
+    const confirmBtn = () => el.querySelector('[data-action="confirm-situation"]') as HTMLButtonElement;
+    expect(confirmBtn().disabled).toBe(true);
+    c.invoice.numero = 'F-9';
+    c.invoiceFiles.set([{ file: new File(['x'], 'f.pdf'), name: 'f.pdf', size: 1, type: 'application/pdf' }]);
+    f.detectChanges();
+    expect(confirmBtn().disabled).toBe(false);
+  });
+
+  it('téléchargement de facture en 404 : message « aucune facture »', () => {
+    const { f } = render(ordre('ACTIVE'), []);
+    const c = f.componentInstance;
+    c.download(sit(3, 'EN_ATTENTE_PAIEMENT', { factureFileName: 'f.pdf' }));
+    http.expectOne(`${base}/situations-st/3/facture`).flush(new Blob(['']), { status: 404, statusText: 'Not Found' });
+    expect(c.error()).toBe('SUBCONTRACTING.SIT.NO_INVOICE');
+  });
 });

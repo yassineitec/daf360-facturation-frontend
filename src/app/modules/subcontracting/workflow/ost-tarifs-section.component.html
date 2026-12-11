@@ -3,7 +3,7 @@
   <div class="flex items-center gap-2 mb-2">
     <h4 class="text-sm font-semibold text-slate-700">{{ ('SUBCONTRACTING.TARIF.TITLE_' + o.typeContrat) | translate }}</h4>
     <span class="flex-1"></span>
-    @if (editable() && editing() === null) {
+    @if (editable() && editing() === null && confirmDelete() === null) {
       <button type="button" class="btn-primary" data-action="add-tarif" (click)="openNew()">{{ 'SUBCONTRACTING.TARIF.ADD' | translate }}</button>
     }
   </div>
@@ -17,12 +17,12 @@
         </label>
         @if (!isLivrable()) {
           <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.TARIF.UNITE' | translate }}
-            <input class="input" type="text" maxlength="30" list="st-unites" [(ngModel)]="form.unite" name="tUnite" />
+            <input class="input" type="text" maxlength="30" list="st-unites" [(ngModel)]="form.unite" name="tUnite" [disabled]="editingUsed()" />
             <datalist id="st-unites"><option value="HEURE"></option><option value="JOUR"></option></datalist>
           </label>
         }
         <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }} ({{ o.devise }})
-          <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.tarif" name="tTarif" />
+          <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.tarif" name="tTarif" [disabled]="editingUsed()" />
         </label>
         @if (isLivrable()) {
           <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.TARIF.QTE_PREVUE' | translate }}
@@ -30,9 +30,20 @@
           </label>
         }
       </div>
+      @if (editingUsed()) { <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.TARIF.HINT' | translate }}</p> }
       <div class="flex gap-2">
         <button type="button" class="btn-primary" data-action="save-tarif" [disabled]="busy() || !form.libelle.trim()" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
         <button type="button" class="btn-ghost" (click)="editing.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+      </div>
+    </div>
+  }
+
+  @if (confirmDelete(); as cd) {
+    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-2xl mb-2" data-confirm-delete-tarif>
+      <p class="text-sm">{{ 'SUBCONTRACTING.TARIF.DELETE_CONFIRM' | translate }} <span class="font-medium">{{ cd.libelle }}</span></p>
+      <div class="flex gap-2">
+        <button type="button" class="btn-primary" data-action="confirm-delete-tarif" [disabled]="busy()" (click)="confirmRemove()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+        <button type="button" class="btn-ghost" (click)="confirmDelete.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
       </div>
     </div>
   }

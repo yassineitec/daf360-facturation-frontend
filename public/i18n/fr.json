@@ -7710,7 +7710,8 @@
         "RG_ST_AVENANT_EN_COURS": "Un avenant de cette sous-traitance est déjà en cours de validation.",
         "RG_ST_AVENANT_SOUS_VALIDE": "Le nouveau budget est inférieur au montant déjà validé sur les situations.",
         "RG_COUT_SITUATION": "Ce coût provient d'une situation validée : il ne se supprime pas à la main.",
-        "RG_COUT_SITUATION_DOUBLON": "Cette situation a déjà son coût réalisé."
+        "RG_COUT_SITUATION_DOUBLON": "Cette situation a déjà son coût réalisé.",
+        "RG_ST_SITUATION_MONTANT_NUL": "Le montant initial de la situation est nul."
       }
     },
     "APPROVALS": {
@@ -7777,7 +7778,8 @@
       "INACTIVE": "désactivée",
       "DEACTIVATE": "Désactiver",
       "REACTIVATE": "Réactiver",
-      "HINT": "Une ligne déjà utilisée par une situation garde son tarif : désactivez-la puis créez-en une nouvelle."
+      "HINT": "Une ligne déjà utilisée par une situation garde son tarif : désactivez-la puis créez-en une nouvelle.",
+      "DELETE_CONFIRM": "Supprimer définitivement cette ligne de paramétrage ?"
     },
     "SIT": {
       "TITLE": "Situations",
@@ -7839,7 +7841,8 @@
         "PAY": "Marquer payée",
         "DOWNLOAD": "Facture",
         "VERSIONS": "Versions"
-      }
+      },
+      "NO_INVOICE": "Aucune facture n'est jointe à cette situation."
     },
     "AV": {
       "TITLE": "Avenants",
@@ -7889,7 +7892,9 @@
         "PAYE": "Payé",
         "AVANCEMENT": "Avancement",
         "RESTE_FACTURER": "Reste à facturer",
-        "RESTE_PAYER": "Reste à payer"
+        "RESTE_PAYER": "Reste à payer",
+        "ORDRE": "Sous-traitance",
+        "STATUT": "Statut"
       }
     }
   },

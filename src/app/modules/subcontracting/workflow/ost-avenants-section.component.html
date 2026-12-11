@@ -17,13 +17,13 @@
           <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.AV.DATE' | translate }}
             <input class="input" type="date" [(ngModel)]="form.dateAvenant" name="aDate" /></label>
           <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.AV.NOUVEAU' | translate }} ({{ o.devise }})
-            <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.nouveauMontant" name="aMontant" /></label>
+            <input class="input" type="number" min="0.001" step="0.001" [(ngModel)]="form.nouveauMontant" name="aMontant" /></label>
         </div>
         <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.BUDGET.EN_VIGUEUR' | translate }} : {{ fmtAmt(o.montantBudget, o.devise) }}</p>
         <textarea class="input" rows="2" maxlength="1000" [(ngModel)]="form.motif" name="aMotif"
                   [placeholder]="'SUBCONTRACTING.AV.MOTIF' | translate" [attr.aria-label]="'SUBCONTRACTING.AV.MOTIF' | translate"></textarea>
         <div class="flex gap-2">
-          <button type="button" class="btn-primary" data-action="save-avenant" [disabled]="busy() || !form.motif.trim()" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
+          <button type="button" class="btn-primary" data-action="save-avenant" [disabled]="busy() || !canSave()" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
           <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
         </div>
       } @else {

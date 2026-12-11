@@ -28,6 +28,10 @@ export class OstTarifsSectionComponent {
   readonly lignes = signal<StTarifLigneDto[]>([]);
   /** Ligne en cours d'édition : son id, 'new' pour une création, null sinon. */
   readonly editing = signal<number | 'new' | null>(null);
+  /** Ligne éditée déjà utilisée par une situation : tarif et unité figés (libellé seul modifiable). */
+  readonly editingUsed = signal(false);
+  /** Ligne inutilisée dont la suppression attend confirmation (dialogue en ligne). */
+  readonly confirmDelete = signal<StTarifLigneDto | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly editable = computed(() => this.canManage() && !['CLOTUREE', 'REFUSEE'].includes(this.ordre().statut));
@@ -43,6 +47,8 @@ export class OstTarifsSectionComponent {
   openNew(): void {
     this.form = this.empty();
     this.error.set(null);
+    this.editingUsed.set(false);
+    this.confirmDelete.set(null);
     this.editing.set('new');
   }
 
@@ -50,6 +56,8 @@ export class OstTarifsSectionComponent {
     this.form = { libelle: l.libelle, unite: l.unite, tarif: l.tarif, quantitePrevue: l.quantitePrevue,
                   ordreAffichage: l.ordreAffichage, isActive: l.isActive };
     this.error.set(null);
+    this.editingUsed.set(l.used);
+    this.confirmDelete.set(null);
     this.editing.set(l.id);
   }
 
@@ -68,8 +76,19 @@ export class OstTarifsSectionComponent {
     this.run(e === 'new' ? this.exec.createTarif(id, req) : this.exec.updateTarif(id, e, req));
   }
 
-  /** Inutilisée : supprimée ; utilisée : désactivée (le serveur décide). */
-  remove(l: StTarifLigneDto): void { this.run(this.exec.deleteTarif(this.ordre().id, l.id)); }
+  /** Utilisée : désactivée directement (réversible) ; inutilisée : suppression après confirmation
+   *  en ligne. Le serveur décide en dernier ressort (supprimée si inutilisée, désactivée sinon). */
+  remove(l: StTarifLigneDto): void {
+    this.error.set(null);
+    if (l.used) { this.run(this.exec.deleteTarif(this.ordre().id, l.id)); return; }
+    this.editing.set(null);
+    this.confirmDelete.set(l);
+  }
+
+  confirmRemove(): void {
+    const l = this.confirmDelete();
+    if (l) this.run(this.exec.deleteTarif(this.ordre().id, l.id));
+  }
 
   reactivate(l: StTarifLigneDto): void {
     this.run(this.exec.updateTarif(this.ordre().id, l.id, {
@@ -82,7 +101,7 @@ export class OstTarifsSectionComponent {
     this.busy.set(true);
     this.error.set(null);
     obs.subscribe({
-      next: () => { this.busy.set(false); this.editing.set(null); this.refresh(); },
+      next: () => { this.busy.set(false); this.editing.set(null); this.confirmDelete.set(null); this.refresh(); },
       error: e => { this.busy.set(false); this.error.set(stErrorText(this.translate, e)); },
     });
   }
