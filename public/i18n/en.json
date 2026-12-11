@@ -7875,6 +7875,8 @@
       "EMPTY": "No committed subcontractor in this scope.",
       "LOADING": "Loading…",
       "APPROX": "≈ at least one provisional exchange rate",
+      "MISSING_FX": "Missing exchange rate",
+      "MISSING_FX_BANNER": "Missing exchange rate: these subcontracts are excluded from the amounts and totals — {{refs}}.",
       "INACTIVE": "deactivated",
       "TOTAL": "Total",
       "OPEN_AFFAIRE": "Open project",

@@ -307,22 +307,31 @@ export interface StSyntheseMontantsDto {
 }
 export interface StSyntheseOrdreDto {
   ordreId: number; referenceOst: string; titre: string | null; statut: StStatut; typeContrat: StTypeContrat | null;
-  devise: string; montants: StSyntheseMontantsDto;
+  /** `missingFx` : taux de change manquant — `montants` null, exclus des totaux. */
+  devise: string; montants: StSyntheseMontantsDto | null; missingFx: boolean;
 }
 export interface StSyntheseAffaireDto {
   affaireId: number; affaireReference: string | null; affaireIntitule: string | null;
   montants: StSyntheseMontantsDto; ordres: StSyntheseOrdreDto[];
+  /** Au moins une sous-traitance de l'affaire sans taux de change (exclue des montants). */
+  missingFx: boolean;
 }
 export interface StSyntheseLigneDto {
   sousTraitantId: number; name: string; paysId: number; isActive: boolean;
   nbAffaires: number; nbSousTraitances: number; montants: StSyntheseMontantsDto;
+  /** Au moins une sous-traitance sans taux de change (exclue des montants). */
+  missingFx: boolean;
 }
 export interface StSyntheseDto {
   currency: string; fxApproximate: boolean; sousTraitants: StSyntheseLigneDto[]; total: StSyntheseMontantsDto;
+  /** Références des sous-traitances exclues faute de taux de change. */
+  missingFxOrdres: string[];
 }
 export interface StSyntheseDetailDto {
   sousTraitantId: number; name: string; currency: string; fxApproximate: boolean;
   affaires: StSyntheseAffaireDto[]; total: StSyntheseMontantsDto;
+  /** Références des sous-traitances exclues faute de taux de change. */
+  missingFxOrdres: string[];
 }
 
 /** Aperçu d'une situation au forfait (le serveur recalcule) : budget × % / 100, 3 décimales. */

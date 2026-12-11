@@ -7875,6 +7875,8 @@
       "EMPTY": "Aucun sous-traitant engagé dans ce périmètre.",
       "LOADING": "Chargement…",
       "APPROX": "≈ au moins un taux de change provisoire",
+      "MISSING_FX": "Taux de change manquant",
+      "MISSING_FX_BANNER": "Taux de change manquant : ces sous-traitances sont exclues des montants et des totaux — {{refs}}.",
       "INACTIVE": "désactivé",
       "TOTAL": "Total",
       "OPEN_AFFAIRE": "Ouvrir l'affaire",
