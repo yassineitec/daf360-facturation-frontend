@@ -128,14 +128,30 @@
           placeholder: ('SUBCONTRACTING.ST.MODAL.COUNTRY_PLACEHOLDER' | translate) }" />
     </div>
 
-    <daf-select
-      [options]="supplierOptions()"
-      [config]="{ label: ('SUBCONTRACTING.ST.MODAL.SUPPLIER' | translate),
-                  placeholder: ('SUBCONTRACTING.ST.MODAL.SUPPLIER_PH' | translate),
-                  hint: ('SUBCONTRACTING.ST.MODAL.SUPPLIER_HINT' | translate),
-                  searchable: true, fullWidth: true }"
-      [selected]="form.supplierId ? [form.supplierId] : []"
-      (selectedChange)="form.supplierId = $event[0] || ''" />
+    <daf-form-field
+      [value]="form.contactName"
+      (valueChange)="form.contactName = asStr($event)"
+      [options]="{ type: 'text', maxLength: 150,
+        label: ('SUBCONTRACTING.ST.CONTACT_NAME' | translate) }" />
+
+    <daf-form-field
+      [value]="form.address"
+      (valueChange)="form.address = asStr($event)"
+      [options]="{ type: 'text', maxLength: 300,
+        label: ('SUBCONTRACTING.ST.ADDRESS' | translate) }" />
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <daf-form-field
+        [value]="form.postalCode"
+        (valueChange)="form.postalCode = asStr($event)"
+        [options]="{ type: 'text', maxLength: 20,
+          label: ('SUBCONTRACTING.ST.POSTAL_CODE' | translate) }" />
+      <daf-form-field
+        [value]="form.city"
+        (valueChange)="form.city = asStr($event)"
+        [options]="{ type: 'text', maxLength: 100,
+          label: ('SUBCONTRACTING.ST.CITY' | translate) }" />
+    </div>
   </div>
 </ng-template>
 

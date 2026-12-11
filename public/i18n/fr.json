@@ -7463,6 +7463,10 @@
         "COUNTRY": "Pays",
         "STATUS": "Statut"
       },
+      "CONTACT_NAME": "Personne à contacter",
+      "ADDRESS": "Adresse",
+      "CITY": "Ville",
+      "POSTAL_CODE": "Code postal",
       "ACTIVE": "Actif",
       "INACTIVE": "Inactif",
       "COUNT": "{{count}} sous-traitant(s)",

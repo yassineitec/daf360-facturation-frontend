@@ -7463,6 +7463,10 @@
         "COUNTRY": "Country",
         "STATUS": "Status"
       },
+      "CONTACT_NAME": "Contact person",
+      "ADDRESS": "Address",
+      "CITY": "City",
+      "POSTAL_CODE": "Postal code",
       "ACTIVE": "Active",
       "INACTIVE": "Inactive",
       "COUNT": "{{count}} subcontractor(s)",

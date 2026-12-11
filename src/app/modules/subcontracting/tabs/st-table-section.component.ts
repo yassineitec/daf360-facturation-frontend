@@ -74,6 +74,7 @@ export class StTableSectionComponent {
       { key: 'name',    label: t('SUBCONTRACTING.ST.TABLE.NAME'),    type: 'avatar', sortable: true },
       { key: 'email',   label: t('SUBCONTRACTING.ST.TABLE.EMAIL'),   type: 'text',   sortable: true },
       { key: 'phone',   label: t('SUBCONTRACTING.ST.TABLE.PHONE'),   type: 'text',   sortable: true },
+      { key: 'city',   label: t('SUBCONTRACTING.ST.CITY'),       type: 'text',   sortable: true },
       { key: 'taxId',   label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'),  type: 'text',   sortable: true },
       { key: 'status',  label: t('SUBCONTRACTING.ST.TABLE.STATUS'),  type: 'badge',  sortable: true },
       // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
@@ -97,6 +98,7 @@ export class StTableSectionComponent {
       } satisfies AvatarCell,
       email: st.contactEmail ?? '—',
       phone: st.contactPhone ?? '—',
+      city:  st.city  ?? '—',
       taxId: st.taxId ?? '—',
       status: {
         label:   t(st.isActive ? 'SUBCONTRACTING.ST.ACTIVE' : 'SUBCONTRACTING.ST.INACTIVE'),

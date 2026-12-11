@@ -86,6 +86,7 @@ export class StCardsSectionComponent {
           { label: t('SUBCONTRACTING.ST.TABLE.PHONE'),  value: st.contactPhone ?? '—' },
           { label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'), value: st.taxId ?? '—' },
           { label: t('SUBCONTRACTING.ST.TABLE.COUNTRY'), value: st.country ?? '—' },
+          { label: t('SUBCONTRACTING.ST.CITY'), value: st.city ?? '—' },
         ],
         actions: this.actionsFor(st, t),
       } satisfies EntityCardOptions,
