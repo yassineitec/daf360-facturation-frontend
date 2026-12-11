@@ -300,6 +300,13 @@
       </div>
     }
 
+    <!-- ── MATRICE DE VALIDATION DE LA SOUS-TRAITANCE (tranches EUR → rôles ordonnés) ── -->
+    @if (activeTab() === 'st-matrix') {
+      <div class="tab-content" data-guide="admin-panel">
+        <app-st-matrix [paysId]="paysId()" />
+      </div>
+    }
+
     <!-- ── ENTITY CURRENCY TAB (devise par défaut des 13 entités ARX réelles) ──
          Même gabarit que l'onglet Forex : en-tête de section, recherche + outils,
          daf-data-table avec action native « Modifier » ouvrant une modale. -->

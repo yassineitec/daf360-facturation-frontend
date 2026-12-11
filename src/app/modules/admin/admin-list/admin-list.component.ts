@@ -33,10 +33,11 @@ import { PaysRefDto }         from '../../affaires/affaire.model';
 import { CommonModule } from '@angular/common';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { UserStore } from '../../../core/user.store';
+import { StMatrixComponent } from '../../subcontracting/matrix/st-matrix.component';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 type AdminTab = 'lists' | 'fx' | 'permissions' | 'document-templates'
               | 'cost-config' | 'reminders' | 'cost-reminders' | 'wip-email-templates'
-              | 'entity-currency' | 'audit' | 'help-faq';
+              | 'entity-currency' | 'audit' | 'help-faq' | 'st-matrix';
 
 const PAGE_SIZE = 10;
 
@@ -120,6 +121,7 @@ const ADMIN_GUIDE: GuideStep[] = [
     AuditTrailAdminComponent,
     WipEmailTemplatesAdminComponent,
     CostConfigComponent,
+    StMatrixComponent,
     HelpFaqAdminComponent,
     PlFxRatesAdminComponent,
     ForexApiPanelComponent,
@@ -561,6 +563,9 @@ export class AdminListComponent implements OnInit {
     if (this.userStore.hasPermission('FACT_SUPER_ADMIN') || this.userStore.hasPermission('FACT_ADMIN_COST')) {
       items.push({ id: 'cost-config', label: t('ADMIN.TABS.COST_CONFIG'), icon: 'tune' });
       items.push({ id: 'entity-currency', label: t('ADMIN.TABS.ENTITY_CURRENCY'), icon: 'attach_money' });
+    }
+    if (this.userStore.hasPermission('FACT_SUPER_ADMIN') || this.userStore.hasPermission('FACT_ADMIN_ST_MATRIX')) {
+      items.push({ id: 'st-matrix', label: t('ADMIN.TABS.ST_MATRIX'), icon: 'account_tree' });
     }
     if (this.userStore.hasPermission('FACT_VIEW_COST')) {
       items.push({ id: 'cost-reminders', label: t('ADMIN.TABS.COST_REMINDERS'), icon: 'local_shipping' });

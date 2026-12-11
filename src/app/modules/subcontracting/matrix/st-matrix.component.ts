@@ -1,0 +1,85 @@
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { StWorkflowService } from '../st-workflow.service';
+import { StApprovalTierDto } from '../subcontracting.model';
+import { matrixWarnings } from './st-matrix.util';
+
+@Component({
+  selector: 'app-st-matrix',
+  imports: [FormsModule, TranslatePipe],
+  templateUrl: './st-matrix.component.html',
+  styleUrls: ['../st-buttons.scss'],
+})
+export class StMatrixComponent {
+  readonly paysId = input.required<number>();
+
+  private readonly wf = inject(StWorkflowService);
+  private readonly translate = inject(TranslateService);
+
+  readonly tiers = signal<StApprovalTierDto[]>([]);
+  readonly roles = signal<string[]>([]);
+  readonly editing = signal<StApprovalTierDto | null>(null);
+  readonly confirmDelete = signal<number | null>(null);
+  readonly error = signal<string | null>(null);
+  readonly warnings = computed(() => matrixWarnings(this.tiers()));
+  roleToAdd = '';
+
+  private readonly reload = effect(() => { this.paysId(); this.load(); });
+
+  constructor() { this.wf.roles().subscribe(r => this.roles.set(r)); }
+
+  load(): void { this.wf.listTiers(this.paysId()).subscribe(t => this.tiers.set(t)); }
+
+  add(): void {
+    const last = [...this.tiers()].filter(t => t.isActive).sort((a, b) => a.minAmountEur - b.minAmountEur).at(-1);
+    const min = last?.maxAmountEur != null ? +(last.maxAmountEur + 0.001).toFixed(3) : 0;
+    this.edit({ id: null, paysId: this.paysId(), minAmountEur: min, maxAmountEur: null, isActive: true, roles: [] });
+  }
+  edit(t: StApprovalTierDto): void { this.error.set(null); this.roleToAdd = ''; this.editing.set({ ...t, roles: [...t.roles] }); }
+
+  addRole(): void {
+    const e = this.editing();
+    if (!e || !this.roleToAdd || e.roles.some(r => r.toLowerCase() === this.roleToAdd.toLowerCase())) return;
+    this.editing.set({ ...e, roles: [...e.roles, this.roleToAdd] });
+    this.roleToAdd = '';
+  }
+  move(i: number, delta: -1 | 1): void {
+    const e = this.editing();
+    if (!e) return;
+    const r = [...e.roles];
+    const j = i + delta;
+    if (j < 0 || j >= r.length) return;
+    [r[i], r[j]] = [r[j], r[i]];
+    this.editing.set({ ...e, roles: r });
+  }
+  removeRole(i: number): void {
+    const e = this.editing();
+    if (e) this.editing.set({ ...e, roles: e.roles.filter((_, k) => k !== i) });
+  }
+
+  save(): void {
+    const e = this.editing();
+    if (!e || !e.roles.length) return;
+    this.wf.saveTier(e).subscribe({
+      next: () => { this.editing.set(null); this.load(); },
+      error: err => this.fail(err),
+    });
+  }
+  /** 422 → libellé de la règle s'il existe, sinon `detail` ; 403 → accès refusé. */
+  private fail(e: unknown): void {
+    const { key, detail } = StWorkflowService.errorKey(e);
+    const translated = key ? this.translate.instant(key) : null;
+    if (translated && translated !== key) { this.error.set(translated); return; }
+    const status = (e as { status?: number })?.status;
+    this.error.set(status === 403 ? this.translate.instant('ERRORS.FORBIDDEN')
+      : detail || this.translate.instant('ERRORS.SERVER'));
+  }
+  remove(id: number): void {
+    this.wf.deleteTier(id).subscribe({ next: () => { this.confirmDelete.set(null); this.load(); }, error: e => { this.confirmDelete.set(null); this.fail(e); } });
+  }
+  availableRoles(): string[] {
+    const used = new Set((this.editing()?.roles ?? []).map(r => r.toLowerCase()));
+    return this.roles().filter(r => !used.has(r.toLowerCase()));
+  }
+}

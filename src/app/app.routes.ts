@@ -116,7 +116,7 @@ export const routes: Routes = [
       {
         path: 'admin',
         canActivate: [permissionGuard],
-        data: { permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST', 'FACT_MANAGE_FX_RATES'] },
+        data: { permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST', 'FACT_MANAGE_FX_RATES', 'FACT_ADMIN_ST_MATRIX'] },
         loadChildren: () =>
           import('./modules/admin/admin.routes').then(m => m.ADMIN_ROUTES),
       },
