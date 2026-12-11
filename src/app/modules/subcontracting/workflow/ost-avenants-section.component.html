@@ -1,0 +1,75 @@
+@let o = ordre();
+<div data-section="avenants">
+  <div class="flex items-center gap-2 mb-2">
+    <h4 class="text-sm font-semibold text-slate-700">{{ 'SUBCONTRACTING.AV.TITLE' | translate }}</h4>
+    <span class="flex-1"></span>
+    @if (manage() && dialog() === null) {
+      <button type="button" class="btn-primary" data-action="new-avenant" (click)="openForm(null)">{{ 'SUBCONTRACTING.AV.NEW' | translate }}</button>
+    }
+  </div>
+  @if (error()) { <p class="text-sm text-red-600 mb-2" role="alert">{{ error() }}</p> }
+  @if (pending()) { <p class="text-xs text-slate-500 mb-2">{{ 'SUBCONTRACTING.AV.PENDING_HINT' | translate }}</p> }
+
+  @if (dialog(); as dlg) {
+    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-2xl mb-2">
+      @if (dlg.kind === 'form') {
+        <div class="grid grid-cols-2 gap-2">
+          <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.AV.DATE' | translate }}
+            <input class="input" type="date" [(ngModel)]="form.dateAvenant" name="aDate" /></label>
+          <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.AV.NOUVEAU' | translate }} ({{ o.devise }})
+            <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.nouveauMontant" name="aMontant" /></label>
+        </div>
+        <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.BUDGET.EN_VIGUEUR' | translate }} : {{ fmtAmt(o.montantBudget, o.devise) }}</p>
+        <textarea class="input" rows="2" maxlength="1000" [(ngModel)]="form.motif" name="aMotif"
+                  [placeholder]="'SUBCONTRACTING.AV.MOTIF' | translate" [attr.aria-label]="'SUBCONTRACTING.AV.MOTIF' | translate"></textarea>
+        <div class="flex gap-2">
+          <button type="button" class="btn-primary" data-action="save-avenant" [disabled]="busy() || !form.motif.trim()" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
+          <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+        </div>
+      } @else {
+        <p class="text-sm">{{ 'SUBCONTRACTING.AV.DELETE_CONFIRM' | translate }}</p>
+        <div class="flex gap-2">
+          <button type="button" class="btn-primary" data-action="confirm-delete-avenant" [disabled]="busy()" (click)="confirmDelete()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+          <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+        </div>
+      }
+    </div>
+  }
+
+  @if (!avenants().length) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.AV.EMPTY' | translate }}</p>
+  } @else {
+    <table class="w-full text-sm">
+      <thead class="text-left text-slate-500">
+        <tr>
+          <th class="p-1">{{ 'SUBCONTRACTING.AV.COL.NUMERO' | translate }}</th>
+          <th class="p-1">{{ 'SUBCONTRACTING.AV.COL.DATE' | translate }}</th>
+          <th class="p-1 text-right">{{ 'SUBCONTRACTING.AV.COL.MONTANTS' | translate }}</th>
+          <th class="p-1">{{ 'SUBCONTRACTING.AV.COL.MOTIF' | translate }}</th>
+          <th class="p-1">{{ 'SUBCONTRACTING.AV.COL.STATUT' | translate }}</th>
+          <th class="p-1"></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of avenants(); track a.id) {
+          <tr class="border-t align-top" [attr.data-avenant-id]="a.id">
+            <td class="p-1">{{ a.numero }}</td>
+            <td class="p-1">{{ a.dateAvenant | date: 'dd/MM/yyyy' }}</td>
+            <td class="p-1 text-right whitespace-nowrap">{{ fmtAmt(a.ancienMontant, o.devise) }} → {{ fmtAmt(a.nouveauMontant, o.devise) }}</td>
+            <td class="p-1">{{ a.motif }}</td>
+            <td class="p-1"><daf-badge [label]="('SUBCONTRACTING.AV.STATUT.' + a.statut) | translate" [options]="{ variant: badge[a.statut] }" /></td>
+            <td class="p-1 text-right whitespace-nowrap">
+              @if (manage() && a.statut === 'BROUILLON') {
+                <button type="button" class="btn-ghost" data-action="edit-avenant" (click)="openForm(a)">{{ 'SUBCONTRACTING.AV.ACTION.EDIT' | translate }}</button>
+                <button type="button" class="btn-primary" data-action="submit-avenant" [disabled]="busy() || pending()" (click)="submit(a)">{{ 'SUBCONTRACTING.AV.ACTION.SUBMIT' | translate }}</button>
+              }
+              @if (canManage() && (a.statut === 'BROUILLON' || a.statut === 'REFUSE')) {
+                <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete-avenant" (click)="openDelete(a)">{{ 'SUBCONTRACTING.AV.ACTION.DELETE' | translate }}</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</div>

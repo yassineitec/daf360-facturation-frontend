@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
 import { OstDetailPanelComponent } from './ost-detail-panel.component';
 import { UserStore } from '../../../core/user.store';
@@ -107,6 +107,23 @@ describe('OstDetailPanelComponent', () => {
     expect(!!render(detail('ACTIVE')).querySelector('[data-section="situations"]')).toBe(true);
     expect(!!render(detail('CLOTUREE')).querySelector('[data-section="situations"]')).toBe(true);
     expect(!!render(detail('BROUILLON')).querySelector('[data-section="situations"]')).toBe(false);
+  });
+
+  it('avenants : section et bouton pour une sous-traitance active ou suspendue', () => {
+    const el = render(detail('ACTIVE'));
+    expect(!!el.querySelector('[data-section="avenants"]')).toBe(true);
+    expect(has(el, 'new-avenant')).toBe(true);
+    expect(has(render(detail('CLOTUREE')), 'new-avenant')).toBe(false);
+  });
+
+  it("circuit d'avenant : libellé avec le numéro", () => {
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('fr', { SUBCONTRACTING: { WF: { PHASE: { AVENANT: 'Avenant' } }, AV: { NUMERO_SHORT: 'n°{{n}}' } } });
+    t.use('fr');
+    const f = TestBed.createComponent(OstDetailPanelComponent);
+    f.componentRef.setInput('detail', detail('ACTIVE'));
+    expect(f.componentInstance.circuitLabel({ id: 1, phase: 'AVENANT', montant: 4200, devise: 'TND', montantEur: 1270,
+      statut: 'EN_COURS', startedAt: '', closedAt: null, steps: [], avenantId: 5, avenantNumero: 2 })).toBe('Avenant n°2');
   });
 
   it('sans FACT_MANAGE_ST : aucune action de gestion', () => {

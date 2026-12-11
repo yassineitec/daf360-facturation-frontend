@@ -57,10 +57,11 @@
             <div class="font-medium">{{ c.dateCout | date: 'dd/MM/yyyy' }}</div>
             <div class="text-xs text-slate-500">{{ c.description || '—' }}
               @if (c.costInvoiceReference) { · {{ 'SUBCONTRACTING.LINK.INVOICE_BADGE' | translate: { ref: c.costInvoiceReference } }} }
+              @if (c.situationId) { · {{ 'SUBCONTRACTING.LINK.SITUATION_BADGE' | translate }} }
             </div>
           </div>
           <span class="font-semibold whitespace-nowrap">{{ c.montant | displayCurrency : c.devise : c.dateCout }}</span>
-          @if (editable()) {
+          @if (editable() && !c.situationId) {
             <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete-cout" (click)="removeCout(c)">
               {{ 'SUBCONTRACTING.OST.DRAWER.DELETE' | translate }}</button>
           }

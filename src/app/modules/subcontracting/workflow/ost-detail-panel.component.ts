@@ -13,7 +13,8 @@ import { OstCoutsSectionComponent } from './ost-couts-section.component';
 import { OstBudgetSectionComponent } from './ost-budget-section.component';
 import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { OstSituationsSectionComponent } from './ost-situations-section.component';
-import { fmtAmt, CreatePropositionRequest, OstDetailDto, StPropositionDto } from '../subcontracting.model';
+import { OstAvenantsSectionComponent } from './ost-avenants-section.component';
+import { fmtAmt, CreatePropositionRequest, OstDetailDto, StCircuitDto, StPropositionDto } from '../subcontracting.model';
 
 type Dialog = null
   | { kind: 'reject' | 'approve'; stepId: number }
@@ -26,7 +27,7 @@ type Dialog = null
 @Component({
   selector: 'app-ost-detail-panel',
   imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent,
-            OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent, OstSituationsSectionComponent],
+            OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent, OstSituationsSectionComponent, OstAvenantsSectionComponent],
   templateUrl: './ost-detail-panel.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
@@ -90,6 +91,14 @@ export class OstDetailPanelComponent {
   }
 
   accept(p: StPropositionDto): void { this.run(this.wf.accept(this.id(), p.id)); }
+
+  /** « Validation initiale », « Avenant n°2 »… */
+  circuitLabel(c: StCircuitDto): string {
+    const phase = this.translate.instant('SUBCONTRACTING.WF.PHASE.' + c.phase);
+    return c.avenantNumero
+      ? `${phase} ${this.translate.instant('SUBCONTRACTING.AV.NUMERO_SHORT', { n: c.avenantNumero })}`
+      : phase;
+  }
 
   attachContract(): void {
     const f = this.contratFiles().find(x => !x.error)?.file;
