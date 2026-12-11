@@ -103,6 +103,12 @@ describe('OstDetailPanelComponent', () => {
     expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="budget"]')).toBe(false);
   });
 
+  it('situations : section visible dès que la sous-traitance est engagée', () => {
+    expect(!!render(detail('ACTIVE')).querySelector('[data-section="situations"]')).toBe(true);
+    expect(!!render(detail('CLOTUREE')).querySelector('[data-section="situations"]')).toBe(true);
+    expect(!!render(detail('BROUILLON')).querySelector('[data-section="situations"]')).toBe(false);
+  });
+
   it('sans FACT_MANAGE_ST : aucune action de gestion', () => {
     perms.set([]);
     const el = render(detail('BROUILLON'));

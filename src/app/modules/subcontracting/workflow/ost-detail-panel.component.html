@@ -139,6 +139,7 @@
     @if (o.typeContrat === 'REGIE' || o.typeContrat === 'LIVRABLE') {
       <app-ost-tarifs-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
     }
+    <app-ost-situations-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
     <app-ost-couts-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
   }
 

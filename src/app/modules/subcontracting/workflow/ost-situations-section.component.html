@@ -1,0 +1,190 @@
+@let o = ordre();
+<div data-section="situations">
+  <div class="flex items-center gap-2 mb-2">
+    <h4 class="text-sm font-semibold text-slate-700">{{ 'SUBCONTRACTING.SIT.TITLE' | translate }}</h4>
+    <span class="flex-1"></span>
+    @if (manage() && dialog()?.kind !== 'form') {
+      <button type="button" class="btn-primary" data-action="new-situation" (click)="openForm(null)">{{ 'SUBCONTRACTING.SIT.NEW' | translate }}</button>
+    }
+  </div>
+  @if (canManage() && !isActive()) { <p class="text-xs text-slate-500 mb-2">{{ 'SUBCONTRACTING.SIT.READ_ONLY' | translate }}</p> }
+  @if (error()) { <p class="text-sm text-red-600 mb-2" role="alert">{{ error() }}</p> }
+
+  <!-- Dialogue en ligne (pas de confirm() natif : bloqué dans l'iframe MFE) -->
+  @if (dialog(); as dlg) {
+    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-2xl mb-2">
+      @switch (dlg.kind) {
+        @case ('form') {
+          <label class="flex flex-col gap-1 text-xs text-slate-600 max-w-48">{{ 'SUBCONTRACTING.SIT.PERIODE' | translate }}
+            <input class="input" type="month" [(ngModel)]="month" name="sMonth" />
+          </label>
+          @if (byLines()) {
+            @if (!lines.length) { <p class="text-sm text-amber-700">{{ 'SUBCONTRACTING.SIT.NO_TARIF' | translate }}</p> }
+            <table class="text-sm">
+              <thead class="text-left text-slate-500">
+                <tr>
+                  <th class="p-1">{{ 'SUBCONTRACTING.TARIF.LIBELLE' | translate }}</th>
+                  <th class="p-1 text-right">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }}</th>
+                  <th class="p-1">{{ 'SUBCONTRACTING.SIT.QUANTITE' | translate }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of lines; track l.tarifLigneId) {
+                  <tr>
+                    <td class="p-1">{{ l.libelle }}@if (l.unite) { <span class="text-slate-500"> / {{ l.unite }}</span> }</td>
+                    <td class="p-1 text-right">{{ fmtAmt(l.tarif, o.devise) }}</td>
+                    <td class="p-1"><input class="input w-28" type="number" min="0" step="0.001" [(ngModel)]="l.quantite"
+                                           [name]="'q' + l.tarifLigneId" [attr.aria-label]="l.libelle" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <label class="flex flex-col gap-1 text-xs text-slate-600 max-w-48">{{ 'SUBCONTRACTING.SIT.PCT' | translate }}
+              <input class="input" type="number" min="0" max="100" step="0.01" [(ngModel)]="pct" name="sPct" />
+            </label>
+          }
+          <p class="text-sm" data-preview>{{ 'SUBCONTRACTING.SIT.PREVIEW' | translate: { amount: fmtAmt(previewAmount(), o.devise) } }}</p>
+        }
+        @case ('validate') {
+          <div class="flex gap-4 text-sm">
+            <label class="flex items-center gap-1"><input type="radio" name="vMode" value="MONTANT" [(ngModel)]="validation.mode" />
+              {{ 'SUBCONTRACTING.SIT.MODE.MONTANT' | translate }}</label>
+            <label class="flex items-center gap-1"><input type="radio" name="vMode" value="POURCENTAGE" [(ngModel)]="validation.mode" />
+              {{ 'SUBCONTRACTING.SIT.MODE.POURCENTAGE' | translate }}</label>
+          </div>
+          @if (validation.mode === 'MONTANT') {
+            <label class="flex flex-col gap-1 text-xs text-slate-600 max-w-56">{{ 'SUBCONTRACTING.SIT.MONTANT_VALIDE' | translate }} ({{ o.devise }})
+              <input class="input" type="number" min="0" step="0.001" [(ngModel)]="validation.montant" name="vMontant" />
+            </label>
+          } @else {
+            <label class="flex flex-col gap-1 text-xs text-slate-600 max-w-56">{{ 'SUBCONTRACTING.SIT.PCT_VALIDE' | translate }}
+              <input class="input" type="number" min="0" max="100" step="0.01" [(ngModel)]="validation.pourcentage" name="vPct" />
+            </label>
+          }
+          <p class="text-sm">{{ 'SUBCONTRACTING.SIT.VALIDATE_PREVIEW' | translate: { amount: fmtAmt(validationPreview(), o.devise), budget: fmtAmt(o.montantBudget, o.devise) } }}</p>
+        }
+        @case ('refuse') {
+          <textarea class="input" rows="2" [(ngModel)]="motif" name="sMotif"
+                    [placeholder]="'SUBCONTRACTING.SIT.MOTIF' | translate" [attr.aria-label]="'SUBCONTRACTING.SIT.MOTIF' | translate"></textarea>
+        }
+        @case ('invoice') {
+          <div class="grid grid-cols-3 gap-2">
+            <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.SIT.FACTURE_NUMERO' | translate }}
+              <input class="input" type="text" maxlength="100" [(ngModel)]="invoice.numero" name="fNumero" /></label>
+            <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.SIT.FACTURE_DATE' | translate }}
+              <input class="input" type="date" [(ngModel)]="invoice.date" name="fDate" /></label>
+            <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.SIT.FACTURE_MONTANT' | translate }}
+              <input class="input" type="number" min="0" step="0.001" [(ngModel)]="invoice.montant" name="fMontant" /></label>
+          </div>
+          <daf-file-upload [config]="uploadConfig" [(files)]="invoiceFiles" />
+          <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.SIT.FACTURE_HINT' | translate }}</p>
+        }
+        @case ('pay') {
+          <div class="grid grid-cols-2 gap-2 max-w-md">
+            <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.SIT.PAIEMENT_DATE' | translate }}
+              <input class="input" type="date" [max]="today" [(ngModel)]="payment.date" name="pDate" /></label>
+            <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.SIT.PAIEMENT_REF' | translate }}
+              <input class="input" type="text" maxlength="100" [(ngModel)]="payment.reference" name="pRef" /></label>
+          </div>
+        }
+        @case ('delete') { <p class="text-sm">{{ 'SUBCONTRACTING.SIT.DELETE_CONFIRM' | translate }}</p> }
+        @case ('versions') {
+          <ul class="text-sm flex flex-col gap-1" data-versions>
+            @for (v of versionsOf(dlg.situation); track v.id) {
+              <li>v{{ v.numero }} · {{ ('SUBCONTRACTING.SIT.EVENT.' + v.evenement) | translate }} · {{ v.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                @if (v.createdByName) { · {{ v.createdByName }} }
+                · {{ fmtAmt(versionAmount(v.snapshotJson), o.devise) }}
+                @if (v.motif) { · <span class="italic">« {{ v.motif }} »</span> }
+              </li>
+            } @empty {
+              <li class="text-slate-500">{{ 'SUBCONTRACTING.SIT.NO_VERSION' | translate }}</li>
+            }
+          </ul>
+        }
+      }
+      <div class="flex gap-2">
+        @if (dlg.kind === 'form') {
+          <button type="button" class="btn-primary" data-action="save-situation" [disabled]="busy() || !month" (click)="saveForm()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
+        } @else if (dlg.kind !== 'versions') {
+          <button type="button" class="btn-primary" data-action="confirm-situation" [disabled]="busy()" (click)="confirm()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
+        }
+        <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ (dlg.kind === 'versions' ? 'SUBCONTRACTING.SIT.CLOSE' : 'SUBCONTRACTING.WF.ACTION.CANCEL') | translate }}</button>
+      </div>
+    </div>
+  }
+
+  @if (!situations().length) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.SIT.EMPTY' | translate }}</p>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-slate-500">
+          <tr>
+            <th class="p-1">{{ 'SUBCONTRACTING.SIT.COL.MOIS' | translate }}</th>
+            <th class="p-1 text-right">{{ 'SUBCONTRACTING.SIT.COL.INITIAL' | translate }}</th>
+            <th class="p-1">{{ 'SUBCONTRACTING.SIT.COL.MODE' | translate }}</th>
+            <th class="p-1 text-right">{{ 'SUBCONTRACTING.SIT.COL.VALIDE' | translate }}</th>
+            <th class="p-1">{{ 'SUBCONTRACTING.SIT.COL.STATUT' | translate }}</th>
+            <th class="p-1"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of situations(); track s.id) {
+            <tr class="border-t align-top" [attr.data-situation-id]="s.id">
+              <td class="p-1">{{ s.periode | date: 'MM/yyyy' }}
+                @if (s.pctAvancement != null) { <span class="text-slate-500"> · {{ fmtPct(s.pctAvancement, 2) }}</span> }</td>
+              <td class="p-1 text-right">{{ fmtAmt(s.montantInitial, o.devise) }}</td>
+              <td class="p-1">{{ s.modeValidation ? (('SUBCONTRACTING.SIT.MODE.' + s.modeValidation) | translate) : '—' }}
+                @if (s.pctValide != null) { ({{ fmtPct(s.pctValide, 2) }}) }</td>
+              <td class="p-1 text-right">{{ fmtAmt(s.montantValide, o.devise) }}</td>
+              <td class="p-1">
+                <daf-badge [label]="('SUBCONTRACTING.SIT.STATUT.' + s.statut) | translate" [options]="{ variant: badge[s.statut] }" />
+                @if (s.statut === 'REFUSEE' && s.motifRefus) { <div class="text-xs italic mt-1">« {{ s.motifRefus }} »</div> }
+                @if (s.factureNumero) { <div class="text-xs text-slate-500 mt-1">{{ 'SUBCONTRACTING.SIT.FACTURE_LINE' | translate: { numero: s.factureNumero } }}</div> }
+                @if (s.datePaiement) { <div class="text-xs text-slate-500">{{ 'SUBCONTRACTING.SIT.PAYE_LE' | translate: { date: (s.datePaiement | date: 'dd/MM/yyyy') } }}</div> }
+              </td>
+              <td class="p-1">
+                <div class="flex flex-wrap justify-end gap-1">
+                  @if (manage()) {
+                    @if (s.statut === 'BROUILLON' || s.statut === 'REFUSEE') {
+                      <button type="button" class="btn-ghost" data-action="edit-situation" (click)="openForm(s)">{{ 'SUBCONTRACTING.SIT.ACTION.EDIT' | translate }}</button>
+                    }
+                    @if (s.statut === 'BROUILLON') {
+                      <button type="button" class="btn-primary" data-action="submit-situation" [disabled]="busy()" (click)="submit(s)">{{ 'SUBCONTRACTING.SIT.ACTION.SUBMIT' | translate }}</button>
+                    }
+                    @if (s.statut === 'REFUSEE') {
+                      <button type="button" class="btn-ghost" data-action="correct-situation" [disabled]="busy()" (click)="correct(s)">{{ 'SUBCONTRACTING.SIT.ACTION.CORRECT' | translate }}</button>
+                    }
+                    @if (s.statut === 'BROUILLON' || s.statut === 'REFUSEE') {
+                      <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete-situation" (click)="open('delete', s)">{{ 'SUBCONTRACTING.SIT.ACTION.DELETE' | translate }}</button>
+                    }
+                    @if (s.statut === 'EN_VALIDATION') {
+                      <button type="button" class="btn-primary" data-action="validate-situation" (click)="open('validate', s)">{{ 'SUBCONTRACTING.SIT.ACTION.VALIDATE' | translate }}</button>
+                      <button type="button" class="btn-ghost btn-ghost--danger" data-action="refuse-situation" (click)="open('refuse', s)">{{ 'SUBCONTRACTING.SIT.ACTION.REFUSE' | translate }}</button>
+                    }
+                  }
+                  @if (canManage()) {
+                    @if (s.statut === 'VALIDEE' || s.statut === 'EN_ATTENTE_PAIEMENT') {
+                      <button type="button" class="btn-ghost" data-action="invoice-situation" (click)="open('invoice', s)">
+                        {{ (s.statut === 'VALIDEE' ? 'SUBCONTRACTING.SIT.ACTION.INVOICE' : 'SUBCONTRACTING.SIT.ACTION.REPLACE_INVOICE') | translate }}</button>
+                    }
+                    @if (s.statut === 'EN_ATTENTE_PAIEMENT') {
+                      <button type="button" class="btn-primary" data-action="pay-situation" (click)="open('pay', s)">{{ 'SUBCONTRACTING.SIT.ACTION.PAY' | translate }}</button>
+                    }
+                  }
+                  @if (s.factureFileName) {
+                    <button type="button" class="btn-ghost" data-action="download-invoice" (click)="download(s)">{{ 'SUBCONTRACTING.SIT.ACTION.DOWNLOAD' | translate }}</button>
+                  }
+                  @if (s.versions.length) {
+                    <button type="button" class="btn-ghost" data-action="versions-situation" (click)="open('versions', s)">{{ 'SUBCONTRACTING.SIT.ACTION.VERSIONS' | translate }}</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
