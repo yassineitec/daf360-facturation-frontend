@@ -7320,14 +7320,16 @@
       "NO_CANDIDATE": "No open subcontracting order in this entity.",
       "UNLINK": "Remove assignment",
       "NOT_LINKABLE_STATUS": "A draft, returned or rejected invoice cannot be assigned to a subcontracting order.",
-      "UNLINK_ERROR": "Unable to remove the assignment."
+      "UNLINK_ERROR": "Unable to remove the assignment.",
+      "SITUATION_BADGE": "from a progress claim"
     },
     "TITLE": "Subcontracting",
     "ENTITY": "Entity",
     "TABS": {
       "SUBCONTRACTORS": "Subcontractors",
       "ORDERS": "ST Orders",
-      "COST_ANALYSIS": "Cost analysis"
+      "COST_ANALYSIS": "Cost analysis",
+      "SYNTHESIS": "Summary"
     },
     "ANALYSIS": {
       "EXPORT_EXCEL": "Export to Excel",
@@ -7529,7 +7531,8 @@
     "INTRO": {
       "ST": "Directory of external providers approved for the selected entity. A subcontractor must exist here before it can receive an order.",
       "ORDRES": "A subcontracting order commits a provider to a project, with a budget and an alert threshold. Pick the project first, then track the costs logged under each order.",
-      "ANALYSE": "Margin for one project: collected payments minus subcontracting costs. Pick a project to analyse it."
+      "ANALYSE": "Margin for one project: collected payments minus subcontracting costs. Pick a project to analyse it.",
+      "SYNTHESE": "Committed subcontractors (active, suspended or closed subcontracts): budget in force, validated, paid and remaining amounts, per subcontractor then per project. Amounts in the display currency, at the monthly P&L rate."
     },
     "WF": {
       "TAB_TITLE": "Subcontracting",
@@ -7587,7 +7590,8 @@
       },
       "PHASE": {
         "INITIALE": "Initial approval",
-        "FINALE": "Final approval"
+        "FINALE": "Final approval",
+        "AVENANT": "Amendment"
       },
       "STEP_STATUT": {
         "EN_ATTENTE": "Pending",
@@ -7631,7 +7635,9 @@
         "CONFIRM": "Confirm"
       },
       "PROMPT": {
-        "AMOUNT": "Amount", "CANAL": "Channel", "DATE": "Proposal date",
+        "AMOUNT": "Amount",
+        "CANAL": "Channel",
+        "DATE": "Proposal date",
         "REJECT_REASON": "Reason for rejection (required)",
         "COMMENT": "Comment (optional)",
         "CONTRAT_DESC": "Contract description",
@@ -7671,7 +7677,39 @@
         "RG_ST_ACTIVE_OST": "This subcontractor has active subcontracts and cannot be deactivated.",
         "RG_ST_DUPLICATE_NAME": "A subcontractor with this name already exists.",
         "RG_OST_STATUT": "This status change is not allowed from the current status.",
-        "RG_OST_PAYS": "The subcontractor belongs to a different entity than the project."
+        "RG_OST_PAYS": "The subcontractor belongs to a different entity than the project.",
+        "RG_07": "The cumulated progress of the claims would exceed 100%.",
+        "RG_12": "The validated total would exceed the budget in force: raise the budget with an amendment.",
+        "RG_ST_TARIF_TYPE": "Rate lines only apply to time-and-materials or deliverable subcontracts.",
+        "RG_ST_TARIF_STATUT": "Rate lines can no longer be changed in the current subcontract status.",
+        "RG_ST_TARIF_USED": "This line is already used by a progress claim: its rate and unit are locked. Deactivate it and create a new one.",
+        "RG_ST_SITUATION_STATUT_OST": "Progress claims are entered and validated on an active subcontract.",
+        "RG_ST_SITUATION_MOIS": "A progress claim already exists for this month.",
+        "RG_ST_SITUATION_PCT": "The percentage must be greater than 0 and at most 100.",
+        "RG_ST_SITUATION_LIGNES": "Enter at least one quantity.",
+        "RG_ST_SITUATION_TARIF": "Unknown, deactivated or duplicated rate line.",
+        "RG_ST_SITUATION_QTE": "Quantities must be zero or positive.",
+        "RG_ST_SITUATION_NOT_EDITABLE": "A progress claim can only be edited as a draft or once rejected.",
+        "RG_ST_SITUATION_NOT_DELETABLE": "A progress claim can only be deleted as a draft or once rejected.",
+        "RG_ST_SITUATION_TRANSITION": "This action is not possible in the current claim status.",
+        "RG_ST_SITUATION_MOTIF": "The rejection reason is required.",
+        "RG_ST_SITUATION_MONTANT": "The validated amount must be positive.",
+        "RG_ST_FACTURE_STATUT": "The invoice is attached to a validated progress claim.",
+        "RG_ST_FACTURE_NUMERO": "The invoice number is required (100 characters max).",
+        "RG_ST_FACTURE_DATE": "The invoice date is required.",
+        "RG_ST_FACTURE_MONTANT": "The invoice amount cannot be negative.",
+        "RG_ST_FACTURE_FILE": "The invoice file is required.",
+        "RG_ST_FACTURE_TYPE": "This file type is not accepted (PDF, Word or image).",
+        "RG_ST_FACTURE_SIZE": "The file exceeds 10 MB.",
+        "RG_ST_PAIEMENT_DATE": "The payment date is required and cannot be in the future.",
+        "RG_ST_AVENANT_STATUT_OST": "An amendment applies to an active or suspended subcontract.",
+        "RG_ST_AVENANT_MONTANT": "The new amount must be positive and differ from the budget in force.",
+        "RG_ST_AVENANT_NOT_EDITABLE": "An amendment can only be edited as a draft.",
+        "RG_ST_AVENANT_NOT_DELETABLE": "An amendment can only be deleted as a draft or once rejected.",
+        "RG_ST_AVENANT_TRANSITION": "Only a draft amendment can be submitted.",
+        "RG_ST_AVENANT_EN_COURS": "An amendment of this subcontract is already being validated.",
+        "RG_COUT_SITUATION": "This cost comes from a validated progress claim: it cannot be deleted by hand.",
+        "RG_COUT_SITUATION_DOUBLON": "This progress claim already has its actual cost."
       }
     },
     "APPROVALS": {
@@ -7690,7 +7728,13 @@
       "OPEN": "Open in project"
     },
     "MATRIX": {
-      "A11Y": { "EDIT": "Edit tier", "DELETE": "Delete tier", "UP": "Move up", "DOWN": "Move down", "REMOVE_ROLE": "Remove role" },
+      "A11Y": {
+        "EDIT": "Edit tier",
+        "DELETE": "Delete tier",
+        "UP": "Move up",
+        "DOWN": "Move down",
+        "REMOVE_ROLE": "Remove role"
+      },
       "TITLE": "Subcontracting approval matrix",
       "HINT": "For each amount tier (in EUR), roles approve one by one, in the order shown.",
       "COL": {
@@ -7705,6 +7749,145 @@
       "GAP": "No tier between €{{from}} and €{{to}}.",
       "OVERLAP": "Tiers {{a}} and {{b}} overlap.",
       "DELETE_CONFIRM": "Delete this tier?"
+    },
+    "BUDGET": {
+      "TITLE": "Budget",
+      "EN_VIGUEUR": "Budget in force",
+      "INITIAL": "Initial budget",
+      "FACTURE": "Claimed (initial amounts)",
+      "VALIDE": "Validated",
+      "PAYE": "Paid",
+      "RESTE_FACTURER": "Remaining to claim",
+      "RESTE_PAYER": "Remaining to pay",
+      "AVANCEMENT": "Progress",
+      "HISTORY": "Budget history",
+      "INITIAL_LINE": "Initial budget"
+    },
+    "TARIF": {
+      "TITLE_REGIE": "Rates — positions",
+      "TITLE_LIVRABLE": "Rates — deliverables",
+      "ADD": "Add a line",
+      "EDIT": "Edit",
+      "LIBELLE": "Label",
+      "UNITE": "Unit",
+      "TARIF": "Rate",
+      "QTE_PREVUE": "Planned quantity",
+      "EMPTY": "No rate line.",
+      "INACTIVE": "deactivated",
+      "DEACTIVATE": "Deactivate",
+      "REACTIVATE": "Reactivate",
+      "HINT": "A line already used by a progress claim keeps its rate: deactivate it, then create a new one."
+    },
+    "SIT": {
+      "TITLE": "Progress claims",
+      "NEW": "New progress claim",
+      "READ_ONLY": "Subcontract not active: claims are read-only (invoice and payment remain possible).",
+      "PERIODE": "Month",
+      "QUANTITE": "Quantity",
+      "PCT": "Progress of the month (%)",
+      "PREVIEW": "Computed initial amount: {{amount}} (recomputed by the server)",
+      "NO_TARIF": "No active rate line: add some in the Rates section.",
+      "MODE": {
+        "MONTANT": "By amount",
+        "POURCENTAGE": "By percentage"
+      },
+      "MONTANT_VALIDE": "Validated amount",
+      "PCT_VALIDE": "% of the budget in force",
+      "VALIDATE_PREVIEW": "Validated amount: {{amount}} — budget in force {{budget}}",
+      "MOTIF": "Rejection reason (required)",
+      "FACTURE_NUMERO": "Invoice no.",
+      "FACTURE_DATE": "Invoice date",
+      "FACTURE_MONTANT": "Amount incl. VAT (optional)",
+      "FACTURE_HINT": "PDF, Word or image, 10 MB max.",
+      "PAIEMENT_DATE": "Payment date",
+      "PAIEMENT_REF": "Reference (optional)",
+      "DELETE_CONFIRM": "Delete this progress claim?",
+      "EVENT": {
+        "SOUMISSION": "Submission",
+        "REFUS": "Rejection"
+      },
+      "NO_VERSION": "No version.",
+      "CLOSE": "Close",
+      "EMPTY": "No progress claim.",
+      "COL": {
+        "MOIS": "Month",
+        "INITIAL": "Initial amount",
+        "MODE": "Validation",
+        "VALIDE": "Validated amount",
+        "STATUT": "Status"
+      },
+      "STATUT": {
+        "BROUILLON": "Draft",
+        "EN_VALIDATION": "Pending validation",
+        "REFUSEE": "Rejected",
+        "VALIDEE": "Validated",
+        "EN_ATTENTE_PAIEMENT": "Awaiting payment",
+        "PAYEE": "Paid"
+      },
+      "FACTURE_LINE": "Invoice {{numero}}",
+      "PAYE_LE": "Paid on {{date}}",
+      "ACTION": {
+        "EDIT": "Edit",
+        "SUBMIT": "Submit",
+        "DELETE": "Delete",
+        "CORRECT": "Correct",
+        "VALIDATE": "Validate",
+        "REFUSE": "Reject",
+        "INVOICE": "Attach invoice",
+        "REPLACE_INVOICE": "Replace invoice",
+        "PAY": "Mark as paid",
+        "DOWNLOAD": "Invoice",
+        "VERSIONS": "Versions"
+      }
+    },
+    "AV": {
+      "TITLE": "Amendments",
+      "NEW": "New amendment",
+      "NUMERO": "Amendment no. {{n}}",
+      "NUMERO_SHORT": "no. {{n}}",
+      "DATE": "Amendment date",
+      "NOUVEAU": "New amount",
+      "MOTIF": "Reason (required)",
+      "EMPTY": "No amendment.",
+      "PENDING_HINT": "The amendment's approval circuit is shown in the « Approval circuit » section.",
+      "DELETE_CONFIRM": "Delete this amendment?",
+      "STATUT": {
+        "BROUILLON": "Draft",
+        "EN_VALIDATION": "Pending validation",
+        "APPROUVE": "Approved",
+        "REFUSE": "Rejected"
+      },
+      "COL": {
+        "NUMERO": "No.",
+        "DATE": "Date",
+        "MONTANTS": "Old → new",
+        "MOTIF": "Reason",
+        "STATUT": "Status"
+      },
+      "ACTION": {
+        "EDIT": "Edit",
+        "SUBMIT": "Submit",
+        "DELETE": "Delete"
+      }
+    },
+    "SYN": {
+      "EMPTY": "No committed subcontractor in this scope.",
+      "LOADING": "Loading…",
+      "APPROX": "≈ at least one provisional exchange rate",
+      "INACTIVE": "deactivated",
+      "TOTAL": "Total",
+      "OPEN_AFFAIRE": "Open project",
+      "COL": {
+        "ST": "Subcontractor",
+        "AFFAIRES": "Projects",
+        "ORDRES": "Subcontracts",
+        "BUDGET": "Budget in force",
+        "VALIDE": "Validated",
+        "PAYE": "Paid",
+        "AVANCEMENT": "Progress",
+        "RESTE_FACTURER": "Remaining to claim",
+        "RESTE_PAYER": "Remaining to pay"
+      }
     }
   },
   "SUPPLIERS": {

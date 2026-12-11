@@ -7320,14 +7320,16 @@
       "NO_CANDIDATE": "Aucun ordre de sous-traitance en cours dans cette entité.",
       "UNLINK": "Retirer l'imputation",
       "NOT_LINKABLE_STATUS": "Une facture en brouillon, renvoyée ou rejetée ne peut pas être imputée à un ordre de sous-traitance.",
-      "UNLINK_ERROR": "Impossible de retirer l'imputation."
+      "UNLINK_ERROR": "Impossible de retirer l'imputation.",
+      "SITUATION_BADGE": "issu d'une situation"
     },
     "TITLE": "Sous-traitance",
     "ENTITY": "Entité",
     "TABS": {
       "SUBCONTRACTORS": "Sous-traitants",
       "ORDERS": "Ordres ST",
-      "COST_ANALYSIS": "Analyse des coûts"
+      "COST_ANALYSIS": "Analyse des coûts",
+      "SYNTHESIS": "Synthèse"
     },
     "ANALYSIS": {
       "EXPORT_EXCEL": "Exporter Excel",
@@ -7529,7 +7531,8 @@
     "INTRO": {
       "ST": "Annuaire des prestataires externes autorisés pour l'entité sélectionnée. Un sous-traitant doit exister ici avant de pouvoir recevoir un ordre.",
       "ORDRES": "Un ordre ST engage un sous-traitant sur une affaire, avec un budget et un seuil d'alerte. Choisissez d'abord l'affaire, puis suivez les coûts saisis sous chaque ordre.",
-      "ANALYSE": "Marge d'une affaire : encaissements moins coûts de sous-traitance. Choisissez une affaire pour l'analyser."
+      "ANALYSE": "Marge d'une affaire : encaissements moins coûts de sous-traitance. Choisissez une affaire pour l'analyser.",
+      "SYNTHESE": "Sous-traitants engagés (sous-traitance active, suspendue ou clôturée) : budget en vigueur, validé, payé et restes, par sous-traitant puis par affaire. Montants dans la devise d'affichage, au taux mensuel du P&L."
     },
     "WF": {
       "TAB_TITLE": "Sous-traitance",
@@ -7587,7 +7590,8 @@
       },
       "PHASE": {
         "INITIALE": "Validation initiale",
-        "FINALE": "Validation finale"
+        "FINALE": "Validation finale",
+        "AVENANT": "Avenant"
       },
       "STEP_STATUT": {
         "EN_ATTENTE": "En attente",
@@ -7631,7 +7635,9 @@
         "CONFIRM": "Confirmer"
       },
       "PROMPT": {
-        "AMOUNT": "Montant", "CANAL": "Canal", "DATE": "Date de la proposition",
+        "AMOUNT": "Montant",
+        "CANAL": "Canal",
+        "DATE": "Date de la proposition",
         "REJECT_REASON": "Motif du refus (obligatoire)",
         "COMMENT": "Commentaire (facultatif)",
         "CONTRAT_DESC": "Description du contrat",
@@ -7671,7 +7677,39 @@
         "RG_ST_ACTIVE_OST": "Ce sous-traitant a des sous-traitances actives : il ne peut pas être désactivé.",
         "RG_ST_DUPLICATE_NAME": "Un sous-traitant portant ce nom existe déjà.",
         "RG_OST_STATUT": "Ce changement de statut n'est pas autorisé depuis le statut actuel.",
-        "RG_OST_PAYS": "Le sous-traitant appartient à une entité différente de celle de l'affaire."
+        "RG_OST_PAYS": "Le sous-traitant appartient à une entité différente de celle de l'affaire.",
+        "RG_07": "Le cumul des % d'avancement des situations dépasserait 100 %.",
+        "RG_12": "Le cumul validé dépasserait le budget en vigueur : passez par un avenant pour augmenter le budget.",
+        "RG_ST_TARIF_TYPE": "Le paramétrage par lignes concerne les sous-traitances en régie ou au livrable.",
+        "RG_ST_TARIF_STATUT": "Le paramétrage n'est plus modifiable dans le statut actuel de la sous-traitance.",
+        "RG_ST_TARIF_USED": "Cette ligne est déjà utilisée par une situation : son tarif et son unité sont figés. Désactivez-la et créez-en une nouvelle.",
+        "RG_ST_SITUATION_STATUT_OST": "Les situations se saisissent et se valident sur une sous-traitance active.",
+        "RG_ST_SITUATION_MOIS": "Une situation existe déjà pour ce mois.",
+        "RG_ST_SITUATION_PCT": "Le pourcentage doit être compris entre 0 (exclu) et 100.",
+        "RG_ST_SITUATION_LIGNES": "Saisissez au moins une quantité.",
+        "RG_ST_SITUATION_TARIF": "Ligne de paramétrage inconnue, désactivée ou saisie deux fois.",
+        "RG_ST_SITUATION_QTE": "Les quantités doivent être positives ou nulles.",
+        "RG_ST_SITUATION_NOT_EDITABLE": "Une situation n'est modifiable qu'en brouillon ou refusée.",
+        "RG_ST_SITUATION_NOT_DELETABLE": "Une situation ne peut être supprimée qu'en brouillon ou refusée.",
+        "RG_ST_SITUATION_TRANSITION": "Cette action n'est pas possible dans le statut actuel de la situation.",
+        "RG_ST_SITUATION_MOTIF": "Le motif du refus est obligatoire.",
+        "RG_ST_SITUATION_MONTANT": "Le montant validé doit être positif.",
+        "RG_ST_FACTURE_STATUT": "La facture se joint à une situation validée.",
+        "RG_ST_FACTURE_NUMERO": "Le numéro de facture est obligatoire (100 caractères au plus).",
+        "RG_ST_FACTURE_DATE": "La date de facture est obligatoire.",
+        "RG_ST_FACTURE_MONTANT": "Le montant de la facture ne peut pas être négatif.",
+        "RG_ST_FACTURE_FILE": "Le fichier de la facture est obligatoire.",
+        "RG_ST_FACTURE_TYPE": "Ce type de fichier n'est pas accepté (PDF, Word ou image).",
+        "RG_ST_FACTURE_SIZE": "Le fichier dépasse 10 Mo.",
+        "RG_ST_PAIEMENT_DATE": "La date de paiement est obligatoire et ne peut pas être dans le futur.",
+        "RG_ST_AVENANT_STATUT_OST": "Un avenant concerne une sous-traitance active ou suspendue.",
+        "RG_ST_AVENANT_MONTANT": "Le nouveau montant doit être positif et différent du budget en vigueur.",
+        "RG_ST_AVENANT_NOT_EDITABLE": "Un avenant n'est modifiable qu'en brouillon.",
+        "RG_ST_AVENANT_NOT_DELETABLE": "Un avenant ne peut être supprimé qu'en brouillon ou refusé.",
+        "RG_ST_AVENANT_TRANSITION": "Seul un avenant en brouillon peut être soumis.",
+        "RG_ST_AVENANT_EN_COURS": "Un avenant de cette sous-traitance est déjà en cours de validation.",
+        "RG_COUT_SITUATION": "Ce coût provient d'une situation validée : il ne se supprime pas à la main.",
+        "RG_COUT_SITUATION_DOUBLON": "Cette situation a déjà son coût réalisé."
       }
     },
     "APPROVALS": {
@@ -7690,7 +7728,13 @@
       "OPEN": "Ouvrir dans l'affaire"
     },
     "MATRIX": {
-      "A11Y": { "EDIT": "Modifier la tranche", "DELETE": "Supprimer la tranche", "UP": "Monter", "DOWN": "Descendre", "REMOVE_ROLE": "Retirer le rôle" },
+      "A11Y": {
+        "EDIT": "Modifier la tranche",
+        "DELETE": "Supprimer la tranche",
+        "UP": "Monter",
+        "DOWN": "Descendre",
+        "REMOVE_ROLE": "Retirer le rôle"
+      },
       "TITLE": "Matrice de validation de la sous-traitance",
       "HINT": "Pour chaque tranche de montant (en EUR), les rôles valident un par un, dans l'ordre indiqué.",
       "COL": {
@@ -7705,6 +7749,145 @@
       "GAP": "Aucune tranche entre {{from}} € et {{to}} €.",
       "OVERLAP": "Les tranches {{a}} et {{b}} se chevauchent.",
       "DELETE_CONFIRM": "Supprimer cette tranche ?"
+    },
+    "BUDGET": {
+      "TITLE": "Budget",
+      "EN_VIGUEUR": "Budget en vigueur",
+      "INITIAL": "Budget initial",
+      "FACTURE": "Montant initial facturé",
+      "VALIDE": "Validé",
+      "PAYE": "Payé",
+      "RESTE_FACTURER": "Reste à facturer",
+      "RESTE_PAYER": "Reste à payer",
+      "AVANCEMENT": "Avancement",
+      "HISTORY": "Historique des budgets",
+      "INITIAL_LINE": "Budget initial"
+    },
+    "TARIF": {
+      "TITLE_REGIE": "Paramétrage — positions et tarifs",
+      "TITLE_LIVRABLE": "Paramétrage — livrables et tarifs",
+      "ADD": "Ajouter une ligne",
+      "EDIT": "Modifier",
+      "LIBELLE": "Libellé",
+      "UNITE": "Unité",
+      "TARIF": "Tarif",
+      "QTE_PREVUE": "Quantité prévue",
+      "EMPTY": "Aucune ligne de paramétrage.",
+      "INACTIVE": "désactivée",
+      "DEACTIVATE": "Désactiver",
+      "REACTIVATE": "Réactiver",
+      "HINT": "Une ligne déjà utilisée par une situation garde son tarif : désactivez-la puis créez-en une nouvelle."
+    },
+    "SIT": {
+      "TITLE": "Situations",
+      "NEW": "Nouvelle situation",
+      "READ_ONLY": "Sous-traitance non active : situations en lecture seule (facture et paiement restent possibles).",
+      "PERIODE": "Mois",
+      "QUANTITE": "Quantité",
+      "PCT": "% d'avancement du mois",
+      "PREVIEW": "Montant initial calculé : {{amount}} (recalculé par le serveur)",
+      "NO_TARIF": "Aucune ligne de paramétrage active : ajoutez-en dans la section Paramétrage.",
+      "MODE": {
+        "MONTANT": "Par montant",
+        "POURCENTAGE": "Par pourcentage"
+      },
+      "MONTANT_VALIDE": "Montant validé",
+      "PCT_VALIDE": "% du budget en vigueur",
+      "VALIDATE_PREVIEW": "Montant validé : {{amount}} — budget en vigueur {{budget}}",
+      "MOTIF": "Motif du refus (obligatoire)",
+      "FACTURE_NUMERO": "N° de facture",
+      "FACTURE_DATE": "Date de facture",
+      "FACTURE_MONTANT": "Montant TTC (facultatif)",
+      "FACTURE_HINT": "PDF, Word ou image, 10 Mo maximum.",
+      "PAIEMENT_DATE": "Date de paiement",
+      "PAIEMENT_REF": "Référence (facultatif)",
+      "DELETE_CONFIRM": "Supprimer cette situation ?",
+      "EVENT": {
+        "SOUMISSION": "Soumission",
+        "REFUS": "Refus"
+      },
+      "NO_VERSION": "Aucune version.",
+      "CLOSE": "Fermer",
+      "EMPTY": "Aucune situation.",
+      "COL": {
+        "MOIS": "Mois",
+        "INITIAL": "Montant initial",
+        "MODE": "Validation",
+        "VALIDE": "Montant validé",
+        "STATUT": "Statut"
+      },
+      "STATUT": {
+        "BROUILLON": "Brouillon",
+        "EN_VALIDATION": "En validation",
+        "REFUSEE": "Refusée",
+        "VALIDEE": "Validée",
+        "EN_ATTENTE_PAIEMENT": "En attente de paiement",
+        "PAYEE": "Payée"
+      },
+      "FACTURE_LINE": "Facture {{numero}}",
+      "PAYE_LE": "Payée le {{date}}",
+      "ACTION": {
+        "EDIT": "Modifier",
+        "SUBMIT": "Soumettre",
+        "DELETE": "Supprimer",
+        "CORRECT": "Corriger",
+        "VALIDATE": "Valider",
+        "REFUSE": "Refuser",
+        "INVOICE": "Joindre la facture",
+        "REPLACE_INVOICE": "Remplacer la facture",
+        "PAY": "Marquer payée",
+        "DOWNLOAD": "Facture",
+        "VERSIONS": "Versions"
+      }
+    },
+    "AV": {
+      "TITLE": "Avenants",
+      "NEW": "Nouvel avenant",
+      "NUMERO": "Avenant n°{{n}}",
+      "NUMERO_SHORT": "n°{{n}}",
+      "DATE": "Date de l'avenant",
+      "NOUVEAU": "Nouveau montant",
+      "MOTIF": "Motif (obligatoire)",
+      "EMPTY": "Aucun avenant.",
+      "PENDING_HINT": "Le circuit de validation de l'avenant s'affiche dans la section « Circuit de validation ».",
+      "DELETE_CONFIRM": "Supprimer cet avenant ?",
+      "STATUT": {
+        "BROUILLON": "Brouillon",
+        "EN_VALIDATION": "En validation",
+        "APPROUVE": "Approuvé",
+        "REFUSE": "Refusé"
+      },
+      "COL": {
+        "NUMERO": "N°",
+        "DATE": "Date",
+        "MONTANTS": "Ancien → nouveau",
+        "MOTIF": "Motif",
+        "STATUT": "Statut"
+      },
+      "ACTION": {
+        "EDIT": "Modifier",
+        "SUBMIT": "Soumettre",
+        "DELETE": "Supprimer"
+      }
+    },
+    "SYN": {
+      "EMPTY": "Aucun sous-traitant engagé dans ce périmètre.",
+      "LOADING": "Chargement…",
+      "APPROX": "≈ au moins un taux de change provisoire",
+      "INACTIVE": "désactivé",
+      "TOTAL": "Total",
+      "OPEN_AFFAIRE": "Ouvrir l'affaire",
+      "COL": {
+        "ST": "Sous-traitant",
+        "AFFAIRES": "Affaires",
+        "ORDRES": "Sous-traitances",
+        "BUDGET": "Budget en vigueur",
+        "VALIDE": "Validé",
+        "PAYE": "Payé",
+        "AVANCEMENT": "Avancement",
+        "RESTE_FACTURER": "Reste à facturer",
+        "RESTE_PAYER": "Reste à payer"
+      }
     }
   },
   "SUPPLIERS": {
