@@ -44,7 +44,7 @@ describe('OstTarifsSectionComponent', () => {
     (row(el, 1).querySelector('[data-action="delete-tarif"]') as HTMLButtonElement).click();
     f.detectChanges();
     http.expectNone(`${base}/ordres-st/7/tarifs/1`);
-    (el.querySelector('[data-action="confirm-delete-tarif"]') as HTMLButtonElement).click();
+    (el.querySelector('[data-action="confirm-delete-tarif"] button') as HTMLButtonElement).click();
     expect(http.expectOne(`${base}/ordres-st/7/tarifs/1`).request.method).toBe('DELETE');
   });
 

@@ -4,8 +4,9 @@ import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  FileUploadComponent, FileUploadConfig, StatusBadgeComponent, UploadedFile,
+  ButtonComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent, StatusBadgeComponent, UploadedFile,
 } from '@khalilrebhiitec/daf360';
+import { TableActionComponent } from '../../../shared/table-action.component';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
@@ -27,7 +28,8 @@ interface LineInput { tarifLigneId: number; libelle: string; unite: string | nul
  *  facture, paiement, versions. Saisie et validation : sous-traitance ACTIVE seulement [D5]. */
 @Component({
   selector: 'app-ost-situations-section',
-  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent],
+  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent,
+            FormFieldComponent, TableActionComponent],
   templateUrl: './ost-situations-section.component.html',
   styleUrls: ['../st-buttons.scss'],
 })

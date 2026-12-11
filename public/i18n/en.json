@@ -7659,7 +7659,8 @@
         "REACTIVATE": "Reactivate",
         "CLOSE": "Close",
         "CANCEL": "Cancel",
-        "CONFIRM": "Confirm"
+        "CONFIRM": "Confirm",
+        "HIDE": "Hide details"
       },
       "PROMPT": {
         "AMOUNT": "Amount",
@@ -7754,7 +7755,12 @@
         "FULL_NAME": "Full name",
         "SAVE": "Save contact",
         "CHANGE": "Change"
-      }
+      },
+      "FILTER_PH": "Search a subcontract (reference, title, subcontractor, contact)…",
+      "NEW_LOCKED": "Subcontracts are created on a running project: validate the project to add one.",
+      "EMPTY_FILTER": "No subcontract matches the search.",
+      "FORM_EDIT": "Edit subcontract",
+      "AFFAIRE_PERIOD": "Project period: {{from}} to {{to}}"
     },
     "APPROVALS": {
       "TITLE": "Subcontracts to approve",

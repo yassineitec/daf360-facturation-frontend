@@ -1,14 +1,23 @@
-<section class="flex flex-col gap-4">
-  <div>
-    <h2 class="text-lg font-semibold">{{ 'SUBCONTRACTING.MATRIX.TITLE' | translate }}</h2>
-    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.MATRIX.HINT' | translate }}</p>
+<!-- Onglet « Matrice de validation » de l'administration finance — même trame que l'onglet
+     Relances : phrase d'explication, titre de section + action, tableau, édition en panneau. -->
+<section class="flex flex-col gap-6">
+
+  <div class="flex items-start gap-3 rounded-xl bg-surface-container px-5 py-4 text-body-sm text-on-surface-variant">
+    <span class="material-symbols-outlined text-headline-lg">info</span>
+    <p>{{ 'SUBCONTRACTING.MATRIX.HINT' | translate }}</p>
   </div>
 
-  @if (error() && !editing()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
+  @if (error() && !editing()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
 
   <ng-template #warningList>
     @for (w of warnings(); track $index) {
-      <p class="text-sm text-amber-700">
+      <p class="flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-2 text-body-sm text-warning">
+        <span class="material-symbols-outlined text-[18px]">warning</span>
         @if (w.kind === 'gap') { {{ 'SUBCONTRACTING.MATRIX.GAP' | translate: { from: w.from, to: w.to } }} }
         @else { {{ 'SUBCONTRACTING.MATRIX.OVERLAP' | translate: { a: w.a, b: w.b } }} }
       </p>
@@ -16,74 +25,110 @@
   </ng-template>
   @if (!editing()) { <ng-container *ngTemplateOutlet="warningList" /> }
 
-  <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-    <table class="w-full text-sm">
-      <thead class="text-left text-slate-500">
-        <tr><th class="p-2">{{ 'SUBCONTRACTING.MATRIX.COL.MIN' | translate }}</th><th class="p-2">{{ 'SUBCONTRACTING.MATRIX.COL.MAX' | translate }}</th>
-            <th class="p-2">{{ 'SUBCONTRACTING.MATRIX.COL.ROLES' | translate }}</th><th class="p-2">{{ 'SUBCONTRACTING.MATRIX.COL.ACTIVE' | translate }}</th><th></th></tr>
-      </thead>
-      <tbody>
-        @for (t of tiers(); track t.id) {
-          <tr class="border-t" [class.opacity-50]="!t.isActive">
-            <td class="p-2">{{ t.minAmountEur }}</td>
-            <td class="p-2">{{ t.maxAmountEur ?? ('SUBCONTRACTING.MATRIX.NO_MAX' | translate) }}</td>
-            <td class="p-2">
-              @for (r of t.roles; track r; let last = $last) {
-                <span class="inline-block rounded-full bg-teal-50 text-teal-800 px-2 py-0.5 text-xs">{{ r }}</span>@if (!last) { <span class="mx-1 text-slate-400">→</span> }
-              }
-            </td>
-            <td class="p-2">{{ t.isActive ? '✓' : '—' }}</td>
-            <td class="p-2 flex gap-2 justify-end">
-              <button type="button" class="btn-ghost" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.EDIT' | translate" (click)="edit(t)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">edit</span></button>
-              @if (confirmDelete() === t.id) {
-                <span class="text-xs">{{ 'SUBCONTRACTING.MATRIX.DELETE_CONFIRM' | translate }}</span>
-                <button type="button" class="btn-ghost btn-ghost--danger" (click)="remove(t.id!)">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
-                <button type="button" class="btn-ghost" (click)="confirmDelete.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
-              } @else {
-                <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DELETE' | translate" (click)="confirmDelete.set(t.id)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">delete</span></button>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+      {{ 'SUBCONTRACTING.MATRIX.TITLE' | translate }}
+    </h2>
+    <daf-button
+      [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: 'SUBCONTRACTING.MATRIX.ADD' | translate }"
+      (onClick)="add()" />
   </div>
 
-  <button type="button" class="btn-primary self-start" (click)="add()">{{ 'SUBCONTRACTING.MATRIX.ADD' | translate }}</button>
+  @if (confirmTier(); as ct) {
+    <div class="flex flex-wrap items-center gap-3 rounded-xl bg-danger/10 px-4 py-3">
+      <span class="material-symbols-outlined text-[18px] text-danger">delete</span>
+      <span class="text-body-sm text-on-surface">
+        {{ 'SUBCONTRACTING.MATRIX.DELETE_CONFIRM' | translate }}
+        <span class="font-semibold tabular-nums">{{ ct.minAmountEur }} → {{ ct.maxAmountEur ?? ('SUBCONTRACTING.MATRIX.NO_MAX' | translate) }}</span>
+      </span>
+      <span class="flex-1"></span>
+      <daf-button
+        [options]="{ variant: 'danger', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }"
+        (onClick)="remove(ct.id!)" />
+      <daf-button
+        [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+        (onClick)="confirmDelete.set(null)" />
+    </div>
+  }
+
+  <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()">
+
+    <ng-template dafCell="roles" let-row>
+      <div class="flex flex-wrap items-center gap-1">
+        @for (r of raw(row).roles; track r; let last = $last) {
+          <span class="inline-flex items-center rounded-full bg-teal/10 px-2 py-0.5 text-[11px] font-bold text-teal">{{ r }}</span>
+          @if (!last) { <span class="material-symbols-outlined text-[14px] text-outline">arrow_forward</span> }
+        }
+      </div>
+    </ng-template>
+
+    <ng-template dafCell="_actions" let-row>
+      <div class="flex items-center justify-end gap-2">
+        <fact-table-action icon="stylus"
+          [tooltip]="'SUBCONTRACTING.MATRIX.A11Y.EDIT' | translate" (action)="edit(raw(row))" />
+        <fact-table-action icon="delete" variant="danger"
+          [tooltip]="'SUBCONTRACTING.MATRIX.A11Y.DELETE' | translate" (action)="confirmDelete.set(raw(row).id)" />
+      </div>
+    </ng-template>
+
+  </daf-data-table>
 
   @if (editing(); as e) {
-    <div class="rounded-xl border border-slate-300 bg-slate-50 p-4 flex flex-col gap-3 max-w-2xl">
-      <div class="grid grid-cols-3 gap-3 items-end">
-        <label class="text-sm">{{ 'SUBCONTRACTING.MATRIX.COL.MIN' | translate }}
-          <input class="input" type="number" min="0" step="0.001" [ngModel]="e.minAmountEur" (ngModelChange)="patch({ minAmountEur: $event })" name="min" /></label>
-        <label class="text-sm">{{ 'SUBCONTRACTING.MATRIX.COL.MAX' | translate }}
-          <input class="input" type="number" min="0" step="0.001" [ngModel]="e.maxAmountEur" (ngModelChange)="patch({ maxAmountEur: $event === '' ? null : $event })" name="max"
-                 [placeholder]="'SUBCONTRACTING.MATRIX.NO_MAX' | translate" /></label>
-        <label class="text-sm flex items-center gap-2"><input type="checkbox" [ngModel]="e.isActive" (ngModelChange)="patch({ isActive: $event })" name="active" />
-          {{ 'SUBCONTRACTING.MATRIX.COL.ACTIVE' | translate }}</label>
+    <div class="flex max-w-2xl flex-col gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-low p-4">
+      <div class="grid grid-cols-3 items-end gap-3">
+        <daf-form-field
+          [value]="e.minAmountEur"
+          (valueChange)="patch({ minAmountEur: $any($event) })"
+          [options]="{ type: 'number', align: 'end', label: ('SUBCONTRACTING.MATRIX.COL.MIN' | translate) }" />
+        <daf-form-field
+          [value]="e.maxAmountEur"
+          (valueChange)="patch({ maxAmountEur: $event === '' ? null : $any($event) })"
+          [options]="{ type: 'number', align: 'end', label: ('SUBCONTRACTING.MATRIX.COL.MAX' | translate),
+                       placeholder: ('SUBCONTRACTING.MATRIX.NO_MAX' | translate) }" />
+        <daf-checkbox class="pb-3"
+          [checked]="e.isActive"
+          (checkedChange)="patch({ isActive: $event })"
+          [options]="{ label: 'SUBCONTRACTING.MATRIX.COL.ACTIVE' | translate }" />
       </div>
       <ng-container *ngTemplateOutlet="warningList" />
-      <ol class="flex flex-col gap-1">
+      <ol class="flex flex-col">
         @for (r of e.roles; track r; let i = $index; let first = $first; let last = $last) {
-          <li class="flex items-center gap-2 text-sm">
-            <span class="w-6 text-slate-500">{{ i + 1 }}.</span><span class="flex-1">{{ r }}</span>
-            <button type="button" class="btn-ghost" [disabled]="first" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.UP' | translate" (click)="move(i, -1)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">arrow_upward</span></button>
-            <button type="button" class="btn-ghost" [disabled]="last" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.DOWN' | translate" (click)="move(i, 1)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">arrow_downward</span></button>
-            <button type="button" class="btn-ghost btn-ghost--danger" [attr.aria-label]="'SUBCONTRACTING.MATRIX.A11Y.REMOVE_ROLE' | translate" (click)="removeRole(i)"><span class="material-symbols-outlined text-[20px] leading-none" aria-hidden="true">close</span></button>
+          <li class="flex items-center gap-2 border-t border-outline-variant/30 py-2 text-body-sm text-on-surface first:border-t-0">
+            <span class="w-6 font-bold tabular-nums text-outline">{{ i + 1 }}.</span>
+            <span class="flex-1 font-semibold">{{ r }}</span>
+            <fact-table-action icon="arrow_upward" [disabled]="first"
+              [tooltip]="'SUBCONTRACTING.MATRIX.A11Y.UP' | translate" (action)="move(i, -1)" />
+            <fact-table-action icon="arrow_downward" [disabled]="last"
+              [tooltip]="'SUBCONTRACTING.MATRIX.A11Y.DOWN' | translate" (action)="move(i, 1)" />
+            <fact-table-action icon="close" variant="danger"
+              [tooltip]="'SUBCONTRACTING.MATRIX.A11Y.REMOVE_ROLE' | translate" (action)="removeRole(i)" />
           </li>
         }
       </ol>
-      <div class="flex gap-2">
-        <select class="input flex-1" [attr.aria-label]="'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate" [(ngModel)]="roleToAdd" name="roleToAdd">
-          <option value="">—</option>
-          @for (r of availableRoles(); track r) { <option [value]="r">{{ r }}</option> }
-        </select>
-        <button type="button" class="btn-ghost" (click)="addRole()">{{ 'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate }}</button>
+      <div class="flex items-end gap-2">
+        <daf-select class="flex-1"
+          [options]="roleOptions()"
+          [selected]="roleToAdd ? [roleToAdd] : []"
+          (selectedChange)="roleToAdd = $event.length ? $event[0] : ''"
+          [ariaLabel]="'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate"
+          [config]="{ fullWidth: true, searchable: true, placeholder: '—' }" />
+        <daf-button
+          [options]="{ variant: 'secondary', size: 'sm', iconStart: 'person_add', label: 'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate }"
+          (onClick)="addRole()" />
       </div>
-      @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
+      @if (error()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">error</span>
+          {{ error() }}
+        </div>
+      }
       <div class="flex gap-2">
-        <button type="button" class="btn-primary" [disabled]="!e.roles.length" (click)="save()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
-        <button type="button" class="btn-ghost" (click)="editing.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+        <daf-button
+          [options]="{ variant: 'primary', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.SAVE' | translate, disabled: !e.roles.length }"
+          (onClick)="save()" />
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+          (onClick)="editing.set(null)" />
       </div>
     </div>
   }

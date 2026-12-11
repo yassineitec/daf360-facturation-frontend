@@ -1,8 +1,12 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectComponent, SelectOption, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import {
+  AvatarCell, BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent, DrawerConfig,
+  FormFieldComponent, MetricCardComponent, MetricCardOptions, SearchToolbarComponent, SelectComponent, SelectOption,
+  SkeletonComponent, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
+import { tableTools } from '../../../shared/table-tools';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyContextService } from '../../../core/currency-context.service';
@@ -10,7 +14,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
 import { StWorkflowService } from '../../subcontracting/st-workflow.service';
 import { StContactService } from '../../subcontracting/st-contact.service';
-import { OST_BADGE_VARIANT, ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
+import { OST_BADGE_VARIANT, initials, ostBudgetText, ostRealizedText, ostStatutKey } from '../../subcontracting/subcontracting-display';
 import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
   fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StContactDto, StTypeContrat,
@@ -22,10 +26,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  *  et panneau de détail (circuit, négociation, contrat, actions). */
 @Component({
   selector: 'app-affaire-ost',
-  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, SelectComponent,
+  imports: [DatePipe, TranslatePipe, ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent,
+            FormFieldComponent, MetricCardComponent, SearchToolbarComponent, SelectComponent, SkeletonComponent,
             PermissionDirective, DisplayCurrencyPipe, OstDetailPanelComponent],
   templateUrl: './affaire-ost.component.html',
-  styleUrls: ['../../subcontracting/st-buttons.scss', './affaire-ost.component.scss'],
   providers: [DisplayCurrencyPipe],
 })
 export class AffaireOstComponent {
@@ -51,6 +55,100 @@ export class AffaireOstComponent {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly selected = signal<OstDetailDto | null>(null);
+  /** Filtre local (référence, titre, sous-traitant, contact). */
+  readonly filter = signal('');
+  readonly table = viewChild(DataTableComponent);
+  private readonly detailAnchor = viewChild<ElementRef<HTMLElement>>('detailAnchor');
+
+  /** Une sous-traitance ne se crée que sur une affaire en cours (le serveur le revérifie). */
+  readonly canCreate = computed(() => this.affaireStatut() === 'EN_COURS');
+
+  /** Classes Tailwind littérales sur les jetons de la bibliothèque (comme l'onglet Ordres ST). */
+  readonly kpiCount  : MetricCardOptions = { icon: 'assignment', iconColor: 'text-primary', iconBg: 'bg-primary/10' };
+  readonly kpiRetenu : MetricCardOptions = { icon: 'account_balance_wallet', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' };
+  readonly kpiRealise: MetricCardOptions = { icon: 'payments', iconColor: 'text-teal', iconBg: 'bg-teal/10' };
+  readonly kpiPart   : MetricCardOptions = { icon: 'pie_chart', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10' };
+
+  readonly visibleOrdres = computed(() => {
+    const q = this.filter().trim().toLowerCase();
+    if (!q) return this.ordres();
+    return this.ordres().filter(o => [o.referenceOst, o.titre, o.sousTraitantName, o.contactName]
+      .some(v => (v ?? '').toLowerCase().includes(q)));
+  });
+
+  readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { key: 'reference', label: t('SUBCONTRACTING.WF.COL.REF'), type: 'text', sortable: true },
+      { key: 'st',        label: t('SUBCONTRACTING.WF.COL.ST'), type: 'avatar', sortable: true },
+      { key: 'period',    label: t('SUBCONTRACTING.WF.COL.DATES'), type: 'text', sortable: true,
+        sortAccessor: r => (r['_raw'] as OSTDto).dateDebut ?? '' },
+      { key: 'retenu',    label: t('SUBCONTRACTING.WF.COL.RETENU'), type: 'text', align: 'right', sortable: true,
+        sortAccessor: r => (r['_raw'] as OSTDto).montantBudget ?? 0 },
+      { key: 'realise',   label: t('SUBCONTRACTING.WF.COL.REALISE'), type: 'text', align: 'right', sortable: true,
+        sortAccessor: r => (r['_raw'] as OSTDto).montantRealise ?? 0 },
+      { key: 'statut',    label: t('SUBCONTRACTING.WF.COL.STATUT'), type: 'badge', sortable: true },
+      { key: 'step',      label: t('SUBCONTRACTING.WF.COL.STEP'), type: 'custom' },
+    ];
+  });
+
+  readonly rows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const d = (v: string | null | undefined) => v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(2, 4) : '—';
+    return this.visibleOrdres().map(o => ({
+      id: o.id,
+      reference: o.referenceOst,
+      // Colonne étroite (fiche affaire à deux colonnes) : titre et type en sous-titre, montant proposé dans le détail.
+      st: { name: o.sousTraitantName, initials: initials(o.sousTraitantName),
+            subtitle: [o.titre, o.typeContrat ? t('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) : null].filter(Boolean).join(' · ') || undefined } satisfies AvatarCell,
+      period: `${d(o.dateDebut)} → ${d(o.dateFin)}`,
+      retenu: this.ostBudget(o),
+      realise: this.ostRealized(o),
+      statut: { label: t(ostStatutKey(o.statut)),
+                options: { variant: OST_BADGE_VARIANT[o.statut] ?? 'neutral', dot: true, size: 'sm' } } satisfies BadgeCell,
+      step: o.currentStepLabel ?? '',
+      _raw: o,
+    }));
+  });
+
+  readonly tableConfig = computed<TableConfig>(() => ({
+    showHeader: false,
+    hoverable: true,
+    loading: this.loading(),
+    skeletonRows: 4,
+    emptyMessage: this.translate.instant(this.filter() ? 'SUBCONTRACTING.WF.EMPTY_FILTER' : 'SUBCONTRACTING.WF.EMPTY'),
+    ...tableTools(this.translate),
+  }));
+
+  readonly typeOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return this.types.map(v => ({ value: v, label: this.translate.instant('SUBCONTRACTING.WF.TYPE.' + v) }));
+  });
+
+  readonly drawerConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title: this.translate.instant(this.editingId() ? 'SUBCONTRACTING.WF.FORM_EDIT' : 'SUBCONTRACTING.WF.NEW'),
+      icon: this.editingId() ? 'edit_note' : 'handshake',
+      width: '560px',
+      showToggle: false,
+      closeLabel: this.translate.instant('SUBCONTRACTING.WF.ACTION.CANCEL'),
+    };
+  });
+
+  asStr(v: unknown): string { return v == null ? '' : String(v); }
+  asNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+  onTypeSelect(values: string[]): void { if (values[0]) this.form.typeContrat = values[0] as StTypeContrat; }
+
+  formValid(): boolean {
+    const f = this.form;
+    return !this.saving() && !this.dateError() && !!f.sousTraitantId && !!f.titre.trim() && !!f.perimetre.trim()
+      && !!f.dateDebut && !!f.dateFin && Number(f.montantPropose) > 0;
+  }
+
+  onRowClick(row: TableRow): void { this.select(row['_raw'] as OSTDto); }
 
   // formulaire création / modification (brouillon)
   readonly formOpen = signal(false);
@@ -122,7 +220,11 @@ export class AffaireOstComponent {
   select(o: OSTDto): void {
     if (this.selected()?.ordre.id === o.id) { this.selected.set(null); return; }
     this.wf.detail(o.id).subscribe({
-      next: d => this.selected.set(d),
+      next: d => {
+        this.selected.set(d);
+        // Le détail s'ouvre sous le tableau : on l'amène à l'écran.
+        setTimeout(() => this.detailAnchor()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      },
       error: e => this.error.set(this.errorText(e)),
     });
   }
@@ -227,7 +329,7 @@ export class AffaireOstComponent {
   }
 
   save(): void {
-    if (this.dateError()) return;
+    if (!this.formValid()) return;
     this.saving.set(true);
     this.formError.set(null);
     const id = this.editingId();

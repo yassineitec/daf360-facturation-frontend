@@ -7659,7 +7659,8 @@
         "REACTIVATE": "Réactiver",
         "CLOSE": "Clôturer",
         "CANCEL": "Annuler",
-        "CONFIRM": "Confirmer"
+        "CONFIRM": "Confirmer",
+        "HIDE": "Masquer le détail"
       },
       "PROMPT": {
         "AMOUNT": "Montant",
@@ -7754,7 +7755,12 @@
         "FULL_NAME": "Nom et prénom",
         "SAVE": "Enregistrer le contact",
         "CHANGE": "Changer"
-      }
+      },
+      "FILTER_PH": "Rechercher une sous-traitance (référence, titre, sous-traitant, contact)…",
+      "NEW_LOCKED": "Les sous-traitances se créent sur une affaire en cours : validez l'affaire pour en ajouter.",
+      "EMPTY_FILTER": "Aucune sous-traitance ne correspond à la recherche.",
+      "FORM_EDIT": "Modifier la sous-traitance",
+      "AFFAIRE_PERIOD": "Période de l'affaire : du {{from}} au {{to}}"
     },
     "APPROVALS": {
       "TITLE": "Sous-traitances à valider",

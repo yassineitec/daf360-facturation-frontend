@@ -1,10 +1,10 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  FileUploadComponent, FileUploadConfig, StatusBadgeComponent, UploadedFile,
+  BadgeVariant, ButtonComponent, CardComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent,
+  SelectComponent, SelectOption, StatusBadgeComponent, UploadedFile,
 } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
@@ -24,19 +24,22 @@ type Dialog = null
   | { kind: 'delete' };
 
 /** Panneau de détail d'une sous-traitance, affiché en ligne sous le tableau de l'onglet affaire
- *  (pas de daf-drawer : collision avec le tiroir « Traçabilité » de la fiche affaire). */
+ *  (pas de daf-drawer : collision avec le tiroir « Traçabilité » de la fiche affaire).
+ *  Composants de la bibliothèque daf360 (carte, boutons, champs, badges). */
 @Component({
   selector: 'app-ost-detail-panel',
-  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent,
+  imports: [DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
+            FormFieldComponent, SelectComponent,
             OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent, OstSituationsSectionComponent, OstAvenantsSectionComponent],
   templateUrl: './ost-detail-panel.component.html',
-  styleUrls: ['../st-buttons.scss'],
 })
 export class OstDetailPanelComponent {
   readonly detail = input.required<OstDetailDto>();
   /** Le détail a changé côté serveur (nouvelle version à afficher et liste à recharger) ; null = supprimée. */
   readonly changed = output<OstDetailDto | null>();
   readonly editRequested = output<OstDetailDto>();
+  /** Bouton « Masquer » de l'en-tête. */
+  readonly closed = output<void>();
 
   private readonly wf = inject(StWorkflowService);
   private readonly contactSvc = inject(StContactService);
@@ -44,6 +47,44 @@ export class OstDetailPanelComponent {
   private readonly translate = inject(TranslateService);
 
   readonly badge = OST_BADGE_VARIANT;
+  readonly String = String;
+  readonly hasNoError = (f: UploadedFile) => !f.error;
+
+  asStr(v: unknown): string { return v == null ? '' : String(v); }
+  asNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+
+  stepVariant(s: string): BadgeVariant {
+    return s === 'APPROUVE' ? 'success' : s === 'REFUSE' ? 'danger' : s === 'EN_ATTENTE' ? 'warning' : 'neutral';
+  }
+
+  issueVariant(s: string): BadgeVariant {
+    return s === 'ACCEPTEE' ? 'success' : s === 'REFUSEE_DEFINITIVEMENT' ? 'danger'
+      : s === 'EN_ATTENTE' ? 'warning' : 'neutral';
+  }
+
+  readonly canalOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return ['EMAIL', 'TELEPHONE', 'AUTRE'].map(v => ({ value: v, label: this.translate.instant('SUBCONTRACTING.WF.CANAL.' + v) }));
+  });
+
+  onCanalSelect(values: string[]): void {
+    if (values[0]) this.proposal.canal = values[0] as CreatePropositionRequest['canal'];
+  }
+
+  dialogIcon(kind: string): string {
+    return ({ approve: 'task_alt', reject: 'cancel', proposal: 'request_quote', 'refuse-def': 'block', delete: 'delete' } as Record<string, string>)[kind] ?? 'help';
+  }
+
+  dialogTitle(dlg: NonNullable<Dialog>): string {
+    const t = (k: string) => this.translate.instant(k);
+    switch (dlg.kind) {
+      case 'approve': return t('SUBCONTRACTING.WF.ACTION.APPROVE');
+      case 'reject': return t('SUBCONTRACTING.WF.ACTION.REJECT');
+      case 'proposal': return t(dlg.emetteur === 'ARX' ? 'SUBCONTRACTING.WF.ACTION.ARX_COUNTER' : 'SUBCONTRACTING.WF.ACTION.ST_REPLY');
+      case 'refuse-def': return t('SUBCONTRACTING.WF.ACTION.REFUSE_DEF');
+      case 'delete': return t('SUBCONTRACTING.WF.ACTION.DELETE');
+    }
+  }
   readonly fmtAmt = fmtAmt;
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
   readonly statut = computed(() => this.detail().ordre.statut);
@@ -131,6 +172,16 @@ export class OstDetailPanelComponent {
   readonly editingContact = signal(false);
   readonly contactChoices = signal<StContactDto[]>([]);
   contactChoice: number | null = null;
+  /** « Aucun contact » (valeur vide) puis les contacts actifs du sous-traitant. */
+  readonly contactOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return [
+      { value: '', label: this.translate.instant('SUBCONTRACTING.WF.CONTACT.NONE') },
+      ...this.contactChoices().map(c => ({ value: String(c.id), label: c.fullName + (c.fonction ? ' · ' + c.fonction : '') })),
+    ];
+  });
+
+  onContactChoice(values: string[]): void { this.contactChoice = values[0] ? Number(values[0]) : null; }
 
   canChangeContact(): boolean {
     const s = this.detail().ordre.statut;

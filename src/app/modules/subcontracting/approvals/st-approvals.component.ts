@@ -1,17 +1,23 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FinancePaths } from '../../../core/finance-paths';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, PageComponent,
+  PageHeaderComponent, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
+import { TableActionComponent } from '../../../shared/table-action.component';
+import { tableTools } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
 import { fmtAmt, StPendingApprovalDto } from '../subcontracting.model';
 
 @Component({
   selector: 'app-st-approvals',
-  imports: [FormsModule, DatePipe, TranslatePipe],
+  imports: [TranslatePipe, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
+            PageComponent, PageHeaderComponent, TableActionComponent],
+  providers: [DatePipe],
   templateUrl: './st-approvals.component.html',
-  styleUrls: ['../st-buttons.scss'],
 })
 export class StApprovalsComponent {
   private readonly wf = inject(StWorkflowService);
@@ -26,8 +32,61 @@ export class StApprovalsComponent {
   readonly busy = signal(false);
   readonly fmtAmt = fmtAmt;
   reason = '';
+  private readonly date = inject(DatePipe);
+
+  /** Ligne dont le refus attend son motif (panneau au-dessus du tableau). */
+  readonly rejectingRow = computed(() => this.rows().find(r => r.stepId === this.rejecting()) ?? null);
+
+  protected readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      { key: 'affaire',   label: t('SUBCONTRACTING.APPROVALS.COL.AFFAIRE'), type: 'text', sortable: true },
+      { key: 'st',        label: t('SUBCONTRACTING.APPROVALS.COL.ST'),      type: 'text', sortable: true },
+      { key: 'ost',       label: t('SUBCONTRACTING.APPROVALS.COL.OST'),     type: 'text', sortable: true },
+      { key: 'phase',     label: t('SUBCONTRACTING.APPROVALS.COL.PHASE'),   type: 'custom', sortable: true,
+        sortAccessor: row => row['phase'] as string },
+      { key: 'montant',   label: t('SUBCONTRACTING.APPROVALS.COL.MONTANT'), type: 'text', align: 'right', sortable: true,
+        sortAccessor: row => (row['_raw'] as StPendingApprovalDto).montant },
+      { key: 'eur',       label: t('SUBCONTRACTING.APPROVALS.COL.EUR'),     type: 'text', align: 'right', sortable: true,
+        sortAccessor: row => (row['_raw'] as StPendingApprovalDto).montantEur },
+      { key: 'step',      label: t('SUBCONTRACTING.APPROVALS.COL.STEP'),    type: 'text' },
+      { key: 'submitted', label: t('SUBCONTRACTING.APPROVALS.COL.SUBMITTED'), type: 'text', sortable: true,
+        sortAccessor: row => (row['_raw'] as StPendingApprovalDto).submittedAt ?? '' },
+      { key: '_actions',  label: '', align: 'right', width: '9rem' },
+    ];
+  });
+
+  protected readonly tableRows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    return this.rows().map(r => ({
+      id:        r.stepId,
+      affaire:   r.affaireReference,
+      st:        r.sousTraitantName,
+      ost:       `${r.referenceOst} — ${r.titre}`,
+      phase:     this.phaseLabel(r),
+      montant:   fmtAmt(r.montant, r.devise),
+      eur:       fmtAmt(r.montantEur),
+      step:      `${r.roleCode} (${r.stepOrder}/${r.stepCount})`,
+      submitted: this.date.transform(r.submittedAt, 'dd/MM/yyyy') ?? '',
+      _raw:      r,
+    }));
+  });
+
+  protected readonly config = computed<TableConfig>(() => ({
+    showHeader:   false,
+    hoverable:    true,
+    loading:      this.loading(),
+    skeletonRows: 5,
+    emptyMessage: this.translate.instant('SUBCONTRACTING.APPROVALS.EMPTY'),
+    ...tableTools(this.translate),
+  }));
 
   constructor() { this.load(); }
+
+  protected raw(row: TableRow): StPendingApprovalDto { return row['_raw'] as StPendingApprovalDto; }
+
+  startReject(r: StPendingApprovalDto): void { this.rejecting.set(r.stepId); this.reason = ''; }
 
   load(): void {
     this.loading.set(true);

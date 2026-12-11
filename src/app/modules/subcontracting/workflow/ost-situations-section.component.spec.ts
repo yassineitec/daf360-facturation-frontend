@@ -106,7 +106,7 @@ describe('OstSituationsSectionComponent', () => {
     f.detectChanges();
     http.expectOne(`${base}/ordres-st/7/situations`).flush([]);
     f.detectChanges();
-    const btn = () => (f.nativeElement as HTMLElement).querySelector('[data-action="new-situation"]') as HTMLButtonElement;
+    const btn = () => (f.nativeElement as HTMLElement).querySelector('[data-action="new-situation"] button') as HTMLButtonElement;
     expect(btn().disabled).toBe(true);
     http.expectOne(`${base}/ordres-st/7/tarifs`).flush([]);
     f.detectChanges();
@@ -118,7 +118,7 @@ describe('OstSituationsSectionComponent', () => {
     const c = f.componentInstance;
     c.open('invoice', sit(3, 'VALIDEE'));
     f.detectChanges();
-    const confirmBtn = () => el.querySelector('[data-action="confirm-situation"]') as HTMLButtonElement;
+    const confirmBtn = () => el.querySelector('[data-action="confirm-situation"] button') as HTMLButtonElement;
     expect(confirmBtn().disabled).toBe(true);
     c.invoice.numero = 'F-9';
     c.invoiceFiles.set([{ file: new File(['x'], 'f.pdf'), name: 'f.pdf', size: 1, type: 'application/pdf' }]);

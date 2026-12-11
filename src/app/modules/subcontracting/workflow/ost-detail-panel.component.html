@@ -1,203 +1,323 @@
 @let d = detail();
 @let o = d.ordre;
-<section class="rounded-xl border border-slate-200 bg-white p-4 flex flex-col gap-5">
-  <header class="flex flex-wrap items-center gap-3">
-    <h3 class="text-base font-semibold">{{ o.referenceOst }} — {{ o.titre }}</h3>
-    <daf-badge [label]="('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate" [options]="{ variant: badge[o.statut] }" />
-    @if (o.currentStepLabel) {
-      <span class="text-sm text-slate-500">{{ 'SUBCONTRACTING.WF.STEP_WAITING' | translate: { label: o.currentStepLabel } }}</span>
-    }
-    <span class="flex-1"></span>
-    @if (canManage()) {
-      @if (is('BROUILLON')) {
-        <button type="button" class="btn-ghost" data-action="edit" (click)="editRequested.emit(d)">{{ 'SUBCONTRACTING.OST.EDIT' | translate }}</button>
-        <button type="button" class="btn-primary" data-action="submit" [disabled]="busy()" (click)="submit()">{{ 'SUBCONTRACTING.WF.ACTION.SUBMIT' | translate }}</button>
-      }
-      @if (is('BROUILLON') || is('REFUSEE')) {
-        <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete" (click)="open({ kind: 'delete' })">{{ 'SUBCONTRACTING.WF.ACTION.DELETE' | translate }}</button>
-      }
-      @if (is('ACTIVE')) {
-        <button type="button" class="btn-ghost" data-action="suspend" [disabled]="busy()" (click)="status('suspendre')">{{ 'SUBCONTRACTING.WF.ACTION.SUSPEND' | translate }}</button>
-      }
-      @if (is('SUSPENDUE')) {
-        <button type="button" class="btn-ghost" data-action="reactivate" [disabled]="busy()" (click)="status('reactiver')">{{ 'SUBCONTRACTING.WF.ACTION.REACTIVATE' | translate }}</button>
-      }
-      @if (is('ACTIVE') || is('SUSPENDUE')) {
-        <button type="button" class="btn-ghost" data-action="close" [disabled]="busy()" (click)="status('cloturer')">{{ 'SUBCONTRACTING.WF.ACTION.CLOSE' | translate }}</button>
-      }
-    }
-  </header>
+<daf-card [options]="{ variant: 'default', padding: 'none', radius: 'xl' }">
+  <div class="flex flex-col">
 
-  @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
-
-  <!-- Informations -->
-  <div>
-    <h4 class="text-sm font-semibold text-slate-700 mb-2">{{ 'SUBCONTRACTING.WF.SECTION.INFO' | translate }}</h4>
-    <dl class="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-2 text-sm">
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }}</dt><dd>{{ o.sousTraitantName }}</dd></div>
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</dt>
-        <dd class="flex items-center gap-2">
-          <span>{{ o.contactName ?? '—' }}</span>
-          @if (canChangeContact() && !editingContact()) {
-            <button type="button" class="btn-ghost text-xs" (click)="startContactEdit()">{{ 'SUBCONTRACTING.WF.CONTACT.CHANGE' | translate }}</button>
-          }
-        </dd>
+    <!-- En-tête : identité de la sous-traitance, statut, actions du statut courant. -->
+    <header class="flex flex-wrap items-start gap-4 border-b border-outline-variant/30 p-5">
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-label-caps text-outline">{{ o.referenceOst }}</span>
+          <daf-badge [label]="('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate"
+                     [options]="{ variant: badge[o.statut], dot: true, size: 'sm' }" />
+        </div>
+        <h3 class="text-title-md font-bold text-on-surface">{{ o.titre }}</h3>
+        @if (o.currentStepLabel) {
+          <span class="inline-flex w-fit items-center gap-1 rounded-full bg-warning/10 px-2.5 py-0.5 text-[12px] font-semibold text-warning">
+            <span class="material-symbols-outlined text-[15px]">hourglass_top</span>
+            {{ 'SUBCONTRACTING.WF.STEP_WAITING' | translate: { label: o.currentStepLabel } }}
+          </span>
+        }
       </div>
-      @if (editingContact()) {
-        <div class="col-span-2 md:col-span-4 flex flex-wrap items-center gap-2">
-          <select class="input" [(ngModel)]="contactChoice" name="contactChoice" [attr.aria-label]="'SUBCONTRACTING.WF.FIELD.CONTACT' | translate">
-            <option [ngValue]="null">{{ 'SUBCONTRACTING.WF.CONTACT.NONE' | translate }}</option>
-            @for (c of contactChoices(); track c.id) { <option [ngValue]="c.id">{{ c.fullName }}{{ c.fonction ? ' · ' + c.fonction : '' }}</option> }
-          </select>
-          <button type="button" class="btn-primary" [disabled]="busy()" (click)="saveContact()">{{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
-          <button type="button" class="btn-ghost" (click)="editingContact.set(false)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        @if (canManage()) {
+          @if (is('BROUILLON')) {
+            <daf-button data-action="edit" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'edit', label: ('SUBCONTRACTING.OST.EDIT' | translate) }"
+                        (onClick)="editRequested.emit(d)" />
+            <daf-button data-action="submit" [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', label: ('SUBCONTRACTING.WF.ACTION.SUBMIT' | translate), loading: busy(), disabled: busy() }"
+                        (onClick)="submit()" />
+          }
+          @if (is('BROUILLON') || is('REFUSEE')) {
+            <daf-button data-action="delete" [options]="{ variant: 'danger', size: 'sm', iconStart: 'delete', label: ('SUBCONTRACTING.WF.ACTION.DELETE' | translate) }"
+                        (onClick)="open({ kind: 'delete' })" />
+          }
+          @if (is('ACTIVE')) {
+            <daf-button data-action="suspend" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'pause_circle', label: ('SUBCONTRACTING.WF.ACTION.SUSPEND' | translate), disabled: busy() }"
+                        (onClick)="status('suspendre')" />
+          }
+          @if (is('SUSPENDUE')) {
+            <daf-button data-action="reactivate" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'play_circle', label: ('SUBCONTRACTING.WF.ACTION.REACTIVATE' | translate), disabled: busy() }"
+                        (onClick)="status('reactiver')" />
+          }
+          @if (is('ACTIVE') || is('SUSPENDUE')) {
+            <daf-button data-action="close" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'task_alt', label: ('SUBCONTRACTING.WF.ACTION.CLOSE' | translate), disabled: busy() }"
+                        (onClick)="status('cloturer')" />
+          }
+        }
+        <daf-button data-action="close-panel" [options]="{ variant: 'ghost', size: 'sm', iconStart: 'close', title: ('SUBCONTRACTING.WF.ACTION.HIDE' | translate), ariaLabel: ('SUBCONTRACTING.WF.ACTION.HIDE' | translate) }"
+                    (onClick)="closed.emit()" />
+      </div>
+    </header>
+
+    <div class="flex flex-col gap-6 p-5">
+
+      @if (error()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
         </div>
       }
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</dt><dd>{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</dd></div>
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.DATES' | translate }}</dt><dd>{{ o.dateDebut | date: 'dd/MM/yyyy' }} → {{ o.dateFin | date: 'dd/MM/yyyy' }}</dd></div>
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</dt><dd>{{ fmtAmt(o.montantPropose, o.devise) }}</dd></div>
-      <div><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</dt><dd>{{ fmtAmt(o.montantBudget, o.devise) }}</dd></div>
-      <div class="col-span-2 md:col-span-3"><dt class="text-slate-500">{{ 'SUBCONTRACTING.WF.FIELD.SCOPE' | translate }}</dt><dd class="whitespace-pre-line">{{ o.perimetre }}</dd></div>
-    </dl>
-  </div>
 
-  <!-- Circuit -->
-  @if (d.circuits.length) {
-    <div>
-      <h4 class="text-sm font-semibold text-slate-700 mb-2">{{ 'SUBCONTRACTING.WF.SECTION.CIRCUIT' | translate }}</h4>
-      @for (c of d.circuits; track c.id) {
-        <div class="mb-3 rounded-lg bg-slate-50 p-3">
-          <p class="text-xs text-slate-500 mb-2">
-            {{ circuitLabel(c) }} · {{ fmtAmt(c.montant, c.devise) }}
-            ({{ fmtAmt(c.montantEur) }}) · {{ c.startedAt | date: 'dd/MM/yyyy HH:mm' }}
-          </p>
-          <ol class="flex flex-wrap gap-2">
-            @for (s of c.steps; track s.id) {
-              <li class="rounded-md border px-3 py-2 text-sm min-w-44"
-                  [class.border-teal-500]="s.statut === 'APPROUVE'" [class.border-red-400]="s.statut === 'REFUSE'">
-                <div class="font-medium">{{ s.stepOrder }}. {{ s.roleCode }}</div>
-                <div class="text-xs text-slate-500">{{ ('SUBCONTRACTING.WF.STEP_STATUT.' + s.statut) | translate }}
-                  @if (s.acteurName) { · {{ s.acteurName }} · {{ s.actedAt | date: 'dd/MM HH:mm' }} }</div>
-                @if (s.commentaire) { <div class="text-xs mt-1 italic">« {{ s.commentaire }} »</div> }
-                @if (s.noRecipient && s.statut === 'EN_ATTENTE') {
-                  <div class="text-xs mt-1 text-amber-700">{{ 'SUBCONTRACTING.WF.NO_RECIPIENT' | translate: { role: s.roleCode } }}</div>
+      <!-- Dialogue en ligne (pas de confirm() natif : bloqué dans l'iframe MFE) -->
+      @if (dialog(); as dlg) {
+        <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-4"
+             [class.border-danger]="dlg.kind === 'delete' || dlg.kind === 'refuse-def' || dlg.kind === 'reject'">
+          <div class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
+            <span class="material-symbols-outlined text-[20px]"
+                  [class.text-danger]="dlg.kind === 'delete' || dlg.kind === 'refuse-def' || dlg.kind === 'reject'"
+                  [class.text-teal]="dlg.kind === 'approve' || dlg.kind === 'proposal'">{{ dialogIcon(dlg.kind) }}</span>
+            {{ dialogTitle(dlg) }}
+          </div>
+          @switch (dlg.kind) {
+            @case ('proposal') {
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <daf-form-field [value]="proposal.montant" (valueChange)="proposal.montant = asNum($event)"
+                  [options]="{ type: 'number', required: true, suffixText: o.devise, label: ('SUBCONTRACTING.WF.PROMPT.AMOUNT' | translate) }" />
+                <div class="flex flex-col gap-1.5">
+                  <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.PROMPT.CANAL' | translate }}</span>
+                  <daf-select [options]="canalOptions()" [selected]="[proposal.canal]" [config]="{ fullWidth: true }"
+                              (selectedChange)="onCanalSelect($event)" />
+                </div>
+                <daf-form-field [value]="proposal.dateProposition" (valueChange)="proposal.dateProposition = asStr($event)"
+                  [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.PROMPT.DATE' | translate) }" />
+              </div>
+              <daf-form-field [value]="proposal.commentaire ?? ''" (valueChange)="proposal.commentaire = asStr($event)"
+                [options]="{ type: 'textarea', rows: 2, label: ('SUBCONTRACTING.WF.PROMPT.COMMENT' | translate) }" />
+            }
+            @case ('reject') {
+              <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
+                [options]="{ type: 'textarea', rows: 2, required: true, label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
+            }
+            @case ('approve') {
+              <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
+                [options]="{ type: 'textarea', rows: 2, label: ('SUBCONTRACTING.WF.PROMPT.COMMENT' | translate) }" />
+            }
+            @case ('refuse-def') {
+              <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.WF.PROMPT.REFUSE_CONFIRM' | translate }}</p>
+              <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
+                [options]="{ type: 'textarea', rows: 2, label: ('SUBCONTRACTING.WF.PROMPT.COMMENT' | translate) }" />
+            }
+            @case ('delete') {
+              <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.WF.PROMPT.DELETE_CONFIRM' | translate }}</p>
+            }
+          }
+          <div class="flex justify-end gap-2">
+            <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
+                        (onClick)="dialog.set(null)" />
+            <daf-button data-action="confirm"
+              [options]="{ variant: (dlg.kind === 'delete' || dlg.kind === 'refuse-def' || dlg.kind === 'reject') ? 'danger' : 'primary',
+                           size: 'sm', iconStart: 'check', label: ('SUBCONTRACTING.WF.ACTION.CONFIRM' | translate),
+                           loading: busy(), disabled: busy() }"
+              (onClick)="confirm()" />
+          </div>
+        </div>
+      }
+
+      <!-- Informations -->
+      <section class="flex flex-col gap-3">
+        <h4 class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
+          <span class="material-symbols-outlined text-[20px] text-outline">info</span>
+          {{ 'SUBCONTRACTING.WF.SECTION.INFO' | translate }}
+        </h4>
+        <dl class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="rounded-lg bg-surface-container-low px-3 py-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }}</dt>
+            <dd class="text-body-md font-semibold text-on-surface">{{ o.sousTraitantName }}</dd>
+          </div>
+          <div class="rounded-lg bg-surface-container-low px-3 py-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</dt>
+            <dd class="flex items-center gap-2">
+              <span class="min-w-0 truncate text-body-md font-semibold text-on-surface">{{ o.contactName ?? '—' }}</span>
+              @if (canChangeContact() && !editingContact()) {
+                <daf-button data-action="change-contact"
+                  [options]="{ variant: 'ghost', size: 'xs', iconStart: 'swap_horiz', label: ('SUBCONTRACTING.WF.CONTACT.CHANGE' | translate) }"
+                  (onClick)="startContactEdit()" />
+              }
+            </dd>
+          </div>
+          <div class="rounded-lg bg-surface-container-low px-3 py-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</dt>
+            <dd class="text-body-md font-semibold text-on-surface">{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</dd>
+          </div>
+          <div class="rounded-lg bg-surface-container-low px-3 py-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.COL.DATES' | translate }}</dt>
+            <dd class="text-body-md font-semibold text-on-surface">{{ o.dateDebut | date: 'dd/MM/yyyy' }} → {{ o.dateFin | date: 'dd/MM/yyyy' }}</dd>
+          </div>
+
+          @if (editingContact()) {
+            <div class="flex flex-col gap-3 rounded-lg border border-outline-variant/40 p-3 sm:col-span-2 lg:col-span-4 sm:flex-row sm:items-end">
+              <div class="flex min-w-0 flex-1 flex-col gap-1.5" data-field="contactChoice">
+                <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</span>
+                <daf-select [options]="contactOptions()" [selected]="[contactChoice == null ? '' : String(contactChoice)]"
+                            [config]="{ searchable: true, fullWidth: true }" (selectedChange)="onContactChoice($event)" />
+              </div>
+              <div class="flex gap-2">
+                <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
+                            (onClick)="editingContact.set(false)" />
+                <daf-button data-action="save-contact"
+                  [options]="{ variant: 'primary', size: 'sm', iconStart: 'check', label: ('SUBCONTRACTING.WF.ACTION.SAVE' | translate), loading: busy(), disabled: busy() }"
+                  (onClick)="saveContact()" />
+              </div>
+            </div>
+          }
+
+          <div class="rounded-lg bg-surface-container-low px-3 py-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</dt>
+            <dd class="text-body-md font-semibold tabular-nums text-on-surface">{{ fmtAmt(o.montantPropose, o.devise) }}</dd>
+          </div>
+          <div class="rounded-lg bg-surface-container-low px-3 py-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</dt>
+            <dd class="text-body-md font-bold tabular-nums text-primary">{{ fmtAmt(o.montantBudget, o.devise) }}</dd>
+          </div>
+          <div class="rounded-lg bg-surface-container-low px-3 py-2 sm:col-span-2">
+            <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.SCOPE' | translate }}</dt>
+            <dd class="whitespace-pre-line text-body-sm text-on-surface">{{ o.perimetre }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Circuit de validation : une rangée d'étapes par circuit (initial, final, avenants). -->
+      @if (d.circuits.length) {
+        <section class="flex flex-col gap-3">
+          <h4 class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
+            <span class="material-symbols-outlined text-[20px] text-outline">account_tree</span>
+            {{ 'SUBCONTRACTING.WF.SECTION.CIRCUIT' | translate }}
+          </h4>
+          @for (c of d.circuits; track c.id) {
+            <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/30 p-4">
+              <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-on-surface-variant">
+                <span class="font-semibold text-on-surface">{{ circuitLabel(c) }}</span>
+                <span class="tabular-nums">{{ fmtAmt(c.montant, c.devise) }} ({{ fmtAmt(c.montantEur) }})</span>
+                <span class="text-outline">{{ c.startedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+              </p>
+              <ol class="flex flex-wrap gap-3">
+                @for (s of c.steps; track s.id) {
+                  <li class="flex min-w-52 flex-1 flex-col gap-1.5 rounded-lg border-l-4 bg-surface-container-low px-3 py-2.5"
+                      [class.border-success]="s.statut === 'APPROUVE'"
+                      [class.border-danger]="s.statut === 'REFUSE'"
+                      [class.border-warning]="s.statut === 'EN_ATTENTE'"
+                      [class.border-outline-variant]="s.statut === 'ANNULE'">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-body-md font-semibold text-on-surface">{{ s.stepOrder }}. {{ s.roleCode }}</span>
+                      <daf-badge [label]="('SUBCONTRACTING.WF.STEP_STATUT.' + s.statut) | translate"
+                                 [options]="{ variant: stepVariant(s.statut), size: 'sm' }" />
+                    </div>
+                    @if (s.acteurName) {
+                      <span class="text-[12px] text-on-surface-variant">{{ s.acteurName }} · {{ s.actedAt | date: 'dd/MM HH:mm' }}</span>
+                    }
+                    @if (s.commentaire) { <span class="text-[12px] italic text-on-surface-variant">« {{ s.commentaire }} »</span> }
+                    @if (s.noRecipient && s.statut === 'EN_ATTENTE') {
+                      <span class="flex items-start gap-1 text-[12px] text-warning">
+                        <span class="material-symbols-outlined text-[15px]">warning</span>
+                        {{ 'SUBCONTRACTING.WF.NO_RECIPIENT' | translate: { role: s.roleCode } }}
+                      </span>
+                    }
+                    @if (s.id === d.actionableStepId) {
+                      <div class="mt-1 flex gap-2">
+                        <daf-button data-action="approve" [options]="{ variant: 'teal', size: 'xs', iconStart: 'check', label: ('SUBCONTRACTING.WF.ACTION.APPROVE' | translate) }"
+                                    (onClick)="open({ kind: 'approve', stepId: s.id })" />
+                        <daf-button data-action="reject" [options]="{ variant: 'danger', size: 'xs', iconStart: 'close', label: ('SUBCONTRACTING.WF.ACTION.REJECT' | translate) }"
+                                    (onClick)="open({ kind: 'reject', stepId: s.id })" />
+                      </div>
+                    }
+                  </li>
                 }
-                @if (s.id === d.actionableStepId) {
-                  <div class="flex gap-2 mt-2">
-                    <button type="button" class="btn-primary" data-action="approve" (click)="open({ kind: 'approve', stepId: s.id })">{{ 'SUBCONTRACTING.WF.ACTION.APPROVE' | translate }}</button>
-                    <button type="button" class="btn-ghost btn-ghost--danger" data-action="reject" (click)="open({ kind: 'reject', stepId: s.id })">{{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }}</button>
-                  </div>
+              </ol>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Négociation : échanges ARX (gauche) / sous-traitant (droite). -->
+      @if (is('EN_NEGOCIATION') || d.propositions.length) {
+        <section class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h4 class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
+              <span class="material-symbols-outlined text-[20px] text-outline">forum</span>
+              {{ 'SUBCONTRACTING.WF.SECTION.NEGO' | translate }}
+            </h4>
+            <span class="flex-1"></span>
+            @if (canManage() && is('EN_NEGOCIATION')) {
+              <daf-button data-action="st-reply" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'reply', label: ('SUBCONTRACTING.WF.ACTION.ST_REPLY' | translate) }"
+                          (onClick)="open({ kind: 'proposal', emetteur: 'SOUS_TRAITANT' })" />
+              <daf-button data-action="arx-counter" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync_alt', label: ('SUBCONTRACTING.WF.ACTION.ARX_COUNTER' | translate) }"
+                          (onClick)="open({ kind: 'proposal', emetteur: 'ARX' })" />
+              <daf-button data-action="refuse-def" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.WF.ACTION.REFUSE_DEF' | translate) }"
+                          (onClick)="open({ kind: 'refuse-def' })" />
+            }
+          </div>
+          <ul class="flex flex-col gap-2">
+            @for (p of d.propositions; track p.id) {
+              <li class="flex max-w-md flex-col gap-1 rounded-xl px-4 py-3"
+                  [class]="p.emetteur === 'ARX' ? 'self-start bg-primary/10 rounded-bl-sm' : 'self-end bg-surface-container-low rounded-br-sm'">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-label-caps text-outline">{{ ('SUBCONTRACTING.WF.EMETTEUR.' + p.emetteur) | translate }}</span>
+                  <daf-badge [label]="('SUBCONTRACTING.WF.ISSUE.' + p.issue) | translate" [options]="{ variant: issueVariant(p.issue), size: 'sm' }" />
+                </div>
+                <span class="text-title-sm font-bold tabular-nums text-on-surface">{{ fmtAmt(p.montant, o.devise) }}</span>
+                <span class="text-[12px] text-on-surface-variant">
+                  {{ ('SUBCONTRACTING.WF.CANAL.' + p.canal) | translate }} · {{ p.dateProposition | date: 'dd/MM/yyyy' }}
+                </span>
+                @if (p.commentaire) { <span class="text-body-sm text-on-surface">{{ p.commentaire }}</span> }
+                @if (canManage() && is('EN_NEGOCIATION') && p.issue === 'EN_ATTENTE') {
+                  <daf-button data-action="accept" class="mt-1 self-start"
+                    [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.WF.ACTION.ACCEPT' | translate), loading: busy(), disabled: busy() }"
+                    (onClick)="accept(p)" />
                 }
               </li>
             }
-          </ol>
-        </div>
+          </ul>
+        </section>
+      }
+
+      <!-- Contrat -->
+      @if (is('CONTRAT_EN_ATTENTE') || d.contrat) {
+        <section class="flex flex-col gap-3">
+          <h4 class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
+            <span class="material-symbols-outlined text-[20px] text-outline">contract</span>
+            {{ 'SUBCONTRACTING.WF.SECTION.CONTRAT' | translate }}
+          </h4>
+          @if (d.contrat) {
+            <div class="flex flex-wrap items-center gap-3 rounded-xl border border-outline-variant/30 px-4 py-3">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <span class="material-symbols-outlined">description</span>
+              </span>
+              <div class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate text-body-md font-semibold text-on-surface">{{ d.contrat.fileName }}</span>
+                <span class="text-[12px] text-on-surface-variant">
+                  {{ d.contrat.description }} · {{ d.contrat.uploadedByName }}, {{ d.contrat.uploadedAt | date: 'dd/MM/yyyy' }}
+                </span>
+              </div>
+              <daf-button data-action="download" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'download', label: ('SUBCONTRACTING.WF.ACTION.DOWNLOAD' | translate) }"
+                          (onClick)="download()" />
+            </div>
+          }
+          @if (canManage() && (is('CONTRAT_EN_ATTENTE') || is('ACTIVE') || is('SUSPENDUE'))) {
+            <div class="flex max-w-2xl flex-col gap-3 rounded-xl bg-surface-container-low p-4">
+              <daf-form-field [value]="contratDescription" (valueChange)="contratDescription = asStr($event)"
+                [options]="{ type: 'textarea', rows: 2, required: true, label: ('SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate) }" />
+              <daf-file-upload [config]="uploadConfig" [(files)]="contratFiles" />
+              <p class="text-[12px] text-on-surface-variant">{{ 'SUBCONTRACTING.WF.CONTRAT_HINT' | translate }}</p>
+              <daf-button data-action="attach" class="self-start"
+                [options]="{ variant: 'primary', size: 'sm', iconStart: 'upload_file',
+                             label: ((d.contrat ? 'SUBCONTRACTING.WF.ACTION.REPLACE' : 'SUBCONTRACTING.WF.ACTION.ATTACH') | translate),
+                             loading: busy(), disabled: busy() || !contratDescription.trim() || !contratFiles().some(hasNoError) }"
+                (onClick)="attachContract()" />
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Exécution (chantier 2) : budget, paramétrage, situations, avenants, coûts réalisés -->
+      @if (is('ACTIVE') || is('SUSPENDUE') || is('CLOTUREE')) {
+        <app-ost-budget-section [ordre]="o" />
+        @if (o.typeContrat === 'REGIE' || o.typeContrat === 'LIVRABLE') {
+          <app-ost-tarifs-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
+        }
+        <app-ost-situations-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
+        <app-ost-avenants-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
+        <app-ost-couts-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
       }
     </div>
-  }
-
-  <!-- Négociation -->
-  @if (is('EN_NEGOCIATION') || d.propositions.length) {
-    <div>
-      <div class="flex items-center gap-2 mb-2">
-        <h4 class="text-sm font-semibold text-slate-700">{{ 'SUBCONTRACTING.WF.SECTION.NEGO' | translate }}</h4>
-        <span class="flex-1"></span>
-        @if (canManage() && is('EN_NEGOCIATION')) {
-          <button type="button" class="btn-ghost" data-action="st-reply" (click)="open({ kind: 'proposal', emetteur: 'SOUS_TRAITANT' })">{{ 'SUBCONTRACTING.WF.ACTION.ST_REPLY' | translate }}</button>
-          <button type="button" class="btn-ghost" data-action="arx-counter" (click)="open({ kind: 'proposal', emetteur: 'ARX' })">{{ 'SUBCONTRACTING.WF.ACTION.ARX_COUNTER' | translate }}</button>
-          <button type="button" class="btn-ghost btn-ghost--danger" data-action="refuse-def" (click)="open({ kind: 'refuse-def' })">{{ 'SUBCONTRACTING.WF.ACTION.REFUSE_DEF' | translate }}</button>
-        }
-      </div>
-      <ul class="flex flex-col gap-2">
-        @for (p of d.propositions; track p.id) {
-          <li class="max-w-md rounded-lg px-3 py-2 text-sm"
-              [class.self-start]="p.emetteur === 'ARX'" [class.bg-teal-50]="p.emetteur === 'ARX'"
-              [class.self-end]="p.emetteur === 'SOUS_TRAITANT'" [class.bg-slate-100]="p.emetteur === 'SOUS_TRAITANT'">
-            <div class="font-medium">{{ ('SUBCONTRACTING.WF.EMETTEUR.' + p.emetteur) | translate }} · {{ fmtAmt(p.montant, o.devise) }}</div>
-            <div class="text-xs text-slate-500">{{ ('SUBCONTRACTING.WF.CANAL.' + p.canal) | translate }} · {{ p.dateProposition | date: 'dd/MM/yyyy' }}
-              · {{ ('SUBCONTRACTING.WF.ISSUE.' + p.issue) | translate }}</div>
-            @if (p.commentaire) { <div class="text-xs mt-1">{{ p.commentaire }}</div> }
-            @if (canManage() && is('EN_NEGOCIATION') && p.issue === 'EN_ATTENTE') {
-              <button type="button" class="btn-primary mt-2" data-action="accept" [disabled]="busy()" (click)="accept(p)">{{ 'SUBCONTRACTING.WF.ACTION.ACCEPT' | translate }}</button>
-            }
-          </li>
-        }
-      </ul>
-    </div>
-  }
-
-  <!-- Contrat -->
-  @if (is('CONTRAT_EN_ATTENTE') || d.contrat) {
-    <div>
-      <h4 class="text-sm font-semibold text-slate-700 mb-2">{{ 'SUBCONTRACTING.WF.SECTION.CONTRAT' | translate }}</h4>
-      @if (d.contrat) {
-        <p class="text-sm">{{ d.contrat.description }} — {{ d.contrat.fileName }}
-          <span class="text-slate-500">({{ d.contrat.uploadedByName }}, {{ d.contrat.uploadedAt | date: 'dd/MM/yyyy' }})</span>
-          <button type="button" class="btn-ghost ml-2" data-action="download" (click)="download()">{{ 'SUBCONTRACTING.WF.ACTION.DOWNLOAD' | translate }}</button>
-        </p>
-      }
-      @if (canManage() && (is('CONTRAT_EN_ATTENTE') || is('ACTIVE') || is('SUSPENDUE'))) {
-        <div class="flex flex-col gap-2 mt-2 max-w-xl">
-          <textarea class="input" rows="2" [(ngModel)]="contratDescription" name="contratDescription"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate"></textarea>
-          <daf-file-upload [config]="uploadConfig" [(files)]="contratFiles" />
-          <p class="text-xs text-slate-500">{{ 'SUBCONTRACTING.WF.CONTRAT_HINT' | translate }}</p>
-          <button type="button" class="btn-primary self-start" data-action="attach" [disabled]="busy() || !contratDescription.trim() || !contratFiles().some(f => !f.error)"
-                  (click)="attachContract()">
-            {{ (d.contrat ? 'SUBCONTRACTING.WF.ACTION.REPLACE' : 'SUBCONTRACTING.WF.ACTION.ATTACH') | translate }}
-          </button>
-        </div>
-      }
-    </div>
-  }
-
-  <!-- Exécution (chantier 2) : budget, paramétrage, situations, avenants, coûts réalisés -->
-  @if (is('ACTIVE') || is('SUSPENDUE') || is('CLOTUREE')) {
-    <app-ost-budget-section [ordre]="o" />
-    @if (o.typeContrat === 'REGIE' || o.typeContrat === 'LIVRABLE') {
-      <app-ost-tarifs-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
-    }
-    <app-ost-situations-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
-    <app-ost-avenants-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
-    <app-ost-couts-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
-  }
-
-  <!-- Dialogue en ligne (pas de confirm() natif : bloqué dans l'iframe MFE) -->
-  @if (dialog(); as dlg) {
-    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-xl">
-      @switch (dlg.kind) {
-        @case ('proposal') {
-          <div class="grid grid-cols-2 gap-2">
-            <input class="input" type="number" min="0" step="0.001" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.AMOUNT' | translate" [(ngModel)]="proposal.montant" name="pMontant" />
-            <select class="input" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.CANAL' | translate" [(ngModel)]="proposal.canal" name="pCanal">
-              <option value="EMAIL">{{ 'SUBCONTRACTING.WF.CANAL.EMAIL' | translate }}</option>
-              <option value="TELEPHONE">{{ 'SUBCONTRACTING.WF.CANAL.TELEPHONE' | translate }}</option>
-              <option value="AUTRE">{{ 'SUBCONTRACTING.WF.CANAL.AUTRE' | translate }}</option>
-            </select>
-            <input class="input" type="date" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.DATE' | translate" [(ngModel)]="proposal.dateProposition" name="pDate" />
-          </div>
-          <textarea class="input" rows="2" [(ngModel)]="proposal.commentaire" name="pComment"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
-        }
-        @case ('reject') {
-          <textarea class="input" rows="2" [(ngModel)]="comment" name="rejectReason"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate"></textarea>
-        }
-        @case ('approve') {
-          <textarea class="input" rows="2" [(ngModel)]="comment" name="approveComment"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
-        }
-        @case ('refuse-def') {
-          <p class="text-sm">{{ 'SUBCONTRACTING.WF.PROMPT.REFUSE_CONFIRM' | translate }}</p>
-          <textarea class="input" rows="2" [(ngModel)]="comment" name="refuseComment"
-                    [placeholder]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate" [attr.aria-label]="'SUBCONTRACTING.WF.PROMPT.COMMENT' | translate"></textarea>
-        }
-        @case ('delete') { <p class="text-sm">{{ 'SUBCONTRACTING.WF.PROMPT.DELETE_CONFIRM' | translate }}</p> }
-      }
-      <div class="flex gap-2">
-        <button type="button" class="btn-primary" data-action="confirm" [disabled]="busy()" (click)="confirm()">{{ 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate }}</button>
-        <button type="button" class="btn-ghost" (click)="dialog.set(null)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
-      </div>
-    </div>
-  }
-</section>
+  </div>
+</daf-card>

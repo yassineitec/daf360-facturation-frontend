@@ -2,6 +2,8 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { TableActionComponent } from '../../../shared/table-action.component';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
@@ -10,7 +12,7 @@ import { fmtAmt, OSTDto, OstDetailDto, SaveStTarifLigneRequest, StTarifLigneDto 
 /** Paramétrage d'une sous-traitance en régie (positions) ou au livrable (livrables) [D10]. */
 @Component({
   selector: 'app-ost-tarifs-section',
-  imports: [FormsModule, TranslatePipe],
+  imports: [FormsModule, TranslatePipe, ButtonComponent, StatusBadgeComponent, TableActionComponent],
   templateUrl: './ost-tarifs-section.component.html',
   styleUrls: ['../st-buttons.scss'],
 })

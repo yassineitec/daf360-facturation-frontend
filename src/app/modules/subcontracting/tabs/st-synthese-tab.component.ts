@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { ButtonComponent, SkeletonComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import { FinancePaths } from '../../../core/finance-paths';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { StExecutionService } from '../st-execution.service';
@@ -13,9 +13,8 @@ import { fmtAmt, fmtPct, StSyntheseDetailDto, StSyntheseDto, StSyntheseLigneDto 
  *  sans taux de change est exclue des montants : badge sur ses lignes, bandeau des références. */
 @Component({
   selector: 'app-st-synthese-tab',
-  imports: [TranslatePipe, StatusBadgeComponent],
+  imports: [TranslatePipe, StatusBadgeComponent, ButtonComponent, SkeletonComponent],
   templateUrl: './st-synthese-tab.component.html',
-  styleUrls: ['../st-buttons.scss'],
 })
 export class StSyntheseTabComponent {
   /** Drapeaux de la barre (`178,63`) ; null = périmètre du rôle. */

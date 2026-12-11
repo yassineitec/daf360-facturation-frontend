@@ -1,13 +1,14 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ProgressBarComponent } from '@khalilrebhiitec/daf360';
 import { StExecutionService } from '../st-execution.service';
 import { fmtAmt, fmtPct, OSTDto, StBudgetDto } from '../subcontracting.model';
 
 /** Indicateurs budgétaires (section 7) et historique des budgets d'une sous-traitance engagée. */
 @Component({
   selector: 'app-ost-budget-section',
-  imports: [DatePipe, TranslatePipe],
+  imports: [DatePipe, TranslatePipe, ProgressBarComponent],
   templateUrl: './ost-budget-section.component.html',
 })
 export class OstBudgetSectionComponent {

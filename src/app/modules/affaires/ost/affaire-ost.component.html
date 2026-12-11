@@ -1,140 +1,193 @@
-<div class="flex flex-col gap-4">
-  @if (kpi(); as k) {
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.COUNT' | translate }}</span><strong>{{ k.count }}</strong></div>
-      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.RETENU' | translate }}</span><strong>{{ k.totalRetenu | displayCurrency: k.currency }}</strong></div>
-      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.REALISE' | translate }}</span><strong>{{ k.totalRealise | displayCurrency: k.currency }}</strong></div>
-      <div class="kpi"><span>{{ 'SUBCONTRACTING.WF.KPI.PART' | translate }}</span><strong>{{ fmtPct(k.partBudgetPct) }}</strong></div>
+<div class="flex flex-col gap-6">
+
+  <!-- KPI de l'affaire : même tuiles que les autres onglets (Dépenses, WIP…). -->
+  <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.COUNT' | translate"
+                     [value]="kpi() ? kpi()!.count : '—'" [options]="kpiCount" />
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.RETENU' | translate"
+                     [value]="kpi() ? (kpi()!.totalRetenu | displayCurrency: kpi()!.currency) : '—'" [options]="kpiRetenu" />
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.REALISE' | translate"
+                     [value]="kpi() ? (kpi()!.totalRealise | displayCurrency: kpi()!.currency) : '—'" [options]="kpiRealise" />
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.PART' | translate"
+                     [value]="kpi() ? fmtPct(kpi()!.partBudgetPct) : '—'" [options]="kpiPart" />
+  </section>
+
+  <!-- Recherche locale + action de création, dans la barre commune à toutes les listes. -->
+  <daf-search-toolbar
+    [placeholder]="'SUBCONTRACTING.WF.FILTER_PH' | translate"
+    [value]="filter()" [debounce]="200"
+    (valueChange)="filter.set($event)"
+    [table]="table() ?? null">
+    <ng-container *appHasPermission="'FACT_MANAGE_ST'">
+      <daf-button data-action="new-ost"
+        [options]="{ variant: 'teal', iconStart: 'add', label: ('SUBCONTRACTING.WF.NEW' | translate),
+                     disabled: !canCreate(),
+                     title: canCreate() ? '' : ('SUBCONTRACTING.WF.NEW_LOCKED' | translate) }"
+        (onClick)="openCreate()" />
+    </ng-container>
+  </daf-search-toolbar>
+
+  <!-- Le bouton n'est plus masqué hors « En cours » : on dit pourquoi il est indisponible. -->
+  @if (!canCreate() && affaireStatut()) {
+    <div class="flex items-center gap-2 rounded-xl bg-surface-container-low px-4 py-3 text-body-sm text-on-surface-variant"
+         *appHasPermission="'FACT_MANAGE_ST'">
+      <span class="material-symbols-outlined text-[18px] text-outline">info</span>
+      {{ 'SUBCONTRACTING.WF.NEW_LOCKED' | translate }}
     </div>
   }
 
-  <div class="flex items-center">
-    <h3 class="text-base font-semibold">{{ 'SUBCONTRACTING.WF.TAB_TITLE' | translate }}</h3>
-    <span class="flex-1"></span>
-    @if (affaireStatut() === 'EN_COURS') {
-      <button *appHasPermission="'FACT_MANAGE_ST'" type="button" class="btn-primary" (click)="openCreate()">{{ 'SUBCONTRACTING.WF.NEW' | translate }}</button>
-    }
-  </div>
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
 
-  @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
+  <daf-data-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [config]="tableConfig()"
+    (rowClick)="onRowClick($event)">
+    <ng-template dafCell="step" let-row>
+      @if (row['step']) {
+        <span class="inline-flex items-center gap-1 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px] text-warning">hourglass_top</span>{{ row['step'] }}
+        </span>
+      } @else { <span class="text-outline">—</span> }
+    </ng-template>
+  </daf-data-table>
 
+  @if (selected(); as d) {
+    <div #detailAnchor class="scroll-mt-4">
+      <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)"
+                            (closed)="selected.set(null)" />
+    </div>
+  }
+</div>
+
+<!-- Création / modification d'un brouillon : tiroir latéral, comme les coûts de l'onglet Ordres ST. -->
+<daf-drawer [(open)]="formOpen" [config]="drawerConfig()">
   @if (formOpen()) {
-    <form class="rounded-xl border border-slate-200 bg-white p-4 grid grid-cols-1 md:grid-cols-2 gap-3" (ngSubmit)="save()">
-      <div class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }}
+    <div class="flex flex-col gap-5">
+
+      <div class="flex flex-col gap-1.5">
+        <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }} *</span>
         <daf-select [options]="stOptions()" [selected]="form.sousTraitantId ? [String(form.sousTraitantId)] : []"
                     [config]="{ searchable: true, fullWidth: true }" (selectedChange)="onStSelect($event)" />
       </div>
+
       @if (form.sousTraitantId) {
         <!-- Contact du sous-traitant (facultatif), comme le contact client de l'assistant d'affaire. -->
-        <div class="field md:col-span-2">
+        <div class="flex flex-col gap-1.5">
           <div class="flex items-center gap-2">
-            <span>{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</span>
+            <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</span>
             <span class="flex-1"></span>
             @if (!newContactOpen()) {
-              <button type="button" class="btn-ghost text-sm" (click)="newContactOpen.set(true)">
-                + {{ 'SUBCONTRACTING.WF.CONTACT.NEW' | translate }}</button>
+              <daf-button data-action="new-contact"
+                [options]="{ variant: 'ghost', size: 'xs', iconStart: 'person_add', label: ('SUBCONTRACTING.WF.CONTACT.NEW' | translate) }"
+                (onClick)="newContactOpen.set(true)" />
             }
           </div>
           @if (loadingContacts()) {
-            <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.ST.LOADING' | translate }}</p>
+            <daf-skeleton variant="block" radius="lg" width="100%" height="44px" />
           } @else if (stContacts().length) {
             <daf-select [options]="contactOptions()" [selected]="form.contactId ? [String(form.contactId)] : []"
                         [config]="{ searchable: true, fullWidth: true, placeholder: ('SUBCONTRACTING.WF.CONTACT.NONE' | translate) }"
                         (selectedChange)="onContactSelect($event)" />
           } @else if (!newContactOpen()) {
-            <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.WF.CONTACT.EMPTY' | translate }}</p>
+            <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.WF.CONTACT.EMPTY' | translate }}</p>
           }
+
           @if (newContactOpen()) {
-            <div class="mt-2 rounded-lg border border-slate-200 p-3 grid grid-cols-1 md:grid-cols-2 gap-2">
-              <label class="field">{{ 'SUBCONTRACTING.WF.CONTACT.FULL_NAME' | translate }} *
-                <input class="input" [(ngModel)]="newContact.fullName" name="ncName" maxlength="255" />
-              </label>
-              <label class="field">{{ 'SUBCONTRACTING.ST.CONTACTS.FONCTION_LABEL' | translate }}
-                <input class="input" [(ngModel)]="newContact.fonction" name="ncFonction" maxlength="150" />
-              </label>
-              <label class="field">{{ 'SUBCONTRACTING.ST.CONTACTS.EMAIL_LABEL' | translate }}
-                <input class="input" type="email" [(ngModel)]="newContact.email" name="ncEmail" maxlength="255" />
-              </label>
-              <label class="field">{{ 'SUBCONTRACTING.ST.CONTACTS.PHONE_LABEL' | translate }}
-                <input class="input" [(ngModel)]="newContact.phone" name="ncPhone" maxlength="50" />
-              </label>
-              @if (newContactError()) { <p class="md:col-span-2 text-sm text-red-600" role="alert">{{ newContactError() }}</p> }
-              <div class="md:col-span-2 flex gap-2">
-                <button type="button" class="btn-primary" [disabled]="savingContact() || !newContactValid()" (click)="saveNewContact()">
-                  {{ 'SUBCONTRACTING.WF.CONTACT.SAVE' | translate }}</button>
-                <button type="button" class="btn-ghost" (click)="newContactOpen.set(false)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+            <div class="mt-1 grid grid-cols-1 gap-3 rounded-xl bg-surface-container-low p-4 sm:grid-cols-2">
+              <div class="sm:col-span-2" data-field="ncName">
+                <daf-form-field [value]="newContact.fullName" (valueChange)="newContact.fullName = asStr($event)"
+                  [options]="{ type: 'text', required: true, maxLength: 255, label: ('SUBCONTRACTING.WF.CONTACT.FULL_NAME' | translate) }" />
+              </div>
+              <div data-field="ncFonction">
+                <daf-form-field [value]="newContact.fonction" (valueChange)="newContact.fonction = asStr($event)"
+                  [options]="{ type: 'text', maxLength: 150, label: ('SUBCONTRACTING.ST.CONTACTS.FONCTION_LABEL' | translate) }" />
+              </div>
+              <div data-field="ncPhone">
+                <daf-form-field [value]="newContact.phone" (valueChange)="newContact.phone = asStr($event)"
+                  [options]="{ type: 'text', maxLength: 50, label: ('SUBCONTRACTING.ST.CONTACTS.PHONE_LABEL' | translate) }" />
+              </div>
+              <div class="sm:col-span-2" data-field="ncEmail">
+                <daf-form-field [value]="newContact.email" (valueChange)="newContact.email = asStr($event)"
+                  [options]="{ type: 'email', maxLength: 255, label: ('SUBCONTRACTING.ST.CONTACTS.EMAIL_LABEL' | translate) }" />
+              </div>
+              @if (newContactError()) {
+                <p class="text-sm text-danger sm:col-span-2" role="alert">{{ newContactError() }}</p>
+              }
+              <div class="flex justify-end gap-2 sm:col-span-2">
+                <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
+                            (onClick)="newContactOpen.set(false)" />
+                <daf-button data-action="save-contact"
+                  [options]="{ variant: 'primary', size: 'sm', iconStart: 'check', label: ('SUBCONTRACTING.WF.CONTACT.SAVE' | translate),
+                               loading: savingContact(), disabled: savingContact() || !newContactValid() }"
+                  (onClick)="saveNewContact()" />
               </div>
             </div>
           }
         </div>
       }
-      <label class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.TITRE' | translate }}
-        <input class="input" [(ngModel)]="form.titre" name="titre" maxlength="200" required />
-      </label>
-      <label class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.SCOPE' | translate }}
-        <textarea class="input" rows="3" [(ngModel)]="form.perimetre" name="perimetre" maxlength="500" required></textarea>
-      </label>
-      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.DATE_DEBUT' | translate }}
-        <input class="input" type="date" [(ngModel)]="form.dateDebut" name="dateDebut" [min]="affaireDateDebut()?.slice(0, 10) ?? ''" required />
-      </label>
-      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.DATE_FIN' | translate }}
-        <input class="input" type="date" [(ngModel)]="form.dateFin" name="dateFin" [max]="affaireDateFin()?.slice(0, 10) ?? ''" required />
-      </label>
-      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}
-        <select class="input" [(ngModel)]="form.typeContrat" name="typeContrat">
-          @for (t of types; track t) { <option [value]="t">{{ ('SUBCONTRACTING.WF.TYPE.' + t) | translate }}</option> }
-        </select>
-      </label>
-      <label class="field">{{ 'SUBCONTRACTING.WF.FIELD.MONTANT_PROPOSE' | translate }} ({{ form.devise }})
-        <input class="input" type="number" min="0" step="0.001" [(ngModel)]="form.montantPropose" name="montantPropose" required />
-      </label>
-      @if (dateError(); as err) { <p class="md:col-span-2 text-sm text-red-600">{{ err | translate }}</p> }
-      @if (formError()) { <p class="md:col-span-2 text-sm text-red-600" role="alert">{{ formError() }}</p> }
-      <div class="md:col-span-2 flex gap-2">
-        <button class="btn-primary" type="submit" [disabled]="saving() || !!dateError() || !form.sousTraitantId || !form.titre || !form.perimetre || !form.dateDebut || !form.dateFin || !(form.montantPropose > 0)">
-          {{ 'SUBCONTRACTING.WF.ACTION.SAVE' | translate }}</button>
-        <button class="btn-ghost" type="button" (click)="formOpen.set(false)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
-      </div>
-    </form>
-  }
 
-  @if (loading()) {
-    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.OST.LOADING' | translate }}</p>
-  } @else if (!ordres().length) {
-    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.WF.EMPTY' | translate }}</p>
-  } @else {
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="text-left text-slate-500">
-          <tr>
-            <th>{{ 'SUBCONTRACTING.WF.COL.REF' | translate }}</th><th>{{ 'SUBCONTRACTING.WF.COL.TITRE' | translate }}</th>
-            <th>{{ 'SUBCONTRACTING.WF.COL.ST' | translate }}</th><th>{{ 'SUBCONTRACTING.WF.COL.TYPE' | translate }}</th>
-            <th>{{ 'SUBCONTRACTING.WF.COL.DATES' | translate }}</th>
-            <th class="text-right">{{ 'SUBCONTRACTING.WF.COL.PROPOSE' | translate }}</th>
-            <th class="text-right">{{ 'SUBCONTRACTING.WF.COL.RETENU' | translate }}</th>
-            <th class="text-right">{{ 'SUBCONTRACTING.WF.COL.REALISE' | translate }}</th>
-            <th>{{ 'SUBCONTRACTING.WF.COL.STATUT' | translate }}</th><th>{{ 'SUBCONTRACTING.WF.COL.STEP' | translate }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (o of ordres(); track o.id) {
-            <tr tabindex="0" class="cursor-pointer border-t hover:bg-slate-50" [class.bg-teal-50]="selected()?.ordre?.id === o.id" (click)="select(o)" (keydown.enter)="select(o)">
-              <td>{{ o.referenceOst }}</td><td>{{ o.titre ?? '—' }}</td><td>{{ o.sousTraitantName }}</td>
-              <td>{{ o.typeContrat ? (('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) | translate) : '—' }}</td>
-              <td>{{ o.dateDebut | date: 'dd/MM/yy' }} → {{ o.dateFin | date: 'dd/MM/yy' }}</td>
-              <td class="text-right">{{ o.montantPropose | displayCurrency: o.devise }}</td>
-              <td class="text-right">{{ ostBudget(o) }}</td>
-              <td class="text-right">{{ ostRealized(o) }}</td>
-              <td><daf-badge [label]="('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate" [options]="{ variant: badge[o.statut] }" /></td>
-              <td class="text-slate-500">{{ o.currentStepLabel ?? '' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <div data-field="titre">
+        <daf-form-field [value]="form.titre" (valueChange)="form.titre = asStr($event)"
+          [options]="{ type: 'text', required: true, maxLength: 200, label: ('SUBCONTRACTING.WF.FIELD.TITRE' | translate) }" />
+      </div>
+      <div data-field="perimetre">
+        <daf-form-field [value]="form.perimetre" (valueChange)="form.perimetre = asStr($event)"
+          [options]="{ type: 'textarea', rows: 3, required: true, maxLength: 500, label: ('SUBCONTRACTING.WF.FIELD.SCOPE' | translate) }" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div data-field="dateDebut">
+          <daf-form-field [value]="form.dateDebut" (valueChange)="form.dateDebut = asStr($event)"
+            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.FIELD.DATE_DEBUT' | translate) }" />
+        </div>
+        <div data-field="dateFin">
+          <daf-form-field [value]="form.dateFin" (valueChange)="form.dateFin = asStr($event)"
+            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.FIELD.DATE_FIN' | translate) }" />
+        </div>
+      </div>
+      @if (affaireDateDebut() || affaireDateFin()) {
+        <p class="-mt-3 text-[11px] text-outline">
+          {{ 'SUBCONTRACTING.WF.AFFAIRE_PERIOD' | translate: { from: (affaireDateDebut() | date: 'dd/MM/yyyy') ?? '—', to: (affaireDateFin() | date: 'dd/MM/yyyy') ?? '—' } }}
+        </p>
+      }
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</span>
+          <daf-select [options]="typeOptions()" [selected]="[form.typeContrat]"
+                      [config]="{ fullWidth: true }" (selectedChange)="onTypeSelect($event)" />
+        </div>
+        <div data-field="montantPropose">
+          <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = asNum($event)"
+            [options]="{ type: 'number', required: true, suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.WF.FIELD.MONTANT_PROPOSE' | translate) }" />
+        </div>
+      </div>
+
+      @if (dateError(); as err) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          <span class="material-symbols-outlined text-[18px]">event_busy</span>{{ err | translate }}
+        </div>
+      }
+      @if (formError()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">error</span>{{ formError() }}
+        </div>
+      }
+
+      <div class="flex justify-end gap-2 border-t border-outline-variant/30 pt-4">
+        <daf-button [options]="{ variant: 'ghost', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
+                    (onClick)="formOpen.set(false)" />
+        <daf-button data-action="save-ost"
+          [options]="{ variant: 'primary', iconStart: 'save', label: ('SUBCONTRACTING.WF.ACTION.SAVE' | translate),
+                       loading: saving(), disabled: !formValid() }"
+          (onClick)="save()" />
+      </div>
     </div>
   }
-
-  @if (selected(); as d) {
-    <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)" />
-  }
-</div>
+</daf-drawer>

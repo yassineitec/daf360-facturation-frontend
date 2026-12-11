@@ -1,16 +1,21 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  BadgeCell, ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
+  SelectComponent, SelectOption, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
+import { TableActionComponent } from '../../../shared/table-action.component';
+import { tableTools } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
 import { StApprovalTierDto } from '../subcontracting.model';
 import { matrixWarnings } from './st-matrix.util';
 
 @Component({
   selector: 'app-st-matrix',
-  imports: [FormsModule, NgTemplateOutlet, TranslatePipe],
+  imports: [NgTemplateOutlet, TranslatePipe, ButtonComponent, CheckboxComponent, DafCellDirective,
+            DataTableComponent, FormFieldComponent, SelectComponent, TableActionComponent],
   templateUrl: './st-matrix.component.html',
-  styleUrls: ['../st-buttons.scss'],
 })
 export class StMatrixComponent {
   readonly paysId = input.required<number>();
@@ -34,6 +39,50 @@ export class StMatrixComponent {
     return matrixWarnings(list);
   });
   roleToAdd = '';
+
+  /** Tranche dont la suppression attend confirmation (panneau au-dessus du tableau). */
+  readonly confirmTier = computed(() => this.tiers().find(t => t.id === this.confirmDelete()) ?? null);
+
+  protected readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      { key: 'min',      label: t('SUBCONTRACTING.MATRIX.COL.MIN'),    type: 'text', align: 'right', sortable: true,
+        sortAccessor: row => (row['_raw'] as StApprovalTierDto).minAmountEur },
+      { key: 'max',      label: t('SUBCONTRACTING.MATRIX.COL.MAX'),    type: 'text', align: 'right', sortable: true,
+        sortAccessor: row => (row['_raw'] as StApprovalTierDto).maxAmountEur },
+      { key: 'roles',    label: t('SUBCONTRACTING.MATRIX.COL.ROLES'),  type: 'custom' },
+      { key: 'active',   label: t('SUBCONTRACTING.MATRIX.COL.ACTIVE'), type: 'badge' },
+      { key: '_actions', label: '', align: 'right', width: '7rem' },
+    ];
+  });
+
+  protected readonly rows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return this.tiers().map(tier => ({
+      id:     tier.id ?? '',
+      min:    tier.minAmountEur,
+      max:    tier.maxAmountEur ?? t('SUBCONTRACTING.MATRIX.NO_MAX'),
+      active: {
+        label:   tier.isActive ? '✓' : '—',
+        options: { variant: tier.isActive ? 'success' : 'neutral', size: 'sm' },
+      } satisfies BadgeCell,
+      _raw:   tier,
+    }));
+  });
+
+  protected readonly config = computed<TableConfig>(() => ({
+    showHeader: false,
+    hoverable:  true,
+    ...tableTools(this.translate),
+  }));
+
+  /** Rôles encore ajoutables à la tranche éditée, pour le daf-select. */
+  protected readonly roleOptions = computed<SelectOption[]>(() =>
+    this.availableRoles().map(r => ({ value: r, label: r })));
+
+  protected raw(row: TableRow): StApprovalTierDto { return row['_raw'] as StApprovalTierDto; }
 
   private readonly reload = effect(() => { this.paysId(); this.load(); });
 

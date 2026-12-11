@@ -1,118 +1,159 @@
-<div class="flex flex-col gap-3" data-tab="synthese">
-  @if (error()) { <p class="text-sm text-red-600" role="alert">{{ error() }}</p> }
-  @if (loading()) { <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.SYN.LOADING' | translate }}</p> }
+<div class="flex flex-col gap-4" data-tab="synthese">
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+  @if (loading()) {
+    <div class="flex flex-col gap-2" [attr.aria-label]="'SUBCONTRACTING.SYN.LOADING' | translate" aria-busy="true">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <daf-skeleton variant="block" radius="lg" width="100%" height="48px" />
+      }
+    </div>
+  }
   @if (data(); as d) {
     @if (missingRefs(d.missingFxOrdres)) {
-      <p class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+      <p class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-body-sm text-warning"
          role="status" data-missing-fx-banner>
         <span class="material-symbols-outlined text-[18px]">currency_exchange</span>
         {{ 'SUBCONTRACTING.SYN.MISSING_FX_BANNER' | translate: { refs: missingRefs(d.missingFxOrdres) } }}
       </p>
     }
     @if (!d.sousTraitants.length) {
-      <p class="text-sm text-slate-500" data-empty>{{ 'SUBCONTRACTING.SYN.EMPTY' | translate }}</p>
+      <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed border-outline-variant/50
+                  px-6 py-14 text-center text-on-surface-variant" data-empty>
+        <span class="material-symbols-outlined text-[40px] text-outline-variant">handshake</span>
+        <p class="text-body-md">{{ 'SUBCONTRACTING.SYN.EMPTY' | translate }}</p>
+      </div>
     } @else {
-      @if (d.fxApproximate) { <p class="text-xs text-amber-700">{{ 'SUBCONTRACTING.SYN.APPROX' | translate }}</p> }
-      <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-        <table class="w-full text-sm">
-          <thead class="text-left text-slate-500">
-            <tr>
-              <th class="p-2">{{ 'SUBCONTRACTING.SYN.COL.ST' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.AFFAIRES' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.ORDRES' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.BUDGET' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.VALIDE' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.PAYE' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.AVANCEMENT' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.RESTE_FACTURER' | translate }}</th>
-              <th class="p-2 text-right">{{ 'SUBCONTRACTING.SYN.COL.RESTE_PAYER' | translate }}</th>
+      @if (d.fxApproximate) {
+        <p class="flex items-center gap-1.5 text-[11px] text-warning">
+          <span class="material-symbols-outlined text-[14px]">info</span>
+          {{ 'SUBCONTRACTING.SYN.APPROX' | translate }}
+        </p>
+      }
+      <!-- Tableau à lignes dépliables (affaires puis sous-traitances sous chaque sous-traitant) et
+           ligne de total : deux choses que daf-data-table ne sait pas faire — d'où une table maison
+           aux couleurs de la lib. -->
+      <div class="overflow-x-auto rounded-xl border border-outline-variant/30 bg-surface-container-lowest">
+        <table class="w-full">
+          <thead>
+            <tr class="text-left text-label-caps text-outline">
+              <th class="px-4 py-3 font-semibold">{{ 'SUBCONTRACTING.SYN.COL.ST' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.AFFAIRES' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.ORDRES' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.BUDGET' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.VALIDE' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.PAYE' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.AVANCEMENT' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.RESTE_FACTURER' | translate }}</th>
+              <th class="px-4 py-3 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.RESTE_PAYER' | translate }}</th>
             </tr>
           </thead>
           <tbody>
             @for (r of d.sousTraitants; track r.sousTraitantId) {
-              <tr class="border-t" [attr.data-st-id]="r.sousTraitantId">
-                <td class="p-2">
-                  <button type="button" class="btn-ghost" data-action="expand-st"
-                          [attr.aria-expanded]="expanded() === r.sousTraitantId" (click)="toggle(r)">
-                    <span class="material-symbols-outlined text-[16px]">{{ expanded() === r.sousTraitantId ? 'expand_less' : 'expand_more' }}</span>
-                    {{ r.name }}
-                  </button>
-                  @if (!r.isActive) { <span class="text-xs text-slate-500"> ({{ 'SUBCONTRACTING.SYN.INACTIVE' | translate }})</span> }
-                  @if (r.missingFx) {
-                    <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
-                  }
+              <tr class="border-t border-outline-variant/30 text-body-sm text-on-surface transition-colors hover:bg-surface-container-low"
+                  [class.bg-surface-container-low]="expanded() === r.sousTraitantId"
+                  [attr.data-st-id]="r.sousTraitantId">
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <!-- Bouton natif : il porte aria-expanded, que daf-button ne relaie pas à son bouton. -->
+                    <button type="button" data-action="expand-st"
+                            class="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-left font-bold text-on-surface
+                                   transition-colors hover:text-tertiary focus-visible:outline-none
+                                   focus-visible:ring-2 focus-visible:ring-tertiary/30"
+                            [attr.aria-expanded]="expanded() === r.sousTraitantId" (click)="toggle(r)">
+                      <span class="material-symbols-outlined text-[18px] text-outline">{{ expanded() === r.sousTraitantId ? 'expand_less' : 'expand_more' }}</span>
+                      {{ r.name }}
+                    </button>
+                    @if (!r.isActive) {
+                      <daf-badge [label]="'SUBCONTRACTING.SYN.INACTIVE' | translate" [options]="{ variant: 'neutral', size: 'sm' }" />
+                    }
+                    @if (r.missingFx) {
+                      <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning', size: 'sm' }" /></span>
+                    }
+                  </div>
                 </td>
-                <td class="p-2 text-right">{{ r.nbAffaires }}</td>
-                <td class="p-2 text-right">{{ r.nbSousTraitances }}</td>
-                <td class="p-2 text-right">{{ fmtAmt(r.montants.budget, d.currency) }}</td>
-                <td class="p-2 text-right">{{ fmtAmt(r.montants.valide, d.currency) }}</td>
-                <td class="p-2 text-right">{{ fmtAmt(r.montants.paye, d.currency) }}</td>
-                <td class="p-2 text-right">{{ fmtPct(r.montants.pctAvancement) }}</td>
-                <td class="p-2 text-right">{{ fmtAmt(r.montants.resteAFacturer, d.currency) }}</td>
-                <td class="p-2 text-right">{{ fmtAmt(r.montants.resteAPayer, d.currency) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ r.nbAffaires }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ r.nbSousTraitances }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(r.montants.budget, d.currency) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(r.montants.valide, d.currency) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(r.montants.paye, d.currency) }}</td>
+                <td class="px-4 py-3 text-right font-semibold tabular-nums">{{ fmtPct(r.montants.pctAvancement) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(r.montants.resteAFacturer, d.currency) }}</td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(r.montants.resteAPayer, d.currency) }}</td>
               </tr>
               @if (expanded() === r.sousTraitantId) {
                 @if (detail(); as det) {
                   <!-- Lignes du tableau parent : colonnes alignées sur son en-tête (statut sur Affaires + Sous-traitances). -->
                   @for (a of det.affaires; track a.affaireId) {
-                    <tr class="bg-slate-50 border-t" [attr.data-affaire-id]="a.affaireId">
-                      <td class="p-2 pl-6" colspan="9">
-                        <div class="flex flex-wrap items-center gap-2 font-medium">
-                          {{ a.affaireReference }} — {{ a.affaireIntitule }}
-                          <button type="button" class="btn-ghost" data-action="open-affaire" (click)="openAffaire(a.affaireId)">{{ 'SUBCONTRACTING.SYN.OPEN_AFFAIRE' | translate }}</button>
+                    <tr class="border-t border-outline-variant/30 bg-surface-container-low" [attr.data-affaire-id]="a.affaireId">
+                      <td class="px-4 py-2 pl-10" colspan="9">
+                        <div class="flex flex-wrap items-center gap-2 text-body-sm">
+                          <span class="material-symbols-outlined text-[16px] text-outline">work</span>
+                          <span class="font-bold text-on-surface">{{ a.affaireReference }}</span>
+                          <span class="text-on-surface-variant">— {{ a.affaireIntitule }}</span>
+                          <daf-button data-action="open-affaire"
+                            [options]="{ variant: 'ghost', size: 'xs', iconStart: 'open_in_new', label: 'SUBCONTRACTING.SYN.OPEN_AFFAIRE' | translate }"
+                            (onClick)="openAffaire(a.affaireId)" />
                           @if (a.missingFx) {
-                            <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
+                            <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning', size: 'sm' }" /></span>
                           }
                           <span class="flex-1"></span>
-                          <span class="text-xs text-slate-500">{{ fmtAmt(a.montants.valide, det.currency) }} / {{ fmtAmt(a.montants.budget, det.currency) }} · {{ fmtPct(a.montants.pctAvancement) }}</span>
+                          <span class="text-[11px] tabular-nums text-on-surface-variant">{{ fmtAmt(a.montants.valide, det.currency) }} / {{ fmtAmt(a.montants.budget, det.currency) }} · {{ fmtPct(a.montants.pctAvancement) }}</span>
                         </div>
                       </td>
                     </tr>
-                    <tr class="bg-slate-50 text-xs text-slate-500" data-ordre-header>
-                      <th class="p-1 pl-6 text-left font-medium">{{ 'SUBCONTRACTING.SYN.COL.ORDRE' | translate }}</th>
-                      <th class="p-1 text-left font-medium" colspan="2">{{ 'SUBCONTRACTING.SYN.COL.STATUT' | translate }}</th>
-                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.BUDGET' | translate }}</th>
-                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.VALIDE' | translate }}</th>
-                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.PAYE' | translate }}</th>
-                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.AVANCEMENT' | translate }}</th>
-                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.RESTE_FACTURER' | translate }}</th>
-                      <th class="p-1 text-right font-medium">{{ 'SUBCONTRACTING.SYN.COL.RESTE_PAYER' | translate }}</th>
+                    <tr class="bg-surface-container-low text-left text-[10px] uppercase tracking-wider text-outline" data-ordre-header>
+                      <th class="px-4 py-1.5 pl-10 font-semibold">{{ 'SUBCONTRACTING.SYN.COL.ORDRE' | translate }}</th>
+                      <th class="px-4 py-1.5 font-semibold" colspan="2">{{ 'SUBCONTRACTING.SYN.COL.STATUT' | translate }}</th>
+                      <th class="px-4 py-1.5 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.BUDGET' | translate }}</th>
+                      <th class="px-4 py-1.5 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.VALIDE' | translate }}</th>
+                      <th class="px-4 py-1.5 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.PAYE' | translate }}</th>
+                      <th class="px-4 py-1.5 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.AVANCEMENT' | translate }}</th>
+                      <th class="px-4 py-1.5 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.RESTE_FACTURER' | translate }}</th>
+                      <th class="px-4 py-1.5 text-right font-semibold">{{ 'SUBCONTRACTING.SYN.COL.RESTE_PAYER' | translate }}</th>
                     </tr>
                     @for (o of a.ordres; track o.ordreId) {
-                      <tr class="bg-slate-50 text-xs" [attr.data-ordre-id]="o.ordreId">
-                        <td class="p-1 pl-6">
-                          {{ o.referenceOst }} — {{ o.titre }}
+                      <tr class="bg-surface-container-low text-[12px] text-on-surface" [attr.data-ordre-id]="o.ordreId">
+                        <td class="px-4 py-1.5 pl-10">
+                          <span class="font-semibold">{{ o.referenceOst }}</span> — {{ o.titre }}
                           @if (o.missingFx) {
-                            <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning' }" /></span>
+                            <span data-missing-fx><daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning', size: 'sm' }" /></span>
                           }
                         </td>
-                        <td class="p-1" colspan="2">{{ ('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate }}</td>
-                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.budget ?? null, det.currency) }}</td>
-                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.valide ?? null, det.currency) }}</td>
-                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.paye ?? null, det.currency) }}</td>
-                        <td class="p-1 text-right">{{ fmtPct(o.montants?.pctAvancement ?? null) }}</td>
-                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.resteAFacturer ?? null, det.currency) }}</td>
-                        <td class="p-1 text-right">{{ fmtAmt(o.montants?.resteAPayer ?? null, det.currency) }}</td>
+                        <td class="px-4 py-1.5 text-on-surface-variant" colspan="2">{{ ('SUBCONTRACTING.WF.STATUT.' + o.statut) | translate }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums">{{ fmtAmt(o.montants?.budget ?? null, det.currency) }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums">{{ fmtAmt(o.montants?.valide ?? null, det.currency) }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums">{{ fmtAmt(o.montants?.paye ?? null, det.currency) }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums">{{ fmtPct(o.montants?.pctAvancement ?? null) }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums">{{ fmtAmt(o.montants?.resteAFacturer ?? null, det.currency) }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums">{{ fmtAmt(o.montants?.resteAPayer ?? null, det.currency) }}</td>
                       </tr>
                     }
                   }
                 } @else {
-                  <tr class="bg-slate-50"><td class="p-3 text-xs text-slate-500" colspan="9">{{ 'SUBCONTRACTING.SYN.LOADING' | translate }}</td></tr>
+                  <tr class="bg-surface-container-low">
+                    <td class="px-4 py-3 pl-10" colspan="9">
+                      <daf-skeleton variant="block" radius="lg" width="100%" height="32px" />
+                    </td>
+                  </tr>
                 }
               }
             }
           </tbody>
           <tfoot>
-            <tr class="border-t font-semibold">
-              <td class="p-2">{{ 'SUBCONTRACTING.SYN.TOTAL' | translate }}</td>
-              <td class="p-2"></td>
-              <td class="p-2"></td>
-              <td class="p-2 text-right">{{ fmtAmt(d.total.budget, d.currency) }}</td>
-              <td class="p-2 text-right">{{ fmtAmt(d.total.valide, d.currency) }}</td>
-              <td class="p-2 text-right">{{ fmtAmt(d.total.paye, d.currency) }}</td>
-              <td class="p-2 text-right">{{ fmtPct(d.total.pctAvancement) }}</td>
-              <td class="p-2 text-right">{{ fmtAmt(d.total.resteAFacturer, d.currency) }}</td>
-              <td class="p-2 text-right">{{ fmtAmt(d.total.resteAPayer, d.currency) }}</td>
+            <tr class="border-t-2 border-outline-variant/50 bg-surface-container-low text-body-sm font-bold text-on-surface">
+              <td class="px-4 py-3">{{ 'SUBCONTRACTING.SYN.TOTAL' | translate }}</td>
+              <td class="px-4 py-3"></td>
+              <td class="px-4 py-3"></td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(d.total.budget, d.currency) }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(d.total.valide, d.currency) }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(d.total.paye, d.currency) }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fmtPct(d.total.pctAvancement) }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(d.total.resteAFacturer, d.currency) }}</td>
+              <td class="px-4 py-3 text-right tabular-nums">{{ fmtAmt(d.total.resteAPayer, d.currency) }}</td>
             </tr>
           </tfoot>
         </table>

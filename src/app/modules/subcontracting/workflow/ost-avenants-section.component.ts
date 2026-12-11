@@ -1,9 +1,9 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { ButtonComponent, FormFieldComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { TableActionComponent } from '../../../shared/table-action.component';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
@@ -16,9 +16,8 @@ type AvDialog = null | { kind: 'form'; avenant: StAvenantDto | null } | { kind: 
  *  (phase AVENANT, affiché dans la section Circuit du panneau) [D2]. */
 @Component({
   selector: 'app-ost-avenants-section',
-  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent],
+  imports: [DatePipe, TranslatePipe, StatusBadgeComponent, ButtonComponent, FormFieldComponent, TableActionComponent],
   templateUrl: './ost-avenants-section.component.html',
-  styleUrls: ['../st-buttons.scss'],
 })
 export class OstAvenantsSectionComponent {
   readonly ordre = input.required<OSTDto>();

@@ -2,7 +2,9 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonComponent, SkeletonComponent } from '@khalilrebhiitec/daf360';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { TableActionComponent } from '../../../shared/table-action.component';
 import { SubcontractingService } from '../subcontracting.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { StInvoicePickerComponent } from '../components/st-invoice-picker.component';
@@ -13,7 +15,8 @@ import { CoutSTDto, CreateCoutSTRequest, OSTDto, OstDetailDto } from '../subcont
  *  uniquement (le serveur refuse les coûts sur un autre statut). */
 @Component({
   selector: 'app-ost-couts-section',
-  imports: [FormsModule, DatePipe, TranslatePipe, DisplayCurrencyPipe, StInvoicePickerComponent],
+  imports: [FormsModule, DatePipe, TranslatePipe, DisplayCurrencyPipe, StInvoicePickerComponent,
+            ButtonComponent, SkeletonComponent, TableActionComponent],
   templateUrl: './ost-couts-section.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
