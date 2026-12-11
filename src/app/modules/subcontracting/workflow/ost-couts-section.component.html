@@ -1,0 +1,71 @@
+@let o = ordre();
+<div data-section="couts">
+  <div class="flex items-center gap-2 mb-2">
+    <h4 class="text-sm font-semibold text-slate-700">{{ 'SUBCONTRACTING.OST.DRAWER.TITLE' | translate }}</h4>
+    <span class="flex-1"></span>
+    @if (editable() && !showAdd() && !showInvoicePicker()) {
+      <button type="button" class="btn-primary" data-action="add-cout" (click)="openAdd()">{{ 'SUBCONTRACTING.OST.DRAWER.ADD_COST' | translate }}</button>
+      <button type="button" class="btn-ghost" data-action="link-invoice" (click)="openInvoicePicker()">{{ 'SUBCONTRACTING.LINK.FROM_INVOICE' | translate }}</button>
+    }
+  </div>
+
+  @if (canManage() && o.statut !== 'ACTIVE') {
+    <p class="text-xs text-slate-500 mb-2">{{ 'SUBCONTRACTING.OST.DRAWER.MUST_BE_ACTIVE' | translate }}</p>
+  }
+  @if (error()) { <p class="text-sm text-red-600 mb-2" role="alert">{{ error() }}</p> }
+
+  @if (showInvoicePicker()) {
+    <app-st-invoice-picker [ordreId]="o.id" (linked)="onInvoiceLinked()" (closed)="showInvoicePicker.set(false)" />
+  }
+
+  @if (showAdd()) {
+    <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-xl mb-2">
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.OST.DRAWER.AMOUNT' | translate }}
+          <input class="input" type="number" [(ngModel)]="form.montant" name="coutMontant" min="0.001" step="0.001"
+                 [placeholder]="'SUBCONTRACTING.OST.DRAWER.AMOUNT_PLACEHOLDER' | translate" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.OST.DRAWER.CURRENCY' | translate }}
+          <input class="input" type="text" [(ngModel)]="form.devise" name="coutDevise" maxlength="5" placeholder="TND" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.OST.DRAWER.DATE' | translate }}
+          <input class="input" type="date" [(ngModel)]="form.dateCout" name="coutDate" [max]="today" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs text-slate-600">{{ 'SUBCONTRACTING.OST.DRAWER.DESCRIPTION' | translate }}
+          <input class="input" type="text" [(ngModel)]="form.description" name="coutDescription"
+                 [placeholder]="'SUBCONTRACTING.OST.DRAWER.DESCRIPTION_PLACEHOLDER' | translate" />
+        </label>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" class="btn-primary" data-action="save-cout" [disabled]="saving() || !form.montant || !form.dateCout" (click)="addCout()">
+          {{ (saving() ? 'SUBCONTRACTING.OST.DRAWER.ADDING' : 'SUBCONTRACTING.OST.DRAWER.ADD') | translate }}
+        </button>
+        <button type="button" class="btn-ghost" (click)="showAdd.set(false)">{{ 'SUBCONTRACTING.OST.DRAWER.CANCEL' | translate }}</button>
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.OST.DRAWER.LOADING' | translate }}</p>
+  } @else if (!couts().length) {
+    <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.OST.DRAWER.EMPTY' | translate }}</p>
+  } @else {
+    <ul class="flex flex-col gap-1 max-w-2xl">
+      @for (c of couts(); track c.id) {
+        <li class="flex items-center gap-3 rounded-md border border-slate-200 px-3 py-2 text-sm">
+          <div class="flex-1 min-w-0">
+            <div class="font-medium">{{ c.dateCout | date: 'dd/MM/yyyy' }}</div>
+            <div class="text-xs text-slate-500">{{ c.description || '—' }}
+              @if (c.costInvoiceReference) { · {{ 'SUBCONTRACTING.LINK.INVOICE_BADGE' | translate: { ref: c.costInvoiceReference } }} }
+            </div>
+          </div>
+          <span class="font-semibold whitespace-nowrap">{{ c.montant | displayCurrency : c.devise : c.dateCout }}</span>
+          @if (editable()) {
+            <button type="button" class="btn-ghost btn-ghost--danger" data-action="delete-cout" (click)="removeCout(c)">
+              {{ 'SUBCONTRACTING.OST.DRAWER.DELETE' | translate }}</button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

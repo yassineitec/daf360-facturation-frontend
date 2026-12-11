@@ -7414,7 +7414,7 @@
         "EMPTY": "Aucun coût enregistré.",
         "DELETE": "Supprimer",
         "ADD_COST": "Ajouter un coût",
-        "MUST_BE_ACTIVE": "L'ordre doit être EN_COURS pour ajouter des coûts.",
+        "MUST_BE_ACTIVE": "L'ordre doit être actif pour ajouter des coûts.",
         "AMOUNT": "Montant *",
         "AMOUNT_PLACEHOLDER": "0.000",
         "CURRENCY": "Devise",

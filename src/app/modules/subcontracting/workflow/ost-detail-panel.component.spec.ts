@@ -75,6 +75,20 @@ describe('OstDetailPanelComponent', () => {
     expect(has(el, 'close')).toBe(true);
   });
 
+  it('coûts : section visible pour ACTIVE, masquée en négociation', () => {
+    const active = render(detail('ACTIVE'));
+    expect(!!active.querySelector('[data-section="couts"]')).toBe(true);
+    expect(has(active, 'add-cout')).toBe(true);
+    expect(has(active, 'link-invoice')).toBe(true);
+    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="couts"]')).toBe(false);
+  });
+
+  it('coûts : consultation seule pour SUSPENDUE', () => {
+    const el = render(detail('SUSPENDUE'));
+    expect(!!el.querySelector('[data-section="couts"]')).toBe(true);
+    expect(has(el, 'add-cout')).toBe(false);
+  });
+
   it('sans FACT_MANAGE_ST : aucune action de gestion', () => {
     perms.set([]);
     const el = render(detail('BROUILLON'));

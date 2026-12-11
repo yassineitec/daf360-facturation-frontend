@@ -9,6 +9,7 @@ import {
 import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
 import { OST_BADGE_VARIANT } from '../subcontracting-display';
+import { OstCoutsSectionComponent } from './ost-couts-section.component';
 import { CreatePropositionRequest, OstDetailDto, StPropositionDto } from '../subcontracting.model';
 
 type Dialog = null
@@ -21,7 +22,8 @@ type Dialog = null
  *  (pas de daf-drawer : collision avec le tiroir « Traçabilité » de la fiche affaire). */
 @Component({
   selector: 'app-ost-detail-panel',
-  imports: [FormsModule, DatePipe, DecimalPipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent],
+  imports: [FormsModule, DatePipe, DecimalPipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent,
+            OstCoutsSectionComponent],
   templateUrl: './ost-detail-panel.component.html',
   styleUrls: ['../st-buttons.scss'],
 })

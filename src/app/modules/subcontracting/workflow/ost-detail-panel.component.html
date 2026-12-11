@@ -133,6 +133,11 @@
     </div>
   }
 
+  <!-- Coûts réalisés -->
+  @if (is('ACTIVE') || is('SUSPENDUE') || is('CLOTUREE')) {
+    <app-ost-couts-section [ordre]="o" [canManage]="canManage()" (changed)="changed.emit($event)" />
+  }
+
   <!-- Dialogue en ligne (pas de confirm() natif : bloqué dans l'iframe MFE) -->
   @if (dialog(); as dlg) {
     <div class="rounded-lg border border-slate-300 bg-slate-50 p-3 flex flex-col gap-2 max-w-xl">

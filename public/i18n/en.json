@@ -7414,7 +7414,7 @@
         "EMPTY": "No cost recorded.",
         "DELETE": "Delete",
         "ADD_COST": "Add a cost",
-        "MUST_BE_ACTIVE": "The order must be IN PROGRESS to add costs.",
+        "MUST_BE_ACTIVE": "The order must be active to add costs.",
         "AMOUNT": "Amount *",
         "AMOUNT_PLACEHOLDER": "0.000",
         "CURRENCY": "Currency",
