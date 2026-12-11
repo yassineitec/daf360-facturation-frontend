@@ -8,13 +8,14 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
+import { StContactService } from '../st-contact.service';
 import { OST_BADGE_VARIANT } from '../subcontracting-display';
 import { OstCoutsSectionComponent } from './ost-couts-section.component';
 import { OstBudgetSectionComponent } from './ost-budget-section.component';
 import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { OstSituationsSectionComponent } from './ost-situations-section.component';
 import { OstAvenantsSectionComponent } from './ost-avenants-section.component';
-import { fmtAmt, CreatePropositionRequest, OstDetailDto, StCircuitDto, StPropositionDto } from '../subcontracting.model';
+import { fmtAmt, CreatePropositionRequest, OstDetailDto, StCircuitDto, StContactDto, StPropositionDto } from '../subcontracting.model';
 
 type Dialog = null
   | { kind: 'reject' | 'approve'; stepId: number }
@@ -38,6 +39,7 @@ export class OstDetailPanelComponent {
   readonly editRequested = output<OstDetailDto>();
 
   private readonly wf = inject(StWorkflowService);
+  private readonly contactSvc = inject(StContactService);
   private readonly userStore = inject(UserStore);
   private readonly translate = inject(TranslateService);
 
@@ -124,6 +126,31 @@ export class OstDetailPanelComponent {
   }
 
   status(action: 'suspendre' | 'reactiver' | 'cloturer'): void { this.run(this.wf.changeStatus(this.id(), action)); }
+
+  // ── Contact désigné (V151) : modifiable à tout moment sauf sous-traitance terminée ──
+  readonly editingContact = signal(false);
+  readonly contactChoices = signal<StContactDto[]>([]);
+  contactChoice: number | null = null;
+
+  canChangeContact(): boolean {
+    const s = this.detail().ordre.statut;
+    return this.canManage() && s !== 'CLOTUREE' && s !== 'REFUSEE';
+  }
+
+  startContactEdit(): void {
+    const o = this.detail().ordre;
+    this.contactChoice = o.contactId ?? null;
+    this.contactChoices.set([]);
+    this.editingContact.set(true);
+    this.contactSvc.list(o.sousTraitantId).subscribe({
+      next: l => { if (this.detail().ordre.id === o.id) this.contactChoices.set(l); },
+      error: e => this.fail(e),
+    });
+  }
+
+  saveContact(): void {
+    this.run(this.wf.changeContact(this.id(), this.contactChoice), () => this.editingContact.set(false));
+  }
 
   private id(): number { return this.detail().ordre.id; }
 

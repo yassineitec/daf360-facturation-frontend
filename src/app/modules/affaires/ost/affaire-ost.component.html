@@ -24,6 +24,50 @@
         <daf-select [options]="stOptions()" [selected]="form.sousTraitantId ? [String(form.sousTraitantId)] : []"
                     [config]="{ searchable: true, fullWidth: true }" (selectedChange)="onStSelect($event)" />
       </div>
+      @if (form.sousTraitantId) {
+        <!-- Contact du sous-traitant (facultatif), comme le contact client de l'assistant d'affaire. -->
+        <div class="field md:col-span-2">
+          <div class="flex items-center gap-2">
+            <span>{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</span>
+            <span class="flex-1"></span>
+            @if (!newContactOpen()) {
+              <button type="button" class="btn-ghost text-sm" (click)="newContactOpen.set(true)">
+                + {{ 'SUBCONTRACTING.WF.CONTACT.NEW' | translate }}</button>
+            }
+          </div>
+          @if (loadingContacts()) {
+            <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.ST.LOADING' | translate }}</p>
+          } @else if (stContacts().length) {
+            <daf-select [options]="contactOptions()" [selected]="form.contactId ? [String(form.contactId)] : []"
+                        [config]="{ searchable: true, fullWidth: true, placeholder: ('SUBCONTRACTING.WF.CONTACT.NONE' | translate) }"
+                        (selectedChange)="onContactSelect($event)" />
+          } @else if (!newContactOpen()) {
+            <p class="text-sm text-slate-500">{{ 'SUBCONTRACTING.WF.CONTACT.EMPTY' | translate }}</p>
+          }
+          @if (newContactOpen()) {
+            <div class="mt-2 rounded-lg border border-slate-200 p-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+              <label class="field">{{ 'SUBCONTRACTING.WF.CONTACT.FULL_NAME' | translate }} *
+                <input class="input" [(ngModel)]="newContact.fullName" name="ncName" maxlength="255" />
+              </label>
+              <label class="field">{{ 'SUBCONTRACTING.ST.CONTACTS.FONCTION_LABEL' | translate }}
+                <input class="input" [(ngModel)]="newContact.fonction" name="ncFonction" maxlength="150" />
+              </label>
+              <label class="field">{{ 'SUBCONTRACTING.ST.CONTACTS.EMAIL_LABEL' | translate }}
+                <input class="input" type="email" [(ngModel)]="newContact.email" name="ncEmail" maxlength="255" />
+              </label>
+              <label class="field">{{ 'SUBCONTRACTING.ST.CONTACTS.PHONE_LABEL' | translate }}
+                <input class="input" [(ngModel)]="newContact.phone" name="ncPhone" maxlength="50" />
+              </label>
+              @if (newContactError()) { <p class="md:col-span-2 text-sm text-red-600" role="alert">{{ newContactError() }}</p> }
+              <div class="md:col-span-2 flex gap-2">
+                <button type="button" class="btn-primary" [disabled]="savingContact() || !newContactValid()" (click)="saveNewContact()">
+                  {{ 'SUBCONTRACTING.WF.CONTACT.SAVE' | translate }}</button>
+                <button type="button" class="btn-ghost" (click)="newContactOpen.set(false)">{{ 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }}</button>
+              </div>
+            </div>
+          }
+        </div>
+      }
       <label class="field md:col-span-2">{{ 'SUBCONTRACTING.WF.FIELD.TITRE' | translate }}
         <input class="input" [(ngModel)]="form.titre" name="titre" maxlength="200" required />
       </label>

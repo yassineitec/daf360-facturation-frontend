@@ -9,11 +9,14 @@ import { CurrencyContextService } from '../../../core/currency-context.service';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
 import { StWorkflowService } from '../../subcontracting/st-workflow.service';
+import { StContactService } from '../../subcontracting/st-contact.service';
 import { OST_BADGE_VARIANT, ostBudgetText, ostRealizedText } from '../../subcontracting/subcontracting-display';
 import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
-  fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StTypeContrat,
+  fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StContactDto, StTypeContrat,
 } from '../../subcontracting/subcontracting.model';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Onglet « Sous-traitance » de la fiche affaire : KPI, tableau, création/modification de brouillon
  *  et panneau de détail (circuit, négociation, contrat, actions). */
@@ -35,6 +38,7 @@ export class AffaireOstComponent {
 
   private readonly svc = inject(SubcontractingService);
   private readonly wf = inject(StWorkflowService);
+  private readonly contactSvc = inject(StContactService);
   private readonly displayCurrency = inject(CurrencyDisplayService);
   private readonly currencyPipe = inject(DisplayCurrencyPipe);
   private readonly translate = inject(TranslateService);
@@ -57,6 +61,23 @@ export class AffaireOstComponent {
   form: SaveSousTraitanceRequest = this.emptyForm();
   readonly formError = signal<string | null>(null);
   readonly saving = signal(false);
+
+  // ── Contact du sous-traitant (V151), comme le contact client de l'assistant d'affaire ──
+  /** Contacts actifs du sous-traitant choisi. */
+  readonly stContacts = signal<StContactDto[]>([]);
+  readonly loadingContacts = signal(false);
+  readonly contactOptions = computed<SelectOption[]>(() => this.stContacts().map(c => ({
+    value: String(c.id),
+    label: [c.fullName, c.fonction].filter(Boolean).join(' · ')
+      + (c.isPrimary ? ` (${this.translate.instant('SUBCONTRACTING.ST.CONTACTS.PRIMARY_BADGE')})` : ''),
+  })));
+  /** Sous-traitant dont `stContacts` est la liste : ignore une réponse périmée. */
+  private contactsFor: number | null = null;
+
+  readonly newContactOpen = signal(false);
+  readonly savingContact = signal(false);
+  readonly newContactError = signal<string | null>(null);
+  newContact = { fullName: '', fonction: '', email: '', phone: '' };
 
   /** Budget retenu et réalisé dans la devise d'affichage, convertis par le serveur (mêmes helpers
    *  que la page Sous-traitance et le P&L). */
@@ -114,6 +135,7 @@ export class AffaireOstComponent {
   openCreate(): void {
     this.editingId.set(null);
     this.form = this.emptyForm();
+    this.resetContacts();
     this.openForm();
   }
 
@@ -122,11 +144,87 @@ export class AffaireOstComponent {
     this.editingId.set(o.id);
     this.form = { sousTraitantId: o.sousTraitantId, titre: o.titre ?? '', perimetre: o.perimetre ?? '',
       dateDebut: o.dateDebut ?? '', dateFin: o.dateFin ?? '', typeContrat: o.typeContrat ?? 'FORFAIT',
-      montantPropose: o.montantPropose ?? o.montantBudget, devise: o.devise, alerteDepassementPct: o.alerteDepassementPct };
+      montantPropose: o.montantPropose ?? o.montantBudget, devise: o.devise, alerteDepassementPct: o.alerteDepassementPct,
+      contactId: o.contactId ?? null };
+    this.resetContacts();
+    this.loadContacts(o.sousTraitantId, false);
     this.openForm();
   }
 
-  onStSelect(values: string[]): void { this.form.sousTraitantId = values[0] ? Number(values[0]) : 0; }
+  /** Changer de sous-traitant invalide le contact choisi : ceux du précédent ne lui appartiennent pas. */
+  onStSelect(values: string[]): void {
+    const id = values[0] ? Number(values[0]) : 0;
+    if (id === this.form.sousTraitantId) return;
+    this.form.sousTraitantId = id;
+    this.form.contactId = null;
+    this.resetContacts();
+    if (id) this.loadContacts(id, true);
+  }
+
+  onContactSelect(values: string[]): void { this.form.contactId = values[0] ? Number(values[0]) : null; }
+
+  /**
+   * Contacts actifs du sous-traitant. `preselect` : à la création, le contact principal est
+   * proposé d'office ; un sous-traitant sans contact ouvre directement la saisie rapide (rien à
+   * choisir, un clic de plus serait inutile).
+   */
+  loadContacts(stId: number, preselect: boolean): void {
+    this.contactsFor = stId;
+    this.loadingContacts.set(true);
+    this.contactSvc.list(stId).subscribe({
+      next: list => {
+        if (this.contactsFor !== stId) return;
+        this.stContacts.set(list);
+        this.loadingContacts.set(false);
+        if (preselect && this.form.contactId == null) {
+          this.form.contactId = list.find(c => c.isPrimary)?.id ?? list[0]?.id ?? null;
+        }
+        if (!list.length) this.newContactOpen.set(true);
+      },
+      error: e => {
+        if (this.contactsFor !== stId) return;
+        this.loadingContacts.set(false);
+        this.formError.set(this.errorText(e));
+      },
+    });
+  }
+
+  newContactValid(): boolean {
+    const c = this.newContact;
+    return !!c.fullName.trim() && (!c.email.trim() || EMAIL_RE.test(c.email.trim()));
+  }
+
+  /** Saisie rapide d'un contact sans quitter le formulaire ; il est aussitôt sélectionné. */
+  saveNewContact(): void {
+    const stId = this.form.sousTraitantId;
+    if (!stId || !this.newContactValid()) return;
+    const c = this.newContact;
+    this.savingContact.set(true);
+    this.newContactError.set(null);
+    this.contactSvc.create(stId, {
+      fullName: c.fullName.trim(), fonction: c.fonction.trim() || null,
+      email: c.email.trim() || null, phone: c.phone.trim() || null, isPrimary: null, notes: null,
+    }).subscribe({
+      next: created => {
+        this.savingContact.set(false);
+        if (this.form.sousTraitantId !== stId) return;
+        this.stContacts.update(l => [...l.map(x => created.isPrimary ? { ...x, isPrimary: false } : x), created]);
+        this.form.contactId = created.id;
+        this.newContactOpen.set(false);
+        this.newContact = { fullName: '', fonction: '', email: '', phone: '' };
+      },
+      error: e => { this.savingContact.set(false); this.newContactError.set(this.errorText(e)); },
+    });
+  }
+
+  private resetContacts(): void {
+    this.contactsFor = null;
+    this.stContacts.set([]);
+    this.loadingContacts.set(false);
+    this.newContactOpen.set(false);
+    this.newContactError.set(null);
+    this.newContact = { fullName: '', fonction: '', email: '', phone: '' };
+  }
 
   save(): void {
     if (this.dateError()) return;
@@ -157,6 +255,6 @@ export class AffaireOstComponent {
 
   private emptyForm(): SaveSousTraitanceRequest {
     return { sousTraitantId: 0, titre: '', perimetre: '', dateDebut: '', dateFin: '', typeContrat: 'FORFAIT',
-             montantPropose: 0, devise: this.devise(), alerteDepassementPct: 10 };
+             montantPropose: 0, devise: this.devise(), alerteDepassementPct: 10, contactId: null };
   }
 }

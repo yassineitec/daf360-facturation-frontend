@@ -20,6 +20,10 @@ export class StWorkflowService {
   update(id: number, req: SaveSousTraitanceRequest): Observable<OstDetailDto> {
     return this.http.put<OstDetailDto>(`${this.base}/ordres-st/${id}`, req);
   }
+  /** Change le contact designe (tout statut sauf CLOTUREE/REFUSEE) ; null = aucun. */
+  changeContact(id: number, contactId: number | null): Observable<OstDetailDto> {
+    return this.http.put<OstDetailDto>(`${this.base}/ordres-st/${id}/contact`, { contactId });
+  }
   remove(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/ordres-st/${id}`); }
   submit(id: number): Observable<OstDetailDto> { return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/soumettre`, {}); }
   approve(id: number, stepId: number, commentaire?: string | null): Observable<OstDetailDto> {

@@ -7493,8 +7493,8 @@
         "PHONE_PLACEHOLDER": "+216 …",
         "TAX_ID": "Tax ID",
         "TAX_ID_PLACEHOLDER": "Tax number",
-        "COUNTRY": "Country (text)",
-        "COUNTRY_PLACEHOLDER": "e.g. Tunisia",
+        "COUNTRY": "Country",
+        "COUNTRY_PLACEHOLDER": "Select a country",
         "CANCEL": "Cancel",
         "SAVING": "Saving…",
         "SAVE": "Save",
@@ -7525,7 +7525,33 @@
         "COUNTRIES": "Countries"
       },
       "FILTER_CREATED": "Creation date",
-      "FILTER_NO_TAX_ID": "Without tax ID only"
+      "FILTER_NO_TAX_ID": "Without tax ID only",
+      "CONTACTS": {
+        "TITLE": "Contact persons",
+        "SUB": "As many contacts as needed — project manager, administration… One is chosen on each subcontract.",
+        "ADD": "Add a contact",
+        "EMPTY": "No contact recorded for this subcontractor.",
+        "AT_LEAST_ONE": "At least one contact is required.",
+        "ROW": "Contact {{n}}",
+        "REMOVE": "Remove this contact",
+        "FIRST_NAME_LABEL": "First name",
+        "FIRST_NAME_PLACEHOLDER": "e.g. John",
+        "FIRST_NAME_REQUIRED": "First name is required.",
+        "LAST_NAME_LABEL": "Last name",
+        "LAST_NAME_PLACEHOLDER": "e.g. Smith",
+        "LAST_NAME_REQUIRED": "Last name is required.",
+        "NAMES_REQUIRED": "Each contact needs a first and a last name.",
+        "FONCTION_LABEL": "Role",
+        "FONCTION_PLACEHOLDER": "Project manager, Administration…",
+        "EMAIL_LABEL": "E-mail",
+        "EMAIL_DUPLICATE": "Two contacts of this subcontractor share the same address.",
+        "PHONE_LABEL": "Phone",
+        "PRIMARY_LABEL": "Subcontractor's primary contact",
+        "PRIMARY_HINT": "Suggested by default on a new subcontract — only one per subcontractor.",
+        "PRIMARY_BADGE": "Primary",
+        "NO_EMAIL_WARNING": "None of these contacts has an e-mail address.",
+        "LOAD_ERROR": "Could not load this subcontractor's contacts."
+      }
     },
     "SUBTITLE": "Manage external providers: directory, subcontracting orders per project, and the resulting margin.",
     "INTRO": {
@@ -7563,7 +7589,8 @@
         "DATE_FIN": "End date",
         "TYPE": "Type",
         "MONTANT_PROPOSE": "Amount proposed by ARX",
-        "DEVISE": "Currency"
+        "DEVISE": "Currency",
+        "CONTACT": "Subcontractor contact"
       },
       "TYPE": {
         "FORFAIT": "Fixed price",
@@ -7711,7 +7738,22 @@
         "RG_ST_AVENANT_SOUS_VALIDE": "The new budget is below the amount already validated on the situations.",
         "RG_COUT_SITUATION": "This cost comes from a validated progress claim: it cannot be deleted by hand.",
         "RG_COUT_SITUATION_DOUBLON": "This progress claim already has its actual cost.",
-        "RG_ST_SITUATION_MONTANT_NUL": "The situation's initial amount is zero."
+        "RG_ST_SITUATION_MONTANT_NUL": "The situation's initial amount is zero.",
+        "RG_ST_CONTACT_OWNER": "The selected contact does not belong to this subcontractor.",
+        "RG_ST_CONTACT_INACTIVE": "The selected contact is deactivated.",
+        "RG_ST_CONTACT_IN_USE": "This contact is assigned to a running subcontract: choose another contact on that subcontract before removing it.",
+        "RG_ST_CONTACT_PRIMARY": "This is the primary contact: designate another primary contact first.",
+        "RG_ST_CONTACT_EMAIL": "A contact with this address already exists for this subcontractor.",
+        "RG_ST_CONTACT_CLOSED": "The contact of a closed or refused subcontract can no longer be changed.",
+        "RG_ST_COUNTRY": "Unknown country."
+      },
+      "CONTACT": {
+        "NEW": "New contact",
+        "NONE": "No contact",
+        "EMPTY": "This subcontractor has no contact.",
+        "FULL_NAME": "Full name",
+        "SAVE": "Save contact",
+        "CHANGE": "Change"
       }
     },
     "APPROVALS": {

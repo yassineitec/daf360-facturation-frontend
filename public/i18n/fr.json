@@ -7493,8 +7493,8 @@
         "PHONE_PLACEHOLDER": "+216 …",
         "TAX_ID": "N° Fiscal",
         "TAX_ID_PLACEHOLDER": "Numéro fiscal",
-        "COUNTRY": "Pays (texte)",
-        "COUNTRY_PLACEHOLDER": "ex: Tunisie",
+        "COUNTRY": "Pays",
+        "COUNTRY_PLACEHOLDER": "Sélectionner un pays",
         "CANCEL": "Annuler",
         "SAVING": "Enregistrement…",
         "SAVE": "Enregistrer",
@@ -7525,7 +7525,33 @@
         "COUNTRIES": "Pays représentés"
       },
       "FILTER_CREATED": "Date de création",
-      "FILTER_NO_TAX_ID": "Sans n° fiscal uniquement"
+      "FILTER_NO_TAX_ID": "Sans n° fiscal uniquement",
+      "CONTACTS": {
+        "TITLE": "Personnes à contacter",
+        "SUB": "Autant de contacts que nécessaire — chef de projet, administratif… On en choisit un sur chaque sous-traitance.",
+        "ADD": "Ajouter un contact",
+        "EMPTY": "Aucun contact enregistré pour ce sous-traitant.",
+        "AT_LEAST_ONE": "Au moins un contact est requis.",
+        "ROW": "Contact {{n}}",
+        "REMOVE": "Retirer ce contact",
+        "FIRST_NAME_LABEL": "Prénom",
+        "FIRST_NAME_PLACEHOLDER": "ex: Jean",
+        "FIRST_NAME_REQUIRED": "Le prénom est obligatoire.",
+        "LAST_NAME_LABEL": "Nom",
+        "LAST_NAME_PLACEHOLDER": "ex: Dupont",
+        "LAST_NAME_REQUIRED": "Le nom est obligatoire.",
+        "NAMES_REQUIRED": "Le prénom et le nom de chaque contact sont obligatoires.",
+        "FONCTION_LABEL": "Fonction",
+        "FONCTION_PLACEHOLDER": "Chef de projet, Administratif…",
+        "EMAIL_LABEL": "E-mail",
+        "EMAIL_DUPLICATE": "Deux contacts de ce sous-traitant portent la même adresse.",
+        "PHONE_LABEL": "Téléphone",
+        "PRIMARY_LABEL": "Contact principal du sous-traitant",
+        "PRIMARY_HINT": "Proposé d'office sur une nouvelle sous-traitance — un seul par sous-traitant.",
+        "PRIMARY_BADGE": "Principal",
+        "NO_EMAIL_WARNING": "Aucun de ces contacts n'a d'adresse e-mail.",
+        "LOAD_ERROR": "Impossible de charger les contacts de ce sous-traitant."
+      }
     },
     "SUBTITLE": "Gérez les prestataires externes : annuaire, ordres de sous-traitance par affaire et marge résultante.",
     "INTRO": {
@@ -7563,7 +7589,8 @@
         "DATE_FIN": "Date de fin",
         "TYPE": "Type",
         "MONTANT_PROPOSE": "Montant proposé par ARX",
-        "DEVISE": "Devise"
+        "DEVISE": "Devise",
+        "CONTACT": "Contact du sous-traitant"
       },
       "TYPE": {
         "FORFAIT": "Forfait",
@@ -7711,7 +7738,22 @@
         "RG_ST_AVENANT_SOUS_VALIDE": "Le nouveau budget est inférieur au montant déjà validé sur les situations.",
         "RG_COUT_SITUATION": "Ce coût provient d'une situation validée : il ne se supprime pas à la main.",
         "RG_COUT_SITUATION_DOUBLON": "Cette situation a déjà son coût réalisé.",
-        "RG_ST_SITUATION_MONTANT_NUL": "Le montant initial de la situation est nul."
+        "RG_ST_SITUATION_MONTANT_NUL": "Le montant initial de la situation est nul.",
+        "RG_ST_CONTACT_OWNER": "Le contact choisi n'appartient pas à ce sous-traitant.",
+        "RG_ST_CONTACT_INACTIVE": "Le contact choisi est désactivé.",
+        "RG_ST_CONTACT_IN_USE": "Ce contact est désigné sur une sous-traitance en cours : choisissez un autre contact sur cette sous-traitance avant de le retirer.",
+        "RG_ST_CONTACT_PRIMARY": "Ce contact est le contact principal : désignez d'abord un autre contact principal.",
+        "RG_ST_CONTACT_EMAIL": "Un contact avec cette adresse existe déjà pour ce sous-traitant.",
+        "RG_ST_CONTACT_CLOSED": "Le contact d'une sous-traitance clôturée ou refusée ne peut plus être modifié.",
+        "RG_ST_COUNTRY": "Pays inconnu."
+      },
+      "CONTACT": {
+        "NEW": "Nouveau contact",
+        "NONE": "Aucun contact",
+        "EMPTY": "Ce sous-traitant n'a aucun contact.",
+        "FULL_NAME": "Nom et prénom",
+        "SAVE": "Enregistrer le contact",
+        "CHANGE": "Changer"
       }
     },
     "APPROVALS": {

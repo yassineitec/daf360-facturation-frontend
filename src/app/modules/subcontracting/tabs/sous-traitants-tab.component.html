@@ -120,19 +120,14 @@
         [options]="{ type: 'text',
           label: ('SUBCONTRACTING.ST.MODAL.TAX_ID' | translate),
           placeholder: ('SUBCONTRACTING.ST.MODAL.TAX_ID_PLACEHOLDER' | translate) }" />
-      <daf-form-field
-        [value]="form.country"
-        (valueChange)="form.country = asStr($event)"
-        [options]="{ type: 'text',
-          label: ('SUBCONTRACTING.ST.MODAL.COUNTRY' | translate),
-          placeholder: ('SUBCONTRACTING.ST.MODAL.COUNTRY_PLACEHOLDER' | translate) }" />
+      <!-- Pays depuis pays_ref (V151), comme le pays d'adresse du client : liste de
+           194 pays avec recherche (libellé + code ISO). -->
+      <daf-select
+        [options]="formCountryOptions()"
+        [config]="countrySelectConfig()"
+        [selected]="countryId() ? [countryId()] : []"
+        (selectedChange)="countryId.set($event[0] ?? '')" />
     </div>
-
-    <daf-form-field
-      [value]="form.contactName"
-      (valueChange)="form.contactName = asStr($event)"
-      [options]="{ type: 'text', maxLength: 150,
-        label: ('SUBCONTRACTING.ST.CONTACT_NAME' | translate) }" />
 
     <daf-form-field
       [value]="form.address"
@@ -152,6 +147,21 @@
         [options]="{ type: 'text', maxLength: 100,
           label: ('SUBCONTRACTING.ST.CITY' | translate) }" />
     </div>
+
+    <!-- Les personnes à contacter (V151) : le même éditeur que les contacts client.
+         Elles partent avec la fiche à la création, contact par contact en modification. -->
+    @if (contactsLoading()) {
+      <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.ST.LOADING' | translate }}</p>
+    } @else {
+      <app-contact-editor
+        keyPrefix="SUBCONTRACTING.ST.CONTACTS"
+        [contacts]="contacts()"
+        [touched]="formTouched()"
+        (contactsChange)="contacts.set($event)" />
+    }
+    @if (contactsError()) {
+      <daf-field-message [error]="contactsError()" />
+    }
   </div>
 </ng-template>
 

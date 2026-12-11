@@ -17,6 +17,35 @@ export interface SousTraitantDto {
   address?: string | null;
   city?: string | null;
   postalCode?: string | null;
+  /** Pays (pays_ref, V151) ; `country` porte son libelle, ou l'ancien texte libre a defaut. */
+  countryId?: number | null;
+}
+
+/** Contact d'un sous-traitant (V151), calque sur les contacts client. */
+export interface StContactDto {
+  id: number;
+  sousTraitantId: number;
+  fullName: string;
+  fonction: string | null;
+  email: string | null;
+  phone: string | null;
+  isPrimary: boolean;
+  isActive: boolean;
+  notes: string | null;
+  /** Sous-traitances qui designent ce contact. */
+  ordreCount: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface SaveStContactRequest {
+  fullName: string;
+  fonction?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  /** null = ne pas toucher au drapeau principal. */
+  isPrimary?: boolean | null;
+  notes?: string | null;
 }
 
 export interface OSTDto {
@@ -49,6 +78,9 @@ export interface OSTDto {
   montantPropose: number | null;
   montantValide: number | null;
   currentStepLabel: string | null;
+  /** Contact du sous-traitant designe sur la sous-traitance (V151). */
+  contactId?: number | null;
+  contactName?: string | null;
 }
 
 export interface CoutSTDto {
@@ -139,7 +171,10 @@ export interface CreateSousTraitantRequest {
   contactEmail?: string | null;
   contactPhone?: string | null;
   taxId?: string | null;
-  country?: string | null;
+  /** Pays (pays_ref.id) ; toujours envoye, null = aucun pays. */
+  countryId?: number | null;
+  /** Contacts crees avec la fiche (creation seulement). */
+  contacts?: SaveStContactRequest[];
   /** Fournisseur associé ; sur une mise à jour, null le détache. */
   supplierId?: number | null;
   contactName?: string | null;
@@ -168,6 +203,8 @@ export interface SaveSousTraitanceRequest {
   sousTraitantId: number; titre: string; perimetre: string;
   dateDebut: string; dateFin: string; typeContrat: StTypeContrat;
   montantPropose: number; devise?: string | null; alerteDepassementPct?: number | null;
+  /** Contact du sous-traitant (facultatif). */
+  contactId?: number | null;
 }
 export interface StStepDto {
   id: number; stepOrder: number; roleCode: string; statut: 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE' | 'ANNULE';
