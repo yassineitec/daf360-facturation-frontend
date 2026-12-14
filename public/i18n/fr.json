@@ -7747,16 +7747,18 @@
         "RG_ST_CONTACT_EMAIL": "Un contact avec cette adresse existe déjà pour ce sous-traitant.",
         "RG_ST_CONTACT_CLOSED": "Le contact d'une sous-traitance clôturée ou refusée ne peut plus être modifié.",
         "RG_ST_COUNTRY": "Pays inconnu.",
-        "RG_ST_TOUR_REPONDU": "Le sous-traitant a déjà répondu à ce tour : l'offre et la réponse ne se modifient plus.",
+        "RG_ST_TOUR_REPONDU": "L'autre partie a déjà répondu : la proposition de ce tour ne se modifie plus.",
         "RG_ST_TOUR_CLOS": "Ce tour de négociation est clos.",
         "RG_ST_TOUR_CONTRE": "Le montant de la contre-proposition est obligatoire.",
-        "RG_ST_TOUR_SANS_CONTRE": "ARX ne décide que sur une contre-proposition du sous-traitant.",
-        "RG_ST_TOUR_DECIDE": "La décision ARX est déjà saisie pour ce tour.",
-        "RG_ST_TOUR_OFFRE": "Relancer exige la nouvelle offre d'ARX.",
+        "RG_ST_TOUR_SANS_CONTRE": "Une décision ne se prend que sur une contre-proposition.",
+        "RG_ST_TOUR_DECIDE": "La décision est déjà saisie pour ce tour.",
+        "RG_ST_TOUR_OFFRE": "Relancer exige la nouvelle offre.",
         "RG_ST_TOUR_DATE": "Date invalide : elle ne peut pas être dans le futur, ni une réponse précéder l'offre du tour.",
         "RG_ST_TOUR_ORDRE": "Ce tour n'appartient pas à cette sous-traitance.",
-        "RG_ST_MONTANT_VERROUILLE": "Le montant proposé ne se modifie plus : changez l'offre du tour de négociation en cours.",
-        "RG_ST_PHASE_OBSOLETE": "La validation initiale n'existe plus : ce circuit ne peut plus être décidé."
+        "RG_ST_MONTANT_VERROUILLE": "Le montant ne se modifie pas par la fiche : utilisez « Saisir la demande du sous-traitant » puis les tours de négociation.",
+        "RG_ST_PHASE_OBSOLETE": "La validation initiale n'existe plus : ce circuit ne peut plus être décidé.",
+        "RG_ST_TOUR_EXISTE": "La demande du sous-traitant est déjà saisie : poursuivez la négociation dans le tour en cours.",
+        "RG_ST_TOUR_RELANCE_PAR": "Relancer exige d'indiquer qui relance (le sous-traitant ou ARX)."
       },
       "CONTACT": {
         "NEW": "Nouveau contact",
@@ -7957,17 +7959,26 @@
     },
     "NEGO": {
       "CREATE_AND_START": "Créer et lancer la négociation",
-      "AMOUNT_LOCKED": "Le montant se négocie dans les tours de négociation de la sous-traitance.",
+      "FIELD_MONTANT_DEMANDE": "Montant demandé par le sous-traitant (facultatif)",
+      "MONTANT_DEMANDE": "Montant demandé (sous-traitant)",
+      "AMOUNT_LOCKED": "Le montant ne se modifie pas ici : il se négocie dans les tours (« Saisir la demande du sous-traitant » s'il n'y a pas encore de tour).",
+      "WAITING_REQUEST": "En attente de la demande du sous-traitant",
       "STEP": "Tour {{n}} en cours",
       "CURRENT": "Tour {{n}} en cours",
       "EMPTY": "Aucun tour de négociation.",
       "RETENU": "Montant retenu",
       "CONFIRM": "Confirmer",
+      "DATE_HINT": "Aujourd'hui au plus tard.",
+      "PARTIE": {
+        "SOUS_TRAITANT": "Sous-traitant",
+        "ARX": "ARX"
+      },
       "COL": {
         "NUM": "N°",
         "DATE": "Date",
-        "OFFRE": "Offre ARX",
-        "REPONSE": "Réponse ST",
+        "PAR": "Proposé par",
+        "OFFRE": "Proposition",
+        "REPONSE": "Réponse",
         "CONTRE": "Contre-proposition",
         "ECART": "Écart",
         "CANAL": "Canal",
@@ -7979,9 +7990,9 @@
         "CONTRE_PROPOSE": "Contre-propose"
       },
       "DECISION": {
-        "ACCEPTE": "Acceptée par ARX",
-        "REFUSE": "Refusée par ARX",
-        "RELANCE": "Relancée par ARX"
+        "ACCEPTE": "Contre-proposition acceptée",
+        "REFUSE": "Refus définitif",
+        "RELANCE": "Relancée"
       },
       "ISSUE": {
         "EN_COURS": "En cours",
@@ -7989,10 +8000,20 @@
         "REFUSEE": "Refusée",
         "RELANCEE": "Relancée"
       },
+      "ISSUE_RELANCEE_PAR": {
+        "SOUS_TRAITANT": "Relancée par le sous-traitant",
+        "ARX": "Relancée par ARX"
+      },
       "DETAIL": {
-        "OFFRE": "Offre ARX",
-        "REPONSE": "Réponse du sous-traitant",
-        "DECISION": "Décision ARX"
+        "OFFRE": {
+          "SOUS_TRAITANT": "Demande du sous-traitant",
+          "ARX": "Offre d'ARX"
+        },
+        "REPONSE": {
+          "SOUS_TRAITANT": "Réponse du sous-traitant",
+          "ARX": "Réponse d'ARX"
+        },
+        "DECISION": "Suite donnée"
       },
       "FIELD": {
         "AMOUNT": "Montant",
@@ -8001,29 +8022,59 @@
         "COMMENT": "Commentaire"
       },
       "ACTION": {
-        "EDIT_OFFER": "Modifier l'offre",
-        "ST_ACCEPT": "Le sous-traitant accepte",
-        "ST_REFUSE": "Le sous-traitant refuse",
-        "ST_COUNTER": "Le sous-traitant contre-propose",
-        "ARX_ACCEPT": "Accepter {{amount}}",
-        "ARX_REFUSE": "Refuser définitivement",
-        "ARX_RELAUNCH": "Relancer (nouvelle offre)"
+        "FIRST_REQUEST": "Saisir la demande du sous-traitant",
+        "EDIT_OFFER": "Modifier la proposition",
+        "ACCEPT": {
+          "SOUS_TRAITANT": "Le sous-traitant accepte",
+          "ARX": "ARX accepte"
+        },
+        "REFUSE": {
+          "SOUS_TRAITANT": "Le sous-traitant refuse",
+          "ARX": "ARX refuse"
+        },
+        "COUNTER": {
+          "SOUS_TRAITANT": "Le sous-traitant contre-propose",
+          "ARX": "ARX contre-propose"
+        },
+        "COUNTER_ACCEPT": "Accepter {{amount}}",
+        "COUNTER_REFUSE": "Refuser définitivement",
+        "RELAUNCH_ST": "Le sous-traitant relance (nouvelle demande)",
+        "RELAUNCH_ARX": "ARX relance (nouvelle offre)"
       },
       "DIALOG": {
-        "edit-offer": "Modifier l'offre ARX du tour {{n}}",
-        "st-accept": "Le sous-traitant accepte l'offre : le circuit de validation finale démarre",
-        "st-refuse": "Le sous-traitant refuse : la sous-traitance sera refusée",
-        "st-counter": "Contre-proposition du sous-traitant",
-        "arx-accept": "ARX accepte la contre-proposition : le circuit de validation finale démarre",
-        "arx-refuse": "ARX refuse : la sous-traitance sera refusée",
-        "arx-relaunch": "Nouvelle offre ARX (tour suivant)"
+        "first-request": "Demande du sous-traitant (tour 1)",
+        "edit-offer": {
+          "SOUS_TRAITANT": "Modifier la demande du sous-traitant (tour {{n}})",
+          "ARX": "Modifier l'offre d'ARX (tour {{n}})"
+        },
+        "resp-accept": {
+          "SOUS_TRAITANT": "Le sous-traitant accepte l'offre d'ARX : le circuit de validation finale démarre",
+          "ARX": "ARX accepte la demande du sous-traitant : le circuit de validation finale démarre"
+        },
+        "resp-refuse": {
+          "SOUS_TRAITANT": "Le sous-traitant refuse : la sous-traitance sera refusée",
+          "ARX": "ARX refuse : la sous-traitance sera refusée"
+        },
+        "resp-counter": {
+          "SOUS_TRAITANT": "Contre-proposition du sous-traitant",
+          "ARX": "Contre-proposition d'ARX"
+        },
+        "counter-accept": {
+          "SOUS_TRAITANT": "Le sous-traitant accepte la contre-proposition d'ARX : le circuit de validation finale démarre",
+          "ARX": "ARX accepte la contre-proposition du sous-traitant : le circuit de validation finale démarre"
+        },
+        "counter-refuse": {
+          "SOUS_TRAITANT": "Le sous-traitant refuse définitivement : la sous-traitance sera refusée",
+          "ARX": "ARX refuse définitivement : la sous-traitance sera refusée"
+        },
+        "relaunch-st": "Nouvelle demande du sous-traitant (tour suivant)",
+        "relaunch-arx": "Nouvelle offre d'ARX (tour suivant)"
       },
       "ERR": {
         "AMOUNT": "Saisissez un montant positif.",
         "DATE": "La date est obligatoire.",
         "DATE_FUTURE": "La date ne peut pas être dans le futur."
-      },
-      "DATE_HINT": "Aujourd'hui au plus tard."
+      }
     }
   },
   "SUPPLIERS": {

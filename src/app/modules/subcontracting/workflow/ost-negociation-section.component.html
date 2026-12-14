@@ -5,106 +5,127 @@
     {{ 'SUBCONTRACTING.WF.SECTION.NEGO' | translate }}
   </h4>
 
-  <div class="overflow-x-auto rounded-xl border border-outline-variant/30">
-    <table class="w-full text-body-sm">
-      <thead class="bg-surface-container-low text-label-caps text-outline">
-        <tr>
-          <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.NUM' | translate }}</th>
-          <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.DATE' | translate }}</th>
-          <th class="px-3 py-2 text-right">{{ 'SUBCONTRACTING.NEGO.COL.OFFRE' | translate }}</th>
-          <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.REPONSE' | translate }}</th>
-          <th class="px-3 py-2 text-right">{{ 'SUBCONTRACTING.NEGO.COL.CONTRE' | translate }}</th>
-          <th class="px-3 py-2 text-right">{{ 'SUBCONTRACTING.NEGO.COL.ECART' | translate }}</th>
-          <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.CANAL' | translate }}</th>
-          <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.ISSUE' | translate }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (t of tours(); track t.id) {
-          @let gap = ecart(t);
-          <tr [attr.data-tour-row]="t.numero" [attr.data-issue]="t.issue" [attr.aria-expanded]="expanded() === t.numero"
-              tabindex="0"
-              class="cursor-pointer border-t border-outline-variant/20 hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-              (click)="toggle(t.numero)" (keydown.enter)="toggle(t.numero)" (keydown.space)="onSpace($event, t.numero)">
-            <td class="px-3 py-2 font-semibold">{{ t.numero }}</td>
-            <td class="px-3 py-2">{{ t.offreDate | date: 'dd/MM/yyyy' }}</td>
-            <td class="px-3 py-2 text-right tabular-nums">{{ fmtAmt(t.offreMontant, devise()) }}</td>
-            <td class="px-3 py-2">{{ t.reponse ? (('SUBCONTRACTING.NEGO.REPONSE.' + t.reponse) | translate) : '—' }}</td>
-            <td class="px-3 py-2 text-right tabular-nums">{{ t.contreMontant != null ? fmtAmt(t.contreMontant, devise()) : '—' }}</td>
-            <td class="px-3 py-2 text-right tabular-nums" [class.text-danger]="gap != null && gap > 0">{{ gap != null ? fmtAmt(gap, devise()) : '—' }}</td>
-            <td class="px-3 py-2">{{ t.offreCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.offreCanal) | translate) : '—' }}</td>
-            <td class="px-3 py-2">
-              <daf-badge [label]="('SUBCONTRACTING.NEGO.ISSUE.' + t.issue) | translate" [options]="{ variant: issueVariant(t.issue), size: 'sm' }" />
-            </td>
+  @if (!tours().length) {
+    <!-- Aucun tour : le premier montant est la demande du sous-traitant. -->
+    <div data-nego-empty class="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-outline-variant/50 px-4 py-3">
+      <span class="material-symbols-outlined text-[20px] text-warning">hourglass_top</span>
+      <span class="flex-1 text-body-sm text-on-surface-variant">
+        {{ (negotiating() ? 'SUBCONTRACTING.NEGO.WAITING_REQUEST' : 'SUBCONTRACTING.NEGO.EMPTY') | translate }}
+      </span>
+      @if (canManage() && negotiating()) {
+        <daf-button data-action="first-request"
+          [options]="{ variant: 'primary', size: 'sm', iconStart: 'request_quote', label: ('SUBCONTRACTING.NEGO.ACTION.FIRST_REQUEST' | translate), disabled: busy() }"
+          (onClick)="open('first-request')" />
+      }
+    </div>
+  } @else {
+    <div class="overflow-x-auto rounded-xl border border-outline-variant/30">
+      <table class="w-full text-body-sm">
+        <thead class="bg-surface-container-low text-label-caps text-outline">
+          <tr>
+            <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.NUM' | translate }}</th>
+            <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.DATE' | translate }}</th>
+            <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.PAR' | translate }}</th>
+            <th class="px-3 py-2 text-right">{{ 'SUBCONTRACTING.NEGO.COL.OFFRE' | translate }}</th>
+            <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.REPONSE' | translate }}</th>
+            <th class="px-3 py-2 text-right">{{ 'SUBCONTRACTING.NEGO.COL.CONTRE' | translate }}</th>
+            <th class="px-3 py-2 text-right">{{ 'SUBCONTRACTING.NEGO.COL.ECART' | translate }}</th>
+            <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.CANAL' | translate }}</th>
+            <th class="px-3 py-2 text-left">{{ 'SUBCONTRACTING.NEGO.COL.ISSUE' | translate }}</th>
           </tr>
-          @if (expanded() === t.numero) {
-            <tr class="bg-surface-container-lowest" [attr.data-tour-detail]="t.numero">
-              <td colspan="8" class="px-4 py-3">
-                <dl class="grid grid-cols-1 gap-3 text-[12px] sm:grid-cols-3">
-                  <div class="flex flex-col gap-0.5">
-                    <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.NEGO.DETAIL.OFFRE' | translate }}</dt>
-                    <dd>{{ fmtAmt(t.offreMontant, devise()) }} · {{ t.offreDate | date: 'dd/MM/yyyy' }}
-                        · {{ t.offreCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.offreCanal) | translate) : '—' }}</dd>
-                    <dd class="text-on-surface-variant">{{ t.offreParName || '—' }} · {{ t.offreAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
-                    <dd class="text-on-surface">{{ t.offreCommentaire || '—' }}</dd>
-                  </div>
-                  <div class="flex flex-col gap-0.5">
-                    <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.NEGO.DETAIL.REPONSE' | translate }}</dt>
-                    @if (t.reponse) {
-                      <dd>{{ ('SUBCONTRACTING.NEGO.REPONSE.' + t.reponse) | translate }}
-                          @if (t.contreMontant != null) { · {{ fmtAmt(t.contreMontant, devise()) }} }
-                          · {{ t.reponseDate | date: 'dd/MM/yyyy' }}
-                          · {{ t.reponseCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.reponseCanal) | translate) : '—' }}</dd>
-                      <dd class="text-on-surface-variant">{{ t.reponseParName || '—' }} · {{ t.reponseAt ? (t.reponseAt | date: 'dd/MM/yyyy HH:mm') : '—' }}</dd>
-                      <dd class="text-on-surface">{{ t.reponseCommentaire || '—' }}</dd>
-                    } @else {
-                      <dd>—</dd>
-                    }
-                  </div>
-                  <div class="flex flex-col gap-0.5">
-                    <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.NEGO.DETAIL.DECISION' | translate }}</dt>
-                    @if (t.decisionArx) {
-                      <dd>{{ ('SUBCONTRACTING.NEGO.DECISION.' + t.decisionArx) | translate }}</dd>
-                      <dd class="text-on-surface-variant">{{ t.decisionParName || '—' }} · {{ t.decisionAt ? (t.decisionAt | date: 'dd/MM/yyyy HH:mm') : '—' }}</dd>
-                      <dd class="text-on-surface">{{ t.decisionCommentaire || '—' }}</dd>
-                    } @else {
-                      <dd>—</dd>
-                    }
-                  </div>
-                </dl>
-                @if (t.montantRetenu != null) {
-                  <p class="mt-2 text-body-sm font-semibold">{{ 'SUBCONTRACTING.NEGO.RETENU' | translate }} : {{ fmtAmt(t.montantRetenu, devise()) }}</p>
-                }
+        </thead>
+        <tbody>
+          @for (t of tours(); track t.id) {
+            @let gap = ecart(t);
+            @let rel = relancePar(t);
+            <tr [attr.data-tour-row]="t.numero" [attr.data-issue]="t.issue" [attr.data-initiateur]="t.initiateur"
+                [attr.aria-expanded]="expanded() === t.numero" tabindex="0"
+                class="cursor-pointer border-t border-outline-variant/20 hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                (click)="toggle(t.numero)" (keydown.enter)="toggle(t.numero)" (keydown.space)="onSpace($event, t.numero)">
+              <td class="px-3 py-2 font-semibold">{{ t.numero }}</td>
+              <td class="px-3 py-2">{{ t.offreDate | date: 'dd/MM/yyyy' }}</td>
+              <td class="px-3 py-2">{{ ('SUBCONTRACTING.NEGO.PARTIE.' + t.initiateur) | translate }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ fmtAmt(t.offreMontant, devise()) }}</td>
+              <td class="px-3 py-2">{{ t.reponse ? (('SUBCONTRACTING.NEGO.REPONSE.' + t.reponse) | translate) : '—' }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ t.contreMontant != null ? fmtAmt(t.contreMontant, devise()) : '—' }}</td>
+              <td class="px-3 py-2 text-right tabular-nums">{{ gap != null ? fmtAmt(gap, devise()) : '—' }}</td>
+              <td class="px-3 py-2">{{ t.offreCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.offreCanal) | translate) : '—' }}</td>
+              <td class="px-3 py-2">
+                <daf-badge [label]="(rel ? ('SUBCONTRACTING.NEGO.ISSUE_RELANCEE_PAR.' + rel) : ('SUBCONTRACTING.NEGO.ISSUE.' + t.issue)) | translate"
+                           [options]="{ variant: issueVariant(t.issue), size: 'sm' }" />
               </td>
             </tr>
+            @if (expanded() === t.numero) {
+              <tr class="bg-surface-container-lowest" [attr.data-tour-detail]="t.numero">
+                <td colspan="9" class="px-4 py-3">
+                  <dl class="grid grid-cols-1 gap-3 text-[12px] sm:grid-cols-3">
+                    <div class="flex flex-col gap-0.5">
+                      <dt class="text-label-caps text-outline">{{ ('SUBCONTRACTING.NEGO.DETAIL.OFFRE.' + t.initiateur) | translate }}</dt>
+                      <dd>{{ fmtAmt(t.offreMontant, devise()) }} · {{ t.offreDate | date: 'dd/MM/yyyy' }}
+                          · {{ t.offreCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.offreCanal) | translate) : '—' }}</dd>
+                      <dd class="text-on-surface-variant">{{ t.offreParName || '—' }} · {{ t.offreAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+                      <dd class="text-on-surface">{{ t.offreCommentaire || '—' }}</dd>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                      <dt class="text-label-caps text-outline">{{ ('SUBCONTRACTING.NEGO.DETAIL.REPONSE.' + other(t.initiateur)) | translate }}</dt>
+                      @if (t.reponse) {
+                        <dd>{{ ('SUBCONTRACTING.NEGO.REPONSE.' + t.reponse) | translate }}
+                            @if (t.contreMontant != null) { · {{ fmtAmt(t.contreMontant, devise()) }} }
+                            · {{ t.reponseDate | date: 'dd/MM/yyyy' }}
+                            · {{ t.reponseCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.reponseCanal) | translate) : '—' }}</dd>
+                        <dd class="text-on-surface-variant">{{ t.reponseParName || '—' }} · {{ t.reponseAt ? (t.reponseAt | date: 'dd/MM/yyyy HH:mm') : '—' }}</dd>
+                        <dd class="text-on-surface">{{ t.reponseCommentaire || '—' }}</dd>
+                      } @else {
+                        <dd>—</dd>
+                      }
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                      <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.NEGO.DETAIL.DECISION' | translate }}</dt>
+                      @if (t.decision) {
+                        <dd>{{ (rel ? ('SUBCONTRACTING.NEGO.ISSUE_RELANCEE_PAR.' + rel) : ('SUBCONTRACTING.NEGO.DECISION.' + t.decision)) | translate }}</dd>
+                        <dd class="text-on-surface-variant">{{ t.decisionParName || '—' }} · {{ t.decisionAt ? (t.decisionAt | date: 'dd/MM/yyyy HH:mm') : '—' }}</dd>
+                        <dd class="text-on-surface">{{ t.decisionCommentaire || '—' }}</dd>
+                      } @else {
+                        <dd>—</dd>
+                      }
+                    </div>
+                  </dl>
+                  @if (t.montantRetenu != null) {
+                    <p class="mt-2 text-body-sm font-semibold">{{ 'SUBCONTRACTING.NEGO.RETENU' | translate }} : {{ fmtAmt(t.montantRetenu, devise()) }}</p>
+                  }
+                </td>
+              </tr>
+            }
           }
-        } @empty {
-          <tr><td colspan="8" class="px-3 py-4 text-center text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.EMPTY' | translate }}</td></tr>
-        }
-      </tbody>
-    </table>
-  </div>
+        </tbody>
+      </table>
+    </div>
+  }
 
   @if (canManage() && negotiating() && cur) {
+    @let responder = other(cur.initiateur);
     <div class="flex flex-wrap items-center gap-2">
       <span class="text-body-sm font-semibold text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.CURRENT' | translate: { n: cur.numero } }}</span>
       <span class="flex-1"></span>
       @if (!cur.reponse) {
         <daf-button data-action="edit-offer" [options]="{ variant: 'ghost', size: 'sm', iconStart: 'edit', label: ('SUBCONTRACTING.NEGO.ACTION.EDIT_OFFER' | translate), disabled: busy() }" (onClick)="open('edit-offer')" />
-        <daf-button data-action="st-counter" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync_alt', label: ('SUBCONTRACTING.NEGO.ACTION.ST_COUNTER' | translate), disabled: busy() }" (onClick)="open('st-counter')" />
-        <daf-button data-action="st-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.ST_REFUSE' | translate), disabled: busy() }" (onClick)="open('st-refuse')" />
-        <daf-button data-action="st-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.ST_ACCEPT' | translate), disabled: busy() }" (onClick)="open('st-accept')" />
+        <daf-button data-action="resp-counter" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync_alt', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER.' + responder | translate), disabled: busy() }" (onClick)="open('resp-counter')" />
+        <daf-button data-action="resp-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.REFUSE.' + responder | translate), disabled: busy() }" (onClick)="open('resp-refuse')" />
+        <daf-button data-action="resp-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.ACCEPT.' + responder | translate), disabled: busy() }" (onClick)="open('resp-accept')" />
       } @else if (cur.reponse === 'CONTRE_PROPOSE') {
-        <daf-button data-action="arx-relaunch" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'replay', label: ('SUBCONTRACTING.NEGO.ACTION.ARX_RELAUNCH' | translate), disabled: busy() }" (onClick)="open('arx-relaunch')" />
-        <daf-button data-action="arx-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.ARX_REFUSE' | translate), disabled: busy() }" (onClick)="open('arx-refuse')" />
-        <daf-button data-action="arx-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.ARX_ACCEPT' | translate: { amount: fmtAmt(cur.contreMontant ?? 0, devise()) }), disabled: busy() }" (onClick)="open('arx-accept')" />
+        <daf-button data-action="relaunch-st" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'replay', label: ('SUBCONTRACTING.NEGO.ACTION.RELAUNCH_ST' | translate), disabled: busy() }" (onClick)="open('relaunch-st')" />
+        <daf-button data-action="relaunch-arx" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'replay', label: ('SUBCONTRACTING.NEGO.ACTION.RELAUNCH_ARX' | translate), disabled: busy() }" (onClick)="open('relaunch-arx')" />
+        <daf-button data-action="counter-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_REFUSE' | translate), disabled: busy() }" (onClick)="open('counter-refuse')" />
+        <daf-button data-action="counter-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_ACCEPT' | translate: { amount: fmtAmt(cur.contreMontant ?? 0, devise()) }), disabled: busy() }" (onClick)="open('counter-accept')" />
       }
     </div>
+  }
 
+  @if (canManage() && negotiating() && (cur || action() === 'first-request')) {
     @if (action(); as a) {
       <div class="flex max-w-2xl flex-col gap-3 rounded-xl border p-4" data-nego-dialog
            [class]="isDanger() ? 'border-danger/40 bg-danger/5' : 'border-outline-variant/40 bg-surface-container-low'">
-        <span class="text-body-md font-semibold" [class.text-danger]="isDanger()">{{ ('SUBCONTRACTING.NEGO.DIALOG.' + a) | translate: { n: cur.numero } }}</span>
+        <span class="text-body-md font-semibold" [class.text-danger]="isDanger()">{{ dialogKey(a) | translate: { n: cur?.numero ?? 1 } }}</span>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           @if (needsAmount()) {
             <div data-field="nego-montant">

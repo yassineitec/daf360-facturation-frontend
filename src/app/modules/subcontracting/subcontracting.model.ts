@@ -202,7 +202,9 @@ export const ST_STATUTS: StStatut[] = ['BROUILLON', 'VALIDATION_INITIALE', 'EN_N
 export interface SaveSousTraitanceRequest {
   sousTraitantId: number; titre: string; perimetre: string;
   dateDebut: string; dateFin: string; typeContrat: StTypeContrat;
-  montantPropose: number; devise?: string | null; alerteDepassementPct?: number | null;
+  /** Montant demandé par le sous-traitant, facultatif à la création (null = pas encore de demande) ;
+   *  en modification, null = inchangé. */
+  montantPropose: number | null; devise?: string | null; alerteDepassementPct?: number | null;
   /** Contact du sous-traitant (facultatif). */
   contactId?: number | null;
 }
@@ -221,22 +223,30 @@ export interface StCircuitDto {
 export type StCanal = 'EMAIL' | 'TELEPHONE' | 'AUTRE';
 export type StTourReponse = 'ACCEPTE' | 'REFUSE' | 'CONTRE_PROPOSE';
 export type StTourDecision = 'ACCEPTE' | 'REFUSE' | 'RELANCE';
+/** Partie à la négociation : celle qui propose (initiateur) ou qui relance. */
+export type StPartie = 'SOUS_TRAITANT' | 'ARX';
 export type StTourIssue = 'EN_COURS' | 'ACCEPTEE' | 'REFUSEE' | 'RELANCEE';
-/** Un tour de négociation : offre ARX → réponse du sous-traitant → décision ARX → issue. */
+/** Un tour de négociation : proposition de l'initiateur → réponse de l'autre partie → suite donnée
+ *  à une contre-proposition (accepter, refuser, relancer) → issue. */
 export interface StNegociationTourDto {
-  id: number; numero: number;
+  id: number; numero: number; initiateur: StPartie;
   offreMontant: number; offreDate: string; offreCanal: StCanal | null; offreCommentaire: string | null;
   offreParName: string | null; offreAt: string;
   reponse: StTourReponse | null; contreMontant: number | null; reponseDate: string | null; reponseCanal: StCanal | null;
   reponseCommentaire: string | null; reponseParName: string | null; reponseAt: string | null;
-  decisionArx: StTourDecision | null; decisionCommentaire: string | null; decisionParName: string | null; decisionAt: string | null;
+  decision: StTourDecision | null; decisionCommentaire: string | null; decisionParName: string | null; decisionAt: string | null;
   issue: StTourIssue; montantRetenu: number | null;
 }
 export interface UpdateOffreRequest { montant: number; date: string; canal?: StCanal | null; commentaire?: string | null; }
 export interface ReponseTourRequest {
   reponse: StTourReponse; contreMontant?: number | null; date: string; canal?: StCanal | null; commentaire?: string | null;
 }
-export interface DecisionTourRequest { decision: StTourDecision; commentaire?: string | null; nouvelleOffre?: UpdateOffreRequest | null; }
+export interface DecisionTourRequest {
+  decision: StTourDecision; commentaire?: string | null;
+  /** Obligatoire pour RELANCE : initiateur du tour suivant. */
+  relancePar?: StPartie | null;
+  nouvelleOffre?: UpdateOffreRequest | null;
+}
 export interface StContratDto {
   id: number; description: string; fileName: string; fileSize: number | null;
   uploadedByName: string | null; uploadedAt: string;

@@ -164,8 +164,8 @@
                       [config]="{ fullWidth: true }" (selectedChange)="onTypeSelect($event)" />
         </div>
         <div data-field="montantPropose">
-          <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = asNum($event)"
-            [options]="{ type: 'number', required: true, disabled: !!editingId(), suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.WF.FIELD.MONTANT_PROPOSE' | translate) }" />
+          <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = optNum($event)"
+            [options]="{ type: 'number', disabled: !!editingId(), suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE' | translate) }" />
           @if (editingId()) { <span class="text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.AMOUNT_LOCKED' | translate }}</span> }
         </div>
       </div>

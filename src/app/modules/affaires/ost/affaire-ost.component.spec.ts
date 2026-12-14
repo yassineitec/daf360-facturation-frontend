@@ -22,8 +22,13 @@ const ordre = (currentStepLabel: string | null) => ({
   currentStepLabel,
 }) as OSTDto;
 
+const detailOf = (o: OSTDto): OstDetailDto => ({ ordre: o, circuits: [], tours: [], contrat: null, actionableStepId: null });
+
 describe('AffaireOstComponent', () => {
+  const wf = { create: vi.fn(() => of(detailOf({ ...ordre('TOUR:0'), montantPropose: null }))),
+               update: vi.fn(() => of(detailOf(ordre('TOUR:1')))) };
   beforeEach(() => {
+    wf.create.mockClear(); wf.update.mockClear();
     TestBed.configureTestingModule({
       imports: [AffaireOstComponent],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideTranslateService(),
@@ -33,16 +38,17 @@ describe('AffaireOstComponent', () => {
         { provide: CurrencyDisplayService, useValue: { selectedCurrency: signal('TND') } },
         { provide: CurrencyRateService, useValue: { convert: (v: number) => v, needsFallbackRate: () => false } },
         { provide: SubcontractingService, useValue: {
-          listOSTByAffaire: () => of({ ordres: [ordre('TOUR:2'), { ...ordre('DAF (1/2)'), id: 8 }],
+          listOSTByAffaire: () => of({ ordres: [ordre('TOUR:2'), { ...ordre('DAF (1/2)'), id: 8 }, { ...ordre('TOUR:0'), id: 9 }],
             kpi: { count: 2, totalRetenu: 0, totalRealise: 0, partBudgetPct: null, currency: 'TND' } }),
           listSousTraitantsForAffaire: () => of([]) } },
-        { provide: StWorkflowService, useValue: {} },
+        { provide: StWorkflowService, useValue: wf },
         { provide: StContactService, useValue: { list: () => of([]) } },
       ],
     });
     const t = TestBed.inject(TranslateService);
     t.setTranslation('fr', { SUBCONTRACTING: {
-      NEGO: { STEP: 'Tour {{n}} en cours', CREATE_AND_START: 'Créer et lancer la négociation' },
+      NEGO: { STEP: 'Tour {{n}} en cours', CREATE_AND_START: 'Créer et lancer la négociation',
+              WAITING_REQUEST: 'En attente de la demande du sous-traitant' },
       WF: { ACTION: { SAVE: 'Enregistrer' } } } });
     t.use('fr');
   });
@@ -60,6 +66,7 @@ describe('AffaireOstComponent', () => {
     const rows = create().componentInstance.rows();
     expect(rows.find(r => r['id'] === 7)?.['step']).toBe('Tour 2 en cours');
     expect(rows.find(r => r['id'] === 8)?.['step']).toBe('DAF (1/2)');
+    expect(rows.find(r => r['id'] === 9)?.['step']).toBe('En attente de la demande du sous-traitant');
   });
 
   it('bouton du formulaire : « Créer et lancer la négociation » en création, « Enregistrer » en modification', () => {
@@ -72,5 +79,27 @@ describe('AffaireOstComponent', () => {
     f.componentInstance.openEdit({ ordre: ordre('TOUR:1'), circuits: [], tours: [], contrat: null, actionableStepId: null } as OstDetailDto);
     f.detectChanges();
     expect(label()).toContain('Enregistrer');
+  });
+
+  it('création sans montant : autorisée, envoie montantPropose null', () => {
+    const c = create().componentInstance;
+    c.openCreate();
+    Object.assign(c.form, { sousTraitantId: 3, titre: 'Lot VRD', perimetre: 'Voirie', dateDebut: '2026-02-01', dateFin: '2026-06-30' });
+    expect(c.formValid()).toBe(true);
+    c.save();
+    expect(wf.create).toHaveBeenCalledWith(25, expect.objectContaining({ montantPropose: null }));
+  });
+
+  it('création avec montant demandé : envoyé ; modification : montant jamais renvoyé', () => {
+    const c = create().componentInstance;
+    c.openCreate();
+    Object.assign(c.form, { sousTraitantId: 3, titre: 'Lot VRD', perimetre: 'Voirie', dateDebut: '2026-02-01',
+      dateFin: '2026-06-30', montantPropose: 6000 });
+    c.save();
+    expect(wf.create).toHaveBeenCalledWith(25, expect.objectContaining({ montantPropose: 6000 }));
+
+    c.openEdit(detailOf(ordre('TOUR:1')));
+    c.save();
+    expect(wf.update).toHaveBeenCalledWith(7, expect.objectContaining({ montantPropose: null }));
   });
 });

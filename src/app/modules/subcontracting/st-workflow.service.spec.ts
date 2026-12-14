@@ -34,10 +34,19 @@ describe('StWorkflowService', () => {
   });
 
   it('enregistre la décision ARX', () => {
-    svc.decide(7, 3, { decision: 'RELANCE', nouvelleOffre: { montant: 5400, date: '2026-12-14' } }).subscribe();
+    svc.decide(7, 3, { decision: 'RELANCE', relancePar: 'ARX', nouvelleOffre: { montant: 5400, date: '2026-12-14' } }).subscribe();
     const req = http.expectOne(`${base}/ordres-st/7/tours/3/decision`);
     expect(req.request.method).toBe('POST');
     expect(req.request.body.nouvelleOffre.montant).toBe(5400);
+    expect(req.request.body.relancePar).toBe('ARX');
+    req.flush({});
+  });
+
+  it('saisit la demande du sous-traitant (tour 1)', () => {
+    svc.openFirstRequest(7, { montant: 6000, date: '2026-12-14' }).subscribe();
+    const req = http.expectOne(`${base}/ordres-st/7/tours`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.montant).toBe(6000);
     req.flush({});
   });
 

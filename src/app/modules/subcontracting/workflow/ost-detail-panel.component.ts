@@ -75,12 +75,14 @@ export class OstDetailPanelComponent {
   readonly is = (s: string) => this.statut() === s;
   /** Le sous-traitant a déjà répondu à un tour : la sous-traitance se refuse, elle ne se supprime plus. */
   readonly hasResponse = computed(() => this.detail().tours.some(t => t.reponse != null));
-  /** Libellé de l'étape en cours : jeton « TOUR:n » traduit (« Tour n en cours »), sinon « En attente : <étape> ». */
+  /** Libellé de l'étape en cours : jeton « TOUR:n » traduit (« Tour n en cours » ; TOUR:0 = en attente de la
+   *  demande du sous-traitant), sinon « En attente : <étape> ». */
   readonly stepLabel = computed(() => {
     this.translate.currentLang();
     const label = this.detail().ordre.currentStepLabel;
     if (!label) return null;
     const m = /^TOUR:(\d+)$/.exec(label);
+    if (m?.[1] === '0') return this.translate.instant('SUBCONTRACTING.NEGO.WAITING_REQUEST');
     return m ? this.translate.instant('SUBCONTRACTING.NEGO.STEP', { n: m[1] })
              : this.translate.instant('SUBCONTRACTING.WF.STEP_WAITING', { label });
   });

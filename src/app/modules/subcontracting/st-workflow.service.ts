@@ -31,15 +31,19 @@ export class StWorkflowService {
   reject(id: number, stepId: number, commentaire: string): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/refuser`, { commentaire });
   }
-  /** Modifie l'offre ARX du tour en cours (tant que le sous-traitant n'a pas répondu). */
+  /** Demande du sous-traitant (premier montant) : ouvre le tour 1, seulement s'il n'existe aucun tour. */
+  openFirstRequest(id: number, req: UpdateOffreRequest): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/tours`, req);
+  }
+  /** Modifie la proposition du tour en cours (tant que l'autre partie n'a pas répondu). */
   updateOffer(id: number, tourId: number, req: UpdateOffreRequest): Observable<OstDetailDto> {
     return this.http.put<OstDetailDto>(`${this.base}/ordres-st/${id}/tours/${tourId}/offre`, req);
   }
-  /** Saisit la réponse du sous-traitant au tour. */
+  /** Saisit la réponse de l'autre partie à la proposition du tour. */
   respond(id: number, tourId: number, req: ReponseTourRequest): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/tours/${tourId}/reponse`, req);
   }
-  /** Décision ARX sur une contre-proposition (ACCEPTE / REFUSE / RELANCE + nouvelle offre). */
+  /** Suite donnée à une contre-proposition : ACCEPTE / REFUSE, ou RELANCE (relancePar + nouvelle offre). */
   decide(id: number, tourId: number, req: DecisionTourRequest): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/tours/${tourId}/decision`, req);
   }

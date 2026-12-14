@@ -113,9 +113,11 @@ export class AffaireOstComponent {
     }));
   });
 
-  /** Colonne « étape » : le jeton « TOUR:n » de la négociation devient « Tour n en cours ». */
+  /** Colonne « étape » : le jeton « TOUR:n » de la négociation devient « Tour n en cours »
+   *  (TOUR:0 : en attente de la demande du sous-traitant). */
   private stepText(label: string | null | undefined): string {
     const m = /^TOUR:(\d+)$/.exec(label ?? '');
+    if (m?.[1] === '0') return this.translate.instant('SUBCONTRACTING.NEGO.WAITING_REQUEST');
     return m ? this.translate.instant('SUBCONTRACTING.NEGO.STEP', { n: m[1] }) : (label ?? '');
   }
 
@@ -145,13 +147,16 @@ export class AffaireOstComponent {
   });
 
   asStr(v: unknown): string { return v == null ? '' : String(v); }
+  /** Montant facultatif : champ vide → null. */
+  optNum(v: unknown): number | null { return v == null || v === '' ? null : this.asNum(v); }
+
   asNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
   onTypeSelect(values: string[]): void { if (values[0]) this.form.typeContrat = values[0] as StTypeContrat; }
 
   formValid(): boolean {
     const f = this.form;
     return !this.saving() && !this.dateError() && !!f.sousTraitantId && !!f.titre.trim() && !!f.perimetre.trim()
-      && !!f.dateDebut && !!f.dateFin && Number(f.montantPropose) > 0;
+      && !!f.dateDebut && !!f.dateFin && (f.montantPropose == null || Number(f.montantPropose) >= 0);
   }
 
   onRowClick(row: TableRow): void { this.select(row['_raw'] as OSTDto); }
@@ -252,7 +257,7 @@ export class AffaireOstComponent {
     this.editingId.set(o.id);
     this.form = { sousTraitantId: o.sousTraitantId, titre: o.titre ?? '', perimetre: o.perimetre ?? '',
       dateDebut: o.dateDebut ?? '', dateFin: o.dateFin ?? '', typeContrat: o.typeContrat ?? 'FORFAIT',
-      montantPropose: o.montantPropose ?? o.montantBudget, devise: o.devise, alerteDepassementPct: o.alerteDepassementPct,
+      montantPropose: o.montantPropose ?? null, devise: o.devise, alerteDepassementPct: o.alerteDepassementPct,
       contactId: o.contactId ?? null };
     this.resetContacts();
     this.loadContacts(o.sousTraitantId, false);
@@ -339,7 +344,10 @@ export class AffaireOstComponent {
     this.saving.set(true);
     this.formError.set(null);
     const id = this.editingId();
-    const req: SaveSousTraitanceRequest = { ...this.form, montantPropose: Number(this.form.montantPropose) };
+    // Montant demandé par le sous-traitant : facultatif à la création (vide ou 0 → null, pas de tour) ;
+    // jamais modifié par la fiche (null = inchangé, le serveur refuse un autre montant).
+    const amount = Number(this.form.montantPropose);
+    const req: SaveSousTraitanceRequest = { ...this.form, montantPropose: !id && amount > 0 ? amount : null };
     (id ? this.wf.update(id, req) : this.wf.create(this.affaireId(), req)).subscribe({
       next: d => { this.saving.set(false); this.formOpen.set(false); this.selected.set(d); this.load(); },
       error: e => { this.saving.set(false); this.formError.set(this.errorText(e)); },
@@ -363,6 +371,6 @@ export class AffaireOstComponent {
 
   private emptyForm(): SaveSousTraitanceRequest {
     return { sousTraitantId: 0, titre: '', perimetre: '', dateDebut: '', dateFin: '', typeContrat: 'FORFAIT',
-             montantPropose: 0, devise: this.devise(), alerteDepassementPct: 10, contactId: null };
+             montantPropose: null, devise: this.devise(), alerteDepassementPct: 10, contactId: null };
   }
 }

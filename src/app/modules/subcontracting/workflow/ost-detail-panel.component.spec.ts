@@ -54,10 +54,10 @@ describe('OstDetailPanelComponent', () => {
   });
 
   it('en négociation avec une réponse du sous-traitant : modifier mais plus supprimer', () => {
-    const answered: StNegociationTourDto = { id: 1, numero: 1, offreMontant: 3300, offreDate: '2026-12-11', offreCanal: null,
+    const answered: StNegociationTourDto = { id: 1, numero: 1, initiateur: 'SOUS_TRAITANT', offreMontant: 3300, offreDate: '2026-12-11', offreCanal: null,
       offreCommentaire: null, offreParName: null, offreAt: '2026-12-11T10:00:00', reponse: 'CONTRE_PROPOSE', contreMontant: 3600,
       reponseDate: '2026-12-12', reponseCanal: 'EMAIL', reponseCommentaire: null, reponseParName: null, reponseAt: '2026-12-12T10:00:00',
-      decisionArx: null, decisionCommentaire: null, decisionParName: null, decisionAt: null, issue: 'EN_COURS', montantRetenu: null };
+      decision: null, decisionCommentaire: null, decisionParName: null, decisionAt: null, issue: 'EN_COURS', montantRetenu: null };
     const el = render(detail('EN_NEGOCIATION', null, [answered]));
     expect(has(el, 'edit')).toBe(true);
     expect(has(el, 'delete')).toBe(false);
@@ -70,6 +70,18 @@ describe('OstDetailPanelComponent', () => {
     const d = detail('EN_NEGOCIATION');
     d.ordre.currentStepLabel = 'TOUR:2';
     expect(render(d).textContent).toContain('Tour 2 en cours');
+  });
+
+  it('sans tour : « TOUR:0 » = attente de la demande, montant demandé « — »', () => {
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('fr', { SUBCONTRACTING: { NEGO: { WAITING_REQUEST: 'En attente de la demande du sous-traitant' } } });
+    t.use('fr');
+    const d = detail('EN_NEGOCIATION');
+    d.ordre.currentStepLabel = 'TOUR:0';
+    d.ordre.montantPropose = null;
+    const el = render(d);
+    expect(el.querySelector('header')?.textContent).toContain('En attente de la demande du sous-traitant');
+    expect(!!el.querySelector('[data-action="first-request"]')).toBe(true);
   });
 
   it('en validation : boutons de décision seulement pour l\'étape actionnable', () => {
