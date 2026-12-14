@@ -1358,7 +1358,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   confirmClientAmount(line: LineDetailDto): void {
     const amount = this.getClientAmountInput(line.id);
-    if (amount === null || amount < 0 || amount > line.montantHt || this.submittingClientLine() !== null) return;
+    if (amount === null || amount < 0 || this.submittingClientLine() !== null) return;
     this.submittingClientLine.set(line.id);
     this.clientAmountError.set(null);
     this.svc.enterClientAmount(this.affaire.id, line.id, amount).subscribe({

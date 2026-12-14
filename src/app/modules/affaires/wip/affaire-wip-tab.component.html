@@ -563,11 +563,10 @@
                   [value]="getClientAmountInput(l.id)"
                   (valueChange)="setClientAmountInput(l.id, $any($event))"
                   [options]="{ label: ('AFFAIRES.WIP.CLIENT_AMOUNT_LABEL' | translate) + ' (' + affaire.devise + ')',
-                               type: 'number', fullWidth: true,
-                               hint: ('AFFAIRES.WIP.CLIENT_AMOUNT_HINT' | translate) }" />
+                               type: 'number', fullWidth: true }" />
                 <daf-button [options]="{ variant: 'teal', label: ('AFFAIRES.WIP.CLIENT_AMOUNT_CONFIRM' | translate),
                                           loading: submittingClientLine() === l.id,
-                                          disabled: getClientAmountInput(l.id) === null || getClientAmountInput(l.id)! < 0 || getClientAmountInput(l.id)! > l.montantHt }"
+                                          disabled: getClientAmountInput(l.id) === null || getClientAmountInput(l.id)! < 0 }"
                   (onClick)="confirmClientAmount(l)" />
               </div>
             </div>
