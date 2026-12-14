@@ -15,12 +15,11 @@ import { OstBudgetSectionComponent } from './ost-budget-section.component';
 import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { OstSituationsSectionComponent } from './ost-situations-section.component';
 import { OstAvenantsSectionComponent } from './ost-avenants-section.component';
-import { fmtAmt, CreatePropositionRequest, OstDetailDto, StCircuitDto, StContactDto, StPropositionDto } from '../subcontracting.model';
+import { OstNegociationSectionComponent } from './ost-negociation-section.component';
+import { fmtAmt, OstDetailDto, StCircuitDto, StContactDto } from '../subcontracting.model';
 
 type Dialog = null
   | { kind: 'reject' | 'approve'; stepId: number }
-  | { kind: 'proposal'; emetteur: 'ARX' | 'SOUS_TRAITANT' }
-  | { kind: 'refuse-def' }
   | { kind: 'delete' };
 
 /** Panneau de détail d'une sous-traitance, affiché en ligne sous le tableau de l'onglet affaire
@@ -30,7 +29,8 @@ type Dialog = null
   selector: 'app-ost-detail-panel',
   imports: [DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
             FormFieldComponent, SelectComponent,
-            OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent, OstSituationsSectionComponent, OstAvenantsSectionComponent],
+            OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent, OstSituationsSectionComponent, OstAvenantsSectionComponent,
+            OstNegociationSectionComponent],
   templateUrl: './ost-detail-panel.component.html',
 })
 export class OstDetailPanelComponent {
@@ -57,22 +57,8 @@ export class OstDetailPanelComponent {
     return s === 'APPROUVE' ? 'success' : s === 'REFUSE' ? 'danger' : s === 'EN_ATTENTE' ? 'warning' : 'neutral';
   }
 
-  issueVariant(s: string): BadgeVariant {
-    return s === 'ACCEPTEE' ? 'success' : s === 'REFUSEE_DEFINITIVEMENT' ? 'danger'
-      : s === 'EN_ATTENTE' ? 'warning' : 'neutral';
-  }
-
-  readonly canalOptions = computed<SelectOption[]>(() => {
-    this.translate.currentLang();
-    return ['EMAIL', 'TELEPHONE', 'AUTRE'].map(v => ({ value: v, label: this.translate.instant('SUBCONTRACTING.WF.CANAL.' + v) }));
-  });
-
-  onCanalSelect(values: string[]): void {
-    if (values[0]) this.proposal.canal = values[0] as CreatePropositionRequest['canal'];
-  }
-
   dialogIcon(kind: string): string {
-    return ({ approve: 'task_alt', reject: 'cancel', proposal: 'request_quote', 'refuse-def': 'block', delete: 'delete' } as Record<string, string>)[kind] ?? 'help';
+    return ({ approve: 'task_alt', reject: 'cancel', delete: 'delete' } as Record<string, string>)[kind] ?? 'help';
   }
 
   dialogTitle(dlg: NonNullable<Dialog>): string {
@@ -80,8 +66,6 @@ export class OstDetailPanelComponent {
     switch (dlg.kind) {
       case 'approve': return t('SUBCONTRACTING.WF.ACTION.APPROVE');
       case 'reject': return t('SUBCONTRACTING.WF.ACTION.REJECT');
-      case 'proposal': return t(dlg.emetteur === 'ARX' ? 'SUBCONTRACTING.WF.ACTION.ARX_COUNTER' : 'SUBCONTRACTING.WF.ACTION.ST_REPLY');
-      case 'refuse-def': return t('SUBCONTRACTING.WF.ACTION.REFUSE_DEF');
       case 'delete': return t('SUBCONTRACTING.WF.ACTION.DELETE');
     }
   }
@@ -89,8 +73,17 @@ export class OstDetailPanelComponent {
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
   readonly statut = computed(() => this.detail().ordre.statut);
   readonly is = (s: string) => this.statut() === s;
-  readonly pendingProposal = computed<StPropositionDto | null>(() =>
-    this.detail().propositions.find(p => p.issue === 'EN_ATTENTE') ?? null);
+  /** Le sous-traitant a déjà répondu à un tour : la sous-traitance se refuse, elle ne se supprime plus. */
+  readonly hasResponse = computed(() => this.detail().tours.some(t => t.reponse != null));
+  /** Libellé de l'étape en cours : jeton « TOUR:n » traduit (« Tour n en cours »), sinon « En attente : <étape> ». */
+  readonly stepLabel = computed(() => {
+    this.translate.currentLang();
+    const label = this.detail().ordre.currentStepLabel;
+    if (!label) return null;
+    const m = /^TOUR:(\d+)$/.exec(label);
+    return m ? this.translate.instant('SUBCONTRACTING.NEGO.STEP', { n: m[1] })
+             : this.translate.instant('SUBCONTRACTING.WF.STEP_WAITING', { label });
+  });
 
   readonly dialog = signal<Dialog>(null);
   readonly busy = signal(false);
@@ -98,7 +91,6 @@ export class OstDetailPanelComponent {
 
   // champs des dialogues
   comment = '';
-  proposal: CreatePropositionRequest = this.emptyProposal('ARX');
   contratDescription = '';
   readonly contratFiles = signal<UploadedFile[]>([]);
   /** 10 Mo : limite du serveur (RG_ST_CONTRAT_SIZE). */
@@ -106,12 +98,9 @@ export class OstDetailPanelComponent {
 
   open(d: Dialog): void {
     this.comment = '';
-    if (d?.kind === 'proposal') this.proposal = this.emptyProposal(d.emetteur);
     this.error.set(null);
     this.dialog.set(d);
   }
-
-  submit(): void { this.run(this.wf.submit(this.id())); }
 
   confirm(): void {
     const d = this.dialog();
@@ -121,8 +110,6 @@ export class OstDetailPanelComponent {
       case 'reject':
         if (!this.comment.trim()) { this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_REFUS_MOTIF')); return; }
         return this.run(this.wf.reject(this.id(), d.stepId, this.comment.trim()));
-      case 'proposal': return this.run(this.wf.propose(this.id(), { ...this.proposal, montant: Number(this.proposal.montant) }));
-      case 'refuse-def': return this.run(this.wf.refuseDefinitively(this.id(), this.comment.trim() || null));
       case 'delete':
         this.busy.set(true);
         this.error.set(null);
@@ -133,7 +120,8 @@ export class OstDetailPanelComponent {
     }
   }
 
-  accept(p: StPropositionDto): void { this.run(this.wf.accept(this.id(), p.id)); }
+  /** Un tour de négociation a changé : nouvelle version du détail à afficher. */
+  onNegoChanged(d: OstDetailDto): void { this.changed.emit(d); }
 
   /** « Validation initiale », « Avenant n°2 »… */
   circuitLabel(c: StCircuitDto): string {
@@ -223,9 +211,5 @@ export class OstDetailPanelComponent {
     const status = (e as { status?: number })?.status;
     this.error.set(status === 403 ? this.translate.instant('ERRORS.FORBIDDEN')
       : detail || this.translate.instant('ERRORS.SERVER'));
-  }
-
-  private emptyProposal(emetteur: 'ARX' | 'SOUS_TRAITANT'): CreatePropositionRequest {
-    return { emetteur, montant: 0, canal: 'EMAIL', dateProposition: new Date().toISOString().slice(0, 10), commentaire: '' };
   }
 }

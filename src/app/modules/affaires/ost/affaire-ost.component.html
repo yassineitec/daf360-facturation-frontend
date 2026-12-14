@@ -165,7 +165,8 @@
         </div>
         <div data-field="montantPropose">
           <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = asNum($event)"
-            [options]="{ type: 'number', required: true, suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.WF.FIELD.MONTANT_PROPOSE' | translate) }" />
+            [options]="{ type: 'number', required: true, disabled: !!editingId(), suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.WF.FIELD.MONTANT_PROPOSE' | translate) }" />
+          @if (editingId()) { <span class="text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.AMOUNT_LOCKED' | translate }}</span> }
         </div>
       </div>
 
@@ -184,7 +185,7 @@
         <daf-button [options]="{ variant: 'ghost', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
                     (onClick)="formOpen.set(false)" />
         <daf-button data-action="save-ost"
-          [options]="{ variant: 'primary', iconStart: 'save', label: ('SUBCONTRACTING.WF.ACTION.SAVE' | translate),
+          [options]="{ variant: 'primary', iconStart: 'save', label: ((editingId() ? 'SUBCONTRACTING.WF.ACTION.SAVE' : 'SUBCONTRACTING.NEGO.CREATE_AND_START') | translate),
                        loading: saving(), disabled: !formValid() }"
           (onClick)="save()" />
       </div>

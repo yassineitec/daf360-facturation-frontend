@@ -12,23 +12,21 @@
                      [options]="{ variant: badge[o.statut], dot: true, size: 'sm' }" />
         </div>
         <h3 class="text-title-md font-bold text-on-surface">{{ o.titre }}</h3>
-        @if (o.currentStepLabel) {
+        @if (stepLabel(); as step) {
           <span class="inline-flex w-fit items-center gap-1 rounded-full bg-warning/10 px-2.5 py-0.5 text-[12px] font-semibold text-warning">
             <span class="material-symbols-outlined text-[15px]">hourglass_top</span>
-            {{ 'SUBCONTRACTING.WF.STEP_WAITING' | translate: { label: o.currentStepLabel } }}
+            {{ step }}
           </span>
         }
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-2">
         @if (canManage()) {
-          @if (is('BROUILLON')) {
+          @if (is('EN_NEGOCIATION')) {
             <daf-button data-action="edit" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'edit', label: ('SUBCONTRACTING.OST.EDIT' | translate) }"
                         (onClick)="editRequested.emit(d)" />
-            <daf-button data-action="submit" [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', label: ('SUBCONTRACTING.WF.ACTION.SUBMIT' | translate), loading: busy(), disabled: busy() }"
-                        (onClick)="submit()" />
           }
-          @if (is('BROUILLON') || is('REFUSEE')) {
+          @if ((is('EN_NEGOCIATION') && !hasResponse()) || is('REFUSEE')) {
             <daf-button data-action="delete" [options]="{ variant: 'danger', size: 'sm', iconStart: 'delete', label: ('SUBCONTRACTING.WF.ACTION.DELETE' | translate) }"
                         (onClick)="open({ kind: 'delete' })" />
           }
@@ -61,39 +59,19 @@
       <!-- Dialogue en ligne (pas de confirm() natif : bloqué dans l'iframe MFE) -->
       @if (dialog(); as dlg) {
         <div class="flex flex-col gap-3 rounded-xl border border-outline-variant/40 bg-surface-container-low p-4"
-             [class.border-danger]="dlg.kind === 'delete' || dlg.kind === 'refuse-def' || dlg.kind === 'reject'">
+             [class.border-danger]="dlg.kind === 'delete' || dlg.kind === 'reject'">
           <div class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
             <span class="material-symbols-outlined text-[20px]"
-                  [class.text-danger]="dlg.kind === 'delete' || dlg.kind === 'refuse-def' || dlg.kind === 'reject'"
-                  [class.text-teal]="dlg.kind === 'approve' || dlg.kind === 'proposal'">{{ dialogIcon(dlg.kind) }}</span>
+                  [class.text-danger]="dlg.kind === 'delete' || dlg.kind === 'reject'"
+                  [class.text-teal]="dlg.kind === 'approve'">{{ dialogIcon(dlg.kind) }}</span>
             {{ dialogTitle(dlg) }}
           </div>
           @switch (dlg.kind) {
-            @case ('proposal') {
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <daf-form-field [value]="proposal.montant" (valueChange)="proposal.montant = asNum($event)"
-                  [options]="{ type: 'number', required: true, suffixText: o.devise, label: ('SUBCONTRACTING.WF.PROMPT.AMOUNT' | translate) }" />
-                <div class="flex flex-col gap-1.5">
-                  <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.PROMPT.CANAL' | translate }}</span>
-                  <daf-select [options]="canalOptions()" [selected]="[proposal.canal]" [config]="{ fullWidth: true }"
-                              (selectedChange)="onCanalSelect($event)" />
-                </div>
-                <daf-form-field [value]="proposal.dateProposition" (valueChange)="proposal.dateProposition = asStr($event)"
-                  [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.PROMPT.DATE' | translate) }" />
-              </div>
-              <daf-form-field [value]="proposal.commentaire ?? ''" (valueChange)="proposal.commentaire = asStr($event)"
-                [options]="{ type: 'textarea', rows: 2, label: ('SUBCONTRACTING.WF.PROMPT.COMMENT' | translate) }" />
-            }
             @case ('reject') {
               <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
                 [options]="{ type: 'textarea', rows: 2, required: true, label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
             }
             @case ('approve') {
-              <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
-                [options]="{ type: 'textarea', rows: 2, label: ('SUBCONTRACTING.WF.PROMPT.COMMENT' | translate) }" />
-            }
-            @case ('refuse-def') {
-              <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.WF.PROMPT.REFUSE_CONFIRM' | translate }}</p>
               <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
                 [options]="{ type: 'textarea', rows: 2, label: ('SUBCONTRACTING.WF.PROMPT.COMMENT' | translate) }" />
             }
@@ -105,7 +83,7 @@
             <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
                         (onClick)="dialog.set(null)" />
             <daf-button data-action="confirm"
-              [options]="{ variant: (dlg.kind === 'delete' || dlg.kind === 'refuse-def' || dlg.kind === 'reject') ? 'danger' : 'primary',
+              [options]="{ variant: (dlg.kind === 'delete' || dlg.kind === 'reject') ? 'danger' : 'primary',
                            size: 'sm', iconStart: 'check', label: ('SUBCONTRACTING.WF.ACTION.CONFIRM' | translate),
                            loading: busy(), disabled: busy() }"
               (onClick)="confirm()" />
@@ -228,46 +206,10 @@
         </section>
       }
 
-      <!-- Négociation : échanges ARX (gauche) / sous-traitant (droite). -->
-      @if (is('EN_NEGOCIATION') || d.propositions.length) {
-        <section class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <h4 class="flex items-center gap-2 text-body-md font-semibold text-on-surface">
-              <span class="material-symbols-outlined text-[20px] text-outline">forum</span>
-              {{ 'SUBCONTRACTING.WF.SECTION.NEGO' | translate }}
-            </h4>
-            <span class="flex-1"></span>
-            @if (canManage() && is('EN_NEGOCIATION')) {
-              <daf-button data-action="st-reply" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'reply', label: ('SUBCONTRACTING.WF.ACTION.ST_REPLY' | translate) }"
-                          (onClick)="open({ kind: 'proposal', emetteur: 'SOUS_TRAITANT' })" />
-              <daf-button data-action="arx-counter" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync_alt', label: ('SUBCONTRACTING.WF.ACTION.ARX_COUNTER' | translate) }"
-                          (onClick)="open({ kind: 'proposal', emetteur: 'ARX' })" />
-              <daf-button data-action="refuse-def" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.WF.ACTION.REFUSE_DEF' | translate) }"
-                          (onClick)="open({ kind: 'refuse-def' })" />
-            }
-          </div>
-          <ul class="flex flex-col gap-2">
-            @for (p of d.propositions; track p.id) {
-              <li class="flex max-w-md flex-col gap-1 rounded-xl px-4 py-3"
-                  [class]="p.emetteur === 'ARX' ? 'self-start bg-primary/10 rounded-bl-sm' : 'self-end bg-surface-container-low rounded-br-sm'">
-                <div class="flex items-center justify-between gap-3">
-                  <span class="text-label-caps text-outline">{{ ('SUBCONTRACTING.WF.EMETTEUR.' + p.emetteur) | translate }}</span>
-                  <daf-badge [label]="('SUBCONTRACTING.WF.ISSUE.' + p.issue) | translate" [options]="{ variant: issueVariant(p.issue), size: 'sm' }" />
-                </div>
-                <span class="text-title-sm font-bold tabular-nums text-on-surface">{{ fmtAmt(p.montant, o.devise) }}</span>
-                <span class="text-[12px] text-on-surface-variant">
-                  {{ ('SUBCONTRACTING.WF.CANAL.' + p.canal) | translate }} · {{ p.dateProposition | date: 'dd/MM/yyyy' }}
-                </span>
-                @if (p.commentaire) { <span class="text-body-sm text-on-surface">{{ p.commentaire }}</span> }
-                @if (canManage() && is('EN_NEGOCIATION') && p.issue === 'EN_ATTENTE') {
-                  <daf-button data-action="accept" class="mt-1 self-start"
-                    [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.WF.ACTION.ACCEPT' | translate), loading: busy(), disabled: busy() }"
-                    (onClick)="accept(p)" />
-                }
-              </li>
-            }
-          </ul>
-        </section>
+      <!-- Négociation : un tour par ligne (offre ARX → réponse du sous-traitant → décision ARX). -->
+      @if (is('EN_NEGOCIATION') || d.tours.length) {
+        <app-ost-negociation-section [ordreId]="o.id" [devise]="o.devise" [tours]="d.tours"
+          [negotiating]="is('EN_NEGOCIATION')" [canManage]="canManage()" (changed)="onNegoChanged($event)" />
       }
 
       <!-- Contrat -->

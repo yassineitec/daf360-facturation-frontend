@@ -3,8 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  CreatePropositionRequest, OstDetailDto, SaveSousTraitanceRequest,
-  StApprovalTierDto, StPendingApprovalDto,
+  DecisionTourRequest, OstDetailDto, ReponseTourRequest, SaveSousTraitanceRequest,
+  StApprovalTierDto, StPendingApprovalDto, UpdateOffreRequest,
 } from './subcontracting.model';
 
 /** Cycle de vie d'une sous-traitance (chantier 1) et matrice de validation. */
@@ -25,21 +25,23 @@ export class StWorkflowService {
     return this.http.put<OstDetailDto>(`${this.base}/ordres-st/${id}/contact`, { contactId });
   }
   remove(id: number): Observable<void> { return this.http.delete<void>(`${this.base}/ordres-st/${id}`); }
-  submit(id: number): Observable<OstDetailDto> { return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/soumettre`, {}); }
   approve(id: number, stepId: number, commentaire?: string | null): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/valider`, { commentaire: commentaire ?? null });
   }
   reject(id: number, stepId: number, commentaire: string): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/refuser`, { commentaire });
   }
-  propose(id: number, req: CreatePropositionRequest): Observable<OstDetailDto> {
-    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/propositions`, req);
+  /** Modifie l'offre ARX du tour en cours (tant que le sous-traitant n'a pas répondu). */
+  updateOffer(id: number, tourId: number, req: UpdateOffreRequest): Observable<OstDetailDto> {
+    return this.http.put<OstDetailDto>(`${this.base}/ordres-st/${id}/tours/${tourId}/offre`, req);
   }
-  accept(id: number, propositionId: number): Observable<OstDetailDto> {
-    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/propositions/${propositionId}/accepter`, {});
+  /** Saisit la réponse du sous-traitant au tour. */
+  respond(id: number, tourId: number, req: ReponseTourRequest): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/tours/${tourId}/reponse`, req);
   }
-  refuseDefinitively(id: number, commentaire?: string | null): Observable<OstDetailDto> {
-    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/refus-definitif`, { commentaire: commentaire ?? null });
+  /** Décision ARX sur une contre-proposition (ACCEPTE / REFUSE / RELANCE + nouvelle offre). */
+  decide(id: number, tourId: number, req: DecisionTourRequest): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/tours/${tourId}/decision`, req);
   }
   attachContract(id: number, description: string, file: File): Observable<OstDetailDto> {
     const fd = new FormData();

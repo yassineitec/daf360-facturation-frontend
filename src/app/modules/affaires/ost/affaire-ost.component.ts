@@ -108,10 +108,16 @@ export class AffaireOstComponent {
       realise: this.ostRealized(o),
       statut: { label: t(ostStatutKey(o.statut)),
                 options: { variant: OST_BADGE_VARIANT[o.statut] ?? 'neutral', dot: true, size: 'sm' } } satisfies BadgeCell,
-      step: o.currentStepLabel ?? '',
+      step: this.stepText(o.currentStepLabel),
       _raw: o,
     }));
   });
+
+  /** Colonne « étape » : le jeton « TOUR:n » de la négociation devient « Tour n en cours ». */
+  private stepText(label: string | null | undefined): string {
+    const m = /^TOUR:(\d+)$/.exec(label ?? '');
+    return m ? this.translate.instant('SUBCONTRACTING.NEGO.STEP', { n: m[1] }) : (label ?? '');
+  }
 
   readonly tableConfig = computed<TableConfig>(() => ({
     showHeader: false,

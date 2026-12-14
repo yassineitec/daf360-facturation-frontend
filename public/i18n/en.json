@@ -7690,7 +7690,7 @@
         "RG_ST_TIER_OVERLAP": "This tier overlaps an existing tier.",
         "RG_ST_TIER_NO_ROLE": "A tier needs at least one role.",
         "RG_ST_NOT_EDITABLE": "This subcontract can no longer be edited in its current status.",
-        "RG_ST_NOT_DELETABLE": "This subcontract can no longer be deleted in its current status.",
+        "RG_ST_NOT_DELETABLE": "Only a subcontracting under negotiation with no subcontractor response, or a refused one, can be deleted: otherwise, refuse it.",
         "RG_ST_NOT_IN_VALIDATION": "This subcontract is not under approval.",
         "RG_ST_NOT_NEGOTIATING": "This subcontract is not being negotiated.",
         "RG_ST_PROP_NOT_PENDING": "This proposal has already been handled.",
@@ -7746,7 +7746,17 @@
         "RG_ST_CONTACT_PRIMARY": "This is the primary contact: designate another primary contact first.",
         "RG_ST_CONTACT_EMAIL": "A contact with this address already exists for this subcontractor.",
         "RG_ST_CONTACT_CLOSED": "The contact of a closed or refused subcontract can no longer be changed.",
-        "RG_ST_COUNTRY": "Unknown country."
+        "RG_ST_COUNTRY": "Unknown country.",
+        "RG_ST_TOUR_REPONDU": "The subcontractor has already answered this round: the offer and the response can no longer be changed.",
+        "RG_ST_TOUR_CLOS": "This negotiation round is closed.",
+        "RG_ST_TOUR_CONTRE": "The counter-offer amount is required.",
+        "RG_ST_TOUR_SANS_CONTRE": "ARX only decides on a subcontractor counter-offer.",
+        "RG_ST_TOUR_DECIDE": "The ARX decision has already been recorded for this round.",
+        "RG_ST_TOUR_OFFRE": "Relaunching requires ARX's new offer.",
+        "RG_ST_TOUR_DATE": "Invalid date: it cannot be in the future, and a response cannot precede the round's offer.",
+        "RG_ST_TOUR_ORDRE": "This round does not belong to this subcontracting.",
+        "RG_ST_MONTANT_VERROUILLE": "The proposed amount can no longer be changed: edit the offer of the current negotiation round.",
+        "RG_ST_PHASE_OBSOLETE": "The initial approval no longer exists: this circuit can no longer be decided."
       },
       "CONTACT": {
         "NEW": "New contact",
@@ -7943,6 +7953,74 @@
         "RESTE_PAYER": "Remaining to pay",
         "ORDRE": "Subcontract",
         "STATUT": "Status"
+      }
+    },
+    "NEGO": {
+      "CREATE_AND_START": "Create and start negotiation",
+      "AMOUNT_LOCKED": "The amount is negotiated in the subcontracting's negotiation rounds.",
+      "STEP": "Round {{n}} in progress",
+      "CURRENT": "Round {{n}} in progress",
+      "EMPTY": "No negotiation round.",
+      "RETENU": "Agreed amount",
+      "CONFIRM": "Confirm",
+      "COL": {
+        "NUM": "No.",
+        "DATE": "Date",
+        "OFFRE": "ARX offer",
+        "REPONSE": "Subcontractor response",
+        "CONTRE": "Counter-offer",
+        "ECART": "Difference",
+        "CANAL": "Channel",
+        "ISSUE": "Outcome"
+      },
+      "REPONSE": {
+        "ACCEPTE": "Accepts",
+        "REFUSE": "Refuses",
+        "CONTRE_PROPOSE": "Counter-offers"
+      },
+      "DECISION": {
+        "ACCEPTE": "Accepted by ARX",
+        "REFUSE": "Refused by ARX",
+        "RELANCE": "Relaunched by ARX"
+      },
+      "ISSUE": {
+        "EN_COURS": "In progress",
+        "ACCEPTEE": "Accepted",
+        "REFUSEE": "Refused",
+        "RELANCEE": "Relaunched"
+      },
+      "DETAIL": {
+        "OFFRE": "ARX offer",
+        "REPONSE": "Subcontractor response",
+        "DECISION": "ARX decision"
+      },
+      "FIELD": {
+        "AMOUNT": "Amount",
+        "DATE": "Date",
+        "CANAL": "Channel",
+        "COMMENT": "Comment"
+      },
+      "ACTION": {
+        "EDIT_OFFER": "Edit offer",
+        "ST_ACCEPT": "Subcontractor accepts",
+        "ST_REFUSE": "Subcontractor refuses",
+        "ST_COUNTER": "Subcontractor counter-offers",
+        "ARX_ACCEPT": "Accept {{amount}}",
+        "ARX_REFUSE": "Refuse definitively",
+        "ARX_RELAUNCH": "Relaunch (new offer)"
+      },
+      "DIALOG": {
+        "edit-offer": "Edit the ARX offer of round {{n}}",
+        "st-accept": "The subcontractor accepts the offer: the final approval circuit starts",
+        "st-refuse": "The subcontractor refuses: the subcontracting will be refused",
+        "st-counter": "Subcontractor counter-offer",
+        "arx-accept": "ARX accepts the counter-offer: the final approval circuit starts",
+        "arx-refuse": "ARX refuses: the subcontracting will be refused",
+        "arx-relaunch": "New ARX offer (next round)"
+      },
+      "ERR": {
+        "AMOUNT": "Enter a positive amount.",
+        "DATE": "The date is required."
       }
     }
   },

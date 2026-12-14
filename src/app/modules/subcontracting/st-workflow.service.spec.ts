@@ -16,10 +16,28 @@ describe('StWorkflowService', () => {
   });
   afterEach(() => http.verify());
 
-  it('soumet une sous-traitance', () => {
-    svc.submit(7).subscribe();
-    const req = http.expectOne(`${base}/ordres-st/7/soumettre`);
+  it('modifie l offre du tour en cours', () => {
+    const body = { montant: 5000, date: '2026-12-14', canal: 'EMAIL' as const, commentaire: null };
+    svc.updateOffer(7, 3, body).subscribe();
+    const req = http.expectOne(`${base}/ordres-st/7/tours/3/offre`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(body);
+    req.flush({});
+  });
+
+  it('saisit la réponse du sous-traitant', () => {
+    svc.respond(7, 3, { reponse: 'CONTRE_PROPOSE', contreMontant: 5800, date: '2026-12-14' }).subscribe();
+    const req = http.expectOne(`${base}/ordres-st/7/tours/3/reponse`);
     expect(req.request.method).toBe('POST');
+    expect(req.request.body.reponse).toBe('CONTRE_PROPOSE');
+    req.flush({});
+  });
+
+  it('enregistre la décision ARX', () => {
+    svc.decide(7, 3, { decision: 'RELANCE', nouvelleOffre: { montant: 5400, date: '2026-12-14' } }).subscribe();
+    const req = http.expectOne(`${base}/ordres-st/7/tours/3/decision`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.nouvelleOffre.montant).toBe(5400);
     req.flush({});
   });
 

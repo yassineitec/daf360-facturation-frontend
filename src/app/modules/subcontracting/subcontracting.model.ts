@@ -218,28 +218,37 @@ export interface StCircuitDto {
   /** Phase AVENANT : l'avenant et son numéro. */
   avenantId?: number | null; avenantNumero?: number | null;
 }
-export interface StPropositionDto {
-  id: number; emetteur: 'ARX' | 'SOUS_TRAITANT'; montant: number; canal: 'EMAIL' | 'TELEPHONE' | 'AUTRE';
-  dateProposition: string; commentaire: string | null;
-  issue: 'EN_ATTENTE' | 'CONTRE_PROPOSEE' | 'ACCEPTEE' | 'REFUSEE_DEFINITIVEMENT';
-  saisiParName: string | null; createdAt: string;
+export type StCanal = 'EMAIL' | 'TELEPHONE' | 'AUTRE';
+export type StTourReponse = 'ACCEPTE' | 'REFUSE' | 'CONTRE_PROPOSE';
+export type StTourDecision = 'ACCEPTE' | 'REFUSE' | 'RELANCE';
+export type StTourIssue = 'EN_COURS' | 'ACCEPTEE' | 'REFUSEE' | 'RELANCEE';
+/** Un tour de négociation : offre ARX → réponse du sous-traitant → décision ARX → issue. */
+export interface StNegociationTourDto {
+  id: number; numero: number;
+  offreMontant: number; offreDate: string; offreCanal: StCanal | null; offreCommentaire: string | null;
+  offreParName: string | null; offreAt: string;
+  reponse: StTourReponse | null; contreMontant: number | null; reponseDate: string | null; reponseCanal: StCanal | null;
+  reponseCommentaire: string | null; reponseParName: string | null; reponseAt: string | null;
+  decisionArx: StTourDecision | null; decisionCommentaire: string | null; decisionParName: string | null; decisionAt: string | null;
+  issue: StTourIssue; montantRetenu: number | null;
 }
+export interface UpdateOffreRequest { montant: number; date: string; canal?: StCanal | null; commentaire?: string | null; }
+export interface ReponseTourRequest {
+  reponse: StTourReponse; contreMontant?: number | null; date: string; canal?: StCanal | null; commentaire?: string | null;
+}
+export interface DecisionTourRequest { decision: StTourDecision; commentaire?: string | null; nouvelleOffre?: UpdateOffreRequest | null; }
 export interface StContratDto {
   id: number; description: string; fileName: string; fileSize: number | null;
   uploadedByName: string | null; uploadedAt: string;
 }
 export interface OstDetailDto {
-  ordre: OSTDto; circuits: StCircuitDto[]; propositions: StPropositionDto[];
+  ordre: OSTDto; circuits: StCircuitDto[]; tours: StNegociationTourDto[];
   contrat: StContratDto | null; actionableStepId: number | null;
 }
 export interface AffaireStKpiDto {
   count: number; totalRetenu: number; totalRealise: number; partBudgetPct: number | null; currency: string;
 }
 export interface OstListDto { ordres: OSTDto[]; kpi: AffaireStKpiDto; }
-export interface CreatePropositionRequest {
-  emetteur: 'ARX' | 'SOUS_TRAITANT'; montant: number; canal: 'EMAIL' | 'TELEPHONE' | 'AUTRE';
-  dateProposition: string; commentaire?: string | null;
-}
 export interface StPendingApprovalDto {
   stepId: number; ordreId: number; referenceOst: string; titre: string | null;
   affaireId: number; affaireReference: string; sousTraitantName: string | null;

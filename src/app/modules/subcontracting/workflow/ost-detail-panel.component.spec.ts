@@ -5,9 +5,9 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
 import { OstDetailPanelComponent } from './ost-detail-panel.component';
 import { UserStore } from '../../../core/user.store';
-import { OstDetailDto } from '../subcontracting.model';
+import { OstDetailDto, StNegociationTourDto } from '../subcontracting.model';
 
-function detail(statut: string, actionableStepId: number | null = null): OstDetailDto {
+function detail(statut: string, actionableStepId: number | null = null, tours: StNegociationTourDto[] = []): OstDetailDto {
   return {
     ordre: { id: 7, affaireId: 25, sousTraitantId: 3, sousTraitantName: 'Acme', referenceOst: 'OST-AFF-1-001',
       perimetre: 'Voirie', montantBudget: 3500, montantRealise: 0, devise: 'TND', statut,
@@ -16,12 +16,12 @@ function detail(statut: string, actionableStepId: number | null = null): OstDeta
       titre: 'Lot VRD', dateDebut: '2026-02-01', dateFin: '2026-06-30', typeContrat: 'FORFAIT',
       montantPropose: 3300, montantValide: 3300, currentStepLabel: null } as any,
     circuits: actionableStepId == null ? [] : [{
-      id: 500, phase: 'INITIALE', montant: 3300, devise: 'TND', montantEur: 1000, statut: 'EN_COURS',
+      id: 500, phase: 'FINALE', montant: 3300, devise: 'TND', montantEur: 1000, statut: 'EN_COURS',
       startedAt: '2026-12-11T10:00:00Z', closedAt: null,
       steps: [{ id: actionableStepId, stepOrder: 1, roleCode: 'DAF', statut: 'EN_ATTENTE', acteurId: null,
         acteurName: null, actedAt: null, commentaire: null, noRecipient: false }],
     }],
-    propositions: [], contrat: null, actionableStepId,
+    tours, contrat: null, actionableStepId,
   };
 }
 
@@ -44,25 +44,47 @@ describe('OstDetailPanelComponent', () => {
   }
   const has = (el: HTMLElement, action: string) => !!el.querySelector(`[data-action="${action}"]`);
 
-  it('brouillon : soumettre et supprimer', () => {
-    const el = render(detail('BROUILLON'));
-    expect(has(el, 'submit')).toBe(true);
+  it('en négociation sans réponse : modifier et supprimer, pas de soumission', () => {
+    const el = render(detail('EN_NEGOCIATION'));
+    expect(has(el, 'edit')).toBe(true);
     expect(has(el, 'delete')).toBe(true);
+    expect(has(el, 'submit')).toBe(false);
     expect(has(el, 'approve')).toBe(false);
+    expect(!!el.querySelector('app-ost-negociation-section')).toBe(true);
+  });
+
+  it('en négociation avec une réponse du sous-traitant : modifier mais plus supprimer', () => {
+    const answered: StNegociationTourDto = { id: 1, numero: 1, offreMontant: 3300, offreDate: '2026-12-11', offreCanal: null,
+      offreCommentaire: null, offreParName: null, offreAt: '2026-12-11T10:00:00', reponse: 'CONTRE_PROPOSE', contreMontant: 3600,
+      reponseDate: '2026-12-12', reponseCanal: 'EMAIL', reponseCommentaire: null, reponseParName: null, reponseAt: '2026-12-12T10:00:00',
+      decisionArx: null, decisionCommentaire: null, decisionParName: null, decisionAt: null, issue: 'EN_COURS', montantRetenu: null };
+    const el = render(detail('EN_NEGOCIATION', null, [answered]));
+    expect(has(el, 'edit')).toBe(true);
+    expect(has(el, 'delete')).toBe(false);
+  });
+
+  it('libellé d\'étape « TOUR:n » traduit', () => {
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('fr', { SUBCONTRACTING: { NEGO: { STEP: 'Tour {{n}} en cours' } } });
+    t.use('fr');
+    const d = detail('EN_NEGOCIATION');
+    d.ordre.currentStepLabel = 'TOUR:2';
+    expect(render(d).textContent).toContain('Tour 2 en cours');
   });
 
   it('en validation : boutons de décision seulement pour l\'étape actionnable', () => {
-    expect(has(render(detail('VALIDATION_INITIALE', null)), 'approve')).toBe(false);
-    const el = render(detail('VALIDATION_INITIALE', 1000));
+    expect(has(render(detail('VALIDATION_FINALE', null)), 'approve')).toBe(false);
+    const el = render(detail('VALIDATION_FINALE', 1000));
     expect(has(el, 'approve')).toBe(true);
     expect(has(el, 'reject')).toBe(true);
   });
 
-  it('négociation : saisie des propositions', () => {
+  it('négociation : section des tours, plus de propositions ni de refus définitif', () => {
     const el = render(detail('EN_NEGOCIATION'));
-    expect(has(el, 'st-reply')).toBe(true);
-    expect(has(el, 'arx-counter')).toBe(true);
-    expect(has(el, 'refuse-def')).toBe(true);
+    expect(!!el.querySelector('[data-section="negociation"]')).toBe(true);
+    expect(has(el, 'refuse-def')).toBe(false);
+    expect(has(el, 'st-reply')).toBe(false);
+    expect(has(el, 'arx-counter')).toBe(false);
   });
 
   it('contrat en attente : formulaire de contrat', () => {
@@ -106,7 +128,7 @@ describe('OstDetailPanelComponent', () => {
   it('situations : section visible dès que la sous-traitance est engagée', () => {
     expect(!!render(detail('ACTIVE')).querySelector('[data-section="situations"]')).toBe(true);
     expect(!!render(detail('CLOTUREE')).querySelector('[data-section="situations"]')).toBe(true);
-    expect(!!render(detail('BROUILLON')).querySelector('[data-section="situations"]')).toBe(false);
+    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="situations"]')).toBe(false);
   });
 
   it('avenants : section et bouton pour une sous-traitance active ou suspendue', () => {
@@ -128,8 +150,10 @@ describe('OstDetailPanelComponent', () => {
 
   it('sans FACT_MANAGE_ST : aucune action de gestion', () => {
     perms.set([]);
-    const el = render(detail('BROUILLON'));
+    const el = render(detail('EN_NEGOCIATION'));
     expect(has(el, 'submit')).toBe(false);
+    expect(has(el, 'edit')).toBe(false);
+    expect(has(el, 'delete')).toBe(false);
     perms.set(['FACT_MANAGE_ST']);
   });
 });
