@@ -1,4 +1,5 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
+import type { TranslateService } from '@ngx-translate/core';
 import { OSTDto, ostBudgetPct, ostIsOver } from './subcontracting.model';
 import type { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 
@@ -26,11 +27,28 @@ export function ostRealizedText(pipe: DisplayCurrencyPipe, o: OSTDto): string {
  * `.status-chip--*` rules in the tab SCSS.
  */
 
+/** Libellé d'un circuit de validation : « Validation finale », « Avenant n°2 »,
+ *  « Validation de la proposition — tour 3 » (phase NEGOCIATION). */
+export function stCircuitLabel(translate: TranslateService,
+                               c: { phase: string; avenantNumero?: number | null; tourNumero?: number | null }): string {
+  if (c.phase === 'NEGOCIATION' && c.tourNumero) {
+    return translate.instant('SUBCONTRACTING.NEGO.CIRCUIT_TITLE', { n: c.tourNumero });
+  }
+  const phase = translate.instant('SUBCONTRACTING.WF.PHASE.' + c.phase);
+  return c.avenantNumero ? `${phase} ${translate.instant('SUBCONTRACTING.AV.NUMERO_SHORT', { n: c.avenantNumero })}` : phase;
+}
+
 /** Badge variant for an OST status. */
 export const OST_BADGE_VARIANT: Record<string, BadgeVariant> = {
-  EN_COURS: 'teal',
-  SUSPENDU: 'warning',
-  CLOTURE:  'neutral',
+  BROUILLON: 'neutral',
+  VALIDATION_INITIALE: 'warning',
+  EN_NEGOCIATION: 'info',
+  VALIDATION_FINALE: 'warning',
+  CONTRAT_EN_ATTENTE: 'info',
+  ACTIVE: 'success',
+  SUSPENDUE: 'warning',
+  REFUSEE: 'danger',
+  CLOTUREE: 'neutral',
 };
 
 /**
@@ -38,14 +56,20 @@ export const OST_BADGE_VARIANT: Record<string, BadgeVariant> = {
  * warning, anything else → green (UI-PLAYBOOK §6). The precision stays in `statusLabel`.
  */
 export const OST_ENTITY_STATUS: Record<string, 'active' | 'inactive' | 'pending'> = {
-  EN_COURS: 'active',
-  SUSPENDU: 'pending',
-  CLOTURE:  'inactive',
+  BROUILLON: 'inactive',
+  VALIDATION_INITIALE: 'pending',
+  EN_NEGOCIATION: 'pending',
+  VALIDATION_FINALE: 'pending',
+  CONTRAT_EN_ATTENTE: 'pending',
+  ACTIVE: 'active',
+  SUSPENDUE: 'pending',
+  REFUSEE: 'inactive',
+  CLOTUREE: 'inactive',
 };
 
 /** i18n key for an OST status — replaces the hardcoded-French `OST_STATUT_LABELS`. */
 export function ostStatutKey(statut: string): string {
-  return `SUBCONTRACTING.OST.STATUT.${statut}`;
+  return `SUBCONTRACTING.WF.STATUT.${statut}`;
 }
 
 export const budgetPct = ostBudgetPct;
@@ -70,3 +94,21 @@ export function formatDate(d: string | null): string {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
+
+/** Badge d'une situation de facturation (chantier 2). */
+export const SITUATION_BADGE_VARIANT: Record<string, BadgeVariant> = {
+  BROUILLON: 'neutral',
+  EN_VALIDATION: 'warning',
+  REFUSEE: 'danger',
+  VALIDEE: 'info',
+  EN_ATTENTE_PAIEMENT: 'warning',
+  PAYEE: 'success',
+};
+
+/** Badge d'un avenant (chantier 2). */
+export const AVENANT_BADGE_VARIANT: Record<string, BadgeVariant> = {
+  BROUILLON: 'neutral',
+  EN_VALIDATION: 'warning',
+  APPROUVE: 'success',
+  REFUSE: 'danger',
+};

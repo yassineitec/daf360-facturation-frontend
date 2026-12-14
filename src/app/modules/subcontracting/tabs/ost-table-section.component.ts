@@ -51,11 +51,6 @@ import {
            TableAction has no row predicate (§6b rule 4). -->
       <ng-template dafCell="_actions" let-row>
         <div class="flex items-center justify-end gap-2">
-          @if (canManage()) {
-            <fact-table-action id="edit" [tooltip]="tips().edit" (action)="edit.emit(row['_raw'])" />
-            <fact-table-action icon="swap_horiz" [tooltip]="tips().status"
-                               (action)="changeStatus.emit(row['_raw'])" />
-          }
           <fact-table-action icon="download" [tooltip]="tips().csv"
                              [loading]="exportingId() === row['id']"
                              (action)="exportCsv.emit(row['_raw'])" />
@@ -78,12 +73,9 @@ export class OstTableSectionComponent {
   ordres       = input.required<OSTDto[]>();
   loading      = input(false);
   emptyMessage = input('');
-  canManage    = input(false);
   exportingId  = input<number | null>(null);
 
   readonly costs        = output<OSTDto>();
-  readonly edit         = output<OSTDto>();
-  readonly changeStatus = output<OSTDto>();
   readonly exportCsv    = output<OSTDto>();
 
   protected readonly tips = computed(() => {

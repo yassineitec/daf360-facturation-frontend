@@ -33,6 +33,12 @@ export class ContactEditorComponent {
   readonly required = input<boolean>(false);
   /** Signale les erreurs de saisie même sur les champs jamais touchés. */
   readonly touched  = input<boolean>(false);
+  /**
+   * Préfixe des libellés : les contacts client (défaut) et les contacts sous-traitant
+   * (`SUBCONTRACTING.ST.CONTACTS`) partagent les champs, pas les textes — « Contact
+   * principal du client », « les factures de ce client »… n'ont pas de sens ailleurs.
+   */
+  readonly keyPrefix = input<string>('CLIENTS.CONTACTS');
 
   readonly contactsChange = output<ContactDraft[]>();
 
@@ -47,13 +53,13 @@ export class ContactEditorComponent {
   rowFirstNameError(row: ContactDraft): string {
     if (!this.touched()) return '';
     this.translate.currentLang();
-    return row.firstName.trim() ? '' : this.translate.instant('CLIENTS.CONTACTS.FIRST_NAME_REQUIRED');
+    return row.firstName.trim() ? '' : this.translate.instant(this.keyPrefix() + '.FIRST_NAME_REQUIRED');
   }
 
   rowLastNameError(row: ContactDraft): string {
     if (!this.touched()) return '';
     this.translate.currentLang();
-    return row.lastName.trim() ? '' : this.translate.instant('CLIENTS.CONTACTS.LAST_NAME_REQUIRED');
+    return row.lastName.trim() ? '' : this.translate.instant(this.keyPrefix() + '.LAST_NAME_REQUIRED');
   }
 
   rowEmailError(row: ContactDraft): string {

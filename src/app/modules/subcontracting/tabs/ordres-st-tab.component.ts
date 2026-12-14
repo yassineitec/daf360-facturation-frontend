@@ -1,28 +1,24 @@
-import { Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { rememberPageState } from '../../../core/page-state';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { ostBudgetText, ostRealizedText } from '../subcontracting-display';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, CardComponent, DrawerComponent, DrawerConfig, FormFieldComponent,
-  MetricCardComponent, MetricCardOptions, ModalRef, ModalService, SearchToolbarComponent,
-  SelectComponent, SelectOption, SkeletonComponent, ToolbarToggleOption,
+  MetricCardComponent, MetricCardOptions, SearchToolbarComponent,
+  SkeletonComponent, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PermissionDirective } from '../../../shared/permission.directive';
-import { UserStore } from '../../../core/user.store';
 import { CurrencyContextService } from '../../../core/currency-context.service';
-import { FactListService } from '../../../core/fact-list.service';
-import { ListValueDto } from '../../cost/cost.model';
 import { AffaireService } from '../../affaires/affaire.service';
 import { AffaireListItem } from '../../affaires/affaire.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TableActionComponent } from '../../../shared/table-action.component';
 import { SubcontractingService } from '../subcontracting.service';
 import {
-  CoutSTDto, CreateCoutSTRequest, CreateOSTRequest, OSTDto,
-  OST_VALID_TRANSITIONS, SousTraitantDto,
+  CoutSTDto, CreateCoutSTRequest, OSTDto,
 } from '../subcontracting.model';
-import { isOver, ostStatutKey } from '../subcontracting-display';
+import { isOver } from '../subcontracting-display';
 import { OstCardsSectionComponent } from './ost-cards-section.component';
 import { OstTableSectionComponent } from './ost-table-section.component';
 import { ExportService } from '../../../core/export.service';
@@ -35,7 +31,7 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
   selector: 'app-ordres-st-tab',
   imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective, ButtonComponent, CardComponent, DrawerComponent, StInvoicePickerComponent,
-    FormFieldComponent, MetricCardComponent, SearchToolbarComponent, SelectComponent,
+    FormFieldComponent, MetricCardComponent, SearchToolbarComponent,
     SkeletonComponent, DisplayCurrencyPipe, TableActionComponent,
     OstCardsSectionComponent, OstTableSectionComponent,
   ],
@@ -52,9 +48,6 @@ export class OrdresStTabComponent implements OnInit {
   private readonly svc        = inject(SubcontractingService);
   private readonly affaireSvc = inject(AffaireService);
   private readonly translate  = inject(TranslateService);
-  private readonly modal      = inject(ModalService);
-  private readonly userStore  = inject(UserStore);
-  private readonly listSvc    = inject(FactListService);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly exportSvc  = inject(ExportService);
   private readonly displayCurrency = inject(CurrencyDisplayService);
@@ -86,12 +79,6 @@ export class OrdresStTabComponent implements OnInit {
       `Ordres_ST_${affaire.reference.replace(/[^\w.-]+/g, '_')}.xlsx`, this.exportingXlsx);
   }
 
-  @ViewChild('ostTpl')    private ostTpl!:    TemplateRef<unknown>;
-  @ViewChild('statutTpl') private statutTpl!: TemplateRef<unknown>;
-  private ostRef:    ModalRef | null = null;
-  private statutRef: ModalRef | null = null;
-
-  readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
   readonly asStr = (v: string | number | null): string => (v == null ? '' : String(v));
 
   // ── Affaire search ───────────────────────────────────────────────────
@@ -149,52 +136,6 @@ export class OrdresStTabComponent implements OnInit {
     ];
   });
 
-  // ── Create / Edit OST ────────────────────────────────────────────────
-  editOstTarget = signal<OSTDto | null>(null);
-  stList        = signal<SousTraitantDto[]>([]);
-  stLoading     = signal(false);
-  // Unreachable in practice -- openCreateOst() always resets devise from defaultOstDevise()
-  // before the modal opens -- but kept country-neutral rather than a hardcoded literal.
-  ostForm       = { sousTraitantId: 0, perimetre: '', montantBudget: 0,
-                     devise: this.currencyContext.defaultCurrency() ?? 'EUR', alerteDepassementPct: 10 };
-  ostSaving     = signal(false);
-  ostError      = signal<string | null>(null);
-
-  readonly stOptions = computed<SelectOption[]>(() =>
-    this.stList().map(s => ({ value: String(s.id), label: s.name })));
-
-  /** Devises de la liste admin `CURRENCY` (Finance → Admin → Listes) du pays de l'affaire. */
-  readonly currencies = signal<ListValueDto[]>([]);
-  /** Devise de l'OST en cours d'édition — gardée dans les options même si l'admin l'a désactivée depuis. */
-  private readonly editedDevise = signal<string | null>(null);
-  readonly ostCurrencyOptions = computed<SelectOption[]>(() => {
-    const options: SelectOption[] = this.currencies().map(c => ({ value: c.code, label: c.code }));
-    const current = this.editedDevise();
-    if (current && !options.some(o => o.value === current)) options.unshift({ value: current, label: current });
-    return options;
-  });
-
-  /** Devise proposée à la création : celle de l'affaire si l'admin la propose, sinon le défaut de l'admin. */
-  private defaultOstDevise(): string {
-    const values = this.currencies();
-    const affaireDevise = this.selectedAffaire()?.devise;
-    if (affaireDevise && values.some(v => v.code === affaireDevise)) return affaireDevise;
-    return (values.find(v => v.isDefault) ?? values[0])?.code ?? affaireDevise ?? '';
-  }
-
-  // ── Changer statut ───────────────────────────────────────────────────
-  statutTarget = signal<OSTDto | null>(null);
-  newStatut    = signal('');
-  statutSaving = signal(false);
-  statutError  = signal<string | null>(null);
-
-  readonly transitionOptions = computed<SelectOption[]>(() => {
-    this.translate.currentLang();
-    const ost = this.statutTarget();
-    const transitions = ost ? (OST_VALID_TRANSITIONS[ost.statut] ?? []) : [];
-    return transitions.map(s => ({ value: s, label: this.translate.instant(ostStatutKey(s)) }));
-  });
-
   // ── Costs drawer ─────────────────────────────────────────────────────
   drawerOpen   = signal(false);
   drawerOst    = signal<OSTDto | null>(null);
@@ -239,13 +180,6 @@ export class OrdresStTabComponent implements OnInit {
     this.searched.set(false);
     this.searchQuery.set(`${a.reference} — ${a.intitule}`);
     this.loadOrdres(a.id);
-    this.stLoading.set(true);
-    this.svc.listSousTraitants(a.paysId).subscribe({
-      next: list => { this.stList.set(list.filter(s => s.isActive)); this.stLoading.set(false); },
-      error:    () => this.stLoading.set(false),
-    });
-    this.currencies.set([]);
-    this.listSvc.getListValues('CURRENCY', a.paysId).subscribe(values => this.currencies.set(values));
   }
 
   clearAffaire(): void {
@@ -264,122 +198,11 @@ export class OrdresStTabComponent implements OnInit {
     this.svc.listOSTByAffaire(affaireId, currency).subscribe({
       next: l => {
         if (currency !== this.ordresCurrencyAsked) return;
-        this.ordres.set(l); this.loading.set(false);
+        this.ordres.set(l.ordres); this.loading.set(false);
       },
       error: () => {
         this.error.set(this.translate.instant('SUBCONTRACTING.OST.ERROR_LOAD'));
         this.loading.set(false);
-      },
-    });
-  }
-
-  // ── Create / Edit OST ────────────────────────────────────────────────
-  openCreateOst(): void {
-    this.editOstTarget.set(null);
-    this.editedDevise.set(null);
-    this.ostForm = {
-      sousTraitantId:       this.stList()[0]?.id ?? 0,
-      perimetre:            '',
-      montantBudget:        0,
-      devise:               this.defaultOstDevise(),
-      alerteDepassementPct: 10,
-    };
-    this.ostError.set(null);
-    this.openOstModal();
-  }
-
-  openEditOst(o: OSTDto): void {
-    this.editOstTarget.set(o);
-    this.editedDevise.set(o.devise || null);
-    this.ostForm = {
-      sousTraitantId:       o.sousTraitantId,
-      perimetre:            o.perimetre,
-      montantBudget:        o.montantBudget,
-      devise:               o.devise,
-      alerteDepassementPct: o.alerteDepassementPct,
-    };
-    this.ostError.set(null);
-    this.openOstModal();
-  }
-
-  private openOstModal(): void {
-    const t = (key: string) => this.translate.instant(key);
-    this.ostRef = this.modal.open({
-      minWidth:    '360px',
-      minHeight:   '260px',
-      resizable:   true,
-      maximizable: true,
-      title: t(this.editOstTarget() ? 'SUBCONTRACTING.OST.MODAL.EDIT_TITLE' : 'SUBCONTRACTING.OST.MODAL.NEW_TITLE'),
-      body:  this.ostTpl,
-      size:  'md',
-      closeOnBackdrop: false,
-      buttons: [
-        { label: t('SUBCONTRACTING.OST.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
-        { label: t('SUBCONTRACTING.OST.MODAL.SAVE'),   variant: 'primary',   action: () => this.saveOst() },
-      ],
-    });
-  }
-
-  saveOst(): void {
-    const affaire = this.selectedAffaire();
-    if (!affaire) return;
-    if (!this.ostForm.perimetre.trim() || !this.ostForm.sousTraitantId || this.ostForm.montantBudget <= 0) {
-      // The modal's button `disabled` is fixed at open time, so required-field
-      // validation surfaces here rather than by greying the button out.
-      this.ostError.set(this.translate.instant('SUBCONTRACTING.OST.MODAL.REQUIRED'));
-      return;
-    }
-    this.ostSaving.set(true);
-    this.ostError.set(null);
-    const req: CreateOSTRequest = {
-      sousTraitantId:       +this.ostForm.sousTraitantId,
-      perimetre:            this.ostForm.perimetre.trim(),
-      montantBudget:        +this.ostForm.montantBudget,
-      devise:               this.ostForm.devise || null,
-      alerteDepassementPct: this.ostForm.alerteDepassementPct != null ? +this.ostForm.alerteDepassementPct : null,
-    };
-    const edit = this.editOstTarget();
-    const call$ = edit ? this.svc.updateOST(edit.id, req) : this.svc.createOST(affaire.id, req);
-    call$.subscribe({
-      next: () => { this.ostSaving.set(false); this.ostRef?.close(); this.loadOrdres(affaire.id); },
-      error: err => {
-        this.ostSaving.set(false);
-        this.ostError.set(err?.error?.message ?? this.translate.instant('SUBCONTRACTING.OST.ERROR_SAVE'));
-      },
-    });
-  }
-
-  // ── Changer statut ───────────────────────────────────────────────────
-  openStatutModal(o: OSTDto): void {
-    this.statutTarget.set(o);
-    this.newStatut.set((OST_VALID_TRANSITIONS[o.statut] ?? [])[0] ?? '');
-    this.statutError.set(null);
-    const t = (key: string) => this.translate.instant(key);
-    this.statutRef = this.modal.open({
-      minWidth:    '360px',
-      minHeight:   '260px',
-      resizable:   true,
-      maximizable: true,
-      title: t('SUBCONTRACTING.OST.STATUT_MODAL.TITLE'),
-      body:  this.statutTpl,
-      size:  'sm',
-      buttons: [
-        { label: t('SUBCONTRACTING.OST.STATUT_MODAL.CANCEL'),  variant: 'secondary', action: r => r.close() },
-        { label: t('SUBCONTRACTING.OST.STATUT_MODAL.CONFIRM'), variant: 'primary',   action: () => this.submitStatut() },
-      ],
-    });
-  }
-
-  submitStatut(): void {
-    const target  = this.statutTarget();
-    const affaire = this.selectedAffaire();
-    if (!target || !this.newStatut() || !affaire) return;
-    this.statutSaving.set(true);
-    this.svc.changerStatutOST(target.id, this.newStatut()).subscribe({
-      next: () => { this.statutSaving.set(false); this.statutRef?.close(); this.loadOrdres(affaire.id); },
-      error: err => {
-        this.statutSaving.set(false);
-        this.statutError.set(err?.error?.message ?? this.translate.instant('SUBCONTRACTING.OST.ERROR_GENERIC'));
       },
     });
   }
@@ -454,7 +277,7 @@ export class OrdresStTabComponent implements OnInit {
         a.href = url;
         a.download = `couts_${o.referenceOst}.csv`;
         a.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 0);
         this.exporting.set(null);
       },
       error: () => this.exporting.set(null),

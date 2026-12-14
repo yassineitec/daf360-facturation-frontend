@@ -78,7 +78,8 @@
         "ADMIN": "Administration",
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Salary advances",
-        "RATE_COMPUTATIONS": "Rate computations"
+        "RATE_COMPUTATIONS": "Rate computations",
+        "ST_APPROVALS": "Subcontracts to approve"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -2340,6 +2341,9 @@
         "LABEL": "Administration",
         "DESC": "System settings, currencies and approval workflows.",
         "STAT": "Secure settings"
+      },
+      "ST_APPROVALS": {
+        "DESC": "Approve the subcontracts waiting for your role."
       }
     },
     "ACTIVITY": {
@@ -7604,14 +7608,16 @@
       "NO_CANDIDATE": "No open subcontracting order in this entity.",
       "UNLINK": "Remove assignment",
       "NOT_LINKABLE_STATUS": "A draft, returned or rejected invoice cannot be assigned to a subcontracting order.",
-      "UNLINK_ERROR": "Unable to remove the assignment."
+      "UNLINK_ERROR": "Unable to remove the assignment.",
+      "SITUATION_BADGE": "from a progress claim"
     },
     "TITLE": "Subcontracting",
     "ENTITY": "Entity",
     "TABS": {
       "SUBCONTRACTORS": "Subcontractors",
       "ORDERS": "ST Orders",
-      "COST_ANALYSIS": "Cost analysis"
+      "COST_ANALYSIS": "Cost analysis",
+      "SYNTHESIS": "Summary"
     },
     "ANALYSIS": {
       "EXPORT_EXCEL": "Export to Excel",
@@ -7698,7 +7704,7 @@
         "EMPTY": "No cost recorded.",
         "DELETE": "Delete",
         "ADD_COST": "Add a cost",
-        "MUST_BE_ACTIVE": "The order must be IN PROGRESS to add costs.",
+        "MUST_BE_ACTIVE": "The order must be active to add costs.",
         "AMOUNT": "Amount *",
         "AMOUNT_PLACEHOLDER": "0.000",
         "CURRENCY": "Currency",
@@ -7747,6 +7753,10 @@
         "COUNTRY": "Country",
         "STATUS": "Status"
       },
+      "CONTACT_NAME": "Contact person",
+      "ADDRESS": "Address",
+      "CITY": "City",
+      "POSTAL_CODE": "Postal code",
       "ACTIVE": "Active",
       "INACTIVE": "Inactive",
       "COUNT": "{{count}} subcontractor(s)",
@@ -7771,8 +7781,8 @@
         "PHONE_PLACEHOLDER": "+216 …",
         "TAX_ID": "Tax ID",
         "TAX_ID_PLACEHOLDER": "Tax number",
-        "COUNTRY": "Country (text)",
-        "COUNTRY_PLACEHOLDER": "e.g. Tunisia",
+        "COUNTRY": "Country",
+        "COUNTRY_PLACEHOLDER": "Select a country",
         "CANCEL": "Cancel",
         "SAVING": "Saving…",
         "SAVE": "Save",
@@ -7803,13 +7813,547 @@
         "COUNTRIES": "Countries"
       },
       "FILTER_CREATED": "Creation date",
-      "FILTER_NO_TAX_ID": "Without tax ID only"
+      "FILTER_NO_TAX_ID": "Without tax ID only",
+      "CONTACTS": {
+        "TITLE": "Contact persons",
+        "SUB": "As many contacts as needed — project manager, administration… One is chosen on each subcontract.",
+        "ADD": "Add a contact",
+        "EMPTY": "No contact recorded for this subcontractor.",
+        "AT_LEAST_ONE": "At least one contact is required.",
+        "ROW": "Contact {{n}}",
+        "REMOVE": "Remove this contact",
+        "FIRST_NAME_LABEL": "First name",
+        "FIRST_NAME_PLACEHOLDER": "e.g. John",
+        "FIRST_NAME_REQUIRED": "First name is required.",
+        "LAST_NAME_LABEL": "Last name",
+        "LAST_NAME_PLACEHOLDER": "e.g. Smith",
+        "LAST_NAME_REQUIRED": "Last name is required.",
+        "NAMES_REQUIRED": "Each contact needs a first and a last name.",
+        "FONCTION_LABEL": "Role",
+        "FONCTION_PLACEHOLDER": "Project manager, Administration…",
+        "EMAIL_LABEL": "E-mail",
+        "EMAIL_DUPLICATE": "Two contacts of this subcontractor share the same address.",
+        "PHONE_LABEL": "Phone",
+        "PRIMARY_LABEL": "Subcontractor's primary contact",
+        "PRIMARY_HINT": "Suggested by default on a new subcontract — only one per subcontractor.",
+        "PRIMARY_BADGE": "Primary",
+        "NO_EMAIL_WARNING": "None of these contacts has an e-mail address.",
+        "LOAD_ERROR": "Could not load this subcontractor's contacts."
+      }
     },
     "SUBTITLE": "Manage external providers: directory, subcontracting orders per project, and the resulting margin.",
     "INTRO": {
       "ST": "Directory of external providers approved for the selected entity. A subcontractor must exist here before it can receive an order.",
       "ORDRES": "A subcontracting order commits a provider to a project, with a budget and an alert threshold. Pick the project first, then track the costs logged under each order.",
-      "ANALYSE": "Margin for one project: collected payments minus subcontracting costs. Pick a project to analyse it."
+      "ANALYSE": "Margin for one project: collected payments minus subcontracting costs. Pick a project to analyse it.",
+      "SYNTHESE": "Committed subcontractors (active, suspended or closed subcontracts): budget in force, validated, paid and remaining amounts, per subcontractor then per project. Amounts in the display currency, at the monthly P&L rate."
+    },
+    "WF": {
+      "TAB_TITLE": "Subcontracting",
+      "NEW": "New subcontract",
+      "KPI": {
+        "COUNT": "Subcontracts",
+        "RETENU": "Total agreed",
+        "REALISE": "Total incurred",
+        "PART": "Share of project budget"
+      },
+      "COL": {
+        "REF": "Reference",
+        "TITRE": "Title",
+        "ST": "Subcontractor",
+        "TYPE": "Type",
+        "DATES": "Period",
+        "PROPOSE": "Proposed amount",
+        "RETENU": "Agreed amount",
+        "REALISE": "Incurred",
+        "STATUT": "Status",
+        "STEP": "Current step"
+      },
+      "FIELD": {
+        "ST": "Subcontractor",
+        "TITRE": "Title",
+        "SCOPE": "Scope of work",
+        "DATE_DEBUT": "Start date",
+        "DATE_FIN": "End date",
+        "TYPE": "Type",
+        "MONTANT_PROPOSE": "Amount proposed by ARX",
+        "DEVISE": "Currency",
+        "CONTACT": "Subcontractor contact"
+      },
+      "TYPE": {
+        "FORFAIT": "Fixed price",
+        "REGIE": "Time & materials",
+        "LIVRABLE": "Deliverables"
+      },
+      "STATUT": {
+        "BROUILLON": "Draft",
+        "VALIDATION_INITIALE": "Initial approval",
+        "EN_NEGOCIATION": "Negotiating",
+        "VALIDATION_FINALE": "Final approval",
+        "CONTRAT_EN_ATTENTE": "Awaiting contract",
+        "ACTIVE": "Active",
+        "SUSPENDUE": "Suspended",
+        "REFUSEE": "Refused",
+        "CLOTUREE": "Closed"
+      },
+      "STEP_WAITING": "Waiting for: {{label}}",
+      "SECTION": {
+        "INFO": "Details",
+        "CIRCUIT": "Approval workflow",
+        "NEGO": "Negotiation",
+        "CONTRAT": "Contract"
+      },
+      "PHASE": {
+        "INITIALE": "Initial approval",
+        "FINALE": "Final approval",
+        "AVENANT": "Amendment",
+        "NEGOCIATION": "Proposal approval"
+      },
+      "STEP_STATUT": {
+        "EN_ATTENTE": "Pending",
+        "APPROUVE": "Approved",
+        "REFUSE": "Rejected",
+        "ANNULE": "Cancelled"
+      },
+      "NO_RECIPIENT": "No active user has the “{{role}}” role in this country: nobody can approve this step.",
+      "EMETTEUR": {
+        "ARX": "ARX",
+        "SOUS_TRAITANT": "Subcontractor"
+      },
+      "CANAL": {
+        "EMAIL": "Email",
+        "TELEPHONE": "Phone",
+        "AUTRE": "Other"
+      },
+      "ISSUE": {
+        "EN_ATTENTE": "Awaiting reply",
+        "CONTRE_PROPOSEE": "Countered",
+        "ACCEPTEE": "Accepted",
+        "REFUSEE_DEFINITIVEMENT": "Final refusal"
+      },
+      "ACTION": {
+        "SAVE": "Save",
+        "SUBMIT": "Submit for approval",
+        "DELETE": "Delete",
+        "APPROVE": "Approve",
+        "REJECT": "Reject",
+        "ST_REPLY": "Subcontractor reply",
+        "ARX_COUNTER": "ARX counter-offer",
+        "ACCEPT": "Mark as accepted",
+        "REFUSE_DEF": "Final refusal",
+        "ATTACH": "Attach contract",
+        "REPLACE": "Replace contract",
+        "DOWNLOAD": "Download",
+        "SUSPEND": "Suspend",
+        "REACTIVATE": "Reactivate",
+        "CLOSE": "Close",
+        "CANCEL": "Cancel",
+        "CONFIRM": "Confirm",
+        "HIDE": "Hide details"
+      },
+      "PROMPT": {
+        "AMOUNT": "Amount",
+        "CANAL": "Channel",
+        "DATE": "Proposal date",
+        "REJECT_REASON": "Reason for rejection (required)",
+        "COMMENT": "Comment (optional)",
+        "CONTRAT_DESC": "Contract description",
+        "DELETE_CONFIRM": "Delete this subcontract?",
+        "REFUSE_CONFIRM": "The subcontractor refuses for good: the subcontract will be closed."
+      },
+      "CONTRAT_HINT": "PDF, Word or image, 10 MB max. The contract is required to activate the subcontract.",
+      "EMPTY": "No subcontract on this project.",
+      "ERR": {
+        "RG_01": "The start date is before the project start.",
+        "RG_02": "The end date is after the project end.",
+        "RG_ST_DATES_ORDER": "The end date is before the start date.",
+        "RG_ST_NO_TIER": "No tier of the approval matrix covers this amount. Configure the matrix.",
+        "RG_ST_STEP_NOT_OPEN": "This is not the current step.",
+        "RG_ST_REFUS_MOTIF": "A reason is required to reject.",
+        "RG_ST_TRANSITION": "This action is not possible in the current status.",
+        "RG_ST_CONTRAT_TYPE": "This file type is not accepted (PDF, Word or image).",
+        "RG_ST_CONTRAT_SIZE": "The file exceeds 10 MB.",
+        "CONFLICT_STALE": "This item was just changed by someone else. Refresh the page.",
+        "RG_ST_CIRCUIT_MISMATCH": "This step does not belong to this subcontract.",
+        "RG_ST_CIRCUIT_CLOSED": "This approval workflow is no longer running.",
+        "RG_ST_TIER_OVERLAP": "This tier overlaps an existing tier.",
+        "RG_ST_TIER_NO_ROLE": "A tier needs at least one role.",
+        "RG_ST_NOT_EDITABLE": "This subcontract can no longer be edited in its current status.",
+        "RG_ST_NOT_DELETABLE": "Only a subcontracting under negotiation with no subcontractor response, or a refused one, can be deleted: otherwise, refuse it.",
+        "RG_ST_NOT_IN_VALIDATION": "This subcontract is not under approval.",
+        "RG_ST_NOT_NEGOTIATING": "This subcontract is not being negotiated.",
+        "RG_ST_PROP_NOT_PENDING": "This proposal has already been handled.",
+        "RG_ST_CONTRAT_STATUT": "A contract can only be attached once the price has been agreed.",
+        "RG_ST_CONTRAT_DESC": "The contract description is required.",
+        "RG_ST_CONTRAT_FILE": "The contract file is required.",
+        "RG_ST_CONTRAT_READ": "Contract file not found.",
+        "RG_ST_CONTRAT_STORE": "The contract file could not be saved.",
+        "RG_ST_TIER_BOUNDS": "A tier's maximum must be greater than its minimum.",
+        "RG_ST_TIER_ROLE_DUP": "A role can only appear once in a tier.",
+        "RG_ST_INACTIVE": "This subcontractor is deactivated.",
+        "RG_ST_ACTIVE_OST": "This subcontractor has active subcontracts and cannot be deactivated.",
+        "RG_ST_DUPLICATE_NAME": "A subcontractor with this name already exists.",
+        "RG_OST_STATUT": "This status change is not allowed from the current status.",
+        "RG_OST_PAYS": "The subcontractor belongs to a different entity than the project.",
+        "RG_07": "The cumulated progress of the claims would exceed 100%.",
+        "RG_12": "The validated total would exceed the budget in force: raise the budget with an amendment.",
+        "RG_ST_TARIF_TYPE": "Rate lines only apply to time-and-materials or deliverable subcontracts.",
+        "RG_ST_TARIF_STATUT": "Rate lines can no longer be changed in the current subcontract status.",
+        "RG_ST_TARIF_USED": "This line is already used by a progress claim: its rate and unit are locked. Deactivate it and create a new one.",
+        "RG_ST_SITUATION_STATUT_OST": "Progress claims are entered and validated on an active subcontract.",
+        "RG_ST_SITUATION_MOIS": "A progress claim already exists for this month.",
+        "RG_ST_SITUATION_PCT": "The percentage must be greater than 0 and at most 100.",
+        "RG_ST_SITUATION_LIGNES": "Enter at least one quantity.",
+        "RG_ST_SITUATION_TARIF": "Unknown, deactivated or duplicated rate line.",
+        "RG_ST_SITUATION_QTE": "Quantities must be zero or positive.",
+        "RG_ST_SITUATION_NOT_EDITABLE": "A progress claim can only be edited as a draft or once rejected.",
+        "RG_ST_SITUATION_NOT_DELETABLE": "A progress claim can only be deleted as a draft or once rejected.",
+        "RG_ST_SITUATION_TRANSITION": "This action is not possible in the current claim status.",
+        "RG_ST_SITUATION_MOTIF": "The rejection reason is required.",
+        "RG_ST_SITUATION_MONTANT": "The validated amount must be positive.",
+        "RG_ST_FACTURE_STATUT": "The invoice is attached to a validated progress claim.",
+        "RG_ST_FACTURE_NUMERO": "The invoice number is required (100 characters max).",
+        "RG_ST_FACTURE_DATE": "The invoice date is required.",
+        "RG_ST_FACTURE_MONTANT": "The invoice amount cannot be negative.",
+        "RG_ST_FACTURE_FILE": "The invoice file is required.",
+        "RG_ST_FACTURE_TYPE": "This file type is not accepted (PDF, Word or image).",
+        "RG_ST_FACTURE_SIZE": "The file exceeds 10 MB.",
+        "RG_ST_PAIEMENT_DATE": "The payment date is required and cannot be in the future.",
+        "RG_ST_AVENANT_STATUT_OST": "An amendment applies to an active or suspended subcontract.",
+        "RG_ST_AVENANT_MONTANT": "The new amount must be positive and differ from the budget in force.",
+        "RG_ST_AVENANT_NOT_EDITABLE": "An amendment can only be edited as a draft.",
+        "RG_ST_AVENANT_NOT_DELETABLE": "An amendment can only be deleted as a draft or once rejected.",
+        "RG_ST_AVENANT_TRANSITION": "Only a draft amendment can be submitted.",
+        "RG_ST_AVENANT_EN_COURS": "An amendment of this subcontract is already being validated.",
+        "RG_ST_AVENANT_SOUS_VALIDE": "The new budget is below the amount already validated on the situations.",
+        "RG_COUT_SITUATION": "This cost comes from a validated progress claim: it cannot be deleted by hand.",
+        "RG_COUT_SITUATION_DOUBLON": "This progress claim already has its actual cost.",
+        "RG_ST_SITUATION_MONTANT_NUL": "The situation's initial amount is zero.",
+        "RG_ST_CONTACT_OWNER": "The selected contact does not belong to this subcontractor.",
+        "RG_ST_CONTACT_INACTIVE": "The selected contact is deactivated.",
+        "RG_ST_CONTACT_IN_USE": "This contact is assigned to a running subcontract: choose another contact on that subcontract before removing it.",
+        "RG_ST_CONTACT_PRIMARY": "This is the primary contact: designate another primary contact first.",
+        "RG_ST_CONTACT_EMAIL": "A contact with this address already exists for this subcontractor.",
+        "RG_ST_CONTACT_CLOSED": "The contact of a closed or refused subcontract can no longer be changed.",
+        "RG_ST_COUNTRY": "Unknown country.",
+        "RG_ST_TOUR_REPONDU": "The other party has already responded: this round's proposal can no longer be changed.",
+        "RG_ST_TOUR_CLOS": "This negotiation round is closed.",
+        "RG_ST_TOUR_CONTRE": "The counter-offer amount is required.",
+        "RG_ST_TOUR_SANS_CONTRE": "A decision can only be made on a counter-offer.",
+        "RG_ST_TOUR_DECIDE": "The decision has already been recorded for this round.",
+        "RG_ST_TOUR_OFFRE": "Relaunching requires the new offer.",
+        "RG_ST_TOUR_DATE": "Invalid date: it cannot be in the future, and a response cannot precede the round's offer.",
+        "RG_ST_TOUR_ORDRE": "This round does not belong to this subcontracting.",
+        "RG_ST_MONTANT_VERROUILLE": "The amount is not changed through the form: use \"Enter the subcontractor's request\" then the negotiation rounds.",
+        "RG_ST_PHASE_OBSOLETE": "The initial approval no longer exists: this circuit can no longer be decided.",
+        "RG_ST_TOUR_EXISTE": "A negotiation round is already in progress: continue the negotiation in that round.",
+        "RG_ST_TOUR_RELANCE_PAR": "Only the subcontractor relaunches (new request): ARX responds through its approvers.",
+        "RG_ST_NOUVEAU_MONTANT": "The new amount (ARX counter-offer) is required to reject the subcontractor's proposal.",
+        "RG_ST_TOUR_EN_VALIDATION": "This subcontractor proposal is under approval: ARX's response comes from the approvers.",
+        "RG_ST_TOUR_CONTRE_ST": "The subcontractor counter-offers with a new request, which goes to approval."
+      },
+      "CONTACT": {
+        "NEW": "New contact",
+        "NONE": "No contact",
+        "EMPTY": "This subcontractor has no contact.",
+        "FULL_NAME": "Full name",
+        "SAVE": "Save contact",
+        "CHANGE": "Change"
+      },
+      "FILTER_PH": "Search a subcontract (reference, title, subcontractor, contact)…",
+      "NEW_LOCKED": "Subcontracts are created on a running project: validate the project to add one.",
+      "EMPTY_FILTER": "No subcontract matches the search.",
+      "FORM_EDIT": "Edit subcontract",
+      "AFFAIRE_PERIOD": "Project period: {{from}} to {{to}}"
+    },
+    "APPROVALS": {
+      "TITLE": "Subcontracts to approve",
+      "EMPTY": "Nothing to approve right now.",
+      "COL": {
+        "AFFAIRE": "Project",
+        "ST": "Subcontractor",
+        "OST": "Subcontract",
+        "PHASE": "Phase",
+        "MONTANT": "Amount",
+        "EUR": "EUR equivalent",
+        "STEP": "Step",
+        "SUBMITTED": "Submitted on"
+      },
+      "OPEN": "Open in project"
+    },
+    "MATRIX": {
+      "A11Y": {
+        "EDIT": "Edit tier",
+        "DELETE": "Delete tier",
+        "UP": "Move up",
+        "DOWN": "Move down",
+        "REMOVE_ROLE": "Remove role"
+      },
+      "TITLE": "Subcontracting approval matrix",
+      "HINT": "For each amount tier (in EUR), roles approve one by one, in the order shown.",
+      "COL": {
+        "MIN": "Min (€)",
+        "MAX": "Max (€)",
+        "ROLES": "Roles, in order",
+        "ACTIVE": "Active"
+      },
+      "NO_MAX": "No cap",
+      "ADD": "Add a tier",
+      "ADD_ROLE": "Add a role",
+      "GAP": "No tier between €{{from}} and €{{to}}.",
+      "OVERLAP": "Tiers {{a}} and {{b}} overlap.",
+      "DELETE_CONFIRM": "Delete this tier?"
+    },
+    "BUDGET": {
+      "TITLE": "Budget",
+      "EN_VIGUEUR": "Budget in force",
+      "INITIAL": "Initial budget",
+      "FACTURE": "Claimed (initial amounts)",
+      "VALIDE": "Validated",
+      "PAYE": "Paid",
+      "RESTE_FACTURER": "Remaining to claim",
+      "RESTE_PAYER": "Remaining to pay",
+      "AVANCEMENT": "Progress",
+      "HISTORY": "Budget history",
+      "INITIAL_LINE": "Initial budget"
+    },
+    "TARIF": {
+      "TITLE_REGIE": "Rates — positions",
+      "TITLE_LIVRABLE": "Rates — deliverables",
+      "ADD": "Add a line",
+      "EDIT": "Edit",
+      "LIBELLE": "Label",
+      "UNITE": "Unit",
+      "TARIF": "Rate",
+      "QTE_PREVUE": "Planned quantity",
+      "EMPTY": "No rate line.",
+      "INACTIVE": "deactivated",
+      "DEACTIVATE": "Deactivate",
+      "REACTIVATE": "Reactivate",
+      "HINT": "A line already used by a progress claim keeps its rate: deactivate it, then create a new one.",
+      "DELETE_CONFIRM": "Permanently delete this rate line?"
+    },
+    "SIT": {
+      "TITLE": "Progress claims",
+      "NEW": "New progress claim",
+      "READ_ONLY": "Subcontract not active: claims are read-only (invoice and payment remain possible).",
+      "PERIODE": "Month",
+      "QUANTITE": "Quantity",
+      "PCT": "Progress of the month (%)",
+      "PREVIEW": "Computed initial amount: {{amount}} (recomputed by the server)",
+      "NO_TARIF": "No active rate line: add some in the Rates section.",
+      "MODE": {
+        "MONTANT": "By amount",
+        "POURCENTAGE": "By percentage"
+      },
+      "MONTANT_VALIDE": "Validated amount",
+      "PCT_VALIDE": "% of the budget in force",
+      "VALIDATE_PREVIEW": "Validated amount: {{amount}} — budget in force {{budget}}",
+      "MOTIF": "Rejection reason (required)",
+      "FACTURE_NUMERO": "Invoice no.",
+      "FACTURE_DATE": "Invoice date",
+      "FACTURE_MONTANT": "Amount incl. VAT (optional)",
+      "FACTURE_HINT": "PDF, Word or image, 10 MB max.",
+      "PAIEMENT_DATE": "Payment date",
+      "PAIEMENT_REF": "Reference (optional)",
+      "DELETE_CONFIRM": "Delete this progress claim?",
+      "EVENT": {
+        "SOUMISSION": "Submission",
+        "REFUS": "Rejection"
+      },
+      "NO_VERSION": "No version.",
+      "CLOSE": "Close",
+      "EMPTY": "No progress claim.",
+      "COL": {
+        "MOIS": "Month",
+        "INITIAL": "Initial amount",
+        "MODE": "Validation",
+        "VALIDE": "Validated amount",
+        "STATUT": "Status"
+      },
+      "STATUT": {
+        "BROUILLON": "Draft",
+        "EN_VALIDATION": "Pending validation",
+        "REFUSEE": "Rejected",
+        "VALIDEE": "Validated",
+        "EN_ATTENTE_PAIEMENT": "Awaiting payment",
+        "PAYEE": "Paid"
+      },
+      "FACTURE_LINE": "Invoice {{numero}}",
+      "PAYE_LE": "Paid on {{date}}",
+      "ACTION": {
+        "EDIT": "Edit",
+        "SUBMIT": "Submit",
+        "DELETE": "Delete",
+        "CORRECT": "Correct",
+        "VALIDATE": "Validate",
+        "REFUSE": "Reject",
+        "INVOICE": "Attach invoice",
+        "REPLACE_INVOICE": "Replace invoice",
+        "PAY": "Mark as paid",
+        "DOWNLOAD": "Invoice",
+        "VERSIONS": "Versions"
+      },
+      "NO_INVOICE": "No invoice is attached to this progress claim."
+    },
+    "AV": {
+      "TITLE": "Amendments",
+      "NEW": "New amendment",
+      "NUMERO": "Amendment no. {{n}}",
+      "NUMERO_SHORT": "no. {{n}}",
+      "DATE": "Amendment date",
+      "NOUVEAU": "New amount",
+      "MOTIF": "Reason (required)",
+      "EMPTY": "No amendment.",
+      "PENDING_HINT": "The amendment's approval circuit is shown in the « Approval circuit » section.",
+      "DELETE_CONFIRM": "Delete this amendment?",
+      "STATUT": {
+        "BROUILLON": "Draft",
+        "EN_VALIDATION": "Pending validation",
+        "APPROUVE": "Approved",
+        "REFUSE": "Rejected"
+      },
+      "COL": {
+        "NUMERO": "No.",
+        "DATE": "Date",
+        "MONTANTS": "Old → new",
+        "MOTIF": "Reason",
+        "STATUT": "Status"
+      },
+      "ACTION": {
+        "EDIT": "Edit",
+        "SUBMIT": "Submit",
+        "DELETE": "Delete"
+      }
+    },
+    "SYN": {
+      "EMPTY": "No committed subcontractor in this scope.",
+      "LOADING": "Loading…",
+      "APPROX": "≈ at least one provisional exchange rate",
+      "MISSING_FX": "Missing exchange rate",
+      "MISSING_FX_BANNER": "Missing exchange rate: these subcontracts are excluded from the amounts and totals — {{refs}}.",
+      "INACTIVE": "deactivated",
+      "TOTAL": "Total",
+      "OPEN_AFFAIRE": "Open project",
+      "COL": {
+        "ST": "Subcontractor",
+        "AFFAIRES": "Projects",
+        "ORDRES": "Subcontracts",
+        "BUDGET": "Budget in force",
+        "VALIDE": "Validated",
+        "PAYE": "Paid",
+        "AVANCEMENT": "Progress",
+        "RESTE_FACTURER": "Remaining to claim",
+        "RESTE_PAYER": "Remaining to pay",
+        "ORDRE": "Subcontract",
+        "STATUT": "Status"
+      }
+    },
+    "NEGO": {
+      "CREATE_AND_START": "Create and start negotiation",
+      "FIELD_MONTANT_DEMANDE": "Amount requested by the subcontractor (optional)",
+      "MONTANT_DEMANDE": "Requested amount (subcontractor)",
+      "AMOUNT_LOCKED": "The amount is not changed here: it is negotiated in the rounds (\"Enter the subcontractor's request\" if there is no round yet).",
+      "WAITING_REQUEST": "Awaiting the subcontractor's request",
+      "STEP": "Round {{n}} in progress",
+      "CURRENT": "Round {{n}} in progress",
+      "CIRCUIT_TITLE": "Proposal approval — round {{n}}",
+      "EN_VALIDATION_HINT": "Proposal of {{amount}} under approval: ARX responds through its approvers.",
+      "REJECT_HINT": "Rejecting the subcontractor's proposal means making a counter-offer: enter ARX's new amount.",
+      "EMPTY": "No negotiation round.",
+      "RETENU": "Agreed amount",
+      "CONFIRM": "Confirm",
+      "DATE_HINT": "Today at the latest.",
+      "PARTIE": {
+        "SOUS_TRAITANT": "Subcontractor",
+        "ARX": "ARX"
+      },
+      "COL": {
+        "NUM": "No.",
+        "DATE": "Date",
+        "PAR": "Proposed by",
+        "OFFRE": "Proposal",
+        "REPONSE": "Response",
+        "CONTRE": "Counter-offer",
+        "ECART": "Difference",
+        "CANAL": "Channel",
+        "ISSUE": "Outcome"
+      },
+      "REPONSE": {
+        "ACCEPTE": "Accepts",
+        "REFUSE": "Refuses",
+        "CONTRE_PROPOSE": "Counter-offers"
+      },
+      "DECISION": {
+        "ACCEPTE": "Counter-offer accepted",
+        "REFUSE": "Definitive refusal",
+        "RELANCE": "Relaunched"
+      },
+      "ISSUE": {
+        "EN_COURS": "In progress",
+        "ACCEPTEE": "Accepted",
+        "REFUSEE": "Refused",
+        "RELANCEE": "Relaunched"
+      },
+      "ISSUE_STATE": {
+        "EN_VALIDATION": "Under approval",
+        "ATTENTE_ST": "Awaiting the subcontractor"
+      },
+      "ISSUE_RELANCEE_PAR": {
+        "SOUS_TRAITANT": "Relaunched by the subcontractor",
+        "ARX": "Relaunched by ARX"
+      },
+      "DETAIL": {
+        "OFFRE": {
+          "SOUS_TRAITANT": "Subcontractor's request",
+          "ARX": "ARX offer"
+        },
+        "REPONSE": {
+          "SOUS_TRAITANT": "Subcontractor's response",
+          "ARX": "ARX response (approvers)"
+        },
+        "DECISION": "Follow-up"
+      },
+      "FIELD": {
+        "AMOUNT": "Amount",
+        "DATE": "Date",
+        "CANAL": "Channel",
+        "COMMENT": "Comment",
+        "NEW_AMOUNT": "New amount (ARX counter-offer)"
+      },
+      "ACTION": {
+        "FIRST_REQUEST": "Enter the subcontractor's request",
+        "ACCEPT": {
+          "SOUS_TRAITANT": "Subcontractor accepts"
+        },
+        "REFUSE": {
+          "SOUS_TRAITANT": "Subcontractor refuses"
+        },
+        "COUNTER_ACCEPT": "Subcontractor accepts {{amount}}",
+        "COUNTER_REFUSE": {
+          "SOUS_TRAITANT": "Subcontractor refuses definitively",
+          "ARX": "Refuse definitively"
+        },
+        "RELAUNCH_ST": "Subcontractor counter-offers (new request)"
+      },
+      "DIALOG": {
+        "first-request": "Subcontractor's request (round {{n}}): it goes to the approvers",
+        "resp-accept": "The subcontractor accepts the ARX offer: the subcontracting moves to awaiting contract",
+        "resp-refuse": "The subcontractor refuses: the subcontracting will be refused",
+        "counter-accept": {
+          "SOUS_TRAITANT": "The subcontractor accepts the ARX counter-offer: the subcontracting moves to awaiting contract"
+        },
+        "counter-refuse": {
+          "SOUS_TRAITANT": "The subcontractor refuses definitively: the subcontracting will be refused",
+          "ARX": "Definitive refusal: the subcontracting will be refused"
+        },
+        "relaunch-st": "New subcontractor request (round {{n}}): it goes to the approvers"
+      },
+      "ERR": {
+        "AMOUNT": "Enter a positive amount.",
+        "DATE": "The date is required.",
+        "DATE_FUTURE": "The date cannot be in the future."
+      }
     }
   },
   "SUPPLIERS": {
@@ -8099,7 +8643,8 @@
       "WIP_EMAIL_TEMPLATES": "WIP Emails",
       "AUDIT": "Audit",
       "NAV_LABEL": "Admin navigation",
-      "HELP_FAQ": "Assistant & FAQ"
+      "HELP_FAQ": "Assistant & FAQ",
+      "ST_MATRIX": "Subcontracting matrix"
     },
     "AUDIT_TRAIL": {
       "COL_DATE": "Date",

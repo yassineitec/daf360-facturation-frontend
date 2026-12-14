@@ -29,6 +29,7 @@
     </p>
 
     @switch (activeTab()) {
+      @case ('synthese') { <app-st-synthese-tab [listPays]="listPays()" /> }
       @case ('st')     { <app-sous-traitants-tab [paysId]="selectedPaysId()" [listPays]="listPays()" /> }
       @case ('ordres') { <app-ordres-st-tab      [paysId]="selectedPaysId()" /> }
       @default         { <app-couts-analyse-tab /> }

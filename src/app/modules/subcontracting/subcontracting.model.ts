@@ -13,6 +13,39 @@ export interface SousTraitantDto {
   /** Fournisseur associé (V145), facultatif. */
   supplierId: number | null;
   supplierName: string | null;
+  contactName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
+  /** Pays (pays_ref, V151) ; `country` porte son libelle, ou l'ancien texte libre a defaut. */
+  countryId?: number | null;
+}
+
+/** Contact d'un sous-traitant (V151), calque sur les contacts client. */
+export interface StContactDto {
+  id: number;
+  sousTraitantId: number;
+  fullName: string;
+  fonction: string | null;
+  email: string | null;
+  phone: string | null;
+  isPrimary: boolean;
+  isActive: boolean;
+  notes: string | null;
+  /** Sous-traitances qui designent ce contact. */
+  ordreCount: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface SaveStContactRequest {
+  fullName: string;
+  fonction?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  /** null = ne pas toucher au drapeau principal. */
+  isPrimary?: boolean | null;
+  notes?: string | null;
 }
 
 export interface OSTDto {
@@ -34,10 +67,20 @@ export interface OSTDto {
   /** Au moins un taux provisoire dans les montants convertis : « ≈ ». */
   fxApproximate?: boolean;
   devise: string;
-  statut: 'EN_COURS' | 'SUSPENDU' | 'CLOTURE';
+  statut: StStatut;
   alerteDepassementPct: number;
   createdBy: number;
   createdAt: string;
+  titre: string | null;
+  dateDebut: string | null;
+  dateFin: string | null;
+  typeContrat: StTypeContrat | null;
+  montantPropose: number | null;
+  montantValide: number | null;
+  currentStepLabel: string | null;
+  /** Contact du sous-traitant designe sur la sous-traitance (V151). */
+  contactId?: number | null;
+  contactName?: string | null;
 }
 
 export interface CoutSTDto {
@@ -53,6 +96,8 @@ export interface CoutSTDto {
   /** Facture fournisseur dont le coût est issu (V145) — null pour un coût saisi à la main. */
   costInvoiceId: number | null;
   costInvoiceReference: string | null;
+  /** Situation validée dont le coût est issu (chantier 2) — non supprimable à la main. */
+  situationId?: number | null;
 }
 
 /** Facture fournisseur rattachable à un OST. */
@@ -126,17 +171,16 @@ export interface CreateSousTraitantRequest {
   contactEmail?: string | null;
   contactPhone?: string | null;
   taxId?: string | null;
-  country?: string | null;
+  /** Pays (pays_ref.id) ; toujours envoye, null = aucun pays. */
+  countryId?: number | null;
+  /** Contacts crees avec la fiche (creation seulement). */
+  contacts?: SaveStContactRequest[];
   /** Fournisseur associé ; sur une mise à jour, null le détache. */
   supplierId?: number | null;
-}
-
-export interface CreateOSTRequest {
-  sousTraitantId: number;
-  perimetre: string;
-  montantBudget: number;
-  devise?: string | null;
-  alerteDepassementPct?: number | null;
+  contactName?: string | null;
+  address?: string | null;
+  city?: string | null;
+  postalCode?: string | null;
 }
 
 export interface CreateCoutSTRequest {
@@ -147,17 +191,90 @@ export interface CreateCoutSTRequest {
   description?: string | null;
 }
 
-export const OST_STATUT_LABELS: Record<string, string> = {
-  EN_COURS: 'En cours',
-  SUSPENDU: 'Suspendu',
-  CLOTURE:  'Clôturé',
-};
+export type StStatut = 'BROUILLON' | 'VALIDATION_INITIALE' | 'EN_NEGOCIATION' | 'VALIDATION_FINALE'
+  | 'CONTRAT_EN_ATTENTE' | 'ACTIVE' | 'SUSPENDUE' | 'REFUSEE' | 'CLOTUREE';
+export type StTypeContrat = 'FORFAIT' | 'REGIE' | 'LIVRABLE';
 
-export const OST_VALID_TRANSITIONS: Record<string, string[]> = {
-  EN_COURS: ['CLOTURE', 'SUSPENDU'],
-  SUSPENDU: ['EN_COURS', 'CLOTURE'],
-  CLOTURE:  [],
-};
+/** Clé i18n du libellé : `SUBCONTRACTING.WF.STATUT.<code>`. */
+export const ST_STATUTS: StStatut[] = ['BROUILLON', 'VALIDATION_INITIALE', 'EN_NEGOCIATION', 'VALIDATION_FINALE',
+  'CONTRAT_EN_ATTENTE', 'ACTIVE', 'SUSPENDUE', 'REFUSEE', 'CLOTUREE'];
+
+export interface SaveSousTraitanceRequest {
+  sousTraitantId: number; titre: string; perimetre: string;
+  dateDebut: string; dateFin: string; typeContrat: StTypeContrat;
+  /** Montant demandé par le sous-traitant, facultatif à la création (null = pas encore de demande) ;
+   *  en modification, null = inchangé. */
+  montantPropose: number | null; devise?: string | null; alerteDepassementPct?: number | null;
+  /** Contact du sous-traitant (facultatif). */
+  contactId?: number | null;
+}
+export interface StStepDto {
+  id: number; stepOrder: number; roleCode: string; statut: 'EN_ATTENTE' | 'APPROUVE' | 'REFUSE' | 'ANNULE';
+  acteurId: number | null; acteurName: string | null; actedAt: string | null; commentaire: string | null;
+  noRecipient: boolean;
+}
+/** NEGOCIATION : validation d'une proposition du sous-traitant (un circuit par tour). */
+export type StCircuitPhase = 'INITIALE' | 'FINALE' | 'AVENANT' | 'NEGOCIATION';
+export interface StCircuitDto {
+  id: number; phase: StCircuitPhase; montant: number; devise: string; montantEur: number;
+  statut: 'EN_COURS' | 'APPROUVE' | 'REFUSE'; startedAt: string; closedAt: string | null; steps: StStepDto[];
+  /** Phase AVENANT : l'avenant et son numéro. */
+  avenantId?: number | null; avenantNumero?: number | null;
+  /** Phase NEGOCIATION : le tour validé et son numéro. */
+  tourId?: number | null; tourNumero?: number | null;
+}
+export type StCanal = 'EMAIL' | 'TELEPHONE' | 'AUTRE';
+export type StTourReponse = 'ACCEPTE' | 'REFUSE' | 'CONTRE_PROPOSE';
+export type StTourDecision = 'ACCEPTE' | 'REFUSE' | 'RELANCE';
+/** Partie à la négociation : celle qui propose (initiateur) ou qui relance. */
+export type StPartie = 'SOUS_TRAITANT' | 'ARX';
+export type StTourIssue = 'EN_COURS' | 'ACCEPTEE' | 'REFUSEE' | 'RELANCEE';
+/** Un tour de négociation : proposition de l'initiateur → réponse de l'autre partie → suite donnée
+ *  à une contre-proposition (accepter, refuser, relancer) → issue. */
+export interface StNegociationTourDto {
+  id: number; numero: number; initiateur: StPartie;
+  offreMontant: number; offreDate: string; offreCanal: StCanal | null; offreCommentaire: string | null;
+  offreParName: string | null; offreAt: string;
+  reponse: StTourReponse | null; contreMontant: number | null; reponseDate: string | null; reponseCanal: StCanal | null;
+  reponseCommentaire: string | null; reponseParName: string | null; reponseAt: string | null;
+  decision: StTourDecision | null; decisionCommentaire: string | null; decisionParName: string | null; decisionAt: string | null;
+  issue: StTourIssue; montantRetenu: number | null;
+}
+export interface UpdateOffreRequest { montant: number; date: string; canal?: StCanal | null; commentaire?: string | null; }
+export interface ReponseTourRequest {
+  reponse: StTourReponse; contreMontant?: number | null; date: string; canal?: StCanal | null; commentaire?: string | null;
+}
+export interface DecisionTourRequest {
+  decision: StTourDecision; commentaire?: string | null;
+  /** Obligatoire pour RELANCE : initiateur du tour suivant. */
+  relancePar?: StPartie | null;
+  nouvelleOffre?: UpdateOffreRequest | null;
+}
+export interface StContratDto {
+  id: number; description: string; fileName: string; fileSize: number | null;
+  uploadedByName: string | null; uploadedAt: string;
+}
+export interface OstDetailDto {
+  ordre: OSTDto; circuits: StCircuitDto[]; tours: StNegociationTourDto[];
+  contrat: StContratDto | null; actionableStepId: number | null;
+}
+export interface AffaireStKpiDto {
+  count: number; totalRetenu: number; totalRealise: number; partBudgetPct: number | null; currency: string;
+}
+export interface OstListDto { ordres: OSTDto[]; kpi: AffaireStKpiDto; }
+export interface StPendingApprovalDto {
+  stepId: number; ordreId: number; referenceOst: string; titre: string | null;
+  affaireId: number; affaireReference: string; sousTraitantName: string | null;
+  phase: StCircuitPhase; montant: number; devise: string; montantEur: number;
+  stepOrder: number; stepCount: number; roleCode: string; submittedAt: string;
+  avenantId?: number | null; avenantNumero?: number | null;
+  /** Phase NEGOCIATION : le tour dont la proposition est à valider. */
+  tourId?: number | null; tourNumero?: number | null;
+}
+export interface StApprovalTierDto {
+  id: number | null; paysId: number; minAmountEur: number; maxAmountEur: number | null;
+  isActive: boolean; roles: string[];
+}
 
 export function ostBudgetPct(ost: OSTDto): number {
   if (!ost.montantBudget) return 0;
@@ -180,3 +297,116 @@ export function fmtAmt(v: number | null, devise = 'EUR'): string {
     return `${v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${devise}`;
   }
 }
+
+/** Pourcentage au format français (« 0,6 % »), même convention `fr-FR` que {@link fmtAmt}. */
+export function fmtPct(v: number | null, digits = 1): string {
+  if (v == null) return '—';
+  return `${v.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} %`;
+}
+
+// ── Chantier 2 : paramétrage, situations, budget, avenants ─────────────────
+
+export type StSituationStatut = 'BROUILLON' | 'EN_VALIDATION' | 'REFUSEE' | 'VALIDEE' | 'EN_ATTENTE_PAIEMENT' | 'PAYEE';
+export type StAvenantStatut = 'BROUILLON' | 'EN_VALIDATION' | 'APPROUVE' | 'REFUSE';
+
+export interface StTarifLigneDto {
+  id: number; typeLigne: 'POSITION' | 'LIVRABLE'; libelle: string; unite: string | null; tarif: number;
+  quantitePrevue: number | null; ordreAffichage: number; isActive: boolean;
+  /** Utilisée par une situation : tarif et unité figés, désactivation seulement. */
+  used: boolean;
+}
+export interface SaveStTarifLigneRequest {
+  libelle: string; unite?: string | null; tarif: number; quantitePrevue?: number | null;
+  ordreAffichage?: number | null; isActive?: boolean | null;
+}
+export interface StSituationLigneDto {
+  id: number; tarifLigneId: number | null; libelle: string; unite: string | null;
+  tarif: number; quantite: number; montant: number;
+}
+export interface StSituationVersionDto {
+  id: number; numero: number; evenement: 'SOUMISSION' | 'REFUS'; snapshotJson: string;
+  motif: string | null; createdByName: string | null; createdAt: string;
+}
+export interface StSituationDto {
+  id: number; ordreId: number; periode: string; statut: StSituationStatut;
+  pctAvancement: number | null; montantInitial: number;
+  modeValidation: 'MONTANT' | 'POURCENTAGE' | null; pctValide: number | null; montantValide: number | null;
+  motifRefus: string | null; budgetReference: number | null;
+  factureNumero: string | null; factureDate: string | null; factureMontant: number | null; factureFileName: string | null;
+  datePaiement: string | null; referencePaiement: string | null;
+  validatedByName: string | null; validatedAt: string | null; createdByName: string | null; createdAt: string;
+  version: number; lignes: StSituationLigneDto[]; versions: StSituationVersionDto[];
+}
+export interface SaveStSituationRequest {
+  /** Premier jour du mois (`YYYY-MM-01`). */
+  periode: string;
+  /** Forfait. */
+  pctAvancement?: number | null;
+  /** Régie / livrable : quantité par ligne de paramétrage active. */
+  lignes?: { tarifLigneId: number; quantite: number }[];
+}
+export interface ValidateStSituationRequest {
+  mode: 'MONTANT' | 'POURCENTAGE'; montant?: number | null; pourcentage?: number | null;
+}
+export interface PayStSituationRequest { datePaiement: string; referencePaiement?: string | null; }
+export interface StBudgetHistoryDto { numero: number | null; date: string | null; montant: number; motif: string | null; }
+export interface StBudgetDto {
+  devise: string; budgetEnVigueur: number; budgetInitial: number; montantFacture: number;
+  montantValide: number; montantPaye: number; resteAFacturer: number; resteAPayer: number;
+  pctAvancement: number | null; historique: StBudgetHistoryDto[];
+}
+export interface StAvenantDto {
+  id: number; ordreId: number; numero: number; dateAvenant: string; ancienMontant: number; nouveauMontant: number;
+  motif: string; statut: StAvenantStatut; createdByName: string | null; createdAt: string; decidedAt: string | null;
+}
+export interface SaveStAvenantRequest { dateAvenant: string; nouveauMontant: number; motif: string; }
+
+// ── Chantier 3 : synthèse des sous-traitants ───────────────────────────────
+
+export interface StSyntheseMontantsDto {
+  budget: number; valide: number; paye: number; resteAFacturer: number; resteAPayer: number; pctAvancement: number | null;
+}
+export interface StSyntheseOrdreDto {
+  ordreId: number; referenceOst: string; titre: string | null; statut: StStatut; typeContrat: StTypeContrat | null;
+  /** `missingFx` : taux de change manquant — `montants` null, exclus des totaux. */
+  devise: string; montants: StSyntheseMontantsDto | null; missingFx: boolean;
+}
+export interface StSyntheseAffaireDto {
+  affaireId: number; affaireReference: string | null; affaireIntitule: string | null;
+  montants: StSyntheseMontantsDto; ordres: StSyntheseOrdreDto[];
+  /** Au moins une sous-traitance de l'affaire sans taux de change (exclue des montants). */
+  missingFx: boolean;
+}
+export interface StSyntheseLigneDto {
+  sousTraitantId: number; name: string; paysId: number; isActive: boolean;
+  nbAffaires: number; nbSousTraitances: number; montants: StSyntheseMontantsDto;
+  /** Au moins une sous-traitance sans taux de change (exclue des montants). */
+  missingFx: boolean;
+}
+export interface StSyntheseDto {
+  currency: string; fxApproximate: boolean; sousTraitants: StSyntheseLigneDto[]; total: StSyntheseMontantsDto;
+  /** Références des sous-traitances exclues faute de taux de change. */
+  missingFxOrdres: string[];
+}
+export interface StSyntheseDetailDto {
+  sousTraitantId: number; name: string; currency: string; fxApproximate: boolean;
+  affaires: StSyntheseAffaireDto[]; total: StSyntheseMontantsDto;
+  /** Références des sous-traitances exclues faute de taux de change. */
+  missingFxOrdres: string[];
+}
+
+/** Aperçu d'une situation au forfait (le serveur recalcule) : budget × % / 100, 3 décimales. */
+export function forfaitAmount(budget: number, pct: number | null): number {
+  if (!pct || !budget) return 0;
+  return Math.round(budget * pct * 10) / 1000;
+}
+
+/** Aperçu d'une situation régie / livrable : Σ quantité × tarif, 3 décimales. */
+export function linesAmount(lines: { quantite: number | null; tarif: number }[]): number {
+  const total = lines.reduce((s, l) => s + Math.round((Number(l.quantite) || 0) * l.tarif * 1000) / 1000, 0);
+  return Math.round(total * 1000) / 1000;
+}
+
+/** `<input type="month">` (`YYYY-MM`) → période (`YYYY-MM-01`). */
+export function monthToPeriode(month: string): string { return `${month}-01`; }
+export function periodeToMonth(periode: string): string { return periode.slice(0, 7); }

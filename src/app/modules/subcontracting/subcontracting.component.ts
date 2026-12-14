@@ -10,14 +10,15 @@ import { ClientService } from '../clients/client.service';
 import { SousTraitantsTabComponent } from './tabs/sous-traitants-tab.component';
 import { OrdresStTabComponent } from './tabs/ordres-st-tab.component';
 import { CoutsAnalyseTabComponent } from './tabs/couts-analyse-tab.component';
+import { StSyntheseTabComponent } from './tabs/st-synthese-tab.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../core/header-pays.service';
 import { CurrencyRateService } from '../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
 
-type TabId = 'st' | 'ordres' | 'analyse';
-const TAB_IDS: TabId[] = ['st', 'ordres', 'analyse'];
+type TabId = 'synthese' | 'st' | 'ordres' | 'analyse';
+const TAB_IDS: TabId[] = ['synthese', 'st', 'ordres', 'analyse'];
 
 /** Guide de la page — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
 const step = (key: string, icon: string, target?: string, tab?: TabId): GuideStep => ({
@@ -38,7 +39,7 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-subcontracting',
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, TabsComponent,
-    SousTraitantsTabComponent, OrdresStTabComponent, CoutsAnalyseTabComponent, PageGuideComponent,
+    StSyntheseTabComponent, SousTraitantsTabComponent, OrdresStTabComponent, CoutsAnalyseTabComponent, PageGuideComponent,
   ],
   host: { class: 'block' },
   // Conversion du P&L pour les trois onglets : chaque coût au taux moyen de son mois, les totaux
@@ -56,7 +57,7 @@ export class SubcontractingComponent {
   private readonly translate  = inject(TranslateService);
 
   /** Adossé au paramètre d'URL : voir tabParam. Survit au rechargement et au précédent. */
-  activeTab      = tabParam<TabId>(TAB_IDS, 'st');
+  activeTab      = tabParam<TabId>(TAB_IDS, 'synthese');
 
   /**
    * Le pays de l'utilisateur côté FINANCE (`/ref/me`) — et non celui du jeton, qui est un id
@@ -112,6 +113,7 @@ export class SubcontractingComponent {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
     return [
+      { id: 'synthese', label: t('SUBCONTRACTING.TABS.SYNTHESIS'),      icon: 'summarize'   },
       { id: 'st',      label: t('SUBCONTRACTING.TABS.SUBCONTRACTORS'), icon: 'groups'      },
       { id: 'ordres',  label: t('SUBCONTRACTING.TABS.ORDERS'),         icon: 'assignment'  },
       { id: 'analyse', label: t('SUBCONTRACTING.TABS.COST_ANALYSIS'),  icon: 'bar_chart'   },

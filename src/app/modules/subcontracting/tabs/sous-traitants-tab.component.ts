@@ -2,10 +2,34 @@ import { Component, TemplateRef, ViewChild, computed, effect, inject, input, sig
 import { rememberPageState } from '../../../core/page-state';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, FilterField, FilterResult, FormFieldComponent, MetricCardComponent,
+  ButtonComponent, FieldMessageComponent, FilterField, FilterResult, FormFieldComponent, MetricCardComponent,
   MetricCardOptions, ModalRef, ModalService, SearchToolbarComponent, SearchToolbarFilterConfig,
-  ToolbarToggleOption,
+  SelectComponent, SelectOption, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
+import { switchMap } from 'rxjs';
+import { AffaireService } from '../../affaires/affaire.service';
+import { PaysRefDto } from '../../affaires/affaire.model';
+import { ContactEditorComponent } from '../../clients/contacts/contact-editor.component';
+import { ContactDraft } from '../../clients/contacts/client-contact.model';
+import { StContactService, toRequest } from '../st-contact.service';
+import { StWorkflowService } from '../st-workflow.service';
+import { StContactDto } from '../subcontracting.model';
+import { splitPersonName } from '../../../shared/person-name';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Contact serveur -> ligne de l'éditeur (même forme que les contacts client). */
+function toDraft(c: StContactDto): ContactDraft {
+  return {
+    id:        c.id,
+    ...splitPersonName(c.fullName),
+    fullName:  c.fullName ?? '',
+    fonction:  c.fonction ?? '',
+    email:     c.email    ?? '',
+    phone:     c.phone    ?? '',
+    isPrimary: c.isPrimary,
+  };
+}
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { UserStore } from '../../../core/user.store';
 import { SubcontractingService } from '../subcontracting.service';
@@ -24,14 +48,13 @@ function toIsoDay(d: Date): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-import { SelectComponent, SelectOption } from '@khalilrebhiitec/daf360';
-import { SupplierService } from '../../suppliers/supplier.service';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 @Component({
   selector: 'app-sous-traitants-tab',
   imports: [ExcelExportButtonComponent, 
     TranslatePipe, PermissionDirective, ButtonComponent, MetricCardComponent,
-    SearchToolbarComponent, FormFieldComponent, StCardsSectionComponent, StTableSectionComponent, SelectComponent,
+    SearchToolbarComponent, FormFieldComponent, StCardsSectionComponent, StTableSectionComponent,
+    SelectComponent, FieldMessageComponent, ContactEditorComponent,
   ],
   host: { class: 'block' },
   templateUrl: './sous-traitants-tab.component.html',
@@ -49,8 +72,9 @@ export class SousTraitantsTabComponent {
   private readonly translate = inject(TranslateService);
   private readonly modal     = inject(ModalService);
   private readonly userStore = inject(UserStore);
-  private readonly supplierSvc = inject(SupplierService);
   private readonly exportSvc = inject(ExportService);
+  private readonly affaireSvc = inject(AffaireService);
+  private readonly contactSvc = inject(StContactService);
 
   /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -119,7 +143,7 @@ export class SousTraitantsTabComponent {
       }
       if (noTaxId && (st.taxId ?? '').trim()) return false;
       if (!q) return true;
-      return [st.name, st.contactEmail, st.contactPhone, st.taxId, st.country]
+      return [st.name, st.contactName, st.city, st.contactEmail, st.contactPhone, st.taxId, st.country]
         .some(v => (v ?? '').toLowerCase().includes(q));
     });
   });
@@ -206,16 +230,57 @@ export class SousTraitantsTabComponent {
 
   // ── Form state ──────────────────────────────────────────────────────────────
   editTarget = signal<SousTraitantDto | null>(null);
-  form       = { name: '', contactEmail: '', contactPhone: '', taxId: '', country: '', supplierId: '' };
-  /** Fournisseurs actifs de l'entité, pour le champ « Fournisseur associé » (V145). */
-  readonly supplierOptions = signal<SelectOption[]>([]);
+  form       = { name: '', contactEmail: '', contactPhone: '', taxId: '', address: '', city: '', postalCode: '' };
   saving     = signal(false);
   formError  = signal<string | null>(null);
+  /** Erreurs de saisie affichées après une première tentative d'enregistrement. */
+  formTouched = signal(false);
+
+  // ── Pays (pays_ref, V151) ─────────────────────────────────────────────────
+  /** Identifiant `pays_ref.id`, en chaîne pour le daf-select ; '' = aucun pays. */
+  readonly countryId = signal('');
+  private readonly paysList = signal<PaysRefDto[]>([]);
+  /** Libellé ET code ISO : la recherche trouve « TN » comme « Tunisie ». */
+  readonly formCountryOptions = computed<SelectOption[]>(() =>
+    this.paysList().map(p => ({ value: String(p.id), label: `${p.frenchLabel} (${p.isoCode})` })));
+  readonly countrySelectConfig = computed(() => {
+    this.translate.currentLang();
+    return {
+      label: this.translate.instant('SUBCONTRACTING.ST.MODAL.COUNTRY'),
+      placeholder: this.translate.instant('SUBCONTRACTING.ST.MODAL.COUNTRY_PLACEHOLDER'),
+      searchable: true,
+      fullWidth: true,
+    };
+  });
+
+  // ── Contacts (V151) ───────────────────────────────────────────────────────
+  readonly contacts = signal<ContactDraft[]>([]);
+  readonly contactsLoading = signal(false);
+  /** Photo au chargement : la comparaison avec `contacts()` dit qui a été retiré. */
+  private initialContacts: ContactDraft[] = [];
+
+  readonly contactsError = computed(() => {
+    if (!this.formTouched()) return '';
+    this.translate.currentLang();
+    const rows = this.contacts();
+    if (rows.some(r => !r.firstName.trim() || !r.lastName.trim())) {
+      return this.translate.instant('SUBCONTRACTING.ST.CONTACTS.NAMES_REQUIRED');
+    }
+    if (rows.some(r => r.email.trim() && !EMAIL_RE.test(r.email.trim()))) {
+      return this.translate.instant('CLIENTS.FORM.EMAIL_INVALID');
+    }
+    const emails = rows.map(r => r.email.trim().toLowerCase()).filter(Boolean);
+    if (new Set(emails).size !== emails.length) {
+      return this.translate.instant('SUBCONTRACTING.ST.CONTACTS.EMAIL_DUPLICATE');
+    }
+    return '';
+  });
 
   deleteTarget = signal<SousTraitantDto | null>(null);
   deleting     = signal(false);
 
   constructor() {
+    this.affaireSvc.getPays().subscribe(list => this.paysList.set(list));
     // Les drapeaux changent : la liste suit (null = tout le périmètre du rôle).
     effect(() => {
       const pays = this.listPays();
@@ -246,7 +311,12 @@ export class SousTraitantsTabComponent {
   // ── Create / edit ───────────────────────────────────────────────────────────
   openCreate(): void {
     this.editTarget.set(null);
-    this.form = { name: '', contactEmail: '', contactPhone: '', taxId: '', country: '', supplierId: '' };
+    this.form = { name: '', contactEmail: '', contactPhone: '', taxId: '', address: '', city: '', postalCode: '' };
+    this.countryId.set('');
+    this.contacts.set([]);
+    this.initialContacts = [];
+    this.contactsLoading.set(false);
+    this.formTouched.set(false);
     this.formError.set(null);
     this.openFormModal();
   }
@@ -258,15 +328,34 @@ export class SousTraitantsTabComponent {
       contactEmail: st.contactEmail ?? '',
       contactPhone: st.contactPhone ?? '',
       taxId:        st.taxId        ?? '',
-      country:      st.country      ?? '',
-      supplierId:   st.supplierId != null ? String(st.supplierId) : '',
+      address:      st.address      ?? '',
+      city:         st.city         ?? '',
+      postalCode:   st.postalCode   ?? '',
     };
+    this.countryId.set(st.countryId != null ? String(st.countryId) : '');
+    this.contacts.set([]);
+    this.initialContacts = [];
+    this.contactsLoading.set(true);
+    this.contactSvc.list(st.id).subscribe({
+      next: list => {
+        // Ignore une réponse arrivée après l'ouverture d'une autre fiche.
+        if (this.editTarget()?.id !== st.id) return;
+        const drafts = list.map(toDraft);
+        this.initialContacts = drafts;
+        this.contacts.set(drafts);
+        this.contactsLoading.set(false);
+      },
+      error: () => {
+        this.contactsLoading.set(false);
+        this.formError.set(this.translate.instant('SUBCONTRACTING.ST.CONTACTS.LOAD_ERROR'));
+      },
+    });
+    this.formTouched.set(false);
     this.formError.set(null);
     this.openFormModal();
   }
 
   private openFormModal(): void {
-    this.loadSupplierOptions();
     const t = (key: string) => this.translate.instant(key);
     this.formRef = this.modal.open({
       minWidth:    '360px',
@@ -275,28 +364,12 @@ export class SousTraitantsTabComponent {
       maximizable: true,
       title: t(this.editTarget() ? 'SUBCONTRACTING.ST.MODAL.EDIT_TITLE' : 'SUBCONTRACTING.ST.MODAL.NEW_TITLE'),
       body:  this.formTpl,
-      size:  'md',
+      size:  'lg',
       closeOnBackdrop: false,
       buttons: [
         { label: t('SUBCONTRACTING.ST.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
         { label: t('SUBCONTRACTING.ST.MODAL.SAVE'),   variant: 'primary',   action: () => this.save() },
       ],
-    });
-  }
-
-  private loadSupplierOptions(): void {
-    const paysId = this.paysId();
-    if (paysId == null) return;
-    this.supplierSvc.getSuppliers({ paysId, size: 500 }).subscribe({
-      // Première option vide : un select simple ne se « désélectionne » pas, c'est elle qui
-      // permet de retirer le fournisseur associé.
-      next: page => this.supplierOptions.set([
-        { value: '', label: this.translate.instant('SUBCONTRACTING.ST.MODAL.SUPPLIER_PH') },
-        ...page.content
-          .map(s => ({ value: String(s.id), label: s.name }))
-          .sort((x, y) => x.label.localeCompare(y.label)),
-      ]),
-      error: () => this.supplierOptions.set([]),
     });
   }
 
@@ -310,6 +383,10 @@ export class SousTraitantsTabComponent {
       this.formError.set(this.translate.instant('SUBCONTRACTING.ST.MODAL.NAME_REQUIRED'));
       return;
     }
+    this.formTouched.set(true);
+    // En modification, tant que la liste n'est pas chargée, l'enregistrer désactiverait
+    // tous les contacts existants (absents de la liste vide).
+    if (this.contactsError() || this.contactsLoading()) return;
     this.saving.set(true);
     this.formError.set(null);
     const req: CreateSousTraitantRequest = {
@@ -318,13 +395,21 @@ export class SousTraitantsTabComponent {
       contactEmail: this.form.contactEmail || null,
       contactPhone: this.form.contactPhone || null,
       taxId:        this.form.taxId        || null,
-      country:      this.form.country      || null,
-      supplierId:   this.form.supplierId ? Number(this.form.supplierId) : null,
+      countryId:    this.countryId() ? Number(this.countryId()) : null,
+      address:      this.form.address      || null,
+      city:         this.form.city         || null,
+      postalCode:   this.form.postalCode   || null,
     };
     const edit = this.editTarget();
+    // Création : les contacts partent avec la fiche, en une transaction. Modification :
+    // la fiche d'abord, puis le diff des contacts (ajouts, modifications, retraits).
     const call$ = edit
-      ? this.svc.updateSousTraitant(edit.id, req)
-      : this.svc.createSousTraitant(req);
+      ? this.svc.updateSousTraitant(edit.id, req).pipe(
+          switchMap(() => this.contactSvc.sync(edit.id, this.contacts(), this.initialContacts)))
+      : this.svc.createSousTraitant({
+          ...req,
+          contacts: this.contacts().filter(c => c.fullName.trim()).map(c => toRequest(c, c.isPrimary)),
+        });
     call$.subscribe({
       next: () => {
         this.saving.set(false);
@@ -333,8 +418,24 @@ export class SousTraitantsTabComponent {
       },
       error: err => {
         this.saving.set(false);
-        this.formError.set(err?.error?.message ?? this.translate.instant('SUBCONTRACTING.ST.ERROR_SAVE'));
+        // Règle métier (422 `rule`) traduite, sinon le détail serveur, sinon le message générique.
+        const { key, detail } = StWorkflowService.errorKey(err);
+        const translated = key ? this.translate.instant(key) : null;
+        this.formError.set(translated && translated !== key ? translated
+          : detail || err?.error?.message || this.translate.instant('SUBCONTRACTING.ST.ERROR_SAVE'));
+        // Modification : une partie des contacts a pu être enregistrée avant l'échec. On
+        // repart de l'état serveur, sinon un nouvel essai recréerait les contacts déjà créés.
+        if (edit) this.reloadContacts(edit.id);
       },
+    });
+  }
+
+  private reloadContacts(stId: number): void {
+    this.contactSvc.list(stId).subscribe(list => {
+      if (this.editTarget()?.id !== stId) return;
+      const drafts = list.map(toDraft);
+      this.initialContacts = drafts;
+      this.contacts.set(drafts);
     });
   }
 

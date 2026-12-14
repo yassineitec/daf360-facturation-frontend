@@ -1,0 +1,142 @@
+@let o = ordre();
+<div data-section="tarifs"
+     class="flex flex-col gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <h4 class="flex items-center gap-2 text-body-md font-bold text-on-surface">
+      <span class="material-symbols-outlined text-[20px] text-outline">sell</span>
+      {{ ('SUBCONTRACTING.TARIF.TITLE_' + o.typeContrat) | translate }}
+    </h4>
+    <span class="flex-1"></span>
+    @if (editable() && editing() === null && confirmDelete() === null) {
+      <daf-button data-action="add-tarif"
+        [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: 'SUBCONTRACTING.TARIF.ADD' | translate }"
+        (onClick)="openNew()" />
+    }
+  </div>
+
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  @if (editing() !== null) {
+    <!-- Champs natifs : le tarif et l'unité d'une ligne déjà utilisée sont figés (attribut disabled),
+         et la liste des unités usuelles passe par un datalist — deux choses que daf-form-field n'a pas. -->
+    <div class="flex max-w-2xl flex-col gap-3 rounded-xl bg-surface-container-low p-4">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <label class="flex flex-col gap-1 md:col-span-2">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.LIBELLE' | translate }}</span>
+          <input class="input" type="text" maxlength="200" [(ngModel)]="form.libelle" name="tLibelle" />
+        </label>
+        @if (!isLivrable()) {
+          <label class="flex flex-col gap-1">
+            <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.UNITE' | translate }}</span>
+            <input class="input" type="text" maxlength="30" list="st-unites" [(ngModel)]="form.unite" name="tUnite" [disabled]="editingUsed()" />
+            <datalist id="st-unites"><option value="HEURE"></option><option value="JOUR"></option></datalist>
+          </label>
+        }
+        <label class="flex flex-col gap-1">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }} ({{ o.devise }})</span>
+          <input class="input text-right tabular-nums" type="number" min="0" step="0.001" [(ngModel)]="form.tarif" name="tTarif" [disabled]="editingUsed()" />
+        </label>
+        @if (isLivrable()) {
+          <label class="flex flex-col gap-1">
+            <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.QTE_PREVUE' | translate }}</span>
+            <input class="input text-right tabular-nums" type="number" min="0" step="0.001" [(ngModel)]="form.quantitePrevue" name="tQte" />
+          </label>
+        }
+      </div>
+      @if (editingUsed()) {
+        <p class="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px] text-outline">lock</span>
+          {{ 'SUBCONTRACTING.TARIF.HINT' | translate }}
+        </p>
+      }
+      <div class="flex gap-2">
+        <daf-button data-action="save-tarif"
+          [options]="{ variant: 'primary', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.SAVE' | translate,
+                       disabled: busy() || !form.libelle.trim(), loading: busy() }"
+          (onClick)="save()" />
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+          (onClick)="editing.set(null)" />
+      </div>
+    </div>
+  }
+
+  @if (confirmDelete(); as cd) {
+    <div class="flex max-w-2xl flex-col gap-3 rounded-xl bg-danger/10 p-4" data-confirm-delete-tarif>
+      <p class="flex items-center gap-2 text-body-sm text-on-surface">
+        <span class="material-symbols-outlined text-[18px] text-danger">delete</span>
+        <span>{{ 'SUBCONTRACTING.TARIF.DELETE_CONFIRM' | translate }} <span class="font-semibold">{{ cd.libelle }}</span></span>
+      </p>
+      <div class="flex gap-2">
+        <daf-button data-action="confirm-delete-tarif"
+          [options]="{ variant: 'danger', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate,
+                       disabled: busy(), loading: busy() }"
+          (onClick)="confirmRemove()" />
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+          (onClick)="confirmDelete.set(null)" />
+      </div>
+    </div>
+  }
+
+  @if (!lignes().length) {
+    <div class="flex flex-col items-center gap-1 rounded-xl border border-dashed border-outline-variant/50
+                px-4 py-6 text-center text-body-sm text-on-surface-variant">
+      <span class="material-symbols-outlined text-[28px] text-outline-variant">sell</span>
+      {{ 'SUBCONTRACTING.TARIF.EMPTY' | translate }}
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full max-w-3xl">
+        <thead>
+          <tr class="text-left text-label-caps text-outline">
+            <th class="px-3 py-2 font-semibold">{{ 'SUBCONTRACTING.TARIF.LIBELLE' | translate }}</th>
+            @if (!isLivrable()) { <th class="px-3 py-2 font-semibold">{{ 'SUBCONTRACTING.TARIF.UNITE' | translate }}</th> }
+            <th class="px-3 py-2 text-right font-semibold">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }}</th>
+            @if (isLivrable()) { <th class="px-3 py-2 text-right font-semibold">{{ 'SUBCONTRACTING.TARIF.QTE_PREVUE' | translate }}</th> }
+            <th class="px-3 py-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of lignes(); track l.id) {
+            <tr class="border-t border-outline-variant/30 text-body-sm transition-colors hover:bg-surface-container-low"
+                [class.text-on-surface]="l.isActive" [class.text-outline]="!l.isActive" [attr.data-tarif-id]="l.id">
+              <td class="px-3 py-2">
+                <span class="font-semibold">{{ l.libelle }}</span>
+                @if (!l.isActive) {
+                  <daf-badge class="ml-2" [label]="'SUBCONTRACTING.TARIF.INACTIVE' | translate" [options]="{ variant: 'neutral', size: 'sm' }" />
+                }
+              </td>
+              @if (!isLivrable()) { <td class="px-3 py-2">{{ l.unite ?? '—' }}</td> }
+              <td class="px-3 py-2 text-right tabular-nums">{{ fmtAmt(l.tarif, o.devise) }}</td>
+              @if (isLivrable()) { <td class="px-3 py-2 text-right tabular-nums">{{ l.quantitePrevue ?? '—' }}</td> }
+              <td class="px-3 py-2">
+                @if (editable()) {
+                  <div class="flex items-center justify-end gap-2">
+                    <fact-table-action data-action="edit-tarif" icon="stylus"
+                      [tooltip]="'SUBCONTRACTING.TARIF.EDIT' | translate" (action)="openEdit(l)" />
+                    @if (l.isActive) {
+                      <fact-table-action data-action="delete-tarif" variant="danger"
+                        [icon]="l.used ? 'block' : 'delete'" [disabled]="busy()"
+                        [tooltip]="(l.used ? 'SUBCONTRACTING.TARIF.DEACTIVATE' : 'SUBCONTRACTING.WF.ACTION.DELETE') | translate"
+                        (action)="remove(l)" />
+                    } @else {
+                      <fact-table-action data-action="reactivate-tarif" icon="restart_alt" [disabled]="busy()"
+                        [tooltip]="'SUBCONTRACTING.TARIF.REACTIVATE' | translate" (action)="reactivate(l)" />
+                    }
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  @if (editable()) { <p class="text-[11px] text-outline">{{ 'SUBCONTRACTING.TARIF.HINT' | translate }}</p> }
+</div>

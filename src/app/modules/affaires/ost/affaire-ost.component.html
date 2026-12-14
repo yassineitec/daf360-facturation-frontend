@@ -1,308 +1,194 @@
-<div class="aff-ost">
+<div class="flex flex-col gap-6">
 
-  <!-- Toolbar -->
-  <div class="ost-toolbar">
-    <span class="ost-count">
-      @if (!loading()) { {{ ordres().length }} ordre(s) ST }
-    </span>
-    @if (affaireStatut() === 'EN_COURS') {
-      <button class="btn-primary" *appHasPermission="'FACT_MANAGE_ST'"
-              [disabled]="stLoading() || stList().length === 0" (click)="openCreateOst()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        Nouvel ordre ST
-      </button>
-    }
-  </div>
+  <!-- KPI de l'affaire : même tuiles que les autres onglets (Dépenses, WIP…). -->
+  <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.COUNT' | translate"
+                     [value]="kpi() ? kpi()!.count : '—'" [options]="kpiCount" />
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.RETENU' | translate"
+                     [value]="kpi() ? (kpi()!.totalRetenu | displayCurrency: kpi()!.currency) : '—'" [options]="kpiRetenu" />
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.REALISE' | translate"
+                     [value]="kpi() ? (kpi()!.totalRealise | displayCurrency: kpi()!.currency) : '—'" [options]="kpiRealise" />
+    <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.PART' | translate"
+                     [value]="kpi() ? fmtPct(kpi()!.partBudgetPct) : '—'" [options]="kpiPart" />
+  </section>
 
-  <!-- Pourquoi le bouton « Nouvel ordre ST » est absent ou inutilisable : le serveur
-       refuse un OST hors affaire En cours (RG_OST_STATUT) ou avec un sous-traitant
-       d'une autre entité (RG_OST_PAYS) — on le dit ici plutôt que de laisser deviner. -->
-  @if (affaireStatut() !== 'EN_COURS') {
-    <div class="alert-info">
-      La création d'un ordre ST n'est possible que sur une affaire « En cours »
-      (statut actuel : {{ affaireStatut() || '—' }}).
-    </div>
-  } @else if (!stLoading() && stList().length === 0) {
-    <div class="alert-info">
-      Aucun sous-traitant actif n'est rattaché à l'entité de cette affaire. Ajoutez-en un
-      dans le module Sous-traitance, onglet « Sous-traitants », puis revenez ici.
+  <!-- Recherche locale + action de création, dans la barre commune à toutes les listes. -->
+  <daf-search-toolbar
+    [placeholder]="'SUBCONTRACTING.WF.FILTER_PH' | translate"
+    [value]="filter()" [debounce]="200"
+    (valueChange)="filter.set($event)"
+    [table]="table() ?? null">
+    <ng-container *appHasPermission="'FACT_MANAGE_ST'">
+      <daf-button data-action="new-ost"
+        [options]="{ variant: 'teal', iconStart: 'add', label: ('SUBCONTRACTING.WF.NEW' | translate),
+                     disabled: !canCreate(),
+                     title: canCreate() ? '' : ('SUBCONTRACTING.WF.NEW_LOCKED' | translate) }"
+        (onClick)="openCreate()" />
+    </ng-container>
+  </daf-search-toolbar>
+
+  <!-- Le bouton n'est plus masqué hors « En cours » : on dit pourquoi il est indisponible. -->
+  @if (!canCreate() && affaireStatut()) {
+    <div class="flex items-center gap-2 rounded-xl bg-surface-container-low px-4 py-3 text-body-sm text-on-surface-variant"
+         *appHasPermission="'FACT_MANAGE_ST'">
+      <span class="material-symbols-outlined text-[18px] text-outline">info</span>
+      {{ 'SUBCONTRACTING.WF.NEW_LOCKED' | translate }}
     </div>
   }
 
   @if (error()) {
-    <div class="alert-error">{{ error() }}</div>
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
   }
 
-  @if (loading()) {
-    <div class="ost-loading"><div class="spinner"></div><span>Chargement…</span></div>
-  } @else if (ordres().length === 0) {
-    <div class="ost-empty">Aucun ordre de sous-traitance associé à cette affaire.</div>
-  } @else {
-    <div class="ost-list">
-      @for (o of ordres(); track o.id) {
-        <div class="ost-row">
-          <div class="ost-row-left">
-            <div class="ost-row-header">
-              <span class="ost-ref">{{ o.referenceOst }}</span>
-              <span class="ost-chip"
-                    [style.background]="statColor(o.statut).bg"
-                    [style.color]="statColor(o.statut).color"
-                    [style.border-color]="statColor(o.statut).border">
-                {{ statLabel(o.statut) }}
-              </span>
-            </div>
-            <div class="ost-row-meta">
-              <span class="ost-name">{{ o.sousTraitantName }}</span>
-              <span class="ost-sep">·</span>
-              <span class="ost-perim">{{ o.perimetre }}</span>
-            </div>
-            <!-- Budget bar -->
-            <div class="budget-row">
-              <div class="budget-bar-track">
-                <div class="budget-bar-fill" [class.over]="isOver(o)" [style.width.%]="budgetPct(o)"></div>
-              </div>
-              <span class="budget-pct" [class.over]="isOver(o)">{{ budgetPct(o).toFixed(0) }}%</span>
-            </div>
-            <div class="budget-amounts">
-              <span>Réalisé: <strong>{{ ostRealized(o) }}</strong></span>
-              <span>Budget: <strong>{{ ostBudget(o) }}</strong></span>
-              @if (isOver(o)) { <span class="over-badge">⚠ Dépassement</span> }
-            </div>
-          </div>
+  <daf-data-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [config]="tableConfig()"
+    (rowClick)="onRowClick($event)">
+    <ng-template dafCell="step" let-row>
+      @if (row['step']) {
+        <span class="inline-flex items-center gap-1 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px] text-warning">hourglass_top</span>{{ row['step'] }}
+        </span>
+      } @else { <span class="text-outline">—</span> }
+    </ng-template>
+  </daf-data-table>
 
-          <div class="ost-row-actions">
-            <button class="btn-ghost" title="Voir les coûts" (click)="openDrawer(o)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
-                <line x1="8" y1="18" x2="21" y2="18"/>
-                <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/>
-                <line x1="3" y1="18" x2="3.01" y2="18"/>
-              </svg>
-              Coûts
-            </button>
-            @if (validTransitionsFor(o).length > 0) {
-              <button class="btn-ghost" *appHasPermission="'FACT_MANAGE_ST'" (click)="openStatutModal(o)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                  <polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/>
-                  <polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>
-                </svg>
-                Statut
-              </button>
+  @if (selected(); as d) {
+    <div #detailAnchor class="scroll-mt-4">
+      <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)"
+                            (closed)="selected.set(null)" />
+    </div>
+  }
+</div>
+
+<!-- Création / modification d'un brouillon : tiroir latéral, comme les coûts de l'onglet Ordres ST. -->
+<daf-drawer [(open)]="formOpen" [config]="drawerConfig()">
+  @if (formOpen()) {
+    <div class="flex flex-col gap-5">
+
+      <div class="flex flex-col gap-1.5">
+        <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.ST' | translate }} *</span>
+        <daf-select [options]="stOptions()" [selected]="form.sousTraitantId ? [String(form.sousTraitantId)] : []"
+                    [config]="{ searchable: true, fullWidth: true }" (selectedChange)="onStSelect($event)" />
+      </div>
+
+      @if (form.sousTraitantId) {
+        <!-- Contact du sous-traitant (facultatif), comme le contact client de l'assistant d'affaire. -->
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center gap-2">
+            <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.CONTACT' | translate }}</span>
+            <span class="flex-1"></span>
+            @if (!newContactOpen()) {
+              <daf-button data-action="new-contact"
+                [options]="{ variant: 'ghost', size: 'xs', iconStart: 'person_add', label: ('SUBCONTRACTING.WF.CONTACT.NEW' | translate) }"
+                (onClick)="newContactOpen.set(true)" />
             }
-            <button class="btn-ghost" *appHasPermission="'FACT_MANAGE_ST'" (click)="openEditOst(o)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-              </svg>
-              Modifier
-            </button>
           </div>
+          @if (loadingContacts()) {
+            <daf-skeleton variant="block" radius="lg" width="100%" height="44px" />
+          } @else if (stContacts().length) {
+            <daf-select [options]="contactOptions()" [selected]="form.contactId ? [String(form.contactId)] : []"
+                        [config]="{ searchable: true, fullWidth: true, placeholder: ('SUBCONTRACTING.WF.CONTACT.NONE' | translate) }"
+                        (selectedChange)="onContactSelect($event)" />
+          } @else if (!newContactOpen()) {
+            <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.WF.CONTACT.EMPTY' | translate }}</p>
+          }
+
+          @if (newContactOpen()) {
+            <div class="mt-1 grid grid-cols-1 gap-3 rounded-xl bg-surface-container-low p-4 sm:grid-cols-2">
+              <div class="sm:col-span-2" data-field="ncName">
+                <daf-form-field [value]="newContact.fullName" (valueChange)="newContact.fullName = asStr($event)"
+                  [options]="{ type: 'text', required: true, maxLength: 255, label: ('SUBCONTRACTING.WF.CONTACT.FULL_NAME' | translate) }" />
+              </div>
+              <div data-field="ncFonction">
+                <daf-form-field [value]="newContact.fonction" (valueChange)="newContact.fonction = asStr($event)"
+                  [options]="{ type: 'text', maxLength: 150, label: ('SUBCONTRACTING.ST.CONTACTS.FONCTION_LABEL' | translate) }" />
+              </div>
+              <div data-field="ncPhone">
+                <daf-form-field [value]="newContact.phone" (valueChange)="newContact.phone = asStr($event)"
+                  [options]="{ type: 'text', maxLength: 50, label: ('SUBCONTRACTING.ST.CONTACTS.PHONE_LABEL' | translate) }" />
+              </div>
+              <div class="sm:col-span-2" data-field="ncEmail">
+                <daf-form-field [value]="newContact.email" (valueChange)="newContact.email = asStr($event)"
+                  [options]="{ type: 'email', maxLength: 255, label: ('SUBCONTRACTING.ST.CONTACTS.EMAIL_LABEL' | translate) }" />
+              </div>
+              @if (newContactError()) {
+                <p class="text-sm text-danger sm:col-span-2" role="alert">{{ newContactError() }}</p>
+              }
+              <div class="flex justify-end gap-2 sm:col-span-2">
+                <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
+                            (onClick)="newContactOpen.set(false)" />
+                <daf-button data-action="save-contact"
+                  [options]="{ variant: 'primary', size: 'sm', iconStart: 'check', label: ('SUBCONTRACTING.WF.CONTACT.SAVE' | translate),
+                               loading: savingContact(), disabled: savingContact() || !newContactValid() }"
+                  (onClick)="saveNewContact()" />
+              </div>
+            </div>
+          }
         </div>
       }
+
+      <div data-field="titre">
+        <daf-form-field [value]="form.titre" (valueChange)="form.titre = asStr($event)"
+          [options]="{ type: 'text', required: true, maxLength: 200, label: ('SUBCONTRACTING.WF.FIELD.TITRE' | translate) }" />
+      </div>
+      <div data-field="perimetre">
+        <daf-form-field [value]="form.perimetre" (valueChange)="form.perimetre = asStr($event)"
+          [options]="{ type: 'textarea', rows: 3, required: true, maxLength: 500, label: ('SUBCONTRACTING.WF.FIELD.SCOPE' | translate) }" />
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div data-field="dateDebut">
+          <daf-form-field [value]="form.dateDebut" (valueChange)="form.dateDebut = asStr($event)"
+            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.FIELD.DATE_DEBUT' | translate) }" />
+        </div>
+        <div data-field="dateFin">
+          <daf-form-field [value]="form.dateFin" (valueChange)="form.dateFin = asStr($event)"
+            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.FIELD.DATE_FIN' | translate) }" />
+        </div>
+      </div>
+      @if (affaireDateDebut() || affaireDateFin()) {
+        <p class="-mt-3 text-[11px] text-outline">
+          {{ 'SUBCONTRACTING.WF.AFFAIRE_PERIOD' | translate: { from: (affaireDateDebut() | date: 'dd/MM/yyyy') ?? '—', to: (affaireDateFin() | date: 'dd/MM/yyyy') ?? '—' } }}
+        </p>
+      }
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</span>
+          <daf-select [options]="typeOptions()" [selected]="[form.typeContrat]"
+                      [config]="{ fullWidth: true }" (selectedChange)="onTypeSelect($event)" />
+        </div>
+        <div data-field="montantPropose">
+          <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = optNum($event)"
+            [options]="{ type: 'number', disabled: !!editingId(), suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE' | translate) }" />
+          @if (editingId()) { <span class="text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.AMOUNT_LOCKED' | translate }}</span> }
+        </div>
+      </div>
+
+      @if (dateError(); as err) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+          <span class="material-symbols-outlined text-[18px]">event_busy</span>{{ err | translate }}
+        </div>
+      }
+      @if (formError()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">error</span>{{ formError() }}
+        </div>
+      }
+
+      <div class="flex justify-end gap-2 border-t border-outline-variant/30 pt-4">
+        <daf-button [options]="{ variant: 'ghost', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
+                    (onClick)="formOpen.set(false)" />
+        <daf-button data-action="save-ost"
+          [options]="{ variant: 'primary', iconStart: 'save', label: ((editingId() ? 'SUBCONTRACTING.WF.ACTION.SAVE' : 'SUBCONTRACTING.NEGO.CREATE_AND_START') | translate),
+                       loading: saving(), disabled: !formValid() }"
+          (onClick)="save()" />
+      </div>
     </div>
   }
-
-</div>
-
-<!-- Overlays are portaled to <body> so their fixed positioning escapes the
-     detail page's backdrop-filter card (containing block) and overflow:hidden. -->
-<div appBodyPortal>
-
-<!-- ─── Create / Edit OST Modal ─────────────────────────────────────────────── -->
-@if (showOstModal()) {
-  <div class="modal-overlay" (click)="$event.target === $event.currentTarget && showOstModal.set(false)">
-    <div class="modal-box" role="dialog">
-      <div class="modal-header">
-        <h2>{{ editOstTarget() ? 'Modifier l\'ordre' : 'Nouvel ordre ST' }}</h2>
-        <button class="close-btn" (click)="showOstModal.set(false)">&times;</button>
-      </div>
-      <div class="modal-body">
-        @if (ostError()) { <div class="alert-error">{{ ostError() }}</div> }
-        <div class="field">
-          <label>Sous-traitant *</label>
-          @if (stLoading()) {
-            <span class="muted-sm">Chargement…</span>
-          } @else if (stList().length === 0) {
-            <span class="muted-sm">Aucun sous-traitant actif pour cette entité.</span>
-          } @else {
-            <daf-select
-              [options]="stOptions()"
-              [config]="stSelectConfig"
-              [selected]="ostForm.sousTraitantId ? [ostForm.sousTraitantId.toString()] : []"
-              (selectedChange)="onStSelect($event)" />
-          }
-        </div>
-        <div class="field">
-          <label>Périmètre *</label>
-          <input type="text" [(ngModel)]="ostForm.perimetre" placeholder="Description du périmètre" maxlength="500" />
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label>Montant budget *</label>
-            <input type="number" [(ngModel)]="ostForm.montantBudget" min="0" step="0.001" />
-          </div>
-          <div class="field">
-            <label>Devise</label>
-            <input type="text" [(ngModel)]="ostForm.devise" maxlength="5" placeholder="TND" />
-          </div>
-          <div class="field">
-            <label>Seuil alerte (%)</label>
-            <input type="number" [(ngModel)]="ostForm.alerteDepassementPct" min="0" max="100" step="1" />
-          </div>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn-cancel" (click)="showOstModal.set(false)">Annuler</button>
-        <button class="btn-save" [disabled]="ostSaving() || !ostForm.perimetre.trim() || ostForm.montantBudget <= 0" (click)="saveOst()">
-          @if (ostSaving()) { Enregistrement… } @else { Enregistrer }
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- ─── Changer Statut Modal ─────────────────────────────────────────────────── -->
-@if (showStatutModal()) {
-  <div class="modal-overlay" (click)="$event.target === $event.currentTarget && showStatutModal.set(false)">
-    <div class="modal-box modal-box--sm" role="dialog">
-      <div class="modal-header">
-        <h2>Changer le statut</h2>
-        <button class="close-btn" (click)="showStatutModal.set(false)">&times;</button>
-      </div>
-      <div class="modal-body">
-        @if (statutError()) { <div class="alert-error">{{ statutError() }}</div> }
-        <p class="ref-line">{{ statutTarget()?.referenceOst }}</p>
-        <div class="field">
-          <label>Nouveau statut</label>
-          <select [(ngModel)]="newStatut">
-            @for (t of validTransitionsFor(statutTarget()!); track t) {
-              <option [value]="t">{{ statLabel(t) }}</option>
-            }
-          </select>
-        </div>
-      </div>
-      <div class="modal-actions">
-        <button class="btn-cancel" (click)="showStatutModal.set(false)">Annuler</button>
-        <button class="btn-save" [disabled]="statutSaving() || !newStatut" (click)="submitStatut()">
-          @if (statutSaving()) { Traitement… } @else { Confirmer }
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- ─── Costs Drawer ─────────────────────────────────────────────────────────── -->
-@if (drawerOpen()) {
-  <div class="drawer-overlay" (click)="$event.target === $event.currentTarget && closeDrawer()">
-    <div class="drawer-panel" role="dialog">
-      <div class="drawer-header">
-        <div>
-          <h3 class="drawer-title">Coûts réalisés</h3>
-          <span class="drawer-ref">{{ drawerOst()?.referenceOst }}</span>
-        </div>
-        <button class="close-btn" (click)="closeDrawer()">&times;</button>
-      </div>
-
-      <div class="drawer-summary">
-        <div class="sum-item">
-          <span>Budget</span>
-          <strong>{{ ostBudget(drawerOst()) }}</strong>
-        </div>
-        <div class="sum-item">
-          <span>Réalisé</span>
-          <strong [class.over]="drawerOst() && isOver(drawerOst()!)">
-            {{ ostRealized(drawerOst()) }}
-          </strong>
-        </div>
-      </div>
-
-      <div class="drawer-body">
-        @if (coutsLoading()) {
-          <div class="drawer-loading"><div class="spinner"></div><span>Chargement…</span></div>
-        } @else if (coutsList().length === 0) {
-          <div class="drawer-empty">Aucun coût enregistré.</div>
-        } @else {
-          @for (c of coutsList(); track c.id) {
-            <div class="cout-row">
-              <div class="cout-info">
-                <span class="cout-date">{{ fmtDate(c.dateCout) }}</span>
-                <span class="cout-desc">{{ c.description || '—' }}</span>
-                @if (c.costInvoiceReference) {
-                  <span class="cout-invoice">Facture {{ c.costInvoiceReference }}</span>
-                }
-              </div>
-              <span class="cout-amount">{{ c.montant | displayCurrency : c.devise : c.dateCout }}</span>
-              <button class="btn-icon btn-icon--danger" *appHasPermission="'FACT_MANAGE_ST'"
-                      title="Supprimer" (click)="removeCout(c)">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
-                  <polyline points="3 6 5 6 21 6"/>
-                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                  <path d="M10 11v6"/><path d="M14 11v6"/>
-                </svg>
-              </button>
-            </div>
-          }
-        }
-      </div>
-
-      <div class="drawer-footer">
-        @if (coutError()) { <div class="alert-error">{{ coutError() }}</div> }
-        @if (showInvoicePicker() && drawerOst(); as ost) {
-          <app-st-invoice-picker [ordreId]="ost.id"
-            (linked)="onInvoiceLinked()" (closed)="showInvoicePicker.set(false)" />
-        } @else if (!showAddCout()) {
-          <div class="footer-actions">
-            <button class="btn-primary" *appHasPermission="'FACT_MANAGE_ST'"
-                    [disabled]="drawerOst()?.statut !== 'EN_COURS'"
-                    (click)="showAddCout.set(true)">
-              Ajouter un coût
-            </button>
-            <button class="btn-ghost" *appHasPermission="'FACT_MANAGE_ST'"
-                    [disabled]="drawerOst()?.statut !== 'EN_COURS'"
-                    (click)="showInvoicePicker.set(true)">
-              Depuis une facture fournisseur
-            </button>
-          </div>
-          @if (drawerOst()?.statut !== 'EN_COURS') {
-            <span class="hint">L'ordre doit être EN_COURS pour ajouter des coûts.</span>
-          }
-        } @else {
-          <div class="add-form">
-            <div class="field-row">
-              <div class="field">
-                <label>Montant *</label>
-                <input type="number" [(ngModel)]="coutForm.montant" min="0.001" step="0.001" />
-              </div>
-              <div class="field">
-                <label>Devise</label>
-                <input type="text" [(ngModel)]="coutForm.devise" maxlength="5" placeholder="TND" />
-              </div>
-            </div>
-            <div class="field-row">
-              <div class="field">
-                <label>Date *</label>
-                <input type="date" [(ngModel)]="coutForm.dateCout" [max]="today" />
-              </div>
-              <div class="field">
-                <label>Description</label>
-                <input type="text" [(ngModel)]="coutForm.description" placeholder="Libellé" />
-              </div>
-            </div>
-            <div class="add-form-actions">
-              <button class="btn-cancel" (click)="showAddCout.set(false)">Annuler</button>
-              <button class="btn-save" [disabled]="coutSaving() || !coutForm.montant || !coutForm.dateCout" (click)="addCout()">
-                @if (coutSaving()) { Ajout… } @else { Ajouter }
-              </button>
-            </div>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-}
-
-</div>
-<!-- /appBodyPortal -->
-
+</daf-drawer>

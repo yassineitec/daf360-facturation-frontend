@@ -4,22 +4,22 @@
     <span class="ce-header__icon material-symbols-outlined">contacts</span>
     <div class="ce-header__text">
       <div class="ce-header__title">
-        {{ 'CLIENTS.CONTACTS.TITLE' | translate }}@if (required()) { *}
+        {{ (keyPrefix() + '.TITLE') | translate }}@if (required()) { *}
       </div>
-      <div class="ce-header__sub">{{ 'CLIENTS.CONTACTS.SUB' | translate }}</div>
+      <div class="ce-header__sub">{{ (keyPrefix() + '.SUB') | translate }}</div>
     </div>
     <daf-button
       [options]="{ variant: 'secondary', size: 'sm', iconStart: 'add',
-                   label: 'CLIENTS.CONTACTS.ADD' | translate }"
+                   label: (keyPrefix() + '.ADD') | translate }"
       (onClick)="addRow()" />
   </div>
 
   @if (contacts().length === 0) {
     <div class="ce-empty">
       <span class="material-symbols-outlined">person_add</span>
-      <p>{{ 'CLIENTS.CONTACTS.EMPTY' | translate }}</p>
+      <p>{{ (keyPrefix() + '.EMPTY') | translate }}</p>
       @if (required() && touched()) {
-        <p class="ce-empty__error">{{ 'CLIENTS.CONTACTS.AT_LEAST_ONE' | translate }}</p>
+        <p class="ce-empty__error">{{ (keyPrefix() + '.AT_LEAST_ONE') | translate }}</p>
       }
     </div>
   } @else {
@@ -30,16 +30,16 @@
           <div class="ce-item__head">
             <span class="ce-item__index">{{ idx + 1 }}</span>
             <span class="ce-item__name">
-              {{ row.fullName.trim() || ('CLIENTS.CONTACTS.ROW' | translate:{ n: idx + 1 }) }}
+              {{ row.fullName.trim() || ((keyPrefix() + '.ROW') | translate:{ n: idx + 1 }) }}
             </span>
             @if (row.fonction.trim()) {
               <span class="ce-item__fonction">{{ row.fonction }}</span>
             }
             @if (row.isPrimary) {
-              <span class="ce-item__badge">{{ 'CLIENTS.CONTACTS.PRIMARY_BADGE' | translate }}</span>
+              <span class="ce-item__badge">{{ (keyPrefix() + '.PRIMARY_BADGE') | translate }}</span>
             }
             <button class="ce-remove" type="button"
-                    [attr.aria-label]="'CLIENTS.CONTACTS.REMOVE' | translate"
+                    [attr.aria-label]="(keyPrefix() + '.REMOVE') | translate"
                     (click)="removeRow(idx)">
               <span class="material-symbols-outlined">close</span>
             </button>
@@ -54,9 +54,9 @@
               (valueChange)="patchName(idx, { firstName: asStr($event) })"
               (focusout)="patchName(idx, { firstName: formatFirstName(row.firstName) })"
               [options]="{
-                label: ('CLIENTS.CONTACTS.FIRST_NAME_LABEL' | translate),
+                label: ((keyPrefix() + '.FIRST_NAME_LABEL') | translate),
                 type: 'text',
-                placeholder: ('CLIENTS.CONTACTS.FIRST_NAME_PLACEHOLDER' | translate),
+                placeholder: ((keyPrefix() + '.FIRST_NAME_PLACEHOLDER') | translate),
                 maxLength: 100,
                 required: true,
                 error: rowFirstNameError(row)
@@ -67,9 +67,9 @@
               (valueChange)="patchName(idx, { lastName: asStr($event) })"
               (focusout)="patchName(idx, { lastName: formatLastName(row.lastName) })"
               [options]="{
-                label: ('CLIENTS.CONTACTS.LAST_NAME_LABEL' | translate),
+                label: ((keyPrefix() + '.LAST_NAME_LABEL') | translate),
                 type: 'text',
-                placeholder: ('CLIENTS.CONTACTS.LAST_NAME_PLACEHOLDER' | translate),
+                placeholder: ((keyPrefix() + '.LAST_NAME_PLACEHOLDER') | translate),
                 maxLength: 150,
                 required: true,
                 error: rowLastNameError(row)
@@ -81,9 +81,9 @@
               [value]="row.fonction"
               (valueChange)="patch(idx, { fonction: asStr($event) })"
               [options]="{
-                label: ('CLIENTS.CONTACTS.FONCTION_LABEL' | translate),
+                label: ((keyPrefix() + '.FONCTION_LABEL') | translate),
                 type: 'text',
-                placeholder: ('CLIENTS.CONTACTS.FONCTION_PLACEHOLDER' | translate),
+                placeholder: ((keyPrefix() + '.FONCTION_PLACEHOLDER') | translate),
                 maxLength: 150
               }" />
 
@@ -91,12 +91,12 @@
               [value]="row.email"
               (valueChange)="patch(idx, { email: asStr($event) })"
               [options]="{
-                label: ('CLIENTS.CONTACTS.EMAIL_LABEL' | translate),
+                label: ((keyPrefix() + '.EMAIL_LABEL') | translate),
                 type: 'email',
                 placeholder: 'prenom.nom@societe.com',
                 maxLength: 255,
                 error: rowDuplicateEmail(idx)
-                         ? ('CLIENTS.CONTACTS.EMAIL_DUPLICATE' | translate)
+                         ? ((keyPrefix() + '.EMAIL_DUPLICATE') | translate)
                          : rowEmailError(row)
               }" />
 
@@ -104,7 +104,7 @@
               [value]="row.phone"
               (valueChange)="patch(idx, { phone: asStr($event) })"
               [options]="{
-                label: ('CLIENTS.CONTACTS.PHONE_LABEL' | translate),
+                label: ((keyPrefix() + '.PHONE_LABEL') | translate),
                 type: 'text',
                 placeholder: '+216 XX XXX XXX',
                 maxLength: 50
@@ -117,9 +117,9 @@
             <daf-checkbox
               [checked]="row.isPrimary"
               [options]="{
-                label: ('CLIENTS.CONTACTS.PRIMARY_LABEL' | translate),
+                label: ((keyPrefix() + '.PRIMARY_LABEL') | translate),
                 disabled: row.isPrimary,
-                hint: ('CLIENTS.CONTACTS.PRIMARY_HINT' | translate)
+                hint: ((keyPrefix() + '.PRIMARY_HINT') | translate)
               }"
               (checkedChange)="setPrimary(idx)" />
           </div>
@@ -131,7 +131,7 @@
     @if (noEmailAtAll()) {
       <p class="ce-warning">
         <span class="material-symbols-outlined">mail_off</span>
-        {{ 'CLIENTS.CONTACTS.NO_EMAIL_WARNING' | translate }}
+        {{ (keyPrefix() + '.NO_EMAIL_WARNING') | translate }}
       </p>
     }
   }

@@ -1,0 +1,133 @@
+@let o = ordre();
+<div data-section="avenants"
+     class="flex flex-col gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <h4 class="flex items-center gap-2 text-body-md font-bold text-on-surface">
+      <span class="material-symbols-outlined text-[20px] text-outline">post_add</span>
+      {{ 'SUBCONTRACTING.AV.TITLE' | translate }}
+    </h4>
+    <span class="flex-1"></span>
+    @if (manage() && dialog() === null) {
+      <daf-button data-action="new-avenant"
+        [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: 'SUBCONTRACTING.AV.NEW' | translate }"
+        (onClick)="openForm(null)" />
+    }
+  </div>
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+  @if (pending()) {
+    <p class="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
+      <span class="material-symbols-outlined text-[16px] text-outline">hourglass_top</span>
+      {{ 'SUBCONTRACTING.AV.PENDING_HINT' | translate }}
+    </p>
+  }
+
+  @if (dialog(); as dlg) {
+    @if (dlg.kind === 'form') {
+      <div class="flex max-w-2xl flex-col gap-3 rounded-xl bg-surface-container-low p-4">
+        <div class="grid grid-cols-2 gap-3">
+          <daf-form-field
+            [value]="form.dateAvenant"
+            (valueChange)="form.dateAvenant = $any($event) ?? ''"
+            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.AV.DATE' | translate) }" />
+          <daf-form-field
+            [value]="form.nouveauMontant"
+            (valueChange)="form.nouveauMontant = $any($event)"
+            [options]="{ type: 'number', required: true, align: 'end', suffixText: o.devise,
+                         label: ('SUBCONTRACTING.AV.NOUVEAU' | translate),
+                         hint: ('SUBCONTRACTING.BUDGET.EN_VIGUEUR' | translate) + ' : ' + fmtAmt(o.montantBudget, o.devise) }" />
+        </div>
+        <daf-form-field
+          [value]="form.motif"
+          (valueChange)="form.motif = $any($event) ?? ''"
+          [options]="{ type: 'textarea', rows: 2, maxLength: 1000, required: true,
+                       label: ('SUBCONTRACTING.AV.MOTIF' | translate),
+                       placeholder: ('SUBCONTRACTING.AV.MOTIF' | translate) }" />
+        <div class="flex gap-2">
+          <daf-button data-action="save-avenant"
+            [options]="{ variant: 'primary', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.SAVE' | translate,
+                         disabled: busy() || !canSave(), loading: busy() }"
+            (onClick)="save()" />
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+            (onClick)="dialog.set(null)" />
+        </div>
+      </div>
+    } @else {
+      <div class="flex max-w-2xl flex-col gap-3 rounded-xl bg-danger/10 p-4">
+        <p class="flex items-center gap-2 text-body-sm text-on-surface">
+          <span class="material-symbols-outlined text-[18px] text-danger">delete</span>
+          {{ 'SUBCONTRACTING.AV.DELETE_CONFIRM' | translate }}
+        </p>
+        <div class="flex gap-2">
+          <daf-button data-action="confirm-delete-avenant"
+            [options]="{ variant: 'danger', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate,
+                         disabled: busy(), loading: busy() }"
+            (onClick)="confirmDelete()" />
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+            (onClick)="dialog.set(null)" />
+        </div>
+      </div>
+    }
+  }
+
+  @if (!avenants().length) {
+    <div class="flex flex-col items-center gap-1 rounded-xl border border-dashed border-outline-variant/50
+                px-4 py-6 text-center text-body-sm text-on-surface-variant">
+      <span class="material-symbols-outlined text-[28px] text-outline-variant">post_add</span>
+      {{ 'SUBCONTRACTING.AV.EMPTY' | translate }}
+    </div>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full">
+        <thead>
+          <tr class="text-left text-label-caps text-outline">
+            <th class="px-3 py-2 font-semibold">{{ 'SUBCONTRACTING.AV.COL.NUMERO' | translate }}</th>
+            <th class="px-3 py-2 font-semibold">{{ 'SUBCONTRACTING.AV.COL.DATE' | translate }}</th>
+            <th class="px-3 py-2 text-right font-semibold">{{ 'SUBCONTRACTING.AV.COL.MONTANTS' | translate }}</th>
+            <th class="px-3 py-2 font-semibold">{{ 'SUBCONTRACTING.AV.COL.MOTIF' | translate }}</th>
+            <th class="px-3 py-2 font-semibold">{{ 'SUBCONTRACTING.AV.COL.STATUT' | translate }}</th>
+            <th class="px-3 py-2"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of avenants(); track a.id) {
+            <tr class="border-t border-outline-variant/30 align-top text-body-sm text-on-surface transition-colors hover:bg-surface-container-low"
+                [attr.data-avenant-id]="a.id">
+              <td class="px-3 py-2 font-semibold">{{ a.numero }}</td>
+              <td class="px-3 py-2">{{ a.dateAvenant | date: 'dd/MM/yyyy' }}</td>
+              <td class="px-3 py-2 whitespace-nowrap text-right tabular-nums">
+                <span class="text-on-surface-variant">{{ fmtAmt(a.ancienMontant, o.devise) }}</span>
+                <span class="mx-1 text-outline">→</span>
+                <span class="font-semibold">{{ fmtAmt(a.nouveauMontant, o.devise) }}</span>
+              </td>
+              <td class="px-3 py-2 text-on-surface-variant">{{ a.motif }}</td>
+              <td class="px-3 py-2">
+                <daf-badge [label]="('SUBCONTRACTING.AV.STATUT.' + a.statut) | translate" [options]="{ variant: badge[a.statut], dot: true, size: 'sm' }" />
+              </td>
+              <td class="px-3 py-2">
+                <div class="flex items-center justify-end gap-2">
+                  @if (manage() && a.statut === 'BROUILLON') {
+                    <fact-table-action data-action="edit-avenant" icon="stylus"
+                      [tooltip]="'SUBCONTRACTING.AV.ACTION.EDIT' | translate" (action)="openForm(a)" />
+                    <fact-table-action data-action="submit-avenant" icon="send" [disabled]="busy() || pending()"
+                      [tooltip]="'SUBCONTRACTING.AV.ACTION.SUBMIT' | translate" (action)="submit(a)" />
+                  }
+                  @if (canManage() && (a.statut === 'BROUILLON' || a.statut === 'REFUSE')) {
+                    <fact-table-action data-action="delete-avenant" icon="delete" variant="danger"
+                      [tooltip]="'SUBCONTRACTING.AV.ACTION.DELETE' | translate" (action)="openDelete(a)" />
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

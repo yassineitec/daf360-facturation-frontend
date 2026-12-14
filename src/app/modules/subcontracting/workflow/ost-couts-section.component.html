@@ -1,0 +1,117 @@
+@let o = ordre();
+<div data-section="couts"
+     class="flex flex-col gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4">
+  <div class="flex flex-wrap items-center gap-2">
+    <h4 class="flex items-center gap-2 text-body-md font-bold text-on-surface">
+      <span class="material-symbols-outlined text-[20px] text-outline">payments</span>
+      {{ 'SUBCONTRACTING.OST.DRAWER.TITLE' | translate }}
+    </h4>
+    <span class="flex-1"></span>
+    @if (editable() && !showAdd() && !showInvoicePicker()) {
+      <daf-button data-action="link-invoice"
+        [options]="{ variant: 'secondary', size: 'sm', iconStart: 'receipt_long', label: 'SUBCONTRACTING.LINK.FROM_INVOICE' | translate }"
+        (onClick)="openInvoicePicker()" />
+      <daf-button data-action="add-cout"
+        [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: 'SUBCONTRACTING.OST.DRAWER.ADD_COST' | translate }"
+        (onClick)="openAdd()" />
+    }
+  </div>
+
+  @if (canManage() && o.statut !== 'ACTIVE') {
+    <p class="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
+      <span class="material-symbols-outlined text-[16px] text-outline">lock</span>
+      {{ 'SUBCONTRACTING.OST.DRAWER.MUST_BE_ACTIVE' | translate }}
+    </p>
+  }
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  @if (showInvoicePicker()) {
+    <app-st-invoice-picker [ordreId]="o.id" (linked)="onInvoiceLinked()" (closed)="showInvoicePicker.set(false)" />
+  }
+
+  @if (showAdd()) {
+    <!-- Champs natifs : la date est plafonnée à aujourd'hui (attribut max), que daf-form-field n'a pas. -->
+    <div class="flex max-w-xl flex-col gap-3 rounded-xl bg-surface-container-low p-4">
+      <div class="grid grid-cols-2 gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.OST.DRAWER.AMOUNT' | translate }}</span>
+          <input class="input text-right tabular-nums" type="number" [(ngModel)]="form.montant" name="coutMontant" min="0.001" step="0.001"
+                 [placeholder]="'SUBCONTRACTING.OST.DRAWER.AMOUNT_PLACEHOLDER' | translate" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.OST.DRAWER.CURRENCY' | translate }}</span>
+          <input class="input" type="text" [(ngModel)]="form.devise" name="coutDevise" maxlength="5" placeholder="TND" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.OST.DRAWER.DATE' | translate }}</span>
+          <input class="input" type="date" [(ngModel)]="form.dateCout" name="coutDate" [max]="today" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.OST.DRAWER.DESCRIPTION' | translate }}</span>
+          <input class="input" type="text" [(ngModel)]="form.description" name="coutDescription"
+                 [placeholder]="'SUBCONTRACTING.OST.DRAWER.DESCRIPTION_PLACEHOLDER' | translate" />
+        </label>
+      </div>
+      <div class="flex gap-2">
+        <daf-button data-action="save-cout"
+          [options]="{ variant: 'primary', size: 'sm', loading: saving(),
+                       disabled: saving() || !form.montant || !form.dateCout,
+                       label: (saving() ? 'SUBCONTRACTING.OST.DRAWER.ADDING' : 'SUBCONTRACTING.OST.DRAWER.ADD') | translate }"
+          (onClick)="addCout()" />
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.OST.DRAWER.CANCEL' | translate }"
+          (onClick)="showAdd.set(false)" />
+      </div>
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="flex max-w-2xl flex-col gap-2" [attr.aria-label]="'SUBCONTRACTING.OST.DRAWER.LOADING' | translate" aria-busy="true">
+      @for (i of [1, 2, 3]; track i) {
+        <daf-skeleton variant="block" radius="lg" width="100%" height="52px" />
+      }
+    </div>
+  } @else if (!couts().length) {
+    <div class="flex flex-col items-center gap-1 rounded-xl border border-dashed border-outline-variant/50
+                px-4 py-6 text-center text-body-sm text-on-surface-variant">
+      <span class="material-symbols-outlined text-[28px] text-outline-variant">payments</span>
+      {{ 'SUBCONTRACTING.OST.DRAWER.EMPTY' | translate }}
+    </div>
+  } @else {
+    <ul class="flex max-w-2xl flex-col gap-2">
+      @for (c of couts(); track c.id) {
+        <li class="flex items-center gap-3 rounded-lg border border-outline-variant/30 px-3 py-2
+                   transition-colors hover:bg-surface-container-low">
+          <div class="flex min-w-0 flex-1 flex-col">
+            <span class="text-body-sm font-semibold text-on-surface">{{ c.dateCout | date: 'dd/MM/yyyy' }}</span>
+            <span class="flex flex-wrap items-center gap-1 text-[11px] text-on-surface-variant">
+              {{ c.description || '—' }}
+              @if (c.costInvoiceReference) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
+                  <span class="material-symbols-outlined text-[13px]">receipt_long</span>
+                  {{ 'SUBCONTRACTING.LINK.INVOICE_BADGE' | translate: { ref: c.costInvoiceReference } }}
+                </span>
+              }
+              @if (c.situationId) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-teal/10 px-2 py-0.5 font-semibold text-teal">
+                  <span class="material-symbols-outlined text-[13px]">event_note</span>
+                  {{ 'SUBCONTRACTING.LINK.SITUATION_BADGE' | translate }}
+                </span>
+              }
+            </span>
+          </div>
+          <span class="whitespace-nowrap text-body-md font-bold tabular-nums text-on-surface">{{ c.montant | displayCurrency : c.devise : c.dateCout }}</span>
+          @if (editable() && !c.situationId) {
+            <fact-table-action data-action="delete-cout" icon="delete" variant="danger"
+              [tooltip]="'SUBCONTRACTING.OST.DRAWER.DELETE' | translate" (action)="removeCout(c)" />
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>
