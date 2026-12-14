@@ -5,8 +5,11 @@ import {
   ButtonComponent, FormFieldComponent, SelectComponent, SelectOption,
   DataTableComponent, DafCellDirective, SearchToolbarComponent, TableColumn, TableConfig, TableRow,
   CardComponent, StatusBadgeComponent, AvatarComponent, ProgressBarComponent,
+  FilterField, FilterResult, ModalService,
 } from '@khalilrebhiitec/daf360';
 import { ExportService } from '../../../core/export.service';
+import { UserStore } from '../../../core/user.store';
+import { ToastService } from '../../../core/toast.service';
 
 import { AffaireService } from '../affaire.service';
 import { LivrableService } from '../livrable.service';
@@ -40,6 +43,13 @@ export class AffaireRessourcesTabComponent implements OnInit {
   private readonly livrableSvc = inject(LivrableService);
   private readonly translate = inject(TranslateService);
   private readonly exportSvc = inject(ExportService);
+  private readonly modals = inject(ModalService);
+  private readonly toast = inject(ToastService);
+  private readonly userStore = inject(UserStore);
+
+  canRestoreDeleted(): boolean {
+    return this.userStore.hasPermission('FACT_RESTORE_DELETED');
+  }
 
   ressources   = signal<AffaireRessourceManageDto[]>([]);
   allUsers      = signal<UserRefDto[]>([]);
@@ -116,13 +126,109 @@ export class AffaireRessourcesTabComponent implements OnInit {
       { key: 'type',          label: t('AFFAIRES.RESSOURCES.COL_TYPE'),   type: 'custom', sortable: true,
         sortAccessor: row => src(row).rateType },
       { key: 'status',        label: t('AFFAIRES.RESSOURCES.COL_STATUS'), type: 'custom', sortable: true,
-        sortAccessor: row => (src(row).isActive ? 1 : 0) },
-      { key: '_actions',      label: '',                                  type: 'custom', align: 'right', width: '220px' },
+        sortAccessor: row => (src(row).deleted ? -1 : src(row).isActive ? 1 : 0) },
+      // Colonne « Supprimée le » : seulement quand les ressources supprimées sont affichées.
+      ...(this.showDeleted() ? [{
+        key: 'deletedAt', label: t('AFFAIRES.RESSOURCES.COL_DELETED_AT'), sortable: true,
+        sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
+      } satisfies TableColumn] : []),
+      { key: '_actions',      label: '',                                  type: 'custom', align: 'right', width: '260px' },
     ];
   });
 
+  // Les supprimées (liste vide tant que la case n'est pas cochée) viennent après les autres.
   readonly ressourcesRows = computed(() =>
-    this.ressources().map(r => ({ id: r.id, isActive: r.isActive, _raw: r })));
+    [...this.ressources(), ...(this.showDeleted() ? this.deletedRessources() : [])]
+      .map(r => ({
+        id: r.id, isActive: r.isActive, _raw: r,
+        deletedAt: r.deletedAt ? this.formatDateTime(r.deletedAt) : '—',
+      })));
+
+  // ── Suppression logique (V128) ─────────────────────────────────────────────
+  /** Chargées à chaque rechargement (pour garder la barre visible même si toutes les
+   * ressources sont supprimées), affichées seulement si la case est cochée. */
+  readonly deletedRessources = signal<AffaireRessourceManageDto[]>([]);
+  readonly showDeleted       = signal(false);
+
+  readonly ressourcesFilterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    return [{
+      name:  'showDeleted',
+      label: this.translate.instant('AFFAIRES.RESSOURCES.FILTER_SHOW_DELETED'),
+      type:  'checkbox',
+    }];
+  });
+
+  readonly ressourcesFilterConfig = computed(() => ({
+    initialValues: { showDeleted: this.showDeleted() } as FilterResult,
+  }));
+
+  onRessourcesFilterApply(result: FilterResult): void {
+    this.showDeleted.set(result['showDeleted'] === true);
+  }
+
+  private loadDeleted(): void {
+    this.svc.getDeletedRessources(this.affaire.id).subscribe(list => this.deletedRessources.set(list));
+  }
+
+  /** Horodatage de suppression : « 09/12/2026 15:20 ». */
+  private formatDateTime(d: string): string {
+    return new Date(d).toLocaleString('fr-FR',
+      { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  confirmDelete(r: AffaireRessourceManageDto): void {
+    const t = (k: string) => this.translate.instant(k, { name: r.userFullName ?? r.userEmail ?? '' });
+    this.modals.open({
+      title: t('AFFAIRES.RESSOURCES.DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      body:  t('AFFAIRES.RESSOURCES.DELETE_CONFIRM'),
+      buttons: [
+        { label: t('AFFAIRES.RESSOURCES.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        {
+          label: t('AFFAIRES.RESSOURCES.DELETE'), variant: 'primary', icon: 'delete',
+          action: ref => {
+            ref.close();
+            this.svc.deleteRessource(this.affaire.id, r.id).subscribe({
+              next: () => { this.toast.success(t('AFFAIRES.RESSOURCES.DELETE_SUCCESS')); this.reloadAll(); },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? this.translate.instant('AFFAIRES.RESSOURCES.DELETE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  confirmRestore(r: AffaireRessourceManageDto): void {
+    const t = (k: string) => this.translate.instant(k, { name: r.userFullName ?? r.userEmail ?? '' });
+    this.modals.open({
+      title: t('AFFAIRES.RESSOURCES.RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('AFFAIRES.RESSOURCES.RESTORE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.RESSOURCES.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        {
+          label: t('AFFAIRES.RESSOURCES.RESTORE'), variant: 'primary', icon: 'restore_from_trash',
+          action: ref => {
+            ref.close();
+            this.svc.restoreRessource(this.affaire.id, r.id).subscribe({
+              next: () => { this.toast.success(t('AFFAIRES.RESSOURCES.RESTORE_SUCCESS')); this.reloadAll(); },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? this.translate.instant('AFFAIRES.RESSOURCES.RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  private reloadAll(): void {
+    this.load();
+    this.loadWorkedHours();
+  }
 
   /** Recherche de la barre ajoutée au-dessus du tableau (elle porte `[table]` : réinitialiser
    * + choix des colonnes). Filtre côté client, via les `sortAccessor` (cellules projetées). */
@@ -171,6 +277,7 @@ export class AffaireRessourcesTabComponent implements OnInit {
       next:  r => { this.ressources.set(r); this.loading.set(false); },
       error: () => { this.loading.set(false); this.error.set(this.translate.instant('AFFAIRES.RESSOURCES.LOAD_ERROR')); },
     });
+    this.loadDeleted();
   }
 
   loadWorkedHours(): void {

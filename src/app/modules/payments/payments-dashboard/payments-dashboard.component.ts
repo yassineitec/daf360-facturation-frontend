@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -56,6 +57,12 @@ const GUIDE_STEPS: GuideStep[] = [
   templateUrl: './payments-dashboard.component.html',
 })
 export class PaymentsDashboardComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des factures émises (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('recouvrement'), inject(DestroyRef));
+  })();
+
   readonly guideSteps = GUIDE_STEPS;
 
   /** Vue tableau uniquement (undefined en vue cartes) — son `daf-data-table` va au `[table]` de la toolbar. */

@@ -1,4 +1,5 @@
 import { Component, TemplateRef, computed, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import {
   ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
   FormFieldComponent, ModalRef, SearchToolbarFilterConfig, ModalService, PaginationComponent, SearchToolbarComponent, SelectComponent, SelectOption,
@@ -242,6 +243,10 @@ export class HelpFaqAdminComponent {
   readonly searchQuery = signal('');
   /** '' = every page. */
   readonly pageFilter  = signal('');
+  /** Page, tri, recherche et filtre gardés en changeant de page Finance (avant le chargement). */
+  private readonly memory = rememberPageState('admin.help-faq', {
+    currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery, pageFilter: this.pageFilter,
+  });
 
   constructor() { this.load(); }
 

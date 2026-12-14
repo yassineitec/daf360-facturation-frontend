@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed, viewChild, ViewChild, TemplateRef } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, untracked, viewChild, ViewChild, TemplateRef } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import { CommonModule } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin, of } from 'rxjs';
@@ -86,6 +87,11 @@ export class AuditTrailAdminComponent implements OnInit {
   loadError = signal<string | null>(null);
   tableOptions = signal<{ value: string; label: string }[]>([]);
   filter = signal<FilterResult>({});
+
+  /** Filtres, page et taille gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('admin.audit-trail', {
+    filter: this.filter, currentPage: this.currentPage, pageSize: this.pageSize,
+  });
 
   /** affaire_id -> reference, resolved lazily for whichever ids show up on the current page.
    *  'Affaire #<id>' is shown as a placeholder (and kept) if the lookup 404s -- an unauthorized
@@ -177,7 +183,9 @@ export class AuditTrailAdminComponent implements OnInit {
     cancelLabel: this.translate.instant('ADMIN.COMMON.CANCEL'),
     resetLabel: this.translate.instant('ADMIN.AUDIT_TRAIL.FILTER_RESET'),
     align: 'right',
-    initialValues: this.filter(),
+    // Seed en forme interne : un `select` attend un `string[]` (le filtre est stocké émis).
+    initialValues: Object.fromEntries(Object.entries(untracked(this.filter)).map(([k, v]) =>
+      [k, k === 'tableName' ? (v == null || v === '' ? [] : Array.isArray(v) ? v : [String(v)]) : v])),
   }));
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalElements() / this.pageSize())));

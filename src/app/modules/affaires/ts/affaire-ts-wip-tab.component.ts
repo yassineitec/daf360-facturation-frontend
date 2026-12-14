@@ -10,8 +10,10 @@ import {
   TabsComponent, TabItem, LoadingComponent, AccordionCardComponent, MultiDatePickerComponent, MetricCardComponent,
   SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult, PaginationComponent,
   HelpPopoverComponent, StepperComponent, StepperConfig, StepperStep,
+  ModalService,
 } from '@khalilrebhiitec/daf360';
 import { TsRegieWipPanelComponent } from './ts-regie-wip-panel.component';
+import { ToastService } from '../../../core/toast.service';
 import { TsProgressService, TsTauxSubmitBody } from './ts-progress.service';
 import { TsProgressSummaryDto, TsTauxDto } from './ts-progress.model';
 import { BillingService, LineDetailDto } from '../billing/billing.service';
@@ -24,6 +26,7 @@ import { periodFxAt } from '../../../shared/display-sum';
 import { WIP_TAUX_STATUT_BADGE } from '../../../shared/enum-labels';
 import { EmailPreviewModalComponent } from '../wip/email-preview-modal.component';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { UserStore } from '../../../core/user.store';
 import { ExportService } from '../../../core/export.service';
 import {
   TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort,
@@ -548,6 +551,9 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
   private readonly renderer   = inject(Renderer2);
   private readonly document   = inject(DOCUMENT);
   private readonly exportSvc  = inject(ExportService);
+  private readonly modals     = inject(ModalService);
+  private readonly toast      = inject(ToastService);
+  private readonly userStore  = inject(UserStore);
   /** Export Excel en cours — état de chargement des deux boutons d'export. */
   readonly exporting = signal(false);
 
@@ -713,6 +719,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     if (this.showDatePicker()) this.closeDatePicker();
     this.showHistoryPopup.set(false);
     this.tauxHistory.set([]);
+    this.deletedHistory.set([]);
     this.lineHistory.set([]);
     this.clientAmountInputs.set(new Map());
     this.clientAmountError.set(null);
@@ -854,6 +861,12 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     if (this.selectorOpen()) this.closeSelector();
   }
 
+  /** Horodatage de suppression : « 09/12/2026 15:20 ». */
+  private formatDateTime(d: string): string {
+    return new Date(d).toLocaleString('fr-FR',
+      { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
   /** Même affichage que formatWipPeriod() de affaire-wip-tab : « Octobre 2026 » pour un mois
    * calendaire complet, sinon « 2026-10-05 → 2026-10-20 ». */
   formatPeriod(dateFrom: string, dateTo: string): string {
@@ -880,13 +893,32 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     return Number.isFinite(n) ? n : null;
   }
 
+  /** Déclaration validée en cours de modification : hors cumul pour les contrôles (2026-12-11). */
+  private readonly editedValidatedTaux = computed<TsTauxDto | null>(() => {
+    const id = this.editingTauxId();
+    const t = id ? this.tauxHistory().find(x => x.id === id) : undefined;
+    return t && t.statut === 'VALIDE' ? t : null;
+  });
+
+  private readonly baseCumul = computed(() => {
+    const ts = this.selectedTs();
+    if (!ts) return 0;
+    return Number((ts.cumulTauxValide - (this.editedValidatedTaux()?.tauxSaisi ?? 0)).toFixed(6));
+  });
+
+  private readonly baseRemaining = computed(() => {
+    const ts = this.selectedTs();
+    if (!ts) return 0;
+    return Number((ts.remainingMontant + (this.editedValidatedTaux()?.montantIncremental ?? 0)).toFixed(3));
+  });
+
   readonly effectiveTauxPercent = computed<number | null>(() => {
     const ts = this.selectedTs();
     if (!ts) return null;
     if (this.inputMode() === 'POURCENTAGE') return this.newTauxValue();
     const amount = this.newAmountValue();
     if (amount === null || !ts.montantEstime) return null;
-    if (amount === ts.remainingMontant) return Number((100 - ts.cumulTauxValide).toFixed(6));
+    if (amount === this.baseRemaining()) return Number((100 - this.baseCumul()).toFixed(6));
     return Number(((amount / ts.montantEstime) * 100).toFixed(6));
   });
 
@@ -895,19 +927,19 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     if (!ts) return false;
     if (this.inputMode() === 'MONTANT') {
       const amount = this.newAmountValue();
-      return amount !== null && amount > 0 && amount <= ts.remainingMontant;
+      return amount !== null && amount > 0 && amount <= this.baseRemaining();
     }
     const taux = this.effectiveTauxPercent();
     if (taux === null || taux <= 0) return false;
-    return Number((ts.cumulTauxValide + taux).toFixed(6)) <= 100;
+    return Number((this.baseCumul() + taux).toFixed(6)) <= 100;
   });
 
   readonly wipPreview = computed<number | null>(() => {
     const ts = this.selectedTs();
     const taux = this.effectiveTauxPercent();
     if (!ts || taux === null) return null;
-    if (Number((ts.cumulTauxValide + taux).toFixed(6)) === 100 && ts.remainingMontant > 0) {
-      return ts.remainingMontant;
+    if (Number((this.baseCumul() + taux).toFixed(6)) === 100 && this.baseRemaining() > 0) {
+      return this.baseRemaining();
     }
     return Number(((taux * ts.montantEstime) / 100).toFixed(3));
   });
@@ -1055,17 +1087,65 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     this.resetForm();
   }
 
+  /** Suppression logique, après confirmation dans une modale de la lib (plus de confirm()). */
   deleteTaux(taux: TsTauxDto): void {
-    if (!confirm(this.translate.instant('AFFAIRES.WIP.TS_DELETE_CONFIRM'))) return;
-    this.svc.deleteTaux(taux.id).subscribe({
-      next: () => {
-        this.loadTauxHistory();
-        this.loadLineHistory();
-        this.loadSummaries();
-        this.dataChanged.emit();
-      },
-      error: err => this.errorMsg.set(err?.error?.detail ?? this.translate.instant('AFFAIRES.WIP.TS_SUBMIT_ERROR')),
+    const t = (k: string) => this.translate.instant(k, {
+      periode: this.formatPeriod(taux.periodDateFrom, taux.periodDateTo),
     });
+    this.modals.open({
+      title: t('AFFAIRES.WIP.TS_DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      body:  t(taux.statut === 'VALIDE' ? 'AFFAIRES.WIP.TS_DELETE_CONFIRM_VALIDE' : 'AFFAIRES.WIP.TS_DELETE_CONFIRM'),
+      buttons: [
+        { label: t('AFFAIRES.WIP.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.WIP.DELETE'), variant: 'primary', icon: 'delete',
+          action: r => {
+            r.close();
+            this.svc.deleteTaux(taux.id).subscribe({
+              next: () => { this.toast.success(t('AFFAIRES.WIP.TS_DELETE_SUCCESS')); this.reloadAfterChange(); },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? this.translate.instant('AFFAIRES.WIP.TS_SUBMIT_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  /** Restauration : une déclaration en attente retrouve une ligne « en attente client ». */
+  restoreTaux(taux: TsTauxDto): void {
+    const t = (k: string) => this.translate.instant(k, {
+      periode: this.formatPeriod(taux.periodDateFrom, taux.periodDateTo),
+    });
+    this.modals.open({
+      title: t('AFFAIRES.WIP.TS_RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('AFFAIRES.WIP.TS_RESTORE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.WIP.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.WIP.RESTORE'), variant: 'primary', icon: 'restore_from_trash',
+          action: r => {
+            r.close();
+            this.svc.restoreTaux(taux.id).subscribe({
+              next: () => { this.toast.success(t('AFFAIRES.WIP.TS_RESTORE_SUCCESS')); this.reloadAfterChange(); },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? this.translate.instant('AFFAIRES.WIP.TS_RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  private reloadAfterChange(): void {
+    this.loadTauxHistory();
+    this.loadLineHistory();
+    this.loadSummaries();
+    this.dataChanged.emit();
   }
 
   // ── Historique des déclarations ──────────────────────────────────────────
@@ -1079,6 +1159,20 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     this.svc.getTauxHistory(tsId).subscribe({
       next:  list => { this.tauxHistory.set(list); this.loadingTaux.set(false); },
       error: () => this.loadingTaux.set(false),
+    });
+    this.loadDeletedTaux();
+  }
+
+  /** Déclarations supprimées — demandées au serveur seulement si elles sont affichées. */
+  readonly showDeleted    = signal(false);
+  readonly deletedHistory = signal<TsTauxDto[]>([]);
+
+  private loadDeletedTaux(): void {
+    const tsId = this.selectedTsId();
+    if (!tsId || !this.showDeleted()) { this.deletedHistory.set([]); return; }
+    this.svc.getDeletedTauxHistory(tsId).subscribe({
+      next:  list => this.deletedHistory.set(list),
+      error: () => this.deletedHistory.set([]),
     });
   }
 
@@ -1108,6 +1202,11 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
       { key: 'statut',   label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'invoices', label: t('AFFAIRES.WIP.COL_INVOICE'), type: 'custom', sortable: true,
         sortAccessor: row => (row['_invoices'] as { label: string }[])[0]?.label ?? null },
+      // Colonne « Supprimée le » : seulement quand les déclarations supprimées sont affichées.
+      ...(this.showDeleted() ? [{
+        key: 'deletedAt', label: t('AFFAIRES.WIP.COL_DELETED_AT'), sortable: true,
+        sortAccessor: (row: TableRow) => raw(row).deletedAt ?? null,
+      } satisfies TableColumn] : []),
     ];
   });
 
@@ -1118,29 +1217,40 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     const invoiceInfo = this.invoiceInfo();
     const draftLabel = this.translate.instant('AFFAIRES.WIP.INVOICE_DRAFT');
     let runningCumul = 0;
-    return this.tauxHistory().map(t => {
+    // Les supprimées (liste vide tant que la case n'est pas cochée) s'intercalent par
+    // période, mais n'entrent pas dans le cumul. Tri stable : l'ordre serveur est gardé.
+    const all = [...this.tauxHistory(), ...this.deletedHistory()]
+      .sort((a, b) => a.periodDateFrom.localeCompare(b.periodDateFrom));
+    return all.map(t => {
       // Arrondi à 6 décimales à chaque étape, comme tauxHistoryRows de affaire-wip-tab :
       // l'addition flottante dérive (33.846 + 11.109 → 44.955000000000005).
-      runningCumul = Number((runningCumul + t.tauxSaisi).toFixed(6));
-      const billingLine = t.billingLineId != null ? lines.find(l => l.id === t.billingLineId) ?? null : null;
+      if (!t.deleted) runningCumul = Number((runningCumul + t.tauxSaisi).toFixed(6));
+      // Une déclaration supprimée pointe encore vers sa ligne ANNULE : on ne l'affiche pas.
+      const billingLine = !t.deleted && t.billingLineId != null
+        ? lines.find(l => l.id === t.billingLineId) ?? null : null;
       return {
         id:       t.id,
         periode:  this.formatPeriod(t.periodDateFrom, t.periodDateTo),
         taux:     t.tauxSaisi + '%',
-        cumul:    runningCumul + '%',
-        _cumul:   runningCumul,
+        cumul:    t.deleted ? '—' : runningCumul + '%',
+        _cumul:   t.deleted ? null : runningCumul,
+        deletedAt: t.deletedAt ? this.formatDateTime(t.deletedAt) : '—',
         // Montant d'une période : taux moyen du mois de la période (celui de sa ligne de
         // facturation si elle existe), comme le P&L — pas le taux du mois en cours.
         montant:  this.currency.transform(t.montantIncremental, devise, periodFxAt(billingLine ?? t)),
         // Pastille de la lib avec point coloré, comme le statut de l'historique AV — son
         // libellé est lu par la recherche et le tri.
-        statut:   { label: this.translate.instant('ENUMS.WIP_TAUX_STATUT.' + t.statut),
-                    options: { variant: this.tauxBadgeVariant(t.statut), dot: true } } satisfies BadgeCell,
+        // Une déclaration supprimée affiche « Supprimée » à la place de son statut.
+        statut:   t.deleted
+          ? { label: this.translate.instant('AFFAIRES.WIP.DELETED_BADGE'),
+              options: { variant: 'neutral', dot: true } } satisfies BadgeCell
+          : { label: this.translate.instant('ENUMS.WIP_TAUX_STATUT.' + t.statut),
+              options: { variant: this.tauxBadgeVariant(t.statut), dot: true } } satisfies BadgeCell,
         _raw:     t,
-        _line:    t.billingLineId != null ? lines.find(l => l.id === t.billingLineId) ?? null : null,
-        ...this.factureProgress(t, lines, invoiceInfo),
+        _line:    billingLine,
+        ...this.factureProgress(t, t.deleted ? [] : lines, invoiceInfo),
         // Colonne « Facture » (cellule #invoicesCell) : un lien par facture de la chaîne.
-        _invoices: this.chainInvoiceIds(t, lines).map(id => ({
+        _invoices: (t.deleted ? [] : this.chainInvoiceIds(t, lines)).map(id => ({
           id, label: invoiceNumbers.get(id) ?? `${draftLabel} #${id}`,
         })),
       } satisfies TableRow;
@@ -1163,7 +1273,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
         id:      'edit',
         icon:    'edit',
         tooltip: this.translate.instant('AFFAIRES.WIP.EDIT'),
-        onClick: (row: TableRow) => this.editTaux(row['_raw'] as TsTauxDto),
+        onClick: (row: TableRow) => this.requestEditTaux(row['_raw'] as TsTauxDto),
         hidden:  (row: TableRow) => !this.isTauxEditable(row),
       },
       {
@@ -1172,7 +1282,11 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
         tooltip: this.translate.instant('AFFAIRES.WIP.DELETE'),
         variant: 'danger',
         onClick: (row: TableRow) => this.deleteTaux(row['_raw'] as TsTauxDto),
-        hidden:  (row: TableRow) => !this.isTauxEditable(row),
+        // Tout statut est supprimable ; une déclaration validée demande FACT_DELETE_ENGAGED.
+        hidden:  (row: TableRow) => {
+          const t = row['_raw'] as TsTauxDto;
+          return !!t.deleted || (t.statut === 'VALIDE' && !this.userStore.hasPermission('FACT_DELETE_ENGAGED'));
+        },
       },
       {
         id:      'validateClient',
@@ -1183,6 +1297,15 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
         disabled: (row: TableRow) => !this.isClientAmountValid(row['_line'] as LineDetailDto)
           || this.submittingClientTauxId() === (row['_raw'] as TsTauxDto).id,
       },
+      {
+        // Seulement sur une déclaration supprimée (filtre « Afficher les supprimées »).
+        id:      'restore',
+        icon:    'restore_from_trash',
+        tooltip: this.translate.instant('AFFAIRES.WIP.RESTORE'),
+        onClick: (row: TableRow) => this.restoreTaux(row['_raw'] as TsTauxDto),
+        hidden:  (row: TableRow) => !(row['_raw'] as TsTauxDto).deleted
+          || !this.userStore.hasPermission('FACT_RESTORE_DELETED'),
+      },
     ],
   }));
 
@@ -1191,10 +1314,29 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     return (row['_line'] as LineDetailDto | null)?.statut === 'EN_ATTENTE_CLIENT';
   }
 
-  /** Modifiable / supprimable tant que la DF n'a pas statué — même règle qu'en AV. */
+  /** Modifiable / supprimable tant que la DF n'a pas statué — même règle qu'en AV.
+   * Une déclaration supprimée ne se modifie pas : on la restaure d'abord. */
   private isTauxEditable(row: TableRow): boolean {
-    const statut = (row['_raw'] as TsTauxDto).statut;
-    return statut === 'EN_ATTENTE' || statut === 'REFUSE';
+    const t = row['_raw'] as TsTauxDto;
+    return !t.deleted && (t.statut === 'EN_ATTENTE' || t.statut === 'REFUSE'
+      || (t.statut === 'VALIDE' && this.userStore.hasPermission('FACT_EDIT_ENGAGED')));
+  }
+
+  /** Une déclaration validée se modifie aussi (2026-12-11) : confirmation d'abord. */
+  requestEditTaux(taux: TsTauxDto): void {
+    if (taux.statut !== 'VALIDE') { this.editTaux(taux); return; }
+    const tr = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: tr('AFFAIRES.WIP.EDIT_VALIDE_TITLE'),
+      icon:  'edit',
+      size:  'sm',
+      body:  tr('AFFAIRES.WIP.TS_EDIT_VALIDE_BODY'),
+      buttons: [
+        { label: tr('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: tr('AFFAIRES.WIP.EDIT'), variant: 'primary', icon: 'edit',
+          action: r => { r.close(); this.editTaux(taux); } },
+      ],
+    });
   }
 
   // ── Recherche + Filtres de l'historique — mêmes champs et même mécanique que
@@ -1234,15 +1376,28 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
       type:    'select',
       options: (['PENDING', 'ENTERED'] as const)
         .map(value => ({ value, label: t('AFFAIRES.WIP.FILTER_CLIENT_AMOUNT_' + value) })),
+    }, {
+      name:  'showDeleted',
+      label: t('AFFAIRES.WIP.FILTER_SHOW_DELETED'),
+      type:  'checkbox',
     }];
   });
 
   readonly historyFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
-    initialValues: this.filterSeed(this.historyFilters(), ['statut', 'invoicing', 'clientAmount']),
+    initialValues: {
+      ...this.filterSeed(this.historyFilters(), ['statut', 'invoicing', 'clientAmount']),
+      // Case à cocher : un booléen, hors de historyFilters (qui ne garde que du texte).
+      showDeleted: this.showDeleted(),
+    } as FilterResult,
   }));
 
   onHistoryFilterApply(result: FilterResult): void {
-    this.historyFilters.set(this.normalizeFilters(result, ['period']));
+    const { showDeleted, ...rest } = result;
+    this.historyFilters.set(this.normalizeFilters(rest as FilterResult, ['period']));
+    if ((showDeleted === true) !== this.showDeleted()) {
+      this.showDeleted.set(showDeleted === true);
+      this.loadDeletedTaux();
+    }
   }
 
   readonly filteredHistoryRows = computed(() => {

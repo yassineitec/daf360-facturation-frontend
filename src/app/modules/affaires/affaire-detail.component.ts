@@ -44,6 +44,8 @@ import { AffaireRessourcesTabComponent } from './ressources/affaire-ressources-t
 import { AffaireDepenseTabComponent } from './depense/affaire-depense-tab.component';
 import { AffaireOstComponent } from './ost/affaire-ost.component';
 import { ExpenseFormComponent } from './billing/modes/expense-form.component';
+import { PaymentModalComponent } from '../invoicing/payment-modal.component';
+import type { InvoiceListItem } from '../invoicing/invoice.model';
 import { ExpenseHistoryComponent } from './billing/modes/expense-history.component';
 import { AffaireHistoryTabComponent } from './history/affaire-history-tab.component';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
@@ -317,7 +319,7 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
     PaginationComponent, TsRowMenuComponent, AffaireTsWipTabComponent, AffaireWipTabComponent, AffaireRessourcesTabComponent, AffaireDepenseTabComponent, AffaireOstComponent,
     // La fiche utilise les deux morceaux séparément : le formulaire dans la modale
     // « Frais remboursables », l'historique dans l'onglet « Frais ».
-    ExpenseFormComponent, ExpenseHistoryComponent,
+    ExpenseFormComponent, ExpenseHistoryComponent, PaymentModalComponent,
     // Onglet « Historique » : les événements de l'affaire (affaire_events).
     AffaireHistoryTabComponent,
   ],
@@ -850,6 +852,8 @@ export class AffaireDetailComponent implements OnInit {
   private readonly tsViewTpl      = viewChild.required<TemplateRef<unknown>>('tsViewTpl');
   /** Le formulaire de frais remboursable : la modale délègue Confirmer / Annuler à ses méthodes. */
   private readonly expenseForm    = viewChild<ExpenseFormComponent>('expenseForm');
+  private readonly paymentModal   = viewChild<PaymentModalComponent>('paymentModal');
+  private tsFormModalRef: { close: () => void } | null = null;
 
   affaire  = signal<AffaireDetail | null>(null);
   /** Libellés INVOICE_TYPE (/finance/admin) du pays de l'affaire — onglet Factures. */
@@ -857,7 +861,16 @@ export class AffaireDetailComponent implements OnInit {
   raf      = signal<RafDetailsDto | null>(null);
   kpis     = signal<AffaireKpisDto | null>(null);
   tsList   = signal<TsDto[]>([]);
+  /** TS supprimés logiquement — chargés seulement quand « Afficher les TS supprimés » est coché. */
+  tsDeletedList = signal<TsDto[]>([]);
   invoices = signal<AffaireInvoiceItem[]>([]);
+  /** Brouillons supprimés (V129) — chargés seulement quand « Afficher les brouillons
+   * supprimés » est coché ; archive en lecture seule, sans restauration. */
+  invoiceDeletedList  = signal<AffaireInvoiceItem[]>([]);
+  invoiceShowDeleted  = signal(false);
+  // Paiements supprimés (V131) — affichés avec la case « Afficher les paiements supprimés ».
+  paymentDeletedList  = signal<AffairePaymentItem[]>([]);
+  paymentShowDeleted  = signal(false);
   payments = signal<AffairePaymentItem[]>([]);
   /** Contacts client rattachés à cette affaire — voir loadContacts. */
   contacts = signal<AffaireContactDto[]>([]);
@@ -888,7 +901,8 @@ export class AffaireDetailComponent implements OnInit {
   private tsValidationTarget = signal<{ ts: TsDto; step: 'technique' | 'commerciale' } | null>(null);
   tsNotes = signal('');
 
-  // Suppression (logique) d'un TS
+  // Annulation d'un TS (statut ANNULE, avec motif) — la suppression logique (is_deleted)
+  // passe par confirmTsDelete, sans motif.
   private tsDeleteTarget = signal<TsDto | null>(null);
   tsDeleteMotif = signal('');
 
@@ -909,6 +923,8 @@ export class AffaireDetailComponent implements OnInit {
   tsAmountMin   = signal('');
   /** Montant estimé maximum, saisi en texte ('' = pas de borne). */
   tsAmountMax   = signal('');
+  /** Ajoute au tableau les TS supprimés (badge « Supprimé », colonne « Supprimé le »). */
+  tsShowDeleted = signal(false);
   invoiceSearch = signal('');
   invoiceStatut = signal('');
   /** Type de facture (`invoiceType`), '' = tous. */
@@ -2775,6 +2791,10 @@ export class AffaireDetailComponent implements OnInit {
       label:       t('AFFAIRES.DETAIL.TOOLBAR.AMOUNT_MAX'),
       type:        'text',
       placeholder: t('AFFAIRES.DETAIL.TOOLBAR.AMOUNT_PH'),
+    }, {
+      name:  'showDeleted',
+      label: t('AFFAIRES.DETAIL.TS.SHOW_DELETED'),
+      type:  'checkbox',
     }];
   });
 
@@ -2800,6 +2820,10 @@ export class AffaireDetailComponent implements OnInit {
     }, {
       name:  'overdueOnly',
       label: t('AFFAIRES.DETAIL.TOOLBAR.OVERDUE_ONLY'),
+      type:  'checkbox',
+    }, {
+      name:  'showDeleted',
+      label: t('AFFAIRES.DETAIL.INVOICES.FILTER_SHOW_DELETED'),
       type:  'checkbox',
     }];
   });
@@ -2827,6 +2851,10 @@ export class AffaireDetailComponent implements OnInit {
       label:       t('AFFAIRES.DETAIL.TOOLBAR.AMOUNT_MAX'),
       type:        'text',
       placeholder: t('AFFAIRES.DETAIL.TOOLBAR.AMOUNT_PH'),
+    }, {
+      name:  'showDeleted',
+      label: t('AFFAIRES.DETAIL.PAYMENTS.FILTER_SHOW_DELETED'),
+      type:  'checkbox',
     }];
   });
 
@@ -2841,6 +2869,7 @@ export class AffaireDetailComponent implements OnInit {
       createdRange: this.tsCreatedRange(),
       amountMin:    this.tsAmountMin(),
       amountMax:    this.tsAmountMax(),
+      showDeleted:  this.tsShowDeleted(),
     },
   }));
 
@@ -2851,6 +2880,7 @@ export class AffaireDetailComponent implements OnInit {
       type:         this.invoiceType()   ? [this.invoiceType()]   : [],
       emittedRange: this.invoiceEmittedRange(),
       overdueOnly:  this.invoiceOverdueOnly(),
+      showDeleted:  this.invoiceShowDeleted(),
     },
   }));
 
@@ -2861,6 +2891,7 @@ export class AffaireDetailComponent implements OnInit {
       dateRange: this.paymentDateRange(),
       amountMin: this.paymentAmountMin(),
       amountMax: this.paymentAmountMax(),
+      showDeleted: this.paymentShowDeleted(),
     },
   }));
 
@@ -2888,6 +2919,11 @@ export class AffaireDetailComponent implements OnInit {
     this.tsCreatedRange.set(this.asDateRange(result, 'createdRange'));
     this.tsAmountMin.set(this.asText(result, 'amountMin'));
     this.tsAmountMax.set(this.asText(result, 'amountMax'));
+    const showDeleted = result['showDeleted'] === true;
+    if (showDeleted !== this.tsShowDeleted()) {
+      this.tsShowDeleted.set(showDeleted);
+      this.loadDeletedTs();
+    }
   }
 
   onTsFilterReset(): void {
@@ -2895,6 +2931,10 @@ export class AffaireDetailComponent implements OnInit {
     this.tsCreatedRange.set(null);
     this.tsAmountMin.set('');
     this.tsAmountMax.set('');
+    if (this.tsShowDeleted()) {
+      this.tsShowDeleted.set(false);
+      this.loadDeletedTs();
+    }
   }
 
   onInvoiceFilterApply(result: FilterResult): void {
@@ -2902,6 +2942,11 @@ export class AffaireDetailComponent implements OnInit {
     this.invoiceType.set(this.asFilterValue(result, 'type'));
     this.invoiceEmittedRange.set(this.asDateRange(result, 'emittedRange'));
     this.invoiceOverdueOnly.set(result['overdueOnly'] === true);
+    const showDeleted = result['showDeleted'] === true;
+    if (showDeleted !== this.invoiceShowDeleted()) {
+      this.invoiceShowDeleted.set(showDeleted);
+      this.loadDeletedInvoices();
+    }
   }
 
   onInvoiceFilterReset(): void {
@@ -2909,6 +2954,10 @@ export class AffaireDetailComponent implements OnInit {
     this.invoiceType.set('');
     this.invoiceEmittedRange.set(null);
     this.invoiceOverdueOnly.set(false);
+    if (this.invoiceShowDeleted()) {
+      this.invoiceShowDeleted.set(false);
+      this.loadDeletedInvoices();
+    }
   }
 
   onPaymentFilterApply(result: FilterResult): void {
@@ -2916,6 +2965,11 @@ export class AffaireDetailComponent implements OnInit {
     this.paymentDateRange.set(this.asDateRange(result, 'dateRange'));
     this.paymentAmountMin.set(this.asText(result, 'amountMin'));
     this.paymentAmountMax.set(this.asText(result, 'amountMax'));
+    const showDeleted = result['showDeleted'] === true;
+    if (showDeleted !== this.paymentShowDeleted()) {
+      this.paymentShowDeleted.set(showDeleted);
+      this.loadDeletedPayments();
+    }
   }
 
   onPaymentFilterReset(): void {
@@ -2923,6 +2977,10 @@ export class AffaireDetailComponent implements OnInit {
     this.paymentDateRange.set(null);
     this.paymentAmountMin.set('');
     this.paymentAmountMax.set('');
+    if (this.paymentShowDeleted()) {
+      this.paymentShowDeleted.set(false);
+      this.loadDeletedPayments();
+    }
   }
 
 
@@ -2932,7 +2990,8 @@ export class AffaireDetailComponent implements OnInit {
     const q = this.tsSearch().trim().toLowerCase(), statut = this.tsStatut();
     const range = this.tsCreatedRange();
     const min = parseAmount(this.tsAmountMin()), max = parseAmount(this.tsAmountMax());
-    return this.tsList().filter(t =>
+    // Les supprimés (liste vide tant que la case n'est pas cochée) passent par les mêmes filtres.
+    return [...this.tsList(), ...this.tsDeletedList()].filter(t =>
       (!statut || t.statut === statut) &&
       inDayRange(t.createdAt, range) &&
       inAmountRange(t.montantEstime, min, max) &&
@@ -2957,7 +3016,8 @@ export class AffaireDetailComponent implements OnInit {
     const q = this.invoiceSearch().trim().toLowerCase(), statut = this.invoiceStatut();
     const type = this.invoiceType(), range = this.invoiceEmittedRange();
     const overdueOnly = this.invoiceOverdueOnly(), today = toIsoDay(new Date());
-    return this.invoices().filter(i =>
+    // Les brouillons supprimés (liste vide tant que la case n'est pas cochée) suivent les autres.
+    return [...this.invoices(), ...this.invoiceDeletedList()].filter(i =>
       (!statut || i.statut === statut) &&
       (!type || this.invoiceTypeKey(i) === type) &&
       inDayRange(i.dateEmission, range) &&
@@ -2971,7 +3031,8 @@ export class AffaireDetailComponent implements OnInit {
     const q = this.paymentSearch().trim().toLowerCase(), method = this.paymentMethod();
     const range = this.paymentDateRange();
     const min = parseAmount(this.paymentAmountMin()), max = parseAmount(this.paymentAmountMax());
-    return this.payments().filter(p =>
+    // Les paiements supprimés (liste vide tant que la case n'est pas cochée) suivent les autres.
+    return [...this.payments(), ...this.paymentDeletedList()].filter(p =>
       (!method || p.paymentMethod === method) &&
       inDayRange(p.paymentDate, range) &&
       inAmountRange(p.amountLocal, min, max) &&
@@ -2987,6 +3048,12 @@ export class AffaireDetailComponent implements OnInit {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const src = (row: TableRow) => row['_source'] as TsDto;
+    // Colonne « Supprimé le » : seulement quand les TS supprimés sont affichés. Placée
+    // avant `invoice`, qui porte le menu « ⋮ » et doit rester la dernière colonne.
+    const deletedCol: TableColumn[] = this.tsShowDeleted() ? [{
+      key: 'deletedAt', label: t('AFFAIRES.DETAIL.TS.COL_DELETED_AT'), sortable: true,
+      sortAccessor: row => src(row).deletedAt ?? null,
+    }] : [];
     return [
       { key: 'reference', label: t('AFFAIRES.DETAIL.MODAL.TS_TITLE'), sortable: true },
       { key: 'intitule',  label: t('AFFAIRES.DETAIL.MODAL.TS_INTITULE'), sortable: true },
@@ -3013,7 +3080,8 @@ export class AffaireDetailComponent implements OnInit {
         sortAccessor: row => src(row).integreAuBudgetAt },
       // Custom, not a plain text/link column type: the « Ouvrir la facture » link (only once
       // FACTURE, see affaire-ts-wip-tab.component.ts) plus, on the right, the « ⋮ » row menu
-      // (app-ts-row-menu: validations, Modifier, Consulter, Historique, Supprimer).
+      // (app-ts-row-menu: validations, Modifier, Consulter, Historique, Annuler, Supprimer, Restaurer).
+      ...deletedCol,
       { key: 'invoice',   label: t('AFFAIRES.DETAIL.MODAL.TS_INVOICE'), type: 'custom' },
     ];
   });
@@ -3022,6 +3090,15 @@ export class AffaireDetailComponent implements OnInit {
   private tsMenuItems(ts: TsDto): TsRowMenuItem[] {
     const t = (k: string) => this.translate.instant(k);
     const items: TsRowMenuItem[] = [];
+    // TS supprimé : consultation et restauration seulement.
+    if (ts.deleted) {
+      items.push({ id: 'view',    icon: 'visibility', label: t('AFFAIRES.DETAIL.TOOLBAR.VIEW') });
+      items.push({ id: 'history', icon: 'history',    label: t('AFFAIRES.DETAIL.TS.HISTORY') });
+      if (this.canManageTsDeletion() && this.canRestoreDeleted()) {
+        items.push({ id: 'restore', icon: 'restore_from_trash', label: t('AFFAIRES.DETAIL.TS.RESTORE') });
+      }
+      return items;
+    }
     // L'étape de validation suivante en tête : c'est l'action la plus fréquente sur un TS.
     if (this.canValidateTechnique(ts)) {
       items.push({ id: 'validate-tech', icon: 'fact_check', label: t('AFFAIRES.DETAIL.TS.VALIDATE_TECH') });
@@ -3032,6 +3109,10 @@ export class AffaireDetailComponent implements OnInit {
     if (this.canEditTs(ts)) items.push({ id: 'edit', icon: 'edit', label: t('AFFAIRES.DETAIL.TS.EDIT') });
     items.push({ id: 'view',    icon: 'visibility', label: t('AFFAIRES.DETAIL.TOOLBAR.VIEW') });
     items.push({ id: 'history', icon: 'history',    label: t('AFFAIRES.DETAIL.TS.HISTORY') });
+    // « Annuler » (statut ANNULE, reste visible) puis « Supprimer » (is_deleted, masqué).
+    if (this.canCancelTs(ts)) {
+      items.push({ id: 'cancel', icon: 'block', label: t('AFFAIRES.DETAIL.TS.CANCEL') });
+    }
     if (this.canDeleteTs(ts)) {
       items.push({ id: 'delete', icon: 'delete', label: t('AFFAIRES.DETAIL.TS.DELETE'), danger: true });
     }
@@ -3041,8 +3122,10 @@ export class AffaireDetailComponent implements OnInit {
   onTsMenu(ts: TsDto, id: string): void {
     if (id === 'validate-tech') this.openTsValidation(ts, 'technique');
     if (id === 'validate-comm') this.openTsValidation(ts, 'commerciale');
-    if (id === 'edit')    this.goToEditTs(ts);
-    if (id === 'delete')  this.openTsDelete(ts);
+    if (id === 'edit')    this.requestTsEdit(ts);
+    if (id === 'cancel')  this.openTsCancel(ts);
+    if (id === 'delete')  this.confirmTsDelete(ts);
+    if (id === 'restore') this.confirmTsRestore(ts);
     // Deux fenêtres distinctes : « Consulter » (détails) et « Historique ».
     if (id === 'view')    this.openTsView(ts);
     if (id === 'history') this.openTsHistory(ts);
@@ -3063,12 +3146,17 @@ export class AffaireDetailComponent implements OnInit {
     responsables: this.tsResponsablesText(ts),
     heures:    this.tsHoursText(ts),
     cout:      this.tsCostText(ts),
-    statut:    { label: this.enumText('TS_STATUT', ts.statut),
-                 options: { variant: TS_STATUT_BADGE[ts.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
+    // Un TS supprimé affiche « Supprimé » à la place de son statut (gardé en base).
+    statut:    ts.deleted
+      ? { label: this.translate.instant('AFFAIRES.DETAIL.TS.DELETED_BADGE'),
+          options: { variant: 'neutral', dot: true } } satisfies BadgeCell
+      : { label: this.enumText('TS_STATUT', ts.statut),
+          options: { variant: TS_STATUT_BADGE[ts.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
     cree:      ts.createdByName
       ? `${this.formatDateShort(ts.createdAt)} · ${ts.createdByName}`
       : this.formatDateShort(ts.createdAt),
     integre:   this.formatDate(ts.integreAuBudgetAt),
+    deletedAt: ts.deletedAt ? this.formatDateTimeShort(ts.deletedAt) : '—',
     invoiceId: ts.invoiceId,
     // Calculés ici, une fois par ligne : un appel dans le template recréerait le tableau
     // à chaque détection de changement.
@@ -3102,6 +3190,11 @@ export class AffaireDetailComponent implements OnInit {
       { key: 'montantTtc', label: t('AFFAIRES.DETAIL.INVOICES.AMOUNT_TTC'), align: 'right', sortable: true,
         sortAccessor: row => src(row).montantTtc },
       { key: 'statut',   label: t('AFFAIRES.DETAIL.INVOICES.STATUS'), type: 'badge', sortable: true },
+      // Colonne « Supprimée le » : seulement quand les brouillons supprimés sont affichés.
+      ...(this.invoiceShowDeleted() ? [{
+        key: 'deletedAt', label: t('AFFAIRES.DETAIL.INVOICES.COL_DELETED_AT'), sortable: true,
+        sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
+      } satisfies TableColumn] : []),
     ];
   });
 
@@ -3115,8 +3208,13 @@ export class AffaireDetailComponent implements OnInit {
     montantTtc: this.currency.transform(inv.montantTtc, inv.devise || this.affaireDevise(), inv.dateEmission),
     // Statut lisible ET coloré : la pastille était neutre pour tous les statuts, donc
     // « Payée » et « En litige » se présentaient exactement pareil.
-    statut:   { label: this.enumText('INVOICE_STATUT', inv.statut),
-                options: { variant: INVOICE_STATUT_BADGE[inv.statut ?? ''] ?? 'neutral', dot: true } } satisfies BadgeCell,
+    // Un brouillon supprimé affiche « Supprimée » à la place de son statut.
+    statut:   inv.deleted
+      ? { label: this.translate.instant('AFFAIRES.DETAIL.INVOICES.DELETED_BADGE'),
+          options: { variant: 'neutral', dot: true } } satisfies BadgeCell
+      : { label: this.enumText('INVOICE_STATUT', inv.statut),
+          options: { variant: INVOICE_STATUT_BADGE[inv.statut ?? ''] ?? 'neutral', dot: true } } satisfies BadgeCell,
+    deletedAt: inv.deletedAt ? this.formatDateTimeShort(inv.deletedAt) : '—',
     _editable: this.canEditInvoice(inv),
     _source:   inv,
   })));
@@ -3142,6 +3240,10 @@ export class AffaireDetailComponent implements OnInit {
       { key: 'ref',      label: t('AFFAIRES.DETAIL.PAYMENTS.REFERENCE'), sortable: true },
       { key: 'montant',  label: t('AFFAIRES.DETAIL.PAYMENTS.AMOUNT'), align: 'right', sortable: true,
         sortAccessor: row => src(row).amountLocal },
+      ...(this.paymentShowDeleted() ? [{
+        key: 'deletedAt', label: t('AFFAIRES.DETAIL.PAYMENTS.COL_DELETED_AT'), sortable: true,
+        sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
+      } satisfies TableColumn] : []),
     ];
   });
 
@@ -3152,6 +3254,10 @@ export class AffaireDetailComponent implements OnInit {
     methode: this.enumText('PAYMENT_METHOD', p.paymentMethod),
     ref:     p.bankReference ?? '—',
     montant: this.currency.transform(p.amountLocal, p.currency || this.affaireDevise(), p.paymentDate),
+    deletedAt: p.deletedAt
+      ? this.formatDateTimeShort(p.deletedAt)
+        + (p.deletedWithInvoice ? ' · ' + this.translate.instant('AFFAIRES.DETAIL.PAYMENTS.DELETED_WITH_INVOICE') : '')
+      : '—',
     _source: p,
   })));
 
@@ -3190,6 +3296,20 @@ export class AffaireDetailComponent implements OnInit {
         disabled: row => !this.canEditInvoice(row['_source'] as AffaireInvoiceItem),
         onClick:  row => this.editInvoice(row['_source'] as AffaireInvoiceItem),
       },
+      {
+        // Seulement sur un brouillon sans numéro : une facture émise s'annule par avoir.
+        id: 'delete', icon: 'delete', variant: 'danger',
+        tooltip: t('AFFAIRES.DETAIL.INVOICES.DELETE'),
+        hidden:  row => !this.canDeleteInvoice(row['_source'] as AffaireInvoiceItem),
+        onClick: row => this.confirmInvoiceDelete(row['_source'] as AffaireInvoiceItem),
+      },
+      {
+        // Seulement sur un brouillon supprimé (filtre « Afficher les brouillons supprimés »).
+        id: 'restore', icon: 'restore_from_trash',
+        tooltip: t('AFFAIRES.DETAIL.INVOICES.RESTORE'),
+        hidden:  row => !this.canRestoreInvoice(row['_source'] as AffaireInvoiceItem),
+        onClick: row => this.confirmInvoiceRestore(row['_source'] as AffaireInvoiceItem),
+      },
     ];
   });
 
@@ -3202,11 +3322,119 @@ export class AffaireDetailComponent implements OnInit {
         onClick: row => this.openPaymentView(row['_source'] as AffairePaymentItem),
       },
       {
-        id: 'edit', tooltip: t('AFFAIRES.DETAIL.TOOLBAR.EDIT'),
-        onClick: () => this.goToPayments(),
+        // Modification en place (2026-12-11) : montant, date, mode, référence ; la facture
+        // est recalculée.
+        id: 'edit', tooltip: t('AFFAIRES.DETAIL.PAYMENTS.EDIT'),
+        hidden: row => !this.canEditPayment(row['_source'] as AffairePaymentItem),
+        onClick: row => this.openPaymentEdit(row['_source'] as AffairePaymentItem),
+      },
+      {
+        id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('AFFAIRES.DETAIL.PAYMENTS.DELETE'),
+        hidden: row => !this.canDeletePayment(row['_source'] as AffairePaymentItem),
+        onClick: row => this.confirmPaymentDelete(row['_source'] as AffairePaymentItem),
+      },
+      {
+        id: 'restore', icon: 'restore_from_trash', tooltip: t('AFFAIRES.DETAIL.PAYMENTS.RESTORE'),
+        hidden: row => !this.canRestorePayment(row['_source'] as AffairePaymentItem),
+        onClick: row => this.confirmPaymentRestore(row['_source'] as AffairePaymentItem),
       },
     ];
   });
+
+  canEditPayment(p: AffairePaymentItem): boolean {
+    return !p.deleted && this.store.hasPermission('FACT_MANAGE_INVOICING') && this.store.hasPermission('FACT_EDIT_ENGAGED');
+  }
+
+  openPaymentEdit(p: AffairePaymentItem): void {
+    const inv = this.invoices().find(i => i.id === p.invoiceId);
+    // Le dialogue n'affiche que numéro, client, net à payer, devise et pays : on lui passe ces
+    // champs, pris dans la liste des factures de l'affaire.
+    const invoice = {
+      id:               p.invoiceId,
+      invoiceNumber:    p.invoiceNumber,
+      clientNom:        inv?.clientNom ?? null,
+      montantNetAPayer: inv?.montantTtc ?? null,
+      devise:           p.currency ?? inv?.devise ?? this.affaireDevise(),
+      paysId:           this.affaire()?.paysId,
+    } as unknown as InvoiceListItem;
+    this.paymentModal()?.openEdit(invoice, p, () => {
+      this.toast.success(this.translate.instant('AFFAIRES.DETAIL.PAYMENTS.EDIT_SUCCESS'));
+      this.loadPayments();
+      this.loadDeletedPayments();
+      this.loadInvoices();
+      this.refreshIndicators();
+    });
+  }
+
+  canDeletePayment(p: AffairePaymentItem): boolean {
+    return !p.deleted && this.store.hasPermission('FACT_MANAGE_INVOICING') && this.store.hasPermission('FACT_DELETE_ENGAGED');
+  }
+
+  /** Un paiement supprimé avec sa facture ne revient qu'avec elle (onglet Factures). */
+  canRestorePayment(p: AffairePaymentItem): boolean {
+    return !!p.deleted && !p.deletedWithInvoice && this.store.hasPermission('FACT_MANAGE_INVOICING')
+      && this.canRestoreDeleted();
+  }
+
+  confirmPaymentDelete(p: AffairePaymentItem): void {
+    const t = (k: string) => this.translate.instant(k, { facture: p.invoiceNumber ?? '—' });
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.PAYMENTS.DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      body:  t('AFFAIRES.DETAIL.PAYMENTS.DELETE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.DETAIL.PAYMENTS.DELETE'), variant: 'primary', icon: 'delete',
+          action: r => {
+            r.close();
+            this.svc.deletePayment(p.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.DETAIL.PAYMENTS.DELETE_SUCCESS'));
+                this.loadPayments();
+                this.loadDeletedPayments();
+                this.loadInvoices();
+                this.refreshIndicators();
+              },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? t('AFFAIRES.DETAIL.PAYMENTS.DELETE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  confirmPaymentRestore(p: AffairePaymentItem): void {
+    const t = (k: string) => this.translate.instant(k, { facture: p.invoiceNumber ?? '—' });
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.PAYMENTS.RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('AFFAIRES.DETAIL.PAYMENTS.RESTORE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.DETAIL.PAYMENTS.RESTORE'), variant: 'primary', icon: 'restore_from_trash',
+          action: r => {
+            r.close();
+            this.svc.restorePayment(p.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.DETAIL.PAYMENTS.RESTORE_SUCCESS'));
+                this.loadPayments();
+                this.loadDeletedPayments();
+                this.loadInvoices();
+                this.refreshIndicators();
+              },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? t('AFFAIRES.DETAIL.PAYMENTS.RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
 
   // ═══ Drawer : échéances + activité ════════════════════════════════════════
 
@@ -3485,6 +3713,7 @@ export class AffaireDetailComponent implements OnInit {
   loadRaf():      void { this.svc.getAffaireRaf(this.numId).subscribe({ next: r => this.raf.set(r) }); }
   loadKpis():     void { this.svc.getAffaireKpis(this.numId).subscribe({ next: k => this.kpis.set(k) }); }
   loadTs():       void {
+    this.loadDeletedTs();
     this.svc.getTS(this.numId).subscribe({
       next: ts => {
         this.tsList.set(ts);
@@ -3530,7 +3759,29 @@ export class AffaireDetailComponent implements OnInit {
     const text = this.money(c.cost, c.costCurrency, c.periodTo);
     return c.costIncomplete ? `≥ ${text}` : text;
   }
-  loadInvoices(): void { this.svc.getAffaireInvoices(this.numId).subscribe({ next: i => this.invoices.set(i) }); }
+
+  /** Les TS supprimés ne sont demandés au serveur que s'ils sont affichés. */
+  private loadDeletedTs(): void {
+    if (!this.tsShowDeleted()) { this.tsDeletedList.set([]); return; }
+    this.svc.getDeletedTS(this.numId).subscribe({
+      next:  ts => this.tsDeletedList.set(ts),
+      error: () => this.tsDeletedList.set([]),
+    });
+  }
+  loadInvoices(): void {
+    this.svc.getAffaireInvoices(this.numId).subscribe({ next: i => this.invoices.set(i) });
+    this.loadDeletedInvoices();
+  }
+
+  private loadDeletedPayments(): void {
+    if (!this.paymentShowDeleted()) { this.paymentDeletedList.set([]); return; }
+    this.svc.getDeletedPayments(this.numId).subscribe(list => this.paymentDeletedList.set(list));
+  }
+
+  private loadDeletedInvoices(): void {
+    if (!this.invoiceShowDeleted()) { this.invoiceDeletedList.set([]); return; }
+    this.svc.getDeletedInvoices(this.numId).subscribe(list => this.invoiceDeletedList.set(list));
+  }
   loadPayments(): void { this.svc.getAffairePayments(this.numId).subscribe({ next: p => this.payments.set(p) }); }
 
   /**
@@ -3752,19 +4003,45 @@ export class AffaireDetailComponent implements OnInit {
     });
   }
 
-  // ── Modification / suppression d'un TS ───────────────────────────────────
+  // ── Modification / annulation / suppression d'un TS ─────────────────────
   //
-  // Mêmes règles que le serveur (TsService) : modifier seulement avant toute validation,
-  // supprimer tant que le TS n'est ni intégré au budget ni facturé. La suppression est
-  // logique (statut ANNULE) : la ligne et son historique restent consultables.
+  // Mêmes règles que le serveur (TsService). Deux notions distinctes :
+  //  - « Annuler » : décision métier, statut ANNULE — le TS reste visible avec son historique ;
+  //  - « Supprimer » : suppression logique (is_deleted) d'une saisie erronée — masqué,
+  //    visible avec le filtre « Afficher les TS supprimés », restaurable.
 
+  /** Tout statut depuis le 2026-12-11 : au-delà de « Créé », permission FACT_EDIT_ENGAGED
+   *  (le TS repart en validation ; intégré / facturé : sa facturation est libérée). */
   canEditTs(ts: TsDto): boolean {
-    return ts.statut === 'CREATED' && this.store.hasPermission('FACT_CREATE_TS');
+    return !ts.deleted && this.store.hasPermission('FACT_CREATE_TS')
+      && (ts.statut === 'CREATED' || this.store.hasPermission('FACT_EDIT_ENGAGED'));
   }
 
-  canDeleteTs(ts: TsDto): boolean {
-    return (ts.statut === 'CREATED' || ts.statut === 'VALID_TECHNIQUE')
+  /** Annulation : tant que le TS n'est ni intégré au budget, ni facturé, ni déjà annulé. */
+  canCancelTs(ts: TsDto): boolean {
+    return !ts.deleted && (ts.statut === 'CREATED' || ts.statut === 'VALID_TECHNIQUE')
       && this.store.hasPermission('FACT_CREATE_TS');
+  }
+
+  /** Suppression logique, quel que soit le statut (règle du 2026-12-10) — un TS intégré ou
+   *  facturé libère sa facturation (déclarations TS WIP supprimées, factures annulées). */
+  canDeleteTs(ts: TsDto): boolean {
+    return !ts.deleted && this.canManageTsDeletion()
+      && (!this.isTsEngaged(ts) || this.store.hasPermission('FACT_DELETE_ENGAGED'));
+  }
+
+  /** Restauration de tout élément supprimé (2026-12-10) : permission dédiée. */
+  canRestoreDeleted(): boolean {
+    return this.store.hasPermission('FACT_RESTORE_DELETED');
+  }
+
+  /** TS engagé dans la facturation : la suppression annule des factures, la modale le dit. */
+  private isTsEngaged(ts: TsDto): boolean {
+    return ts.invoiceId != null || ts.statut === 'INTEGRE' || ts.statut === 'FACTURE';
+  }
+
+  canManageTsDeletion(): boolean {
+    return this.store.hasPermission('FACT_CREATE_TS');
   }
 
   readonly tsDeleteSummary = computed(() => {
@@ -3774,14 +4051,15 @@ export class AffaireDetailComponent implements OnInit {
   });
 
   readonly tsDeleteMotifOptions = computed<FormFieldOptions>(() => ({
-    label:     this.translate.instant('AFFAIRES.DETAIL.TS.DELETE_MOTIF'),
+    label:     this.translate.instant('AFFAIRES.DETAIL.TS.CANCEL_MOTIF'),
     type:      'textarea',
     rows:      3,
     maxLength: 500,
     fullWidth: true,
   }));
 
-  openTsDelete(ts: TsDto): void {
+  /** Annulation (statut ANNULE), avec motif facultatif. */
+  openTsCancel(ts: TsDto): void {
     this.tsDeleteTarget.set(ts);
     this.tsDeleteMotif.set('');
     this.modalError.set(null);
@@ -3791,23 +4069,23 @@ export class AffaireDetailComponent implements OnInit {
       minHeight:   '260px',
       resizable:   true,
       maximizable: true,
-      title: this.translate.instant('AFFAIRES.DETAIL.TS.DELETE_TITLE'),
-      icon:  'delete',
+      title: this.translate.instant('AFFAIRES.DETAIL.TS.CANCEL_TITLE'),
+      icon:  'block',
       size:  'md',
       body:  this.tsDeleteTpl(),
       buttons: [
         { label: this.translate.instant('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
         {
-          label: this.translate.instant('AFFAIRES.DETAIL.TS.DELETE_CONFIRM'),
+          label: this.translate.instant('AFFAIRES.DETAIL.TS.CANCEL_CONFIRM'),
           variant: 'primary',
-          icon:    'delete',
-          action: () => this.submitTsDelete(ref),
+          icon:    'block',
+          action: () => this.submitTsCancel(ref),
         },
       ],
     });
   }
 
-  private submitTsDelete(ref: { close: () => void }): void {
+  private submitTsCancel(ref: { close: () => void }): void {
     const ts = this.tsDeleteTarget();
     if (!ts) return;
     this.modalError.set(null);
@@ -3819,7 +4097,69 @@ export class AffaireDetailComponent implements OnInit {
         this.refreshIndicators();
       },
       error: err => this.modalError.set(
-        err?.error?.message ?? this.translate.instant('AFFAIRES.DETAIL.TS.DELETE_ERROR')),
+        err?.error?.message ?? this.translate.instant('AFFAIRES.DETAIL.TS.CANCEL_ERROR')),
+    });
+  }
+
+  /** Suppression logique (is_deleted = 1), après confirmation. */
+  confirmTsDelete(ts: TsDto): void {
+    const t = (k: string) => this.translate.instant(k, { ref: ts.referenceTs, intitule: ts.intitule });
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.TS.DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      body:  t(this.isTsEngaged(ts) ? 'AFFAIRES.DETAIL.TS.DELETE_BODY_ENGAGED' : 'AFFAIRES.DETAIL.TS.DELETE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label:   t('AFFAIRES.DETAIL.TS.DELETE_CONFIRM'),
+          variant: 'primary',
+          icon:    'delete',
+          action:  r => {
+            r.close();
+            this.svc.deleteTS(ts.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.DETAIL.TS.DELETE_SUCCESS'));
+                this.loadTs();
+                // Un TS engagé a pu annuler des factures : la liste des factures suit.
+                this.loadInvoices();
+                this.refreshIndicators();
+              },
+              error: err => this.toast.error(err?.error?.message ?? t('AFFAIRES.DETAIL.TS.DELETE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  /** Restauration : le TS revient avec son statut d'avant la suppression. */
+  confirmTsRestore(ts: TsDto): void {
+    const t = (k: string) => this.translate.instant(k, { ref: ts.referenceTs, intitule: ts.intitule });
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.TS.RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('AFFAIRES.DETAIL.TS.RESTORE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label:   t('AFFAIRES.DETAIL.TS.RESTORE_CONFIRM'),
+          variant: 'primary',
+          icon:    'restore_from_trash',
+          action:  r => {
+            r.close();
+            this.svc.restoreTS(ts.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.DETAIL.TS.RESTORE_SUCCESS'));
+                this.loadTs();
+                this.refreshIndicators();
+              },
+              error: err => this.toast.error(err?.error?.message ?? t('AFFAIRES.DETAIL.TS.RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
     });
   }
 
@@ -4006,16 +4346,28 @@ export class AffaireDetailComponent implements OnInit {
         action: r => { r.close(); this.goToInvoice(invoiceId); },
       });
     }
+    if (ts.deleted && this.canManageTsDeletion() && this.canRestoreDeleted()) {
+      buttons.push({
+        label: this.translate.instant('AFFAIRES.DETAIL.TS.RESTORE'), variant: 'primary', icon: 'restore_from_trash',
+        action: r => { r.close(); this.confirmTsRestore(ts); },
+      });
+    }
     if (this.canDeleteTs(ts)) {
       buttons.push({
         label: this.translate.instant('AFFAIRES.DETAIL.TS.DELETE'), variant: 'secondary',
-        action: r => { r.close(); this.openTsDelete(ts); },
+        action: r => { r.close(); this.confirmTsDelete(ts); },
+      });
+    }
+    if (this.canCancelTs(ts)) {
+      buttons.push({
+        label: this.translate.instant('AFFAIRES.DETAIL.TS.CANCEL'), variant: 'secondary',
+        action: r => { r.close(); this.openTsCancel(ts); },
       });
     }
     if (this.canEditTs(ts)) {
       buttons.push({
         label: this.translate.instant('AFFAIRES.DETAIL.TS.EDIT'), variant: 'primary', icon: 'edit',
-        action: r => { r.close(); this.goToEditTs(ts); },
+        action: r => { r.close(); this.requestTsEdit(ts); },
       });
     }
 
@@ -4193,8 +4545,95 @@ export class AffaireDetailComponent implements OnInit {
   // que par son propre écran (et seulement tant qu'elle est modifiable), un paiement
   // se gère dans le module Paiements.
 
+  /** Suppression logique (V129) : brouillon DRAFT sans numéro, avec le droit de gérer la
+   * facturation (le serveur revérifie, FACT_MANAGE_BILLING). */
+  /** Toute facture depuis le 2026-12-10 : un brouillon est archivé, une facture émise /
+   *  envoyée / payée est annulée + archivée (lignes WIP « à facturer », paiements supprimés). */
+  canDeleteInvoice(inv: AffaireInvoiceItem): boolean {
+    return !inv.deleted && this.store.hasPermission('FACT_MANAGE_BILLING')
+      && (!this.isIssuedInvoice(inv) || this.store.hasPermission('FACT_DELETE_ENGAGED'));
+  }
+
+  private isIssuedInvoice(inv: AffaireInvoiceItem): boolean {
+    return inv.statut !== 'DRAFT' || !!inv.invoiceNumber;
+  }
+
+  confirmInvoiceDelete(inv: AffaireInvoiceItem): void {
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.INVOICES.DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      body:  t(this.isIssuedInvoice(inv) ? 'AFFAIRES.DETAIL.INVOICES.DELETE_BODY_ISSUED' : 'AFFAIRES.DETAIL.INVOICES.DELETE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.DETAIL.INVOICES.DELETE'), variant: 'primary', icon: 'delete',
+          action: r => {
+            r.close();
+            this.svc.deleteDraftInvoice(inv.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.DETAIL.INVOICES.DELETE_SUCCESS'));
+                this.loadInvoices();
+                this.loadPayments();
+                this.loadDeletedPayments();
+                this.refreshIndicators();
+              },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? t('AFFAIRES.DETAIL.INVOICES.DELETE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  canRestoreInvoice(inv: AffaireInvoiceItem): boolean {
+    return !!inv.deleted && this.store.hasPermission('FACT_MANAGE_BILLING') && this.canRestoreDeleted();
+  }
+
+  /** Restauration : la même facture revient en brouillon, ses lignes revalidées. */
+  confirmInvoiceRestore(inv: AffaireInvoiceItem): void {
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.INVOICES.RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t(inv.invoiceNumber ? 'AFFAIRES.DETAIL.INVOICES.RESTORE_BODY_ISSUED' : 'AFFAIRES.DETAIL.INVOICES.RESTORE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.DETAIL.INVOICES.RESTORE'), variant: 'primary', icon: 'restore_from_trash',
+          action: r => {
+            r.close();
+            this.svc.restoreDraftInvoice(inv.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.DETAIL.INVOICES.RESTORE_SUCCESS'));
+                this.loadInvoices();
+                this.loadPayments();
+                this.loadDeletedPayments();
+                this.refreshIndicators();
+              },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? t('AFFAIRES.DETAIL.INVOICES.RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  /** Brouillon / retournée : édition ; émise / envoyée : FACT_EDIT_EMITTED_INVOICE ou
+   *  FACT_EDIT_ENGAGED ; payée, partiellement payée, en litige : FACT_EDIT_ENGAGED (2026-12-11).
+   *  Les deux derniers cas passent par « Modifier la facture émise » de la fiche facture. */
   canEditInvoice(inv: AffaireInvoiceItem): boolean {
-    return EDITABLE_INVOICE_STATUTS.has(inv.statut ?? '');
+    if (inv.deleted) return false;
+    const s = inv.statut ?? '';
+    if (EDITABLE_INVOICE_STATUTS.has(s)) return true;
+    if (s === 'EMITTED' || s === 'SENT') {
+      return this.store.hasPermission('FACT_EDIT_EMITTED_INVOICE') || this.store.hasPermission('FACT_EDIT_ENGAGED');
+    }
+    return ['PARTIALLY_PAID', 'PAID', 'DISPUTED'].includes(s) && this.store.hasPermission('FACT_EDIT_ENGAGED');
   }
 
   editInvoice(inv: AffaireInvoiceItem): void {
@@ -4251,6 +4690,25 @@ export class AffaireDetailComponent implements OnInit {
     this.router.navigate(['ts', ts.id, 'edit'], { relativeTo: this.route });
   }
 
+  /** TS déjà validé : confirmation avant d'ouvrir la page de modification (2026-12-11). */
+  requestTsEdit(ts: TsDto): void {
+    if (ts.statut === 'CREATED') { this.goToEditTs(ts); return; }
+    const t = (k: string) => this.translate.instant(k, { ref: ts.referenceTs ?? '' });
+    this.modals.open({
+      title: t('AFFAIRES.DETAIL.TS.EDIT_ENGAGED_TITLE'),
+      icon:  'edit',
+      size:  'sm',
+      body:  t(this.isTsEngaged(ts) ? 'AFFAIRES.DETAIL.TS.EDIT_ENGAGED_BODY'
+             : ts.statut === 'ANNULE' ? 'AFFAIRES.DETAIL.TS.EDIT_CANCELLED_BODY'
+             : 'AFFAIRES.DETAIL.TS.EDIT_VALIDATED_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: t('AFFAIRES.DETAIL.TS.EDIT'), variant: 'primary', icon: 'edit',
+          action: r => { r.close(); this.goToEditTs(ts); } },
+      ],
+    });
+  }
+
   /**
    * « Nouvelle facture » ouvre l'ASSISTANT de création, affaire déjà sélectionnée — et
    * non plus la liste des factures filtrée, qui obligeait à recliquer sur « Nouvelle
@@ -4300,7 +4758,8 @@ export class AffaireDetailComponent implements OnInit {
 
   exportTs(): void {
     const ref = this.affaire()?.reference ?? this.numId;
-    this.exportSvc.download(this.exportSvc.affaireTs(this.numId, this.filteredTs().map(ts => ts.id)),
+    // L'export ne porte que sur les TS actifs, même si les supprimés sont affichés.
+    this.exportSvc.download(this.exportSvc.affaireTs(this.numId, this.filteredTs().filter(ts => !ts.deleted).map(ts => ts.id)),
       `TS_${ref}.xlsx`, this.exporting);
   }
 
@@ -4348,6 +4807,12 @@ export class AffaireDetailComponent implements OnInit {
     if (!d) return '—';
     return new Date(d).toLocaleDateString('fr-FR',
       { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  /** Horodatage court « 09/12/2026 14:50 » — colonne « Supprimé le » des TS. */
+  private formatDateTimeShort(d: string): string {
+    return new Date(d).toLocaleString('fr-FR',
+      { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
   private priorityOf(date: string, now: number): 'high' | 'medium' | 'standard' {

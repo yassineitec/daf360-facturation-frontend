@@ -19,7 +19,7 @@ import { PlFxRateAdminService } from '../../reporting/pl-fx-rate-admin.service';
 import { FxApiRefreshResult } from '../../reporting/pl-fx-rate.model';
 
 type Provider = 'frankfurter' | 'fixer';
-type RunMode = 'last' | 'period';
+type RunMode = 'last' | 'current' | 'period';
 
 /** Un taux écrit, cliquable vers « Par mois » : « TND/EUR 2026-11 » → { pair, month }. */
 export interface ForexRateTarget { pair: string; month: string }
@@ -31,8 +31,8 @@ const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /**
  * Onglet « API Forex » (Administration → Taux de change) : l'unique API de taux, qui remplit les
- * taux mensuels (statut SOURCED, à confirmer ; jamais d'écrasement d'un taux confirmé, importé ou
- * saisi).
+ * taux mensuels (confirmés tout de suite depuis le 2026-12-09 ; jamais d'écrasement d'un taux confirmé
+ * par une personne, importé ou saisi).
  *
  * Une carte pleine hauteur (daf-section-card, aide daf-help-popover intégrée) et cinq sections
  * dépliables daf-accordion-card (fournisseur, devises suivies, planification, dernière mise à
@@ -435,6 +435,7 @@ export class ForexApiPanelComponent implements OnInit {
     this.translate.currentLang();
     return [
       { value: 'last', label: this.translate.instant('ADMIN.FOREX_API.MODE_LAST'), icon: 'event' },
+      { value: 'current', label: this.translate.instant('ADMIN.FOREX_API.MODE_CURRENT'), icon: 'today' },
       ...(this.canManagePeriod()
         ? [{ value: 'period', label: this.translate.instant('ADMIN.FOREX_API.MODE_PERIOD'), icon: 'date_range' }]
         : []),
@@ -442,6 +443,10 @@ export class ForexApiPanelComponent implements OnInit {
   });
 
   readonly lastFinishedMonth = computed(() => ForexApiPanelComponent.defaultRange().to);
+  readonly currentMonth = computed(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
 
   /** Calendrier de la période : les 36 derniers mois terminés sont cliquables. */
   readonly firstSelectableMonth = computed(() => {
@@ -486,6 +491,10 @@ export class ForexApiPanelComponent implements OnInit {
     return n;
   });
 
+  setRunMode(v: string | undefined): void {
+    this.runMode.set(v === 'period' || v === 'current' ? v : 'last');
+  }
+
   readonly trackedCount = computed(() => this.currencyChips().filter(c => !c.unpublished).length);
 
   run(): void {
@@ -506,7 +515,8 @@ export class ForexApiPanelComponent implements OnInit {
     }
     this.running.set(true);
     this.periodResult.set(null);
-    this.api.refresh().subscribe({
+    const call = this.runMode() === 'current' ? this.api.refreshCurrent() : this.api.refresh();
+    call.subscribe({
       next: result => {
         this.running.set(false);
         if (result.success) this.toast.success(result.message);
@@ -593,6 +603,16 @@ export class ForexApiPanelComponent implements OnInit {
     if (isNaN(d.getTime())) return iso;
     return d.toLocaleDateString(this.locale(), { day: 'numeric', month: 'short', year: 'numeric' })
       + ', ' + d.toLocaleTimeString(this.locale(), { hour: '2-digit', minute: '2-digit' });
+  }
+
+  // ── Taux de l'API différents du taux en place : notés seulement, jamais appliqués ──
+  /** Une ligne par taux différent : « TND/EUR déc. 2026 : 1,000000 (en place) → 3,412345 (API) ». */
+  proposalTitle(h: ForexRefreshLogDto): string {
+    const f = (v: number | null | undefined) => v == null ? '—'
+      : v.toLocaleString(this.locale(), { minimumFractionDigits: 6, maximumFractionDigits: 6 });
+    const lines = (h.proposed ?? []).map(p =>
+      `${p.pair} ${this.monthShort(`${p.year}-${String(p.month).padStart(2, '0')}`)} : ${f(p.currentAvg)} → ${f(p.avg)}`);
+    return [this.translate.instant('ADMIN.FOREX_API.APPLY_TITLE'), ...lines].join('\n');
   }
 
   logOf(row: TableRow): ForexRefreshLogDto {

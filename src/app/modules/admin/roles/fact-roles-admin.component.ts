@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -240,6 +241,8 @@ export class FactRolesAdminComponent implements OnInit {
 
   /** Recherche texte côté client (tous les rôles arrivent en un appel). */
   readonly roleSearch = signal('');
+  /** Recherche gardée en changeant de page Finance. */
+  private readonly memory = rememberPageState('admin.roles', { roleSearch: this.roleSearch });
   readonly filteredRoleRows = computed<TableRow[]>(() =>
     searchTableRows(this.roleRows(), this.roleColumns(), this.roleSearch()));
 

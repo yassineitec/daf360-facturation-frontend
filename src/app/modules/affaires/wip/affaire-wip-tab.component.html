@@ -839,6 +839,39 @@
       </daf-card>
     }
 
+    <!-- ── Lots facturés — annulables depuis le 2026-12-10 (facture annulée, documents remis
+         au % d'avant le lot). ── -->
+    @if (invoicedBatches().length) {
+      <daf-card [options]="{ variant: 'glass', radius: 'xl', padding: 'md' }">
+        <div class="flex flex-col gap-3">
+          <h3 class="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
+            <span class="material-symbols-outlined text-[18px]">receipt_long</span>
+            {{ 'AFFAIRES.WIP.INVOICED_BATCHES_TITLE' | translate }}
+          </h3>
+          @for (b of invoicedBatches(); track b.batchId) {
+            <div class="flex items-center gap-4 border-b border-outline-variant/50 pb-2 last:border-0">
+              <div class="flex flex-1 flex-col gap-0.5 text-[12px]">
+                <span class="font-semibold">{{ b.billingDate | date:'dd/MM/yyyy' }} · {{ b.entries.length }} {{ 'AFFAIRES.WIP.DOCUMENTS' | translate }}</span>
+                <span class="text-on-surface-variant">
+                  @for (e of b.entries; track e.billingLineId; let last = $last) {
+                    {{ e.documentNom }} ({{ e.pctPrecedent }} → {{ e.pctSaisi }} %){{ last ? '' : ' · ' }}
+                  }
+                </span>
+              </div>
+              <p class="text-[16px] font-black text-success">{{ b.combinedMontant | displayCurrency : affaire.devise : 'stock' }}</p>
+              @if (canDeleteEngaged()) {
+                <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'close', title: ('AFFAIRES.WIP.CANCEL_BATCH_ACTION' | translate) }"
+                  (onClick)="cancelBatch(b.batchId, true)" />
+              }
+            </div>
+          }
+          @if (livrableCancelError()) {
+            <p class="text-[12px] text-danger">{{ livrableCancelError() }}</p>
+          }
+        </div>
+      </daf-card>
+    }
+
     <!-- ── Historique — n'apparaît que s'il y a au moins une ligne facturée. ── -->
     @if (livrableHistory().length) {
     <daf-card [options]="{ variant: 'glass', radius: 'xl', padding: 'md' }" class="history-card-static"

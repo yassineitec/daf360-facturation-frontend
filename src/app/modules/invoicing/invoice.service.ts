@@ -95,6 +95,11 @@ export class InvoiceService {
     return this.http.post<void>(`${this.base}/invoices/${id}/send`, {});
   }
 
+  /** Modification d'un paiement (2026-12-11) — PUT /payments/{id}. */
+  updatePayment(paymentId: number, dto: RecordPaymentRequest): Observable<void> {
+    return this.http.put<void>(`${this.base}/payments/${paymentId}`, dto);
+  }
+
   recordPayment(id: number, dto: RecordPaymentRequest): Observable<void> {
     return this.http.post<void>(`${this.base}/invoices/${id}/payment`, dto);
   }

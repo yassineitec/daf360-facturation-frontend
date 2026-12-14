@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed, effect, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed, effect, untracked, viewChild } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -78,6 +79,8 @@ export class ClientListComponent implements OnInit {
   private readonly translate      = inject(TranslateService);
   private readonly listSvc        = inject(FactListService);
   private readonly exportSvc      = inject(ExportService);
+  private readonly countryPicker  = inject(CountryPickerService);
+  private readonly destroyRef     = inject(DestroyRef);
 
   /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -371,6 +374,13 @@ export class ClientListComponent implements OnInit {
     this.restoreState();
     this.loadSectors();
     this.svc.getPays().subscribe(list => this.paysList.set(list));
+    // Le sélecteur de pays ne propose que les entités qui ont des clients ; restriction
+    // retirée en quittant la page (les autres pages retrouvent la liste complète).
+    this.svc.getUsedPaysIsoCodes().subscribe({
+      next: isos => this.countryPicker.restrictTo(this, isos),
+      error: () => this.countryPicker.clearRestriction(this),
+    });
+    this.destroyRef.onDestroy(() => this.countryPicker.clearRestriction(this));
     this.loadedEntity = this.filterEntity();
     this.load();
     this.loadClientCountries();

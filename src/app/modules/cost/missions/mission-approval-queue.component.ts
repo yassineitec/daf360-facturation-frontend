@@ -1,3 +1,7 @@
+import { DestroyRef } from '@angular/core';
+import { map } from 'rxjs';
+import { CountryPickerService } from '../../../core/country-picker.service';
+import { rememberPageState } from '../../../core/page-state';
 import {
   Component, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
@@ -77,6 +81,13 @@ const GUIDE_STEPS: GuideStep[] = [
   templateUrl: './mission-approval-queue.component.html',
 })
 export class MissionApprovalQueueComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des missions en attente (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, inject(MissionApprovalService).pending(null).pipe(
+      map(list => ({ rhIds: list.map(m => m.paysId) }))), inject(DestroyRef));
+  })();
+
   readonly guideSteps = GUIDE_STEPS;
 
   /** Vue tableau uniquement (undefined en vue cartes) — son `daf-data-table` va au `[table]` de la toolbar. */
@@ -158,6 +169,13 @@ export class MissionApprovalQueueComponent implements OnInit {
   readonly countryFilter = signal('');
   /** Picked period (one day or [from, to]) — keeps missions overlapping it. */
   readonly periodFilter = signal<Date[] | null>(null);
+
+  /** Recherche, filtres et vue gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('cost.missions-approval', {
+    viewMode: this.viewMode, searchTerm: this.searchTerm, scopeFilter: this.scopeFilter,
+    urgencyFilter: this.urgencyFilter, employeeFilter: this.employeeFilter,
+    countryFilter: this.countryFilter, periodFilter: this.periodFilter,
+  });
 
   // ── Decision modal ───────────────────────────────────────────────────────
   readonly selected = signal<MissionApprovalItem | null>(null);

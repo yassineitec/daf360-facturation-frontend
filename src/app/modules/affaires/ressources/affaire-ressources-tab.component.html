@@ -106,12 +106,16 @@
       <span class="material-symbols-outlined spin">progress_activity</span>
       {{ 'AFFAIRES.RESSOURCES.LOADING' | translate }}
     </div>
-  } @else if (ressources().length) {
-    <!-- Barre ajoutée pour porter [table] : réinitialiser + choix des colonnes à droite. -->
+  } @else if (ressources().length || deletedRessources().length) {
+    <!-- Barre ajoutée pour porter [table] : réinitialiser + choix des colonnes à droite.
+         Filtre « Afficher les ressources supprimées » (suppression logique V128). -->
     <daf-search-toolbar class="block mb-3"
       [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
       [value]="ressourcesSearch()" [debounce]="200"
       (valueChange)="ressourcesSearch.set($event)"
+      [filterFields]="ressourcesFilterFields()"
+      [filterConfig]="ressourcesFilterConfig()"
+      (filterApply)="onRessourcesFilterApply($event)"
       [table]="ressourcesTable">
       <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
         [disabled]="filteredRessourcesRows().length === 0"
@@ -150,7 +154,9 @@
 
         <ng-template dafCell="status" let-row>
           <div class="flex items-center gap-1.5">
-            @if (row['_raw'].isActive) {
+            @if (row['_raw'].deleted) {
+              <daf-badge [label]="'AFFAIRES.RESSOURCES.DELETED_BADGE' | translate" [options]="{ variant: 'danger', size: 'sm', dot: true }" />
+            } @else if (row['_raw'].isActive) {
               <daf-badge [label]="'AFFAIRES.RESSOURCES.ACTIVE' | translate" [options]="{ variant: 'success', size: 'sm', dot: true }" />
             } @else {
               <daf-badge [label]="'AFFAIRES.RESSOURCES.INACTIVE' | translate" [options]="{ variant: 'neutral', size: 'sm', dot: true }" />
@@ -162,7 +168,24 @@
         </ng-template>
 
         <ng-template dafCell="_actions" let-row>
-          @if (row['_raw'].isActive) {
+          @if (row['_raw'].deleted) {
+            @if (canRestoreDeleted()) {
+              <div class="action-btns">
+                <button class="act-btn act-btn--green" (click)="confirmRestore(row['_raw'])">
+                  <span class="material-symbols-outlined">restore_from_trash</span>
+                  {{ 'AFFAIRES.RESSOURCES.RESTORE' | translate }}
+                </button>
+              </div>
+            }
+          } @else if (!row['_raw'].isActive) {
+            <!-- Ressource désactivée : elle reste visible, on peut maintenant la supprimer. -->
+            <div class="action-btns">
+              <button class="act-btn act-btn--red" (click)="confirmDelete(row['_raw'])">
+                <span class="material-symbols-outlined">delete</span>
+                {{ 'AFFAIRES.RESSOURCES.DELETE' | translate }}
+              </button>
+            </div>
+          } @else {
             @if (editingId() === row['id']) {
               <div class="action-btns">
                 <button class="act-btn act-btn--green" [disabled]="savingEdit()" (click)="saveEdit(row['_raw'])">
@@ -185,6 +208,10 @@
                 <button class="act-btn act-btn--red" (click)="deactivate(row['_raw'])">
                   <span class="material-symbols-outlined">person_remove</span>
                   {{ 'AFFAIRES.RESSOURCES.DEACTIVATE' | translate }}
+                </button>
+                <button class="act-btn act-btn--red" (click)="confirmDelete(row['_raw'])"
+                  [title]="'AFFAIRES.RESSOURCES.DELETE' | translate">
+                  <span class="material-symbols-outlined">delete</span>
                 </button>
               </div>
             }

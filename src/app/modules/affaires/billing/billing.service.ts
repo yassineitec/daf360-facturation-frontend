@@ -90,6 +90,11 @@ export interface ExpenseDto {
   validatedBy:       number | null;
   validatedAt:       string | null;
   createdAt:         string;
+  /** Suppression logique (colonne is_deleted) ; deletedAt / deletedBy renseignés
+   * seulement dans `getDeletedExpenses`. */
+  deleted?:          boolean;
+  deletedAt?:        string | null;
+  deletedBy?:        number | null;
 }
 
 export interface AuditLogEntryDto {
@@ -241,6 +246,12 @@ export class BillingService {
 
   // ── Expenses (RMB) ─────────────────────────────────────────────────────────
 
+  /** Modification d'un frais (2026-12-11) — même multipart que la saisie. */
+  updateExpense(expenseId: number, formData: FormData): Observable<ExpenseDto> {
+    return this.http.put<ExpenseDto>(
+      `${this.base}/billing/rmb/expenses/${expenseId}`, formData, this.opts);
+  }
+
   submitExpense(affaireId: number, formData: FormData): Observable<ExpenseDto> {
     return this.http.post<ExpenseDto>(
       `${this.base}/billing/rmb/${affaireId}/expenses`, formData, this.opts);
@@ -266,6 +277,24 @@ export class BillingService {
   refuseExpense(expenseId: number, motif: string): Observable<ExpenseDto> {
     return this.http.post<ExpenseDto>(
       `${this.base}/billing/rmb/expenses/${expenseId}/reject`, { motif }, this.opts);
+  }
+
+  /** Suppression logique (frais EN_ATTENTE ou REJETE non facturé). */
+  deleteExpense(expenseId: number): Observable<void> {
+    return this.http.delete<void>(
+      `${this.base}/billing/rmb/expenses/${expenseId}`, this.opts);
+  }
+
+  /** Restauration d'un frais supprimé : il revient avec son statut d'avant. */
+  restoreExpense(expenseId: number): Observable<ExpenseDto> {
+    return this.http.post<ExpenseDto>(
+      `${this.base}/billing/rmb/expenses/${expenseId}/restore`, {}, this.opts);
+  }
+
+  /** Frais supprimés de l'affaire, avec `deletedAt` / `deletedBy`. */
+  getDeletedExpenses(affaireId: number): Observable<ExpenseDto[]> {
+    return this.http.get<ExpenseDto[]>(
+      `${this.base}/billing/rmb/${affaireId}/expenses/deleted`, this.opts);
   }
 
   // ── Approval Queues ────────────────────────────────────────────────────────

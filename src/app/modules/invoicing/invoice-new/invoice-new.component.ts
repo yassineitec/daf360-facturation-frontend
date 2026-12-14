@@ -193,7 +193,7 @@ export class InvoiceNewComponent implements OnInit {
     this.invSvc.getInvoice(id).subscribe({
       next: inv => {
         this.editInvoiceId.set(id);
-        this.amendMode.set(inv.statut === 'EMITTED' || inv.statut === 'SENT');
+        this.amendMode.set(['EMITTED', 'SENT', 'PARTIALLY_PAID', 'PAID', 'DISPUTED'].includes(inv.statut ?? ''));
         // Only meaningful for a combined invoice (affaireId == null): the backend sets that
         // null unconditionally for any DF-combined invoice, whether it really spans several
         // distinct affaires or is just several billing-mode lines from the SAME affaire (see

@@ -1,8 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, Signal, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Store } from '@ngrx/store';
-import { selectSelectedCountryId, selectSelectedCountryIds } from '@khalilrebhiitec/daf360';
+import { CountryPickerService } from './country-picker.service';
 import { catchError, map, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AffaireService } from '../modules/affaires/affaire.service';
@@ -33,8 +32,8 @@ export class HeaderPaysService {
   private readonly http       = inject(HttpClient);
   private readonly affaireSvc = inject(AffaireService);
 
-  /** L'id RH tel que le shell l'a mis dans le store ; null = « Tous les pays ». */
-  private readonly rhId = inject(Store).selectSignal(selectSelectedCountryId);
+  /** L'id RH coché (choix effectif du sélecteur : réduit aux pays de la page) ; null = « Tous les pays ». */
+  private readonly rhId = inject(CountryPickerService).activeCountry;
 
   /** id RH → ISO. `null` tant que non chargé ; `'failed'` si l'API RH a échoué. */
   private readonly rhIsoById = toSignal(
@@ -54,7 +53,7 @@ export class HeaderPaysService {
   );
 
   /** Les ids RH de TOUS les drapeaux cochés ([] = « Tous les pays »). */
-  private readonly rhIds = inject(Store).selectSignal(selectSelectedCountryIds);
+  private readonly rhIds = inject(CountryPickerService).activeCountries;
 
   /**
    * Multi-pays : les ids FINANCE de tous les drapeaux cochés, triés et séparés par des

@@ -1,6 +1,5 @@
 import { Signal, computed, inject } from '@angular/core';
-import { Store } from '@ngrx/store';
-import { selectSelectedCountryIds } from '@khalilrebhiitec/daf360';
+import { CountryPickerService } from './country-picker.service';
 
 /**
  * Les drapeaux cochés, en ids RH BRUTS (table `pays` du RH), triés et séparés par des
@@ -15,7 +14,8 @@ import { selectSelectedCountryIds } from '@khalilrebhiitec/daf360';
  * À appeler dans un contexte d'injection.
  */
 export function injectHeaderRhPays(): Signal<string | undefined> {
-  const ids = inject(Store).selectSignal(selectSelectedCountryIds);
+  // Choix EFFECTIF du sélecteur : réduit aux pays de la page quand elle le restreint.
+  const ids = inject(CountryPickerService).activeCountries;
   return computed(() => {
     const list = [...new Set(ids().map(Number).filter(id => Number.isInteger(id) && id > 0))]
       .sort((a, b) => a - b);

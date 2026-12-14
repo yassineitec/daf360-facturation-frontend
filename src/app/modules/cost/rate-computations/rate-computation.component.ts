@@ -1,3 +1,5 @@
+import { DestroyRef } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Component, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import {
@@ -92,6 +94,12 @@ interface CalcTile {
   styleUrl: './rate-computation.component.scss',
 })
 export class RateComputationComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont un barème ou des coûts collaborateurs (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('rate-computations'), inject(DestroyRef));
+  })();
+
   readonly guideSteps = GUIDE_STEPS;
 
   private readonly svc       = inject(CostService);

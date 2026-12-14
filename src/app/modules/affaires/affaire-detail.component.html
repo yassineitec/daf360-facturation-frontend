@@ -983,7 +983,7 @@
 <ng-template #tsDeleteTpl>
   <div class="flex flex-col gap-5">
     <p class="text-body-md font-bold text-on-surface">{{ tsDeleteSummary() }}</p>
-    <p class="text-body-sm text-on-surface-variant">{{ 'AFFAIRES.DETAIL.TS.DELETE_HINT' | translate }}</p>
+    <p class="text-body-sm text-on-surface-variant">{{ 'AFFAIRES.DETAIL.TS.CANCEL_HINT' | translate }}</p>
 
     <daf-form-field
       [options]="tsDeleteMotifOptions()"
@@ -1215,5 +1215,7 @@
 
 <!-- Guide de la fiche, lancé depuis « Aide & guides » ou l'assistant. Chaque étape d'onglet
      ouvre son onglet ; à la fermeture, on revient à l'onglet d'avant le guide. -->
+<!-- Modification d'un paiement (onglet Paiements, 2026-12-11) : même dialogue que la saisie. -->
+<app-payment-modal #paymentModal />
 <app-page-guide storageKey="affaire-detail" [steps]="guideSteps()"
                 (tabChange)="onGuideTab($event)" (closed)="onGuideClosed()" />

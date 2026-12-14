@@ -1,4 +1,8 @@
+import { DestroyRef } from '@angular/core';
+import { map } from 'rxjs';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Component, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -59,6 +63,13 @@ const STATUS_VARIANT: Record<AdvanceStatus, BadgeVariant> = {
   templateUrl: './salary-advance-list.component.html',
 })
 export class SalaryAdvanceListComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des avances (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, inject(SalaryAdvanceApprovalService).list().pipe(
+      map(list => ({ rhIds: list.map(a => a.paysId) }))), inject(DestroyRef));
+  })();
+
   private readonly svc = inject(SalaryAdvanceApprovalService);
   private readonly modal = inject(ModalService);
   private readonly translate = inject(TranslateService);
@@ -123,6 +134,11 @@ export class SalaryAdvanceListComponent implements OnInit {
   readonly filters = signal<FilterResult>({});
   /** Cards by default, like the two approval queues next door; the table is the second view. */
   readonly viewMode = signal<'grid' | 'list'>('grid');
+
+  /** Recherche, filtres et vue gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('cost.salary-advances', {
+    search: this.search, filters: this.filters, viewMode: this.viewMode,
+  });
 
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
     this.translate.currentLang();
@@ -239,6 +255,10 @@ export class SalaryAdvanceListComponent implements OnInit {
       cancelLabel: t('FACTURATION.ADVANCES.FILTER_CANCEL'),
       resetLabel: t('FACTURATION.ADVANCES.FILTER_RESET'),
       align: 'right',
+      // Seed lu une fois : le panneau naît avec les filtres restaurés. Les trois champs sont
+      // des `select`, émis en valeur seule mais attendus en `string[]` dans le seed.
+      initialValues: Object.fromEntries(Object.entries(untracked(this.filters))
+        .map(([k, v]) => [k, v == null || v === '' ? [] : Array.isArray(v) ? v : [String(v)]])),
     };
   });
 

@@ -1,3 +1,5 @@
+import { DestroyRef } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Component, OnInit, TemplateRef, inject, signal, computed, effect, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -69,6 +71,12 @@ const GUIDE_STEPS: GuideStep[] = [
   templateUrl: './employee-cost.component.html',
 })
 export class EmployeeCostComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des collaborateurs avec un coût (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('employee-costs'), inject(DestroyRef));
+  })();
+
   readonly guideSteps = GUIDE_STEPS;
 
   /** Vue tableau uniquement (undefined en vue cartes) — son `daf-data-table` va au `[table]` de la toolbar. */

@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Store } from '@ngrx/store';
 import { selectSelectedCountryId } from '@khalilrebhiitec/daf360';
 import { ReconciliationService } from '../reconciliation.service';
@@ -47,6 +48,12 @@ const GUIDE_STEPS: GuideStep[] = [
   styleUrl:    './reconciliation.component.scss',
 })
 export class ReconciliationComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des relevés ou des factures émises (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('reconciliation'), inject(DestroyRef));
+  })();
+
   readonly guideSteps = GUIDE_STEPS;
 
   private readonly svc = inject(ReconciliationService);
