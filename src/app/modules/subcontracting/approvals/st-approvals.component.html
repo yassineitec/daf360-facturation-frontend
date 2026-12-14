@@ -17,14 +17,23 @@
         <span class="material-symbols-outlined text-[18px] text-danger">block</span>
         {{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }} — {{ r.affaireReference }} · {{ r.referenceOst }} — {{ r.titre }}
       </p>
+      @if (r.phase === 'NEGOCIATION') {
+        <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.REJECT_HINT' | translate }}</p>
+      }
       <div class="flex flex-wrap items-end gap-2">
+        @if (r.phase === 'NEGOCIATION') {
+          <div data-field="new-amount" class="w-56">
+            <daf-form-field [value]="newAmount" (valueChange)="newAmount = asNum($event)"
+              [options]="{ type: 'number', required: true, suffixText: r.devise, label: ('SUBCONTRACTING.NEGO.FIELD.NEW_AMOUNT' | translate) }" />
+          </div>
+        }
         <daf-form-field class="min-w-64 flex-1"
           [value]="reason"
           (valueChange)="reason = $any($event) ?? ''"
-          [options]="{ type: 'text', required: true,
+          [options]="{ type: 'text', required: r.phase !== 'NEGOCIATION',
                        label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate),
                        placeholder: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
-        <daf-button
+        <daf-button data-action="confirm-reject"
           [options]="{ variant: 'danger', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate,
                        disabled: busy(), loading: busy() }"
           (onClick)="confirmReject(r)" />
@@ -45,7 +54,7 @@
       <div class="flex items-center justify-end gap-2">
         <fact-table-action icon="task_alt" [disabled]="busy()"
           [tooltip]="'SUBCONTRACTING.WF.ACTION.APPROVE' | translate" (action)="approve(raw(row))" />
-        <fact-table-action icon="block" variant="danger" [disabled]="busy()"
+        <fact-table-action data-action="reject" icon="block" variant="danger" [disabled]="busy()"
           [tooltip]="'SUBCONTRACTING.WF.ACTION.REJECT' | translate" (action)="startReject(raw(row))" />
         <fact-table-action icon="open_in_new"
           [tooltip]="'SUBCONTRACTING.APPROVALS.OPEN' | translate" (action)="open(raw(row))" />

@@ -11,6 +11,7 @@ import { TableActionComponent } from '../../../shared/table-action.component';
 import { tableTools } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
 import { fmtAmt, StPendingApprovalDto } from '../subcontracting.model';
+import { stCircuitLabel } from '../subcontracting-display';
 
 @Component({
   selector: 'app-st-approvals',
@@ -32,6 +33,8 @@ export class StApprovalsComponent {
   readonly busy = signal(false);
   readonly fmtAmt = fmtAmt;
   reason = '';
+  /** Refus d'une proposition du sous-traitant (phase NEGOCIATION) : contre-proposition d'ARX. */
+  newAmount = 0;
   private readonly date = inject(DatePipe);
 
   /** Ligne dont le refus attend son motif (panneau au-dessus du tableau). */
@@ -86,7 +89,9 @@ export class StApprovalsComponent {
 
   protected raw(row: TableRow): StPendingApprovalDto { return row['_raw'] as StPendingApprovalDto; }
 
-  startReject(r: StPendingApprovalDto): void { this.rejecting.set(r.stepId); this.reason = ''; }
+  startReject(r: StPendingApprovalDto): void { this.rejecting.set(r.stepId); this.reason = ''; this.newAmount = 0; this.error.set(null); }
+
+  asNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 
   load(): void {
     this.loading.set(true);
@@ -100,10 +105,16 @@ export class StApprovalsComponent {
   }
 
   confirmReject(r: StPendingApprovalDto): void {
-    if (!this.reason.trim()) { this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_REFUS_MOTIF')); return; }
+    const nego = r.phase === 'NEGOCIATION';
+    if (nego && !(Number(this.newAmount) > 0)) {
+      this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_NOUVEAU_MONTANT')); return;
+    }
+    if (!nego && !this.reason.trim()) { this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_REFUS_MOTIF')); return; }
     this.error.set(null);
     this.busy.set(true);
-    this.wf.reject(r.ordreId, r.stepId, this.reason.trim()).subscribe({
+    const call = nego ? this.wf.reject(r.ordreId, r.stepId, this.reason.trim() || null, Number(this.newAmount))
+                      : this.wf.reject(r.ordreId, r.stepId, this.reason.trim());
+    call.subscribe({
       next: () => { this.busy.set(false); this.rejecting.set(null); this.reason = ''; this.load(); },
       error: e => this.fail(e),
     });
@@ -113,13 +124,8 @@ export class StApprovalsComponent {
     this.router.navigate(this.paths.affaire(r.affaireId) as string[], { queryParams: { tab: 'sous-traitance' } });
   }
 
-  /** « Validation finale », « Avenant n°2 »… */
-  phaseLabel(r: StPendingApprovalDto): string {
-    const phase = this.translate.instant('SUBCONTRACTING.WF.PHASE.' + r.phase);
-    return r.avenantNumero
-      ? `${phase} ${this.translate.instant('SUBCONTRACTING.AV.NUMERO_SHORT', { n: r.avenantNumero })}`
-      : phase;
-  }
+  /** « Validation finale », « Avenant n°2 », « Validation de la proposition — tour 3 »… */
+  phaseLabel(r: StPendingApprovalDto): string { return stCircuitLabel(this.translate, r); }
 
   /** 422 → libellé de la règle s'il existe, sinon `detail` ; 403 → accès refusé. */
   private fail(e: unknown): void {

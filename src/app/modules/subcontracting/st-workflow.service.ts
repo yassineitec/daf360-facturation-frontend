@@ -28,8 +28,11 @@ export class StWorkflowService {
   approve(id: number, stepId: number, commentaire?: string | null): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/valider`, { commentaire: commentaire ?? null });
   }
-  reject(id: number, stepId: number, commentaire: string): Observable<OstDetailDto> {
-    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/refuser`, { commentaire });
+  /** Refus d'une étape. Phase NEGOCIATION : `nouveauMontant` (contre-proposition d'ARX) obligatoire,
+   *  motif facultatif ; autres phases : motif obligatoire. */
+  reject(id: number, stepId: number, commentaire: string | null, nouveauMontant?: number | null): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/etapes/${stepId}/refuser`,
+      { commentaire, nouveauMontant: nouveauMontant ?? null });
   }
   /** Demande du sous-traitant (premier montant) : ouvre le tour 1, seulement s'il n'existe aucun tour. */
   openFirstRequest(id: number, req: UpdateOffreRequest): Observable<OstDetailDto> {

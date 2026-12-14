@@ -7618,7 +7618,8 @@
       "PHASE": {
         "INITIALE": "Initial approval",
         "FINALE": "Final approval",
-        "AVENANT": "Amendment"
+        "AVENANT": "Amendment",
+        "NEGOCIATION": "Proposal approval"
       },
       "STEP_STATUT": {
         "EN_ATTENTE": "Pending",
@@ -7757,8 +7758,11 @@
         "RG_ST_TOUR_ORDRE": "This round does not belong to this subcontracting.",
         "RG_ST_MONTANT_VERROUILLE": "The amount is not changed through the form: use \"Enter the subcontractor's request\" then the negotiation rounds.",
         "RG_ST_PHASE_OBSOLETE": "The initial approval no longer exists: this circuit can no longer be decided.",
-        "RG_ST_TOUR_EXISTE": "The subcontractor's request has already been entered: continue the negotiation in the current round.",
-        "RG_ST_TOUR_RELANCE_PAR": "Relaunching requires stating who relaunches (the subcontractor or ARX)."
+        "RG_ST_TOUR_EXISTE": "A negotiation round is already in progress: continue the negotiation in that round.",
+        "RG_ST_TOUR_RELANCE_PAR": "Only the subcontractor relaunches (new request): ARX responds through its approvers.",
+        "RG_ST_NOUVEAU_MONTANT": "The new amount (ARX counter-offer) is required to reject the subcontractor's proposal.",
+        "RG_ST_TOUR_EN_VALIDATION": "This subcontractor proposal is under approval: ARX's response comes from the approvers.",
+        "RG_ST_TOUR_CONTRE_ST": "The subcontractor counter-offers with a new request, which goes to approval."
       },
       "CONTACT": {
         "NEW": "New contact",
@@ -7965,6 +7969,9 @@
       "WAITING_REQUEST": "Awaiting the subcontractor's request",
       "STEP": "Round {{n}} in progress",
       "CURRENT": "Round {{n}} in progress",
+      "CIRCUIT_TITLE": "Proposal approval — round {{n}}",
+      "EN_VALIDATION_HINT": "Proposal of {{amount}} under approval: ARX responds through its approvers.",
+      "REJECT_HINT": "Rejecting the subcontractor's proposal means making a counter-offer: enter ARX's new amount.",
       "EMPTY": "No negotiation round.",
       "RETENU": "Agreed amount",
       "CONFIRM": "Confirm",
@@ -8000,6 +8007,10 @@
         "REFUSEE": "Refused",
         "RELANCEE": "Relaunched"
       },
+      "ISSUE_STATE": {
+        "EN_VALIDATION": "Under approval",
+        "ATTENTE_ST": "Awaiting the subcontractor"
+      },
       "ISSUE_RELANCEE_PAR": {
         "SOUS_TRAITANT": "Relaunched by the subcontractor",
         "ARX": "Relaunched by ARX"
@@ -8011,7 +8022,7 @@
         },
         "REPONSE": {
           "SOUS_TRAITANT": "Subcontractor's response",
-          "ARX": "ARX response"
+          "ARX": "ARX response (approvers)"
         },
         "DECISION": "Follow-up"
       },
@@ -8019,56 +8030,36 @@
         "AMOUNT": "Amount",
         "DATE": "Date",
         "CANAL": "Channel",
-        "COMMENT": "Comment"
+        "COMMENT": "Comment",
+        "NEW_AMOUNT": "New amount (ARX counter-offer)"
       },
       "ACTION": {
         "FIRST_REQUEST": "Enter the subcontractor's request",
-        "EDIT_OFFER": "Edit proposal",
         "ACCEPT": {
-          "SOUS_TRAITANT": "Subcontractor accepts",
-          "ARX": "ARX accepts"
+          "SOUS_TRAITANT": "Subcontractor accepts"
         },
         "REFUSE": {
-          "SOUS_TRAITANT": "Subcontractor refuses",
-          "ARX": "ARX refuses"
+          "SOUS_TRAITANT": "Subcontractor refuses"
         },
-        "COUNTER": {
-          "SOUS_TRAITANT": "Subcontractor counter-offers",
-          "ARX": "ARX counter-offers"
+        "COUNTER_ACCEPT": "Subcontractor accepts {{amount}}",
+        "COUNTER_REFUSE": {
+          "SOUS_TRAITANT": "Subcontractor refuses definitively",
+          "ARX": "Refuse definitively"
         },
-        "COUNTER_ACCEPT": "Accept {{amount}}",
-        "COUNTER_REFUSE": "Refuse definitively",
-        "RELAUNCH_ST": "Subcontractor relaunches (new request)",
-        "RELAUNCH_ARX": "ARX relaunches (new offer)"
+        "RELAUNCH_ST": "Subcontractor counter-offers (new request)"
       },
       "DIALOG": {
-        "first-request": "Subcontractor's request (round 1)",
-        "edit-offer": {
-          "SOUS_TRAITANT": "Edit the subcontractor's request (round {{n}})",
-          "ARX": "Edit the ARX offer (round {{n}})"
-        },
-        "resp-accept": {
-          "SOUS_TRAITANT": "The subcontractor accepts the ARX offer: the final approval circuit starts",
-          "ARX": "ARX accepts the subcontractor's request: the final approval circuit starts"
-        },
-        "resp-refuse": {
-          "SOUS_TRAITANT": "The subcontractor refuses: the subcontracting will be refused",
-          "ARX": "ARX refuses: the subcontracting will be refused"
-        },
-        "resp-counter": {
-          "SOUS_TRAITANT": "Subcontractor counter-offer",
-          "ARX": "ARX counter-offer"
-        },
+        "first-request": "Subcontractor's request (round {{n}}): it goes to the approvers",
+        "resp-accept": "The subcontractor accepts the ARX offer: the subcontracting moves to awaiting contract",
+        "resp-refuse": "The subcontractor refuses: the subcontracting will be refused",
         "counter-accept": {
-          "SOUS_TRAITANT": "The subcontractor accepts the ARX counter-offer: the final approval circuit starts",
-          "ARX": "ARX accepts the subcontractor's counter-offer: the final approval circuit starts"
+          "SOUS_TRAITANT": "The subcontractor accepts the ARX counter-offer: the subcontracting moves to awaiting contract"
         },
         "counter-refuse": {
           "SOUS_TRAITANT": "The subcontractor refuses definitively: the subcontracting will be refused",
-          "ARX": "ARX refuses definitively: the subcontracting will be refused"
+          "ARX": "Definitive refusal: the subcontracting will be refused"
         },
-        "relaunch-st": "New subcontractor request (next round)",
-        "relaunch-arx": "New ARX offer (next round)"
+        "relaunch-st": "New subcontractor request (round {{n}}): it goes to the approvers"
       },
       "ERR": {
         "AMOUNT": "Enter a positive amount.",

@@ -53,7 +53,14 @@ describe('StWorkflowService', () => {
   it('refuse une étape avec le motif', () => {
     svc.reject(7, 1000, 'trop cher').subscribe();
     const req = http.expectOne(`${base}/ordres-st/7/etapes/1000/refuser`);
-    expect(req.request.body).toEqual({ commentaire: 'trop cher' });
+    expect(req.request.body).toEqual({ commentaire: 'trop cher', nouveauMontant: null });
+    req.flush({});
+  });
+
+  it('refuse une proposition du sous-traitant avec la contre-proposition d ARX', () => {
+    svc.reject(7, 1000, null, 5000).subscribe();
+    const req = http.expectOne(`${base}/ordres-st/7/etapes/1000/refuser`);
+    expect(req.request.body).toEqual({ commentaire: null, nouveauMontant: 5000 });
     req.flush({});
   });
 

@@ -6,7 +6,7 @@
   </h4>
 
   @if (!tours().length) {
-    <!-- Aucun tour : le premier montant est la demande du sous-traitant. -->
+    <!-- Aucun tour : le premier montant est la demande du sous-traitant (elle part en validation). -->
     <div data-nego-empty class="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-outline-variant/50 px-4 py-3">
       <span class="material-symbols-outlined text-[20px] text-warning">hourglass_top</span>
       <span class="flex-1 text-body-sm text-on-surface-variant">
@@ -38,6 +38,7 @@
           @for (t of tours(); track t.id) {
             @let gap = ecart(t);
             @let rel = relancePar(t);
+            @let st = stateOf(t);
             <tr [attr.data-tour-row]="t.numero" [attr.data-issue]="t.issue" [attr.data-initiateur]="t.initiateur"
                 [attr.aria-expanded]="expanded() === t.numero" tabindex="0"
                 class="cursor-pointer border-t border-outline-variant/20 hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
@@ -51,8 +52,8 @@
               <td class="px-3 py-2 text-right tabular-nums">{{ gap != null ? fmtAmt(gap, devise()) : '—' }}</td>
               <td class="px-3 py-2">{{ t.offreCanal ? (('SUBCONTRACTING.WF.CANAL.' + t.offreCanal) | translate) : '—' }}</td>
               <td class="px-3 py-2">
-                <daf-badge [label]="(rel ? ('SUBCONTRACTING.NEGO.ISSUE_RELANCEE_PAR.' + rel) : ('SUBCONTRACTING.NEGO.ISSUE.' + t.issue)) | translate"
-                           [options]="{ variant: issueVariant(t.issue), size: 'sm' }" />
+                <daf-badge [attr.data-state]="st" [label]="issueKey(t) | translate"
+                           [options]="{ variant: st === 'EN_VALIDATION' ? 'info' : issueVariant(t.issue), size: 'sm' }" />
               </td>
             </tr>
             @if (expanded() === t.numero) {
@@ -102,22 +103,40 @@
     </div>
   }
 
-  @if (canManage() && negotiating() && cur) {
-    @let responder = other(cur.initiateur);
-    <div class="flex flex-wrap items-center gap-2">
+  @if (negotiating() && cur) {
+    <div class="flex flex-wrap items-center gap-2" [attr.data-tour-state]="state()">
       <span class="text-body-sm font-semibold text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.CURRENT' | translate: { n: cur.numero } }}</span>
-      <span class="flex-1"></span>
-      @if (!cur.reponse) {
-        <daf-button data-action="edit-offer" [options]="{ variant: 'ghost', size: 'sm', iconStart: 'edit', label: ('SUBCONTRACTING.NEGO.ACTION.EDIT_OFFER' | translate), disabled: busy() }" (onClick)="open('edit-offer')" />
-        <daf-button data-action="resp-counter" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync_alt', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER.' + responder | translate), disabled: busy() }" (onClick)="open('resp-counter')" />
-        <daf-button data-action="resp-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.REFUSE.' + responder | translate), disabled: busy() }" (onClick)="open('resp-refuse')" />
-        <daf-button data-action="resp-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.ACCEPT.' + responder | translate), disabled: busy() }" (onClick)="open('resp-accept')" />
-      } @else if (cur.reponse === 'CONTRE_PROPOSE') {
-        <daf-button data-action="relaunch-st" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'replay', label: ('SUBCONTRACTING.NEGO.ACTION.RELAUNCH_ST' | translate), disabled: busy() }" (onClick)="open('relaunch-st')" />
-        <daf-button data-action="relaunch-arx" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'replay', label: ('SUBCONTRACTING.NEGO.ACTION.RELAUNCH_ARX' | translate), disabled: busy() }" (onClick)="open('relaunch-arx')" />
-        <daf-button data-action="counter-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_REFUSE' | translate), disabled: busy() }" (onClick)="open('counter-refuse')" />
-        <daf-button data-action="counter-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_ACCEPT' | translate: { amount: fmtAmt(cur.contreMontant ?? 0, devise()) }), disabled: busy() }" (onClick)="open('counter-accept')" />
+      @if (state() === 'EN_VALIDATION') {
+        <!-- ARX répond par ses valideurs (circuit de validation ci-dessus) : aucune saisie ici. -->
+        <span class="inline-flex items-center gap-1 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px] text-info">hourglass_top</span>
+          {{ 'SUBCONTRACTING.NEGO.EN_VALIDATION_HINT' | translate: { amount: fmtAmt(cur.offreMontant, devise()) } }}
+        </span>
       }
+      <span class="flex-1"></span>
+      @if (canManage()) {
+        @if (state() === 'ATTENTE_ST') {
+          <daf-button data-action="relaunch-st" [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync_alt', label: ('SUBCONTRACTING.NEGO.ACTION.RELAUNCH_ST' | translate), disabled: busy() }" (onClick)="open('relaunch-st')" />
+          <daf-button data-action="counter-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_REFUSE.' + cur.initiateur | translate), disabled: busy() }" (onClick)="open('counter-refuse')" />
+          @if (cur.initiateur === 'SOUS_TRAITANT') {
+            <!-- Tour ARX repris : la contre-proposition vient du sous-traitant, non validée — pas d'acceptation directe. -->
+            <daf-button data-action="counter-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_ACCEPT' | translate: { amount: fmtAmt(cur.contreMontant ?? 0, devise()) }), disabled: busy() }" (onClick)="open('counter-accept')" />
+          }
+        } @else if (state() === 'ARX_SANS_REPONSE') {
+          <daf-button data-action="resp-refuse" [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', label: ('SUBCONTRACTING.NEGO.ACTION.REFUSE.SOUS_TRAITANT' | translate), disabled: busy() }" (onClick)="open('resp-refuse')" />
+          <daf-button data-action="resp-accept" [options]="{ variant: 'teal', size: 'sm', iconStart: 'handshake', label: ('SUBCONTRACTING.NEGO.ACTION.ACCEPT.SOUS_TRAITANT' | translate), disabled: busy() }" (onClick)="open('resp-accept')" />
+        }
+      }
+    </div>
+  }
+
+  @if (canManage() && negotiating() && !cur && tours().length) {
+    <!-- Aucun tour en cours (ex. refus de l'ancienne validation finale) : nouvelle demande du sous-traitant. -->
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="flex-1 text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.WAITING_REQUEST' | translate }}</span>
+      <daf-button data-action="first-request"
+        [options]="{ variant: 'primary', size: 'sm', iconStart: 'request_quote', label: ('SUBCONTRACTING.NEGO.ACTION.FIRST_REQUEST' | translate), disabled: busy() }"
+        (onClick)="open('first-request')" />
     </div>
   }
 
@@ -125,7 +144,7 @@
     @if (action(); as a) {
       <div class="flex max-w-2xl flex-col gap-3 rounded-xl border p-4" data-nego-dialog
            [class]="isDanger() ? 'border-danger/40 bg-danger/5' : 'border-outline-variant/40 bg-surface-container-low'">
-        <span class="text-body-md font-semibold" [class.text-danger]="isDanger()">{{ dialogKey(a) | translate: { n: cur?.numero ?? 1 } }}</span>
+        <span class="text-body-md font-semibold" [class.text-danger]="isDanger()">{{ dialogKey(a) | translate: { n: a === 'first-request' || a === 'relaunch-st' ? nextNumero() : cur?.numero } }}</span>
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
           @if (needsAmount()) {
             <div data-field="nego-montant">

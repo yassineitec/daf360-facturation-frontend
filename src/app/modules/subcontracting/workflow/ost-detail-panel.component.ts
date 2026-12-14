@@ -9,7 +9,7 @@ import {
 import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
 import { StContactService } from '../st-contact.service';
-import { OST_BADGE_VARIANT } from '../subcontracting-display';
+import { OST_BADGE_VARIANT, stCircuitLabel } from '../subcontracting-display';
 import { OstCoutsSectionComponent } from './ost-couts-section.component';
 import { OstBudgetSectionComponent } from './ost-budget-section.component';
 import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
@@ -19,7 +19,9 @@ import { OstNegociationSectionComponent } from './ost-negociation-section.compon
 import { fmtAmt, OstDetailDto, StCircuitDto, StContactDto } from '../subcontracting.model';
 
 type Dialog = null
-  | { kind: 'reject' | 'approve'; stepId: number }
+  | { kind: 'approve'; stepId: number }
+  /** `nego` : circuit NEGOCIATION — le refus porte la contre-proposition d'ARX (`devise` du circuit). */
+  | { kind: 'reject'; stepId: number; nego?: boolean; devise?: string }
   | { kind: 'delete' };
 
 /** Panneau de détail d'une sous-traitance, affiché en ligne sous le tableau de l'onglet affaire
@@ -93,6 +95,8 @@ export class OstDetailPanelComponent {
 
   // champs des dialogues
   comment = '';
+  /** Refus d'un circuit NEGOCIATION : contre-proposition d'ARX. */
+  newAmount = 0;
   contratDescription = '';
   readonly contratFiles = signal<UploadedFile[]>([]);
   /** 10 Mo : limite du serveur (RG_ST_CONTRAT_SIZE). */
@@ -100,6 +104,7 @@ export class OstDetailPanelComponent {
 
   open(d: Dialog): void {
     this.comment = '';
+    this.newAmount = 0;
     this.error.set(null);
     this.dialog.set(d);
   }
@@ -110,6 +115,10 @@ export class OstDetailPanelComponent {
     switch (d.kind) {
       case 'approve': return this.run(this.wf.approve(this.id(), d.stepId, this.comment.trim() || null));
       case 'reject':
+        if (d.nego) {
+          if (!(Number(this.newAmount) > 0)) { this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_NOUVEAU_MONTANT')); return; }
+          return this.run(this.wf.reject(this.id(), d.stepId, this.comment.trim() || null, Number(this.newAmount)));
+        }
         if (!this.comment.trim()) { this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_REFUS_MOTIF')); return; }
         return this.run(this.wf.reject(this.id(), d.stepId, this.comment.trim()));
       case 'delete':
@@ -126,12 +135,7 @@ export class OstDetailPanelComponent {
   onNegoChanged(d: OstDetailDto): void { this.changed.emit(d); }
 
   /** « Validation initiale », « Avenant n°2 »… */
-  circuitLabel(c: StCircuitDto): string {
-    const phase = this.translate.instant('SUBCONTRACTING.WF.PHASE.' + c.phase);
-    return c.avenantNumero
-      ? `${phase} ${this.translate.instant('SUBCONTRACTING.AV.NUMERO_SHORT', { n: c.avenantNumero })}`
-      : phase;
-  }
+  circuitLabel(c: StCircuitDto): string { return stCircuitLabel(this.translate, c); }
 
   attachContract(): void {
     const f = this.contratFiles().find(x => !x.error)?.file;

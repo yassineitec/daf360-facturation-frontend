@@ -213,12 +213,15 @@ export interface StStepDto {
   acteurId: number | null; acteurName: string | null; actedAt: string | null; commentaire: string | null;
   noRecipient: boolean;
 }
-export type StCircuitPhase = 'INITIALE' | 'FINALE' | 'AVENANT';
+/** NEGOCIATION : validation d'une proposition du sous-traitant (un circuit par tour). */
+export type StCircuitPhase = 'INITIALE' | 'FINALE' | 'AVENANT' | 'NEGOCIATION';
 export interface StCircuitDto {
   id: number; phase: StCircuitPhase; montant: number; devise: string; montantEur: number;
   statut: 'EN_COURS' | 'APPROUVE' | 'REFUSE'; startedAt: string; closedAt: string | null; steps: StStepDto[];
   /** Phase AVENANT : l'avenant et son numéro. */
   avenantId?: number | null; avenantNumero?: number | null;
+  /** Phase NEGOCIATION : le tour validé et son numéro. */
+  tourId?: number | null; tourNumero?: number | null;
 }
 export type StCanal = 'EMAIL' | 'TELEPHONE' | 'AUTRE';
 export type StTourReponse = 'ACCEPTE' | 'REFUSE' | 'CONTRE_PROPOSE';
@@ -265,6 +268,8 @@ export interface StPendingApprovalDto {
   phase: StCircuitPhase; montant: number; devise: string; montantEur: number;
   stepOrder: number; stepCount: number; roleCode: string; submittedAt: string;
   avenantId?: number | null; avenantNumero?: number | null;
+  /** Phase NEGOCIATION : le tour dont la proposition est à valider. */
+  tourId?: number | null; tourNumero?: number | null;
 }
 export interface StApprovalTierDto {
   id: number | null; paysId: number; minAmountEur: number; maxAmountEur: number | null;

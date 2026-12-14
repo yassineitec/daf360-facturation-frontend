@@ -14,6 +14,9 @@ function tour(numero: number, p: Partial<StNegociationTourDto> = {}): StNegociat
     reponseParName: null, reponseAt: null, decision: null, decisionCommentaire: null, decisionParName: null,
     decisionAt: null, issue: 'EN_COURS', montantRetenu: null, ...p };
 }
+/** Tour du sous-traitant refusé par un valideur, avec la contre-proposition d'ARX. */
+const countered = (numero = 1, contre = 5000) =>
+  tour(numero, { reponse: 'CONTRE_PROPOSE', contreMontant: contre, reponseParName: 'Valideur DAF' });
 
 describe('OstNegociationSectionComponent', () => {
   const wf = {
@@ -41,18 +44,17 @@ describe('OstNegociationSectionComponent', () => {
   }
   const has = (el: HTMLElement, a: string) => !!el.querySelector(`[data-action="${a}"]`);
   const click = (el: HTMLElement, a: string) => (el.querySelector(`[data-action="${a}"] button`) as HTMLButtonElement).click();
-  const text = (el: HTMLElement, a: string) => el.querySelector(`[data-action="${a}"]`)?.textContent?.trim() ?? '';
+  const actions = (el: HTMLElement) => Array.from(el.querySelectorAll('[data-action]')).map(e => e.getAttribute('data-action'));
 
   it('une ligne par tour, avec l\'issue et l\'initiateur de chacun', () => {
     const { el } = render([
       tour(1, { reponse: 'CONTRE_PROPOSE', contreMontant: 5000, decision: 'RELANCE', issue: 'RELANCEE' }),
-      tour(2, { reponse: 'CONTRE_PROPOSE', contreMontant: 5300, decision: 'RELANCE', issue: 'RELANCEE' }),
-      tour(3, { initiateur: 'ARX', reponse: 'ACCEPTE', issue: 'ACCEPTEE', montantRetenu: 5400 }),
+      tour(2, { reponse: 'CONTRE_PROPOSE', contreMontant: 5300, decision: 'ACCEPTE', issue: 'ACCEPTEE', montantRetenu: 5300 }),
     ], false);
-    expect(el.querySelectorAll('[data-tour-row]').length).toBe(3);
-    expect(el.querySelector('[data-tour-row="3"]')?.getAttribute('data-issue')).toBe('ACCEPTEE');
-    expect(el.querySelector('[data-tour-row="3"]')?.getAttribute('data-initiateur')).toBe('ARX');
-    expect(has(el, 'resp-accept')).toBe(false);
+    expect(el.querySelectorAll('[data-tour-row]').length).toBe(2);
+    expect(el.querySelector('[data-tour-row="2"]')?.getAttribute('data-issue')).toBe('ACCEPTEE');
+    expect(el.querySelector('[data-tour-row="1"]')?.getAttribute('data-initiateur')).toBe('SOUS_TRAITANT');
+    expect(actions(el)).toEqual([]);
   });
 
   it('sans tour en négociation : attente de la demande du sous-traitant, saisie du premier montant', () => {
@@ -66,10 +68,91 @@ describe('OstNegociationSectionComponent', () => {
     expect(wf.openFirstRequest).toHaveBeenCalledWith(7, expect.objectContaining({ montant: 6000 }));
   });
 
+  it('aucun tour en cours (tours clos) : nouvelle demande du sous-traitant possible', () => {
+    const { el } = render([tour(1, { reponse: 'ACCEPTE', initiateur: 'ARX', issue: 'ACCEPTEE' })]);
+    expect(has(el, 'first-request')).toBe(true);
+  });
+
   it('sans droit de gestion : pas de saisie de la demande', () => {
     const { el } = render([], true, false);
     expect(el.querySelector('[data-nego-empty]')).not.toBeNull();
     expect(has(el, 'first-request')).toBe(false);
+  });
+
+  it('proposition du sous-traitant sans réponse : « En validation », aucune action', () => {
+    TestBed.inject(TranslateService).setTranslation('fr', { SUBCONTRACTING: { NEGO: { ISSUE_STATE: { EN_VALIDATION: 'En validation' } } } });
+    TestBed.inject(TranslateService).use('fr');
+    const { el } = render([tour(1)]);
+    expect(el.querySelector('[data-tour-state]')?.getAttribute('data-tour-state')).toBe('EN_VALIDATION');
+    expect(el.querySelector('[data-tour-row="1"]')?.textContent).toContain('En validation');
+    expect(actions(el)).toEqual([]);
+  });
+
+  it('après la contre-proposition d\'un valideur : le sous-traitant accepte, refuse ou contre-propose', () => {
+    const { el } = render([countered()]);
+    expect(el.querySelector('[data-tour-state]')?.getAttribute('data-tour-state')).toBe('ATTENTE_ST');
+    expect(actions(el).sort()).toEqual(['counter-accept', 'counter-refuse', 'relaunch-st']);
+  });
+
+  it('le sous-traitant accepte la contre-proposition : decide(ACCEPTE)', () => {
+    const { f, el } = render([countered()]);
+    click(el, 'counter-accept');
+    f.detectChanges();
+    click(el, 'confirm-tour');
+    expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({ decision: 'ACCEPTE' }));
+  });
+
+  it('refus définitif : confirmation en ligne avant l\'appel, sans confirm() natif', () => {
+    const native = vi.spyOn(window, 'confirm');
+    const { f, el } = render([countered()]);
+    click(el, 'counter-refuse');
+    f.detectChanges();
+    expect(wf.decide).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-nego-dialog]')).not.toBeNull();
+    click(el, 'confirm-tour');
+    expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({ decision: 'REFUSE' }));
+    expect(native).not.toHaveBeenCalled();
+    native.mockRestore();
+  });
+
+  it('le sous-traitant contre-propose : montant obligatoire, RELANCE par le sous-traitant', () => {
+    const { f, el } = render([countered()]);
+    click(el, 'relaunch-st');
+    f.detectChanges();
+    click(el, 'confirm-tour');
+    f.detectChanges();
+    expect(wf.decide).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    f.componentInstance.form.montant = 5700;
+    click(el, 'confirm-tour');
+    expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({
+      decision: 'RELANCE', relancePar: 'SOUS_TRAITANT', nouvelleOffre: expect.objectContaining({ montant: 5700 }) }));
+  });
+
+  it('date dans le futur refusée avant l\'appel', () => {
+    const { f, el } = render([countered()]);
+    click(el, 'relaunch-st');
+    f.detectChanges();
+    f.componentInstance.form.montant = 5700;
+    f.componentInstance.form.date = '2999-01-01';
+    click(el, 'confirm-tour');
+    f.detectChanges();
+    expect(wf.decide).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('tour ARX repris sans réponse : le sous-traitant accepte ou refuse seulement', () => {
+    const { f, el } = render([tour(1, { initiateur: 'ARX' })]);
+    expect(actions(el).sort()).toEqual(['resp-accept', 'resp-refuse']);
+    click(el, 'resp-accept');
+    f.detectChanges();
+    click(el, 'confirm-tour');
+    expect(wf.respond).toHaveBeenCalledWith(7, 1, expect.objectContaining({ reponse: 'ACCEPTE' }));
+  });
+
+  it('tour ARX repris contre-proposé : pas d\'acceptation directe', () => {
+    const { el } = render([tour(1, { initiateur: 'ARX', reponse: 'CONTRE_PROPOSE', contreMontant: 6000 })]);
+    expect(actions(el).sort()).toEqual(['counter-refuse', 'relaunch-st']);
   });
 
   it('clic sur une ligne : détail du tour (commentaires, auteurs)', () => {
@@ -97,102 +180,9 @@ describe('OstNegociationSectionComponent', () => {
     expect(el.querySelector('[data-tour-detail="1"]')).toBeNull();
   });
 
-  it('tour sans réponse : actions de réponse de l\'autre partie', () => {
-    const { el } = render([tour(1)]);
-    expect(has(el, 'resp-accept')).toBe(true);
-    expect(has(el, 'resp-refuse')).toBe(true);
-    expect(has(el, 'resp-counter')).toBe(true);
-    expect(has(el, 'edit-offer')).toBe(true);
-    expect(has(el, 'counter-accept')).toBe(false);
-  });
-
-  it('libellés selon l\'initiateur : ARX répond au sous-traitant, et inversement', () => {
-    TestBed.inject(TranslateService).setTranslation('fr', { SUBCONTRACTING: { NEGO: { ACTION: {
-      ACCEPT: { SOUS_TRAITANT: 'Le sous-traitant accepte', ARX: 'ARX accepte' } } } } });
-    TestBed.inject(TranslateService).use('fr');
-    expect(text(render([tour(1)]).el, 'resp-accept')).toContain('ARX accepte');
-    expect(text(render([tour(1, { initiateur: 'ARX' })]).el, 'resp-accept')).toContain('Le sous-traitant accepte');
-  });
-
-  it('contre-proposition : accepter, refuser, relances des deux côtés', () => {
-    const { el } = render([tour(1, { reponse: 'CONTRE_PROPOSE', contreMontant: 6000 })]);
-    expect(has(el, 'counter-accept')).toBe(true);
-    expect(has(el, 'counter-refuse')).toBe(true);
-    expect(has(el, 'relaunch-st')).toBe(true);
-    expect(has(el, 'relaunch-arx')).toBe(true);
-    expect(has(el, 'resp-accept')).toBe(false);
-    expect(has(el, 'edit-offer')).toBe(false);
-  });
-
-  it('accepter la proposition appelle respond(ACCEPTE)', () => {
-    const { f, el } = render([tour(1)]);
-    click(el, 'resp-accept');
-    f.detectChanges();
-    click(el, 'confirm-tour');
-    expect(wf.respond).toHaveBeenCalledWith(7, 1, expect.objectContaining({ reponse: 'ACCEPTE' }));
-  });
-
-  it('date dans le futur refusée avant l\'appel', () => {
-    const { f, el } = render([tour(1)]);
-    click(el, 'resp-accept');
-    f.detectChanges();
-    f.componentInstance.form.date = '2999-01-01';
-    click(el, 'confirm-tour');
-    f.detectChanges();
-    expect(wf.respond).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')).not.toBeNull();
-  });
-
-  it('refus définitif : confirmation en ligne avant l\'appel, sans confirm() natif', () => {
-    const native = vi.spyOn(window, 'confirm');
-    const { f, el } = render([tour(1, { reponse: 'CONTRE_PROPOSE', contreMontant: 6000 })]);
-    click(el, 'counter-refuse');
-    f.detectChanges();
-    expect(wf.decide).not.toHaveBeenCalled();
-    expect(el.querySelector('[data-nego-dialog]')).not.toBeNull();
-    click(el, 'confirm-tour');
-    expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({ decision: 'REFUSE' }));
-    expect(native).not.toHaveBeenCalled();
-    native.mockRestore();
-  });
-
-  it('modifier la proposition : pré-remplie, appelle updateOffer', () => {
-    const { f, el } = render([tour(1)]);
-    click(el, 'edit-offer');
-    f.detectChanges();
-    expect(f.componentInstance.form.montant).toBe(5100);
-    click(el, 'confirm-tour');
-    expect(wf.updateOffer).toHaveBeenCalledWith(7, 1, expect.objectContaining({ montant: 5100, date: '2026-12-01', canal: 'EMAIL' }));
-  });
-
-  it('ARX relance : montant obligatoire, relancePar ARX', () => {
-    const { f, el } = render([tour(1, { reponse: 'CONTRE_PROPOSE', contreMontant: 6000 })]);
-    click(el, 'relaunch-arx');
-    f.detectChanges();
-    expect(f.componentInstance.form.montant).toBe(6000);
-    f.componentInstance.form.montant = 0;
-    click(el, 'confirm-tour');
-    f.detectChanges();
-    expect(wf.decide).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')).not.toBeNull();
-    f.componentInstance.form.montant = 5500;
-    click(el, 'confirm-tour');
-    expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({
-      decision: 'RELANCE', relancePar: 'ARX', nouvelleOffre: expect.objectContaining({ montant: 5500 }) }));
-  });
-
-  it('le sous-traitant relance : relancePar SOUS_TRAITANT', () => {
-    const { f, el } = render([tour(1, { initiateur: 'ARX', reponse: 'CONTRE_PROPOSE', contreMontant: 6000 })]);
-    click(el, 'relaunch-st');
-    f.detectChanges();
-    f.componentInstance.form.montant = 5700;
-    click(el, 'confirm-tour');
-    expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({ decision: 'RELANCE', relancePar: 'SOUS_TRAITANT' }));
-  });
-
   it('sans droit de gestion : historique seul', () => {
-    const { el } = render([tour(1)], true, false);
-    expect(has(el, 'resp-accept')).toBe(false);
+    const { el } = render([countered()], true, false);
+    expect(actions(el)).toEqual([]);
     expect(el.querySelectorAll('[data-tour-row]').length).toBe(1);
   });
 });

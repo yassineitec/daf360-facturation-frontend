@@ -3,6 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
+import { StWorkflowService } from '../st-workflow.service';
 import { OstDetailPanelComponent } from './ost-detail-panel.component';
 import { UserStore } from '../../../core/user.store';
 import { OstDetailDto, StNegociationTourDto } from '../subcontracting.model';
@@ -148,6 +150,43 @@ describe('OstDetailPanelComponent', () => {
     expect(!!el.querySelector('[data-section="avenants"]')).toBe(true);
     expect(has(el, 'new-avenant')).toBe(true);
     expect(has(render(detail('CLOTUREE')), 'new-avenant')).toBe(false);
+  });
+
+  it('refus d\'une proposition du sous-traitant (NEGOCIATION) : nouveau montant obligatoire, motif facultatif', () => {
+    const t = TestBed.inject(TranslateService);
+    t.setTranslation('fr', { SUBCONTRACTING: { NEGO: { CIRCUIT_TITLE: 'Validation de la proposition — tour {{n}}' } } });
+    t.use('fr');
+    const reject = vi.spyOn(TestBed.inject(StWorkflowService), 'reject').mockReturnValue(of(detail('EN_NEGOCIATION')));
+    const d = detail('EN_NEGOCIATION', 1000);
+    Object.assign(d.circuits[0], { phase: 'NEGOCIATION', tourId: 1, tourNumero: 2 });
+    const f = TestBed.createComponent(OstDetailPanelComponent);
+    f.componentRef.setInput('detail', d);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Validation de la proposition — tour 2');
+    (el.querySelector('[data-action="reject"] button') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('[data-field="new-amount"]')).not.toBeNull();
+    (el.querySelector('[data-action="confirm"] button') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(reject).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    f.componentInstance.newAmount = 5000;
+    (el.querySelector('[data-action="confirm"] button') as HTMLButtonElement).click();
+    expect(reject).toHaveBeenCalledWith(7, 1000, null, 5000);
+  });
+
+  it('refus hors négociation : pas de nouveau montant, motif obligatoire', () => {
+    const reject = vi.spyOn(TestBed.inject(StWorkflowService), 'reject').mockReturnValue(of(detail('VALIDATION_FINALE')));
+    const f = TestBed.createComponent(OstDetailPanelComponent);
+    f.componentRef.setInput('detail', detail('VALIDATION_FINALE', 1000));
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    (el.querySelector('[data-action="reject"] button') as HTMLButtonElement).click();
+    f.detectChanges();
+    expect(el.querySelector('[data-field="new-amount"]')).toBeNull();
+    (el.querySelector('[data-action="confirm"] button') as HTMLButtonElement).click();
+    expect(reject).not.toHaveBeenCalled();
   });
 
   it("circuit d'avenant : libellé avec le numéro", () => {

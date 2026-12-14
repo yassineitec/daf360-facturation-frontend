@@ -68,8 +68,15 @@
           </div>
           @switch (dlg.kind) {
             @case ('reject') {
+              @if (dlg.nego) {
+                <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.REJECT_HINT' | translate }}</p>
+                <div data-field="new-amount" class="max-w-xs">
+                  <daf-form-field [value]="newAmount" (valueChange)="newAmount = asNum($event)"
+                    [options]="{ type: 'number', required: true, suffixText: dlg.devise, label: ('SUBCONTRACTING.NEGO.FIELD.NEW_AMOUNT' | translate) }" />
+                </div>
+              }
               <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
-                [options]="{ type: 'textarea', rows: 2, required: true, label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
+                [options]="{ type: 'textarea', rows: 2, required: !dlg.nego, label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
             }
             @case ('approve') {
               <daf-form-field [value]="comment" (valueChange)="comment = asStr($event)"
@@ -195,7 +202,7 @@
                         <daf-button data-action="approve" [options]="{ variant: 'teal', size: 'xs', iconStart: 'check', label: ('SUBCONTRACTING.WF.ACTION.APPROVE' | translate) }"
                                     (onClick)="open({ kind: 'approve', stepId: s.id })" />
                         <daf-button data-action="reject" [options]="{ variant: 'danger', size: 'xs', iconStart: 'close', label: ('SUBCONTRACTING.WF.ACTION.REJECT' | translate) }"
-                                    (onClick)="open({ kind: 'reject', stepId: s.id })" />
+                                    (onClick)="open({ kind: 'reject', stepId: s.id, nego: c.phase === 'NEGOCIATION', devise: c.devise })" />
                       </div>
                     }
                   </li>

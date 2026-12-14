@@ -1,4 +1,5 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
+import type { TranslateService } from '@ngx-translate/core';
 import { OSTDto, ostBudgetPct, ostIsOver } from './subcontracting.model';
 import type { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 
@@ -25,6 +26,17 @@ export function ostRealizedText(pipe: DisplayCurrencyPipe, o: OSTDto): string {
  * (`{ bg, color, border }`) painted through `[style]` bindings, and the duplicated
  * `.status-chip--*` rules in the tab SCSS.
  */
+
+/** Libellé d'un circuit de validation : « Validation finale », « Avenant n°2 »,
+ *  « Validation de la proposition — tour 3 » (phase NEGOCIATION). */
+export function stCircuitLabel(translate: TranslateService,
+                               c: { phase: string; avenantNumero?: number | null; tourNumero?: number | null }): string {
+  if (c.phase === 'NEGOCIATION' && c.tourNumero) {
+    return translate.instant('SUBCONTRACTING.NEGO.CIRCUIT_TITLE', { n: c.tourNumero });
+  }
+  const phase = translate.instant('SUBCONTRACTING.WF.PHASE.' + c.phase);
+  return c.avenantNumero ? `${phase} ${translate.instant('SUBCONTRACTING.AV.NUMERO_SHORT', { n: c.avenantNumero })}` : phase;
+}
 
 /** Badge variant for an OST status. */
 export const OST_BADGE_VARIANT: Record<string, BadgeVariant> = {

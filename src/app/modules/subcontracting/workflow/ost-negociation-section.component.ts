@@ -7,10 +7,16 @@ import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
 import { fmtAmt, OstDetailDto, StCanal, StNegociationTourDto, StPartie, StTourIssue } from '../subcontracting.model';
 
-/** Actions sur la négociation. Le tour est symétrique : l'initiateur propose, l'autre partie répond
- *  (`resp-*`) ; sur une contre-proposition, l'initiateur accepte / refuse, ou l'une des parties relance. */
-export type TourAction = 'first-request' | 'edit-offer' | 'resp-accept' | 'resp-refuse' | 'resp-counter'
-  | 'counter-accept' | 'counter-refuse' | 'relaunch-st' | 'relaunch-arx';
+/** Actions saisies dans la fiche. Chaque proposition du sous-traitant part en validation (circuit
+ *  NEGOCIATION) : ARX répond par ses valideurs, jamais ici. Restent :
+ *  - `first-request` : demande du sous-traitant quand aucun tour n'est en cours ;
+ *  - après la contre-proposition d'un valideur : le sous-traitant accepte (`counter-accept`), refuse
+ *    définitivement (`counter-refuse`) ou contre-propose par une nouvelle demande (`relaunch-st`) ;
+ *  - tour ARX repris (données antérieures) : le sous-traitant accepte / refuse (`resp-*`). */
+export type TourAction = 'first-request' | 'resp-accept' | 'resp-refuse' | 'counter-accept' | 'counter-refuse' | 'relaunch-st';
+
+/** État du tour en cours, pour l'affichage et les actions possibles. */
+export type TourState = 'EN_VALIDATION' | 'ATTENTE_ST' | 'ARX_SANS_REPONSE' | null;
 
 /** Négociation par tours : historique (une ligne par tour, détail au clic) + actions du tour en cours.
  *  Sans tour : attente de la demande du sous-traitant (premier montant).
@@ -34,6 +40,10 @@ export class OstNegociationSectionComponent {
   readonly fmtAmt = fmtAmt;
 
   readonly current = computed(() => this.tours().find(t => t.issue === 'EN_COURS') ?? null);
+  /** EN_VALIDATION : proposition du sous-traitant chez les valideurs ; ATTENTE_ST : contre-proposition
+   *  (d'un valideur, ou du sous-traitant sur un tour ARX repris) à laquelle donner suite ;
+   *  ARX_SANS_REPONSE : tour ARX repris sans réponse du sous-traitant. */
+  readonly state = computed<TourState>(() => this.stateOf(this.current()));
   readonly expanded = signal<number | null>(null);
   readonly action = signal<TourAction | null>(null);
   readonly busy = signal(false);
@@ -49,6 +59,22 @@ export class OstNegociationSectionComponent {
 
   /** L'autre partie : celle qui répond à la proposition de `p`. */
   other(p: StPartie): StPartie { return p === 'ARX' ? 'SOUS_TRAITANT' : 'ARX'; }
+
+  stateOf(t: StNegociationTourDto | null): TourState {
+    if (!t || t.issue !== 'EN_COURS') return null;
+    if (t.reponse === 'CONTRE_PROPOSE') return t.decision ? null : 'ATTENTE_ST';
+    if (t.reponse) return null;
+    return t.initiateur === 'SOUS_TRAITANT' ? 'EN_VALIDATION' : 'ARX_SANS_REPONSE';
+  }
+
+  /** Libellé du badge d'issue : état du tour en cours, « relancée par… », sinon l'issue. */
+  issueKey(t: StNegociationTourDto): string {
+    const s = this.stateOf(t);
+    if (s === 'EN_VALIDATION') return 'SUBCONTRACTING.NEGO.ISSUE_STATE.EN_VALIDATION';
+    if (s) return 'SUBCONTRACTING.NEGO.ISSUE_STATE.ATTENTE_ST';
+    const rel = this.relancePar(t);
+    return rel ? 'SUBCONTRACTING.NEGO.ISSUE_RELANCEE_PAR.' + rel : 'SUBCONTRACTING.NEGO.ISSUE.' + t.issue;
+  }
 
   /** Qui a relancé le tour `t` : l'initiateur du tour suivant. */
   relancePar(t: StNegociationTourDto): StPartie | null {
@@ -71,10 +97,6 @@ export class OstNegociationSectionComponent {
     const t = this.current();
     this.error.set(null);
     this.form = this.empty();
-    if (a === 'edit-offer' && t) {
-      this.form = { montant: t.offreMontant, date: t.offreDate, canal: t.offreCanal, commentaire: t.offreCommentaire ?? '' };
-    }
-    if ((a === 'relaunch-st' || a === 'relaunch-arx') && t?.contreMontant != null) this.form.montant = t.contreMontant;
     this.action.set(a);
   }
 
@@ -85,16 +107,14 @@ export class OstNegociationSectionComponent {
     const t = this.current();
     const base = 'SUBCONTRACTING.NEGO.DIALOG.' + a;
     if (!t) return base;
-    if (a === 'resp-accept' || a === 'resp-refuse' || a === 'resp-counter') return `${base}.${this.other(t.initiateur)}`;
-    if (a === 'counter-accept' || a === 'counter-refuse' || a === 'edit-offer') return `${base}.${t.initiateur}`;
+    if (a === 'counter-accept' || a === 'counter-refuse') return `${base}.${t.initiateur}`;
     return base;
   }
 
-  /** Montant obligatoire : demande initiale, modification, contre-proposition, relance. */
-  needsAmount(): boolean {
-    const a = this.action();
-    return a === 'first-request' || a === 'edit-offer' || a === 'resp-counter' || a === 'relaunch-st' || a === 'relaunch-arx';
-  }
+  /** Montant obligatoire : demande du sous-traitant, initiale ou nouvelle (contre-proposition). */
+  needsAmount(): boolean { const a = this.action(); return a === 'first-request' || a === 'relaunch-st'; }
+  /** Numéro du tour qu'ouvrira la demande (tour suivant le dernier). */
+  nextNumero(): number { return this.tours().reduce((m, t) => Math.max(m, t.numero), 0) + 1; }
   /** Date et canal : tout sauf accepter / refuser la contre-proposition (horodatés par le serveur). */
   needsDate(): boolean { const a = this.action(); return a !== null && a !== 'counter-accept' && a !== 'counter-refuse'; }
   /** Refus : la sous-traitance passera REFUSEE. */
@@ -121,14 +141,11 @@ export class OstNegociationSectionComponent {
     const tid = t?.id ?? 0;
     const call: Observable<OstDetailDto> =
       a === 'first-request' ? this.wf.openFirstRequest(id, offer)
-      : a === 'edit-offer' ? this.wf.updateOffer(id, tid, offer)
       : a === 'resp-accept' ? this.wf.respond(id, tid, { reponse: 'ACCEPTE', ...base })
       : a === 'resp-refuse' ? this.wf.respond(id, tid, { reponse: 'REFUSE', ...base })
-      : a === 'resp-counter' ? this.wf.respond(id, tid, { reponse: 'CONTRE_PROPOSE', contreMontant: Number(this.form.montant), ...base })
       : a === 'counter-accept' ? this.wf.decide(id, tid, { decision: 'ACCEPTE', commentaire })
       : a === 'counter-refuse' ? this.wf.decide(id, tid, { decision: 'REFUSE', commentaire })
-      : this.wf.decide(id, tid, { decision: 'RELANCE', relancePar: a === 'relaunch-st' ? 'SOUS_TRAITANT' : 'ARX',
-                                  commentaire: null, nouvelleOffre: offer });
+      : this.wf.decide(id, tid, { decision: 'RELANCE', relancePar: 'SOUS_TRAITANT', commentaire: null, nouvelleOffre: offer });
     this.busy.set(true);
     this.error.set(null);
     call.subscribe({
