@@ -49,6 +49,8 @@ export class OstNegociationSectionComponent {
   /** Contre-proposition − offre ARX ; null sans contre-proposition. */
   ecart(t: StNegociationTourDto): number | null { return t.contreMontant == null ? null : t.contreMontant - t.offreMontant; }
   toggle(n: number): void { this.expanded.set(this.expanded() === n ? null : n); }
+  /** Espace sur une ligne : bascule le détail sans faire défiler la page. */
+  onSpace(e: Event, n: number): void { e.preventDefault(); this.toggle(n); }
   asStr(v: unknown): string { return v == null ? '' : String(v); }
   asNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
   onCanal(values: string[]): void { this.form.canal = (values[0] || null) as StCanal | null; }
@@ -83,6 +85,10 @@ export class OstNegociationSectionComponent {
     if (this.needsDate() && !this.form.date) {
       this.error.set(this.translate.instant('SUBCONTRACTING.NEGO.ERR.DATE')); return;
     }
+    // daf-form-field n'a pas d'option max : la date future est refusée ici (le serveur revérifie, RG_ST_TOUR_DATE).
+    if (this.needsDate() && this.form.date > this.today()) {
+      this.error.set(this.translate.instant('SUBCONTRACTING.NEGO.ERR.DATE_FUTURE')); return;
+    }
     const commentaire = this.form.commentaire.trim() || null;
     const offer = { montant: Number(this.form.montant), date: this.form.date, canal: this.form.canal, commentaire };
     const base = { date: this.form.date, canal: this.form.canal, commentaire };
@@ -103,7 +109,13 @@ export class OstNegociationSectionComponent {
     });
   }
 
+  /** Date locale du jour, `YYYY-MM-DD`. */
+  private today(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   private empty() {
-    return { montant: 0, date: new Date().toISOString().slice(0, 10), canal: null as StCanal | null, commentaire: '' };
+    return { montant: 0, date: this.today(), canal: null as StCanal | null, commentaire: '' };
   }
 }

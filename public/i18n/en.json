@@ -8020,8 +8020,10 @@
       },
       "ERR": {
         "AMOUNT": "Enter a positive amount.",
-        "DATE": "The date is required."
-      }
+        "DATE": "The date is required.",
+        "DATE_FUTURE": "The date cannot be in the future."
+      },
+      "DATE_HINT": "Today at the latest."
     }
   },
   "SUPPLIERS": {

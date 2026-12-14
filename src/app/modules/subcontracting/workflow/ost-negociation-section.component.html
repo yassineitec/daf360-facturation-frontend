@@ -23,8 +23,9 @@
         @for (t of tours(); track t.id) {
           @let gap = ecart(t);
           <tr [attr.data-tour-row]="t.numero" [attr.data-issue]="t.issue" [attr.aria-expanded]="expanded() === t.numero"
-              tabindex="0" class="cursor-pointer border-t border-outline-variant/20 hover:bg-surface-container-low"
-              (click)="toggle(t.numero)" (keydown.enter)="toggle(t.numero)">
+              tabindex="0"
+              class="cursor-pointer border-t border-outline-variant/20 hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+              (click)="toggle(t.numero)" (keydown.enter)="toggle(t.numero)" (keydown.space)="onSpace($event, t.numero)">
             <td class="px-3 py-2 font-semibold">{{ t.numero }}</td>
             <td class="px-3 py-2">{{ t.offreDate | date: 'dd/MM/yyyy' }}</td>
             <td class="px-3 py-2 text-right tabular-nums">{{ fmtAmt(t.offreMontant, devise()) }}</td>
@@ -115,6 +116,7 @@
             <div data-field="nego-date">
               <daf-form-field [value]="form.date" (valueChange)="form.date = asStr($event)"
                 [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.NEGO.FIELD.DATE' | translate) }" />
+              <span class="text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.DATE_HINT' | translate }}</span>
             </div>
             <div class="flex flex-col gap-1.5" data-field="nego-canal">
               <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.NEGO.FIELD.CANAL' | translate }}</span>

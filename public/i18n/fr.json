@@ -8020,8 +8020,10 @@
       },
       "ERR": {
         "AMOUNT": "Saisissez un montant positif.",
-        "DATE": "La date est obligatoire."
-      }
+        "DATE": "La date est obligatoire.",
+        "DATE_FUTURE": "La date ne peut pas être dans le futur."
+      },
+      "DATE_HINT": "Aujourd'hui au plus tard."
     }
   },
   "SUPPLIERS": {

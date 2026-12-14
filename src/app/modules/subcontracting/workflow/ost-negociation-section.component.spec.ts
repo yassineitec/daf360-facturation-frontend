@@ -51,15 +51,39 @@ describe('OstNegociationSectionComponent', () => {
   });
 
   it('clic sur une ligne : détail du tour (commentaires, auteurs)', () => {
-    const { f, el } = render([tour(1, { offreCommentaire: 'Offre initiale', reponse: 'CONTRE_PROPOSE', contreMontant: 6000,
-      reponseCommentaire: 'Trop bas', reponseParName: 'B', reponseAt: '2026-12-02T09:00:00' })]);
+    const { f, el } = render([tour(1, { offreCommentaire: 'Offre initiale lot VRD', reponse: 'CONTRE_PROPOSE', contreMontant: 6000,
+      reponseCommentaire: 'Prix acier en hausse', reponseParName: 'Bob Martin', reponseAt: '2026-12-02T09:00:00' })]);
     expect(el.querySelector('[data-tour-detail="1"]')).toBeNull();
     (el.querySelector('[data-tour-row="1"]') as HTMLElement).click();
     f.detectChanges();
     const detail = el.querySelector('[data-tour-detail="1"]')!;
-    expect(detail.textContent).toContain('Offre initiale');
-    expect(detail.textContent).toContain('Trop bas');
-    expect(detail.textContent).toContain('B');
+    expect(detail.textContent).toContain('Offre initiale lot VRD');
+    expect(detail.textContent).toContain('Prix acier en hausse');
+    expect(detail.textContent).toContain('Bob Martin');
+  });
+
+  it('clavier : Entrée et Espace ouvrent le détail', () => {
+    const { f, el } = render([tour(1)]);
+    const row = el.querySelector('[data-tour-row="1"]') as HTMLElement;
+    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    row.dispatchEvent(space);
+    f.detectChanges();
+    expect(space.defaultPrevented).toBe(true);
+    expect(el.querySelector('[data-tour-detail="1"]')).not.toBeNull();
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    f.detectChanges();
+    expect(el.querySelector('[data-tour-detail="1"]')).toBeNull();
+  });
+
+  it('date dans le futur refusée avant l\'appel', () => {
+    const { f, el } = render([tour(1)]);
+    click(el, 'st-accept');
+    f.detectChanges();
+    f.componentInstance.form.date = '2999-01-01';
+    click(el, 'confirm-tour');
+    f.detectChanges();
+    expect(wf.respond).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it('tour sans réponse : actions de réponse du sous-traitant', () => {
