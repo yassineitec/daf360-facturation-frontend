@@ -164,8 +164,7 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
                     [value]="clientInput($any(row['_line']).id)"
                     (valueChange)="setClientInput($any(row['_line']).id, $event)"
                     [options]="{ type: 'number', align: 'end', fullWidth: true,
-                                 placeholder: $any(row['_line']).montantHt + '',
-                                 error: isClientAmountValid($any(row['_line'])) ? '' : ('AFFAIRES.WIP.CLIENT_AMOUNT_HINT' | translate) }" />
+                                 placeholder: $any(row['_line']).montantHt + '' }" />
                 </div>
               } @else if ($any(row['_line']).clientApprovedAmount != null) {
                 {{ $any(row['_line']).clientApprovedAmount | displayCurrency : ts.devise : periodAt($any(row['_line'])) }}
@@ -482,15 +481,16 @@ export class TsRegieWipPanelComponent implements OnChanges {
     this.clientInputs.update(m => new Map(m).set(lineId, n != null && Number.isFinite(n) ? n : null));
   }
 
-  /** Champ vide = le client accepte tout le montant calculé (même repli qu'au forfait). */
+  /** Champ vide = le client accepte tout le montant calculé (même repli qu'au forfait).
+   * Pas de plafond : le client peut confirmer plus que le calculé ; seul un négatif bloque. */
   isClientAmountValid(line: TsRegieWipLine): boolean {
     const v = this.clientInput(line.id);
-    return v === null || (v >= 0 && v <= line.montantHt);
+    return v === null || v >= 0;
   }
 
   confirmClientAmount(line: TsRegieWipLine): void {
     const amount = this.clientInput(line.id) ?? line.montantHt;
-    if (amount < 0 || amount > line.montantHt || this.submittingLine() !== null) return;
+    if (amount < 0 || this.submittingLine() !== null) return;
     this.submittingLine.set(line.id);
     this.lineError.set(null);
     this.svc.regieClientAmount(this.ts.tsId, line.id, amount).subscribe({

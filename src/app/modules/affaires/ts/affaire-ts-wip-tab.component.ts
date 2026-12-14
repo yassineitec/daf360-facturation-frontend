@@ -384,8 +384,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
               [value]="getClientAmountInput($any(row['_line']).id)"
               (valueChange)="setClientAmountInput($any(row['_line']).id, parseNumberInput($event))"
               [options]="{ type: 'number', align: 'end', fullWidth: true,
-                           placeholder: $any(row['_line']).montantHt + '',
-                           error: isClientAmountValid($any(row['_line'])) ? '' : ('AFFAIRES.WIP.CLIENT_AMOUNT_HINT' | translate) }" />
+                           placeholder: $any(row['_line']).montantHt + '' }" />
           </div>
         } @else if ($any(row['_line'])?.clientApprovedAmount != null) {
           {{ $any(row['_line']).clientApprovedAmount | displayCurrency : historyDevise() : wipPeriodAt($any(row['_line'])) }}
@@ -1505,11 +1504,11 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     this.clientAmountInputs.set(map);
   }
 
-  /** ✔ actif sauf pour un montant saisi hors bornes — un champ vide est valide (voir
-   * confirmClientAmount), comme le `disabled` de l'action validateClient de l'historique AV. */
+  /** ✔ actif sauf pour un montant négatif — un champ vide est valide (voir
+   * confirmClientAmount). Pas de plafond : le client peut confirmer plus que le calculé. */
   isClientAmountValid(line: LineDetailDto): boolean {
     const input = this.getClientAmountInput(line.id);
-    return input === null || (input >= 0 && input <= line.montantHt);
+    return input === null || input >= 0;
   }
 
   /** Champ vide = le client accepte tout le montant déclaré — même repli que
@@ -1517,8 +1516,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
   confirmClientAmount(line: LineDetailDto, taux: TsTauxDto): void {
     const amount = this.getClientAmountInput(line.id) ?? line.montantHt;
     const tsId = this.selectedTsId();
-    if (amount < 0 || amount > line.montantHt
-      || !tsId || this.submittingClientTauxId() !== null) return;
+    if (amount < 0 || !tsId || this.submittingClientTauxId() !== null) return;
     this.submittingClientTauxId.set(taux.id);
     this.clientAmountError.set(null);
     this.svc.enterClientAmount(tsId, taux.id, amount).subscribe({
