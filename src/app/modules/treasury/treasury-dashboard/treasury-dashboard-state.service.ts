@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Injectable } from '@angular/core';
+import { clearOnModuleExit } from '../../../core/module-zone';
 import { TableSort } from '../../../shared/table-tools';
 import { TreasuryHorizon } from '../treasury.model';
 
@@ -18,31 +17,19 @@ export interface TreasuryDashboardState {
 }
 
 /**
- * Zone où les filtres survivent : la page (`tresorerie`) et la fiche de recouvrement d'une
- * facture qu'elle ouvre (`recouvrement/42`). Sans préfixe fixe, pour valoir sous le shell
- * (`/finance/tresorerie`) comme en app servie seule (`/tresorerie`).
- */
-const TREASURY_ZONE = /\/(tresorerie|recouvrement\/\d+)$/;
-
-/**
  * Mémorise l'horizon, les recherches, les tris et les pages de la Trésorerie pour que le
  * retour depuis la fiche d'une facture retrouve la page telle qu'on l'a quittée.
  *
  * Volontairement en mémoire seulement : un rechargement (F5) repart d'une page propre.
- * Et toute navigation hors de la zone page / fiche efface l'état — revenir par le menu
- * après être passé ailleurs ne ramène pas l'ancien filtre.
+ * Changer de module (accueil du shell, autre module) efface l'état ; toute page du
+ * module le garde, et revenir par le menu retrouve l'ancien filtre.
  */
 @Injectable({ providedIn: 'root' })
 export class TreasuryDashboardStateService {
   private state: TreasuryDashboardState | null = null;
 
   constructor() {
-    inject(Router).events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(e => {
-        const path = e.urlAfterRedirects.split(/[?#]/)[0];
-        if (!TREASURY_ZONE.test(path)) this.state = null;
-      });
+    clearOnModuleExit(() => { this.state = null; });
   }
 
   save(state: TreasuryDashboardState): void {

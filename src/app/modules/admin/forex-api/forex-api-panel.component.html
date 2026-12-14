@@ -8,7 +8,6 @@
     data-guide="forex-config"
     [options]="{ fullHeight: true }"
     [title]="'ADMIN.FOREX_API.MAIN_TITLE' | translate"
-    [hint]="'ADMIN.FOREX_API.MAIN_SUBTITLE' | translate"
     [helpTitle]="'ADMIN.FOREX_API.MAIN_TITLE' | translate"
     [help]="'ADMIN.FOREX_API.PROVIDER_HELP' | translate">
 
@@ -135,6 +134,12 @@
                            [options]="{ variant: 'neutral', pill: true }" />
                 <daf-badge [label]="l.unsupported.length + ' ' + ('ADMIN.FOREX_API.COUNT_UNPUBLISHED' | translate)"
                            [options]="{ variant: l.unsupported.length ? 'warning' : 'neutral', pill: true }" />
+                @if (l.proposedCount) {
+                  <span [title]="proposalTitle(l)">
+                    <daf-badge [label]="'ADMIN.FOREX_API.PENDING_SHORT' | translate: { n: l.proposedCount }"
+                               [options]="{ variant: 'neutral', icon: 'info', pill: true }" />
+                  </span>
+                }
               </div>
               @if (l.written.length) {
                 <div class="fx-badges">
@@ -172,11 +177,13 @@
         <div class="fx-stack">
           @if (runModeOptions().length > 1) {
             <daf-chip-group [options]="runModeOptions()" [selected]="[runMode()]"
-                            (selectedChange)="runMode.set($event[0] === 'period' ? 'period' : 'last')" />
+                            (selectedChange)="setRunMode($event[0])" />
           }
 
           @if (runMode() === 'last') {
             <daf-field-message [hint]="'ADMIN.FOREX_API.MODE_LAST_DESC' | translate: { month: monthLong(lastFinishedMonth()) }" />
+          } @else if (runMode() === 'current') {
+            <daf-field-message [hint]="'ADMIN.FOREX_API.MODE_CURRENT_DESC' | translate: { month: monthLong(currentMonth()) }" />
           } @else {
             <!-- Période : calendrier de mois, 1er clic = début, 2e clic = fin. -->
             <div class="fx-period">
@@ -202,9 +209,12 @@
             }
           }
 
+          <daf-field-message [hint]="'ADMIN.FOREX_API.RUN_RULES' | translate" />
+
           <div>
             <daf-button variant="teal"
-              [label]="(runMode() === 'last' ? 'ADMIN.FOREX_API.REFRESH_NOW' : 'ADMIN.FOREX_API.RUN_PERIOD') | translate"
+              [label]="(runMode() === 'last' ? 'ADMIN.FOREX_API.REFRESH_NOW'
+                        : runMode() === 'current' ? 'ADMIN.FOREX_API.REFRESH_CURRENT' : 'ADMIN.FOREX_API.RUN_PERIOD') | translate"
               [options]="{ iconStart: 'cloud_download', loading: running(), disabled: running() || (runMode() === 'period' && !!periodError()) }"
               (onClick)="run()" />
           </div>
@@ -300,12 +310,13 @@
     </ng-template>
     <ng-template dafCell="result" let-row>
       @if (logOf(row); as h) {
-        <span class="fx-result" [title]="h.success ? h.written.join(', ') : (h.message ?? '')">
+        <span class="fx-result" [title]="h.success ? (h.proposedCount ? proposalTitle(h) : h.written.join(', ')) : (h.message ?? '')">
           <daf-badge [label]="(h.success ? 'ADMIN.FOREX_API.RESULT_OK' : 'ADMIN.FOREX_API.RESULT_ERROR') | translate"
                      [options]="{ variant: h.success ? 'success' : 'danger', size: 'sm', dot: true }" />
           <span class="fx-cell">
             {{ h.success
                 ? ('ADMIN.FOREX_API.HISTORY_RESULT' | translate: { written: h.written.length, kept: h.skippedConfirmed + h.skippedManual })
+                  + (h.proposedCount ? ' · ' + ('ADMIN.FOREX_API.PENDING_SHORT' | translate: { n: h.proposedCount }) : '')
                 : h.message }}
           </span>
         </span>

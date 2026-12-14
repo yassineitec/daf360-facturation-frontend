@@ -1,4 +1,5 @@
 import { Component, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, FilterField, FilterResult, FormFieldComponent, MetricCardComponent,
@@ -82,6 +83,12 @@ export class SousTraitantsTabComponent {
   /** Ne garder que les fiches sans n° fiscal — à compléter avant tout ordre ou paiement. */
   filterNoTaxId = signal(false);
   viewMode     = signal<ViewMode>('grid');
+
+  /** Recherche, filtres et vue gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('subcontracting.sous-traitants', {
+    searchText: this.searchText, filterStatus: this.filterStatus, filterCountry: this.filterCountry,
+    filterCreated: this.filterCreated, filterNoTaxId: this.filterNoTaxId, viewMode: this.viewMode,
+  });
 
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
 

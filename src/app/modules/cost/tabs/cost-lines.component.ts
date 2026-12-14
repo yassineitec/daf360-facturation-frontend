@@ -1,3 +1,5 @@
+import { DestroyRef } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -54,6 +56,12 @@ function toIsoDay(d: Date): string {
   templateUrl: './cost-lines.component.html',
 })
 export class CostLinesComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des factures fournisseurs (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('costs'), inject(DestroyRef));
+  })();
+
   /** Vue tableau uniquement (undefined en vues cartes et fournisseur) — son `daf-data-table` va au `[table]` de la toolbar. */
   readonly tableSection = viewChild(CostLinesTableSectionComponent);
   /** Boutons de la page — rendus dans l'en-tête de cost.component. */

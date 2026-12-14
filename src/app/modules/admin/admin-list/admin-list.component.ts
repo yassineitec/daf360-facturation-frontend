@@ -2,6 +2,7 @@ import {
   Component, OnInit, inject, signal, computed, effect, untracked, ViewChild, TemplateRef,
 } from '@angular/core';
 import { FormsModule }  from '@angular/forms';
+import { rememberPageState } from '../../../core/page-state';
 import { forkJoin, of, Observable, catchError, map, switchMap } from 'rxjs';
 import { injectFlagEntity } from '../../../core/flag-entity';
 import { HeaderPaysService } from '../../../core/header-pays.service';
@@ -882,6 +883,8 @@ export class AdminListComponent implements OnInit {
           this.loadedPaysKey = this.listPaysIds().join(',');
           this.loadListTypes();
           this.loadListValues();
+          // Liste restaurée (retour sur la page) : ses catégories parentes aussi.
+          if (this.activeListType()) this.loadParentCategories();
         } else {
           this.pageError.set(this.translate.instant('ADMIN.PAGE.ERR_NO_PAYS'));
         }
@@ -992,6 +995,18 @@ export class AdminListComponent implements OnInit {
 
   listCategoryFilter = signal<string>('all');
   listSearch = signal('');
+
+  /**
+   * Onglet, liste ouverte, recherches, filtres, tris et page gardés en changeant de page
+   * Finance. La liste ouverte restaurée est rechargée par `ngOnInit`.
+   */
+  private readonly memory = rememberPageState('admin.lists', {
+    activeTab: this.activeTab, activeListType: this.activeListType,
+    listSort: this.listSort, listValueSearch: this.listValueSearch,
+    listCurrentPage: this.listCurrentPage, listPaysFilter: this.listPaysFilter,
+    listCategoryFilter: this.listCategoryFilter, listSearch: this.listSearch,
+    entitySort: this.entitySort, entitySearch: this.entitySearch,
+  });
 
   readonly listCategoryTabs = computed<TabItem[]>(() => {
     this.translate.currentLang();

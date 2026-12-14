@@ -606,9 +606,16 @@ export class InvoiceDetailComponent implements OnInit {
    * flips status to PARTIALLY_PAID/PAID the moment any payment lands, so EMITTED/SENT here
    * already implies no payment exists — the backend's own guardAmendable() re-checks the
    * real payment sum regardless, this is only the button's visibility gate. */
-  readonly canAmend = computed(() =>
-    ['EMITTED', 'SENT'].includes(this.statut())
-    && this.userStore.hasPermission('FACT_EDIT_EMITTED_INVOICE'));
+  readonly canAmend = computed(() => {
+    const s = this.statut();
+    // Émise / envoyée sans paiement : FACT_EDIT_EMITTED_INVOICE (ou FACT_EDIT_ENGAGED).
+    // Payée, partiellement payée, en litige : FACT_EDIT_ENGAGED (règle du 2026-12-11).
+    if (['EMITTED', 'SENT'].includes(s)) {
+      return this.userStore.hasPermission('FACT_EDIT_EMITTED_INVOICE')
+        || this.userStore.hasPermission('FACT_EDIT_ENGAGED');
+    }
+    return ['PARTIALLY_PAID', 'PAID', 'DISPUTED'].includes(s) && this.userStore.hasPermission('FACT_EDIT_ENGAGED');
+  });
 
   readonly commentFieldOptions = computed(() => {
     this.translate.currentLang();

@@ -24,6 +24,8 @@ import { DisplayCurrencyPipe } from '../../../../shared/display-currency.pipe';
 import { EXPENSE_STATUT_BADGE, humanise } from '../../../../shared/enum-labels';
 import { tableTools } from '../../../../shared/table-tools';
 import { ExcelExportButtonComponent } from '../../../../shared/excel-export-button.component';
+import { ToastService } from '../../../../core/toast.service';
+import { ExpenseFormComponent } from './expense-form.component';
 
 /** Jour local 'YYYY-MM-DD' — jamais `toISOString()`, qui décale d'un jour en UTC. */
 function toIsoDay(d: Date): string {
@@ -46,7 +48,7 @@ function toIsoDay(d: Date): string {
   selector: 'app-expense-history',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExcelExportButtonComponent, TranslatePipe, SearchToolbarComponent, DataTableComponent, DafCellDirective, FormFieldComponent],
+  imports: [ExcelExportButtonComponent, TranslatePipe, SearchToolbarComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ExpenseFormComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -79,6 +81,14 @@ function toIsoDay(d: Date): string {
       </daf-data-table>
     </div>
 
+    <!-- Modification d'un frais (2026-12-11) : le formulaire de saisie, prérempli. -->
+    <ng-template #editTpl>
+      @if (editing(); as ex) {
+        <app-expense-form #editForm [affaire]="affaire()" [expense]="ex" [showSubmit]="false"
+          (submitted)="onEdited()" />
+      }
+    </ng-template>
+
     <ng-template #refuseTpl>
       <daf-form-field
         [options]="motifOptions()"
@@ -101,14 +111,21 @@ export class ExpenseHistoryComponent implements OnInit {
   private readonly invoiceSvc = inject(InvoiceService);
   private readonly paths     = inject(FinancePaths);
   private readonly router    = inject(Router);
+  private readonly toast     = inject(ToastService);
 
   /** N° des factures liées aux frais (id → numéro) ; un brouillon n'a pas encore de
    *  numéro (null → « Brouillon #id »). Chargées une à une par id, comme dans le WIP. */
   private readonly invoiceNumbers = signal<Map<number, string | null>>(new Map());
 
   private readonly refuseTpl = viewChild.required<TemplateRef<unknown>>('refuseTpl');
+  private readonly editTpl   = viewChild.required<TemplateRef<unknown>>('editTpl');
+  private readonly editForm  = viewChild<ExpenseFormComponent>('editForm');
+  readonly editing = signal<ExpenseDto | null>(null);
+  private editModalRef: { close: () => void } | null = null;
 
   private readonly expenses   = signal<ExpenseDto[]>([]);
+  /** Frais supprimés logiquement — chargés seulement quand « Afficher les supprimés » est coché. */
+  private readonly deleted    = signal<ExpenseDto[]>([]);
   private readonly categories = signal<ListValueDto[]>([]);
   readonly loading = signal(false);
 
@@ -121,6 +138,8 @@ export class ExpenseHistoryComponent implements OnInit {
   readonly periode = signal<Date[] | null>(null);
   /** Ne garder que les frais saisis sans justificatif — ceux qu'un valideur relance. */
   readonly sansJustificatif = signal(false);
+  /** Ajoute au tableau les frais supprimés (grisés, colonne « Supprimé le »). */
+  readonly showDeleted = signal(false);
   readonly motif  = signal('');
   private refuseTarget: ExpenseDto | null = null;
 
@@ -138,6 +157,16 @@ export class ExpenseHistoryComponent implements OnInit {
     this.svc.getExpenses(this.affaire().id).subscribe({
       next:  e => { this.expenses.set(e); this.loading.set(false); this.loadInvoiceNumbers(e); },
       error: () => this.loading.set(false),
+    });
+    this.loadDeleted();
+  }
+
+  /** Les supprimés ne sont demandés au serveur que s'ils sont affichés. */
+  private loadDeleted(): void {
+    if (!this.showDeleted()) { this.deleted.set([]); return; }
+    this.svc.getDeletedExpenses(this.affaire().id).subscribe({
+      next:  d => this.deleted.set(d),
+      error: () => this.deleted.set([]),
     });
   }
 
@@ -208,6 +237,11 @@ export class ExpenseHistoryComponent implements OnInit {
         label: t('FILTER_NO_RECEIPT'),
         type: 'checkbox',
       },
+      {
+        name: 'showDeleted',
+        label: t('FILTER_SHOW_DELETED'),
+        type: 'checkbox',
+      },
     ];
   });
 
@@ -225,6 +259,7 @@ export class ExpenseHistoryComponent implements OnInit {
         categorie:        this.categorie() ? [this.categorie()] : [],
         periode:          this.periode(),
         sansJustificatif: this.sansJustificatif(),
+        showDeleted:      this.showDeleted(),
       },
     };
   });
@@ -235,6 +270,11 @@ export class ExpenseHistoryComponent implements OnInit {
     const periode = r['periode'];
     this.periode.set(Array.isArray(periode) && periode.length ? periode as Date[] : null);
     this.sansJustificatif.set(r['sansJustificatif'] === true);
+    const showDeleted = r['showDeleted'] === true;
+    if (showDeleted !== this.showDeleted()) {
+      this.showDeleted.set(showDeleted);
+      this.loadDeleted();
+    }
   }
 
   // ── Tableau ─────────────────────────────────────────────────────────────
@@ -256,6 +296,11 @@ export class ExpenseHistoryComponent implements OnInit {
       { key: 'motif',     label: t('COL_REASON'),   type: 'text', sortable: true },
       { key: 'invoice',   label: t('COL_INVOICE'),  type: 'custom', sortable: true,
         sortAccessor: row => (row['_invoice'] as { label: string } | null)?.label ?? null },
+      // Colonne « Supprimé le » : seulement quand les frais supprimés sont affichés.
+      ...(this.showDeleted() ? [{
+        key: 'deletedAt', label: t('COL_DELETED_AT'), type: 'text' as const, sortable: true,
+        sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
+      }] : []),
     ];
   });
 
@@ -267,7 +312,8 @@ export class ExpenseHistoryComponent implements OnInit {
     const from = periode?.length ? toIsoDay(periode[0]) : null;
     const to   = periode?.length ? toIsoDay(periode[1] ?? periode[0]) : null;
     const sansJustificatif = this.sansJustificatif();
-    return this.expenses().filter(e => {
+    // Les supprimés (liste vide tant que la case n'est pas cochée) passent par les mêmes filtres.
+    return [...this.expenses(), ...this.deleted()].filter(e => {
       if (st && e.statut !== st) return false;
       if (catId && String(e.expenseCategoryId) !== catId) return false;
       if (from && to) {
@@ -296,11 +342,16 @@ export class ExpenseHistoryComponent implements OnInit {
       // est une information réelle depuis que le justificatif est facultatif.
       receipt:   e.justificatifName
         ?? this.translate.instant('AFFAIRES.EXPENSES.HISTORY.NO_RECEIPT'),
-      statut: {
+      // Un frais supprimé affiche « Supprimé » à la place de son statut d'avant.
+      statut: e.deleted ? {
+        label:   this.translate.instant('AFFAIRES.EXPENSES.HISTORY.DELETED_BADGE'),
+        options: { variant: 'neutral', dot: true, size: 'sm' },
+      } satisfies BadgeCell : {
         label:   this.translate.instant('ENUMS.EXPENSE_STATUT.' + e.statut),
         options: { variant: EXPENSE_STATUT_BADGE[e.statut] ?? 'neutral', dot: true, size: 'sm' },
       } satisfies BadgeCell,
       motif: e.motifRejet ?? '—',
+      deletedAt: e.deletedAt ? this.formatDateTime(e.deletedAt) : '—',
       // Colonne « Facture » (dafCell="invoice") : null = frais pas encore facturé.
       _invoice: e.invoiceId != null ? { id: e.invoiceId, label: this.invoiceLabel(e.invoiceId) } : null,
       _raw:  e,
@@ -321,16 +372,41 @@ export class ExpenseHistoryComponent implements OnInit {
           icon: 'check_circle',
           tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.VALIDATE'),
           hidden: (row: TableRow) =>
-            !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE',
+            !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE'
+            || !!(row['_raw'] as ExpenseDto).deleted,
           onClick: (row: TableRow) => this.validate(row['_raw'] as ExpenseDto),
+        },
+        {
+          id: 'edit',
+          icon: 'edit',
+          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.EDIT'),
+          hidden: (row: TableRow) => !this.canEdit(row['_raw'] as ExpenseDto),
+          onClick: (row: TableRow) => this.requestEdit(row['_raw'] as ExpenseDto),
         },
         {
           id: 'refuse',
           icon: 'cancel',
           tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.REFUSE'),
           hidden: (row: TableRow) =>
-            !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE',
+            !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE'
+            || !!(row['_raw'] as ExpenseDto).deleted,
           onClick: (row: TableRow) => this.openRefuse(row['_raw'] as ExpenseDto),
+        },
+        {
+          id: 'delete',
+          icon: 'delete',
+          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.DELETE'),
+          hidden: (row: TableRow) => !this.canDelete(row['_raw'] as ExpenseDto),
+          onClick: (row: TableRow) => this.confirmDelete(row['_raw'] as ExpenseDto),
+        },
+        {
+          // Visible seulement sur les lignes supprimées (filtre « Afficher les frais supprimés »).
+          id: 'restore',
+          icon: 'restore_from_trash',
+          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.RESTORE'),
+          hidden: (row: TableRow) => !(row['_raw'] as ExpenseDto).deleted
+            || !this.store.hasPermission('FACT_RESTORE_DELETED'),
+          onClick: (row: TableRow) => this.confirmRestore(row['_raw'] as ExpenseDto),
         },
       ],
     };
@@ -344,7 +420,8 @@ export class ExpenseHistoryComponent implements OnInit {
     if (id !== 'export') return;
     const a = this.affaire();
     this.exportSvc.download(
-      this.exportSvc.affaireExpenses(a.id, this.filtered().map(e => e.id)),
+      // L'export ne porte que sur les frais actifs, même si les supprimés sont affichés.
+      this.exportSvc.affaireExpenses(a.id, this.filtered().filter(e => !e.deleted).map(e => e.id)),
       `Frais_${a.reference ?? a.id}.xlsx`, this.exporting);
   }
 
@@ -395,6 +472,128 @@ export class ExpenseHistoryComponent implements OnInit {
     });
   }
 
+  /**
+   * Mêmes règles que le serveur (ReimbursableExpenseService.delete) : en attente ou
+   * rejeté, jamais rattaché à une facture ni à un lot, pas déjà supprimé.
+   */
+  private canDelete(e: ExpenseDto): boolean {
+    // Tout statut depuis le 2026-12-10 ; un frais facturé annule sa facture (voir la modale).
+    // Validé ou facturé : permission FACT_DELETE_ENGAGED en plus.
+    if (e.deleted) return false;
+    const engaged = e.invoiceId != null || !(e.statut === 'EN_ATTENTE' || e.statut === 'REJETE');
+    return !engaged || this.store.hasPermission('FACT_DELETE_ENGAGED');
+  }
+
+  /** Tout statut (2026-12-11) ; validé ou facturé : FACT_EDIT_ENGAGED en plus. */
+  private canEdit(e: ExpenseDto): boolean {
+    if (e.deleted || !this.store.hasPermission('FACT_MANAGE_BILLING')) return false;
+    return !this.isEngaged(e) || this.store.hasPermission('FACT_EDIT_ENGAGED');
+  }
+
+  private isEngaged(e: ExpenseDto): boolean {
+    return e.invoiceId != null || !(e.statut === 'EN_ATTENTE' || e.statut === 'REJETE');
+  }
+
+  /** Validé ou facturé : confirmation d'abord (facture annulée, retour « en attente »). */
+  private requestEdit(e: ExpenseDto): void {
+    if (!this.isEngaged(e)) { this.openEdit(e); return; }
+    const t = (k: string) => this.translate.instant('AFFAIRES.EXPENSES.HISTORY.' + k, {
+      categorie: this.categoryLabel(e.expenseCategoryId),
+      date:      this.formatDate(e.expenseDate),
+    });
+    this.modals.open({
+      title: t('EDIT_CONFIRM_TITLE'),
+      icon:  'edit',
+      size:  'sm',
+      body:  t(e.invoiceId != null ? 'EDIT_BODY_INVOICED' : 'EDIT_BODY_ENGAGED'),
+      buttons: [
+        { label: t('CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: t('EDIT'), variant: 'primary', icon: 'edit', action: r => { r.close(); this.openEdit(e); } },
+      ],
+    });
+  }
+
+  private openEdit(e: ExpenseDto): void {
+    const t = (k: string) => this.translate.instant('AFFAIRES.EXPENSES.HISTORY.' + k);
+    this.editing.set(e);
+    this.editModalRef = this.modals.open({
+      title: t('EDIT_TITLE'),
+      icon:  'edit',
+      size:  'md',
+      body:  this.editTpl(),
+      buttons: [
+        { label: t('CANCEL'), variant: 'secondary', action: r => { r.close(); this.editing.set(null); } },
+        // Pas de r.close() : c'est (submitted) qui ferme, une fois l'enregistrement confirmé.
+        { label: t('EDIT_SAVE'), variant: 'primary', icon: 'save', action: () => { this.editForm()?.submit(); } },
+      ],
+    });
+  }
+
+  onEdited(): void {
+    this.editModalRef?.close();
+    this.editModalRef = null;
+    this.editing.set(null);
+    this.toast.success(this.translate.instant('AFFAIRES.EXPENSES.HISTORY.EDIT_SUCCESS'));
+    this.load();
+  }
+
+  private confirmDelete(e: ExpenseDto): void {
+    const t = (k: string) => this.translate.instant('AFFAIRES.EXPENSES.HISTORY.' + k, {
+      categorie: this.categoryLabel(e.expenseCategoryId),
+      date:      this.formatDate(e.expenseDate),
+    });
+    this.modals.open({
+      title: t('DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      body:  t(e.invoiceId != null ? 'DELETE_BODY_INVOICED' : 'DELETE_BODY'),
+      buttons: [
+        { label: t('CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label:   t('DELETE_CONFIRM'),
+          variant: 'primary',
+          icon:    'delete',
+          action:  r => {
+            r.close();
+            this.svc.deleteExpense(e.id).subscribe({
+              next: () => { this.toast.success(t('DELETE_SUCCESS')); this.load(); },
+              error: err => this.toast.error(err?.error?.message ?? t('DELETE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  /** Restauration : le frais revient dans la liste avec son statut d'avant la suppression. */
+  private confirmRestore(e: ExpenseDto): void {
+    const t = (k: string) => this.translate.instant('AFFAIRES.EXPENSES.HISTORY.' + k, {
+      categorie: this.categoryLabel(e.expenseCategoryId),
+      date:      this.formatDate(e.expenseDate),
+    });
+    this.modals.open({
+      title: t('RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('RESTORE_BODY'),
+      buttons: [
+        { label: t('CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label:   t('RESTORE_CONFIRM'),
+          variant: 'primary',
+          icon:    'restore_from_trash',
+          action:  r => {
+            r.close();
+            this.svc.restoreExpense(e.id).subscribe({
+              next: () => { this.toast.success(t('RESTORE_SUCCESS')); this.load(); },
+              error: err => this.toast.error(err?.error?.message ?? t('RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
   // ── Rendu ───────────────────────────────────────────────────────────────
 
   private categoryLabel(id: number): string {
@@ -407,5 +606,11 @@ export class ExpenseHistoryComponent implements OnInit {
     if (!d) return '—';
     return new Date(d).toLocaleDateString('fr-FR',
       { day: '2-digit', month: '2-digit', year: 'numeric' });
+  }
+
+  /** Horodatage de suppression : jour et heure locale. */
+  private formatDateTime(d: string): string {
+    return new Date(d).toLocaleString('fr-FR',
+      { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 }

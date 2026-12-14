@@ -142,6 +142,13 @@ export class LivrableService {
 
   /** Valid at any pre-FACTURE state (EN_ATTENTE_CLIENT/EN_ATTENTE_DF/A_VERIFIER/RETOURNE) —
    * unlike editBatch, this stays available even after the client has confirmed a number. */
+  /** Lots facturés (FACTURE) de l'affaire, du plus récent au plus ancien. */
+  getInvoicedBatches(affaireId: number): Observable<LivrableBatchDto[]> {
+    return this.http.get<LivrableBatchDto[]>(
+      `${this.base}/${affaireId}/livrables/batches/invoiced`,
+      { withCredentials: true });
+  }
+
   cancelBatch(affaireId: number, batchId: number): Observable<LivrableBatchDto> {
     return this.http.post<LivrableBatchDto>(
       `${this.base}/${affaireId}/livrables/batches/${batchId}/cancel`,

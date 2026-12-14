@@ -1,4 +1,5 @@
 import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
 import {
@@ -122,6 +123,8 @@ export class CostReminderRulesAdminComponent implements OnInit {
   });
 
   readonly search = signal('');
+  /** Recherche gardée en changeant de page Finance. */
+  private readonly memory = rememberPageState('admin.cost-reminder-rules', { search: this.search });
 
   private readonly searchColumns = computed<TableColumn[]>(() =>
     this.columns().map(c => {

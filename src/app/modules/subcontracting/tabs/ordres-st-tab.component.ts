@@ -1,4 +1,5 @@
-import { Component, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../../core/page-state';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { ostBudgetText, ostRealizedText } from '../subcontracting-display';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -42,7 +43,7 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
   providers: [DisplayCurrencyPipe],
   templateUrl: './ordres-st-tab.component.html',
 })
-export class OrdresStTabComponent {
+export class OrdresStTabComponent implements OnInit {
   /** Vue tableau uniquement (undefined en vue cartes) — son `daf-data-table` va au `[table]` de la toolbar. */
   readonly tableSection = viewChild(OstTableSectionComponent);
 
@@ -107,6 +108,17 @@ export class OrdresStTabComponent {
   error     = signal<string | null>(null);
   ostFilter = signal('');
   viewMode  = signal<ViewMode>('grid');
+
+  /** Affaire choisie, filtre et vue gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('subcontracting.ordres', {
+    selectedAffaire: this.selectedAffaire, ostFilter: this.ostFilter, viewMode: this.viewMode,
+  });
+
+  /** Affaire restaurée : ses ordres, sous-traitants et devises sont rechargés. */
+  ngOnInit(): void {
+    const a = this.selectedAffaire();
+    if (a) this.selectAffaire(a);
+  }
 
   /** Client-side: an affaire's orders all arrive in one call, so there is nothing to re-fetch. */
   readonly visibleOrdres = computed<OSTDto[]>(() => {

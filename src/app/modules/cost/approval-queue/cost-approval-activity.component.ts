@@ -1,3 +1,5 @@
+import { DestroyRef } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import {
   ChangeDetectionStrategy, Component, OnInit, inject, output, signal,
 } from '@angular/core';
@@ -35,6 +37,12 @@ const CATEGORY_BADGE: Record<string, BadgeVariant> = { APPROBATIONS: 'success' }
   `,
 })
 export class CostApprovalActivityComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des factures fournisseurs (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('costs'), inject(DestroyRef));
+  })();
+
   /** Facture cliquée dans le fil : la page ouvre sa fiche. */
   readonly openLink = output<HistoryEntry>();
 

@@ -1,4 +1,6 @@
-import { Component, OnInit, inject, signal, computed, viewChild, effect, untracked } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed, viewChild, effect, untracked } from '@angular/core';
+import { CountryPickerService } from '../../core/country-picker.service';
+import { DatePipe } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -12,7 +14,7 @@ import { UserStore } from '../../core/user.store';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { ToastService } from '../../core/toast.service';
 import { AffaireService } from './affaire.service';
-import { AffaireFilter, AffaireListItem, AffairesSummary, PaysRefDto, STATUT_LABELS, paysLabel } from './affaire.model';
+import { AffaireFilter, AffaireListItem, DeletedAffaireItem, AffairesSummary, PaysRefDto, STATUT_LABELS, paysLabel } from './affaire.model';
 import { distinctResponsables } from './affaire-display';
 import { AffairesCardsSectionComponent } from './components/affaires-cards-section.component';
 import { AffaireSort, AffairesTableSectionComponent } from './components/affaires-table-section.component';
@@ -43,7 +45,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-affaires-list',
-  imports: [ExcelExportButtonComponent, 
+  imports: [ExcelExportButtonComponent, DatePipe, 
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, MetricCardComponent,
     SearchToolbarComponent, PaginationComponent, DisplayCurrencyPipe,
     AffairesCardsSectionComponent, AffairesTableSectionComponent, PageGuideComponent,
@@ -73,6 +75,8 @@ export class AffairesListComponent implements OnInit {
   private readonly toast          = inject(ToastService);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly exportSvc      = inject(ExportService);
+  private readonly countryPicker  = inject(CountryPickerService);
+  private readonly destroyRef     = inject(DestroyRef);
 
   /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -162,6 +166,7 @@ export class AffairesListComponent implements OnInit {
       this.currentPage.set(0);
       this.load();
       this.loadSummary();
+      this.loadDeleted();
     });
   });
   /** Manager de l'affaire (`responsableId`, filtre serveur) — null = tous. */
@@ -343,6 +348,7 @@ export class AffairesListComponent implements OnInit {
         label: t('AFFAIRES.LIST.FILTER_DATE_DEBUT'),
         type: 'daterange',
       },
+      { name: 'showDeleted', label: t('AFFAIRES.LIST.FILTER_SHOW_DELETED'), type: 'checkbox' },
     ];
   });
 
@@ -367,6 +373,7 @@ export class AffairesListComponent implements OnInit {
         billingMode: this.filterBillingMode() ? [this.filterBillingMode()] : [],
         clientType:  this.filterClientType() ? [this.filterClientType()] : [],
         dateDebut:   this.filterDateDebut(),
+        showDeleted: this.showDeleted(),
       },
     };
   });
@@ -391,6 +398,13 @@ export class AffairesListComponent implements OnInit {
     if (!statut && !hasClientParam) this.restoreState();
 
     this.svc.getPays().subscribe(list => this.paysList.set(list));
+    // Le sélecteur de pays ne propose que les pays qui ont des affaires ; restriction
+    // retirée en quittant la page (les autres pages retrouvent la liste complète).
+    this.svc.getUsedPaysIsoCodes().subscribe({
+      next: isos => this.countryPicker.restrictTo(this, isos),
+      error: () => this.countryPicker.clearRestriction(this),
+    });
+    this.destroyRef.onDestroy(() => this.countryPicker.clearRestriction(this));
     // `pays=0` : tous les clients actifs, toutes entités confondues (comme l'assistant).
     this.clientSvc.getDropdown(0).subscribe(list =>
       this.clientOptions.set(list.map(c => ({ value: String(c.id), label: c.clientName }))));
@@ -544,6 +558,9 @@ export class AffairesListComponent implements OnInit {
     const dateDebut = result['dateDebut'];
     this.filterDateDebut.set(Array.isArray(dateDebut) && dateDebut.length ? dateDebut as Date[] : null);
 
+    this.showDeleted.set(result['showDeleted'] === true);
+    this.loadDeleted();
+
     const client = Number(result['client']);
     const clientId = Number.isFinite(client) && client > 0 ? client : null;
     if (clientId !== this.filterClientId()) {
@@ -600,6 +617,54 @@ export class AffairesListComponent implements OnInit {
     this.loadSummary();
   }
 
+  // ── Brouillons supprimés (archive + restauration) ────────────────────
+  readonly showDeleted     = signal(false);
+  readonly deletedAffaires = signal<DeletedAffaireItem[]>([]);
+
+  /** Recharge l'archive seulement quand elle est affichée. */
+  loadDeleted(): void {
+    if (!this.showDeleted()) { this.deletedAffaires.set([]); return; }
+    this.svc.getDeletedAffaires(this.filterPaysId()).subscribe({
+      next: list => this.deletedAffaires.set(list),
+      error: () => this.deletedAffaires.set([]),
+    });
+  }
+
+  /** Restauration d'un élément supprimé (2026-12-10) : permission dédiée. */
+  canRestoreDeleted(): boolean {
+    return this.store.hasPermission('FACT_RESTORE_DELETED');
+  }
+
+  confirmRestore(a: DeletedAffaireItem): void {
+    const t = (key: string) => this.translate.instant(key, { reference: a.reference, intitule: a.intitule });
+    this.modals.open({
+      title: t('AFFAIRES.LIST.RESTORE.TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('AFFAIRES.LIST.RESTORE.BODY'),
+      buttons: [
+        { label: t('AFFAIRES.LIST.DELETE.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label:   t('AFFAIRES.LIST.RESTORE.CONFIRM'),
+          variant: 'primary',
+          icon:    'restore_from_trash',
+          action:  r => {
+            r.close();
+            this.svc.restoreAffaire(a.id).subscribe({
+              next: () => {
+                this.toast.success(t('AFFAIRES.LIST.RESTORE.SUCCESS'));
+                this.load();
+                this.loadSummary();
+                this.loadDeleted();
+              },
+              error: err => this.toast.error(err?.error?.message ?? t('AFFAIRES.LIST.RESTORE.ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
   navigateToDetail(id: number): void {
     this.router.navigate([id], { relativeTo: this.activatedRoute });
   }
@@ -628,6 +693,7 @@ export class AffairesListComponent implements OnInit {
                 this.toast.success(t('AFFAIRES.LIST.DELETE.SUCCESS'));
                 this.load();
                 this.loadSummary();
+                this.loadDeleted();
               },
               error: err => this.toast.error(err?.error?.message ?? t('AFFAIRES.LIST.DELETE.ERROR')),
             });

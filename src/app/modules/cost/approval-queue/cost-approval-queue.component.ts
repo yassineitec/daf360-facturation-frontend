@@ -1,9 +1,11 @@
+import { DestroyRef } from '@angular/core';
+import { catchError, map, of } from 'rxjs';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  selectSelectedCountryIds,
   ButtonComponent, FilterField, FilterResult, FormFieldComponent, MetricCardComponent,
   MetricCardOptions, MetricDelta, ModalRef, ModalService,
   SearchToolbarComponent, SearchToolbarFilterConfig, ToolbarToggleOption,
@@ -76,6 +78,27 @@ const GUIDE_STEPS: GuideStep[] = [
   templateUrl: './cost-approval-queue.component.html',
 })
 export class CostApprovalQueueComponent implements OnInit {
+  /**
+   * Sélecteur de pays : seulement les pays qui ont un élément EN ATTENTE dans la file
+   * (factures fournisseurs, coûts de recrutement, avances, changements de salaire) ; liste
+   * complète rendue en quittant la page. Une source refusée (droit manquant) compte pour vide.
+   */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    const orEmpty = <T>(src: Observable<T[]>) => src.pipe(catchError(() => of([] as T[])));
+    const advanceSvc = inject(SalaryAdvanceApprovalService);
+    picker.restrictWhileAlive(this, forkJoin({
+      costs:     orEmpty(inject(CostService).getPendingApprovals(null)),
+      hiring:    orEmpty(inject(HiringCostApprovalService).getPendingByPays(null)),
+      director:  orEmpty(advanceSvc.pendingDirector()),
+      decision:  orEmpty(advanceSvc.pending()),
+      salary:    orEmpty(inject(SalaryChangeApprovalService).pending()),
+    }).pipe(map(r => ({
+      financeIds: r.costs.map(c => c.paysId),
+      rhIds: [...r.hiring, ...r.director, ...r.decision, ...r.salary].map(x => x.paysId),
+    }))), inject(DestroyRef));
+  })();
+
   readonly guideSteps = GUIDE_STEPS;
 
   /** Vue tableau uniquement (undefined en vue cartes) — son `daf-data-table` va au `[table]` de la toolbar. */
@@ -111,7 +134,8 @@ export class CostApprovalQueueComponent implements OnInit {
   // données FINANCE (`pays_ref`) : elles prennent l'id traduit par code ISO
   // (HeaderPaysService). Les embauches (API RH) et les avances / changements de salaire
   // (payroll, mêmes ids que le RH) gardent l'id RH brut.
-  private readonly headerCountryIds = inject(Store).selectSignal(selectSelectedCountryIds);
+  /** Choix EFFECTIF du sélecteur (réduit aux pays de la page, voir CountryPickerService). */
+  private readonly headerCountryIds = inject(CountryPickerService).activeCountries;
   /**
    * Ids RH de tous les drapeaux cochés, triés (`179,64`) ; null = « Tous les pays ». Pour
    * l'API RH (embauches) et le filtre des files payroll.

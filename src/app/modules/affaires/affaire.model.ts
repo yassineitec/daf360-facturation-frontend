@@ -55,6 +55,11 @@ export interface AffaireInvoiceItem {
   disputeOpenedAt?:    string | null;
   disputeResolvedAt?:  string | null;
   notes?:              string | null;
+  /** Suppression logique (V129) — vrai uniquement dans getDeletedInvoices() : brouillon
+   * supprimé, gardé en archive (lecture seule, sans restauration). */
+  deleted?:            boolean;
+  deletedAt?:          string | null;
+  deletedBy?:          number | null;
 }
 
 // ── Graphiques de la vue d'ensemble (backend AffaireChartsDto) ─────────────
@@ -124,6 +129,12 @@ export interface AffairePaymentItem {
   bankReference: string | null;
   recordedAt:    string | null;
   notes:         string | null;
+  /** Suppression logique (V131) — présents sur les paiements supprimés seulement. */
+  deleted?:            boolean;
+  deletedAt?:          string | null;
+  deletedBy?:          number | null;
+  /** Supprimé avec sa facture : ne revient qu'avec elle. */
+  deletedWithInvoice?: boolean;
 }
 
 /**
@@ -295,6 +306,11 @@ export interface TsDto {
   createdAt:           string;
   /** Set once this TS is actually billed through the TS WIP tab — null until FACTURE. */
   invoiceId:           number | null;
+  /** Suppression logique (is_deleted) — distincte du statut ANNULE. deletedAt / deletedBy
+   * ne sont renseignés que dans la liste des TS supprimés (`getDeletedTS`). */
+  deleted?:            boolean;
+  deletedAt?:          string | null;
+  deletedBy?:          number | null;
 }
 
 // Correspond exactement à UpdateAffaireRequest.java côté backend (PATCH
@@ -472,6 +488,10 @@ export interface AffaireRessourceManageDto {
   rateType:     string | null;
   isActive:     boolean;
   rateLocked:   boolean | null;
+  /** Suppression logique (V128) — vrai uniquement dans getDeletedRessources(). */
+  deleted?:     boolean;
+  deletedAt?:   string | null;
+  deletedBy?:   number | null;
 }
 
 export interface AddAffaireRessourceRequest {
@@ -559,3 +579,17 @@ export const TS_STATUT_CONFIG: Record<string, { label: string; bg: string; color
   FACTURE:           { label: 'Facturé',         bg: '#ccfbf1', color: '#0f766e', border: '#5eead4' },
   ANNULE:            { label: 'Annulé',          bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' },
 };
+
+/** Brouillon d'affaire supprimé (GET /affaires/deleted). */
+export interface DeletedAffaireItem {
+  id: number;
+  reference: string;
+  intitule: string;
+  clientName?: string | null;
+  responsableFullName?: string | null;
+  paysId?: number | null;
+  deleted: boolean;
+  deletedAt: string | null;
+  deletedBy: number | null;
+  deletedByName: string | null;
+}

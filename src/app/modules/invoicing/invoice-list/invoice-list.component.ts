@@ -1,4 +1,5 @@
-import { Component, OnInit, TemplateRef, ViewChild, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -65,6 +66,12 @@ type ViewMode = 'grid' | 'list' | 'affaire';
   templateUrl: './invoice-list.component.html',
 })
 export class InvoiceListComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des factures (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('invoices'), inject(DestroyRef));
+  })();
+
   /** Vue tableau uniquement (undefined en vue cartes) — son `daf-data-table` va au `[table]` de la toolbar. */
   readonly tableSection = viewChild(InvoicesTableSectionComponent);
   /**

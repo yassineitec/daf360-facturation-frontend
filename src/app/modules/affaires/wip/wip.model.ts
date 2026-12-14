@@ -20,6 +20,10 @@ export interface WipTauxDto {
   validatedAt: string | null;
   motifRefus: string | null;
   billingLineId: number | null;
+  /** Suppression logique (V127) — vrai uniquement dans getDeletedTauxHistory(). */
+  deleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: number | null;
 }
 
 export interface WipTmHourDto {

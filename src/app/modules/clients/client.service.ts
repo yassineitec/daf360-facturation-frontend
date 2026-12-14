@@ -100,6 +100,11 @@ export class ClientService {
     return this.http.patch<ClientDetailDto>(`${this.base}/clients/${id}/pays`, { paysId, sectorId });
   }
 
+  /** Codes ISO des entités qui ont au moins un client (périmètre du rôle) — pour le sélecteur de pays. */
+  getUsedPaysIsoCodes(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/clients/pays-utilises`);
+  }
+
   getPays(): Observable<PaysRefDto[]> {
     return this.http.get<PaysRefDto[]>(`${this.base}/ref/pays`).pipe(
       catchError(() => of([] as PaysRefDto[])),

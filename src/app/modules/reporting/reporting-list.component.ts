@@ -1,4 +1,5 @@
 import { Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { rememberPageState } from '../../core/page-state';
 import { injectFlagEntity } from '../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -461,10 +462,11 @@ export class ReportingListComponent implements OnInit {
       cancelLabel:  t('REPORTING.NEW_PERIOD_CANCEL'),
       resetLabel:   t('REPORTING.FILTER.RESET'),
       triggerLabel: t('REPORTING.FILTER.FILTERS'),
+      // Un `select` attend un `string[]` dans le seed, sinon il se relit vide.
       initialValues: {
-        year:         this.filterYear(),
-        periodStatus: this.filterPeriodStatus(),
-        reportStatus: this.filterReportStatus(),
+        year:         this.filterYear()         ? [this.filterYear()]         : [],
+        periodStatus: this.filterPeriodStatus() ? [this.filterPeriodStatus()] : [],
+        reportStatus: this.filterReportStatus() ? [this.filterReportStatus()] : [],
       },
     };
   });
@@ -500,6 +502,13 @@ export class ReportingListComponent implements OnInit {
 
   // ── View mode (cards / table) — same toggle as the recouvrement dashboard ──
   viewMode = signal<'grid' | 'list'>('grid');
+
+  /** Recherche, filtres et vue gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('reporting.list', {
+    searchText: this.searchText, filterYear: this.filterYear,
+    filterPeriodStatus: this.filterPeriodStatus, filterReportStatus: this.filterReportStatus,
+    viewMode: this.viewMode,
+  });
 
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
     this.translate.currentLang();

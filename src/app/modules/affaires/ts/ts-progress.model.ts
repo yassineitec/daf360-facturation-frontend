@@ -19,6 +19,11 @@ export interface TsTauxDto {
   validatedAt: string | null;
   motifRefus: string | null;
   billingLineId: number | null;
+  /** Suppression logique (is_deleted) ; deletedAt / deletedBy renseignés seulement dans
+   * `getDeletedTauxHistory`. */
+  deleted?: boolean;
+  deletedAt?: string | null;
+  deletedBy?: number | null;
 }
 
 /** One row of the TS WIP tab's selector list — every INTEGRE/FACTURE TS of the affaire, with

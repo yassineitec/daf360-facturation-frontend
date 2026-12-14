@@ -111,7 +111,7 @@ export class CurrencyRateService {
   private resolve(at: FxAt): { month: string; kind: Kind } {
     if (at === 'stock') return { month: this.current, kind: 'end' };
     if (typeof at === 'string' && at.startsWith('stock:')) {
-      const m = /^stock:(d{4})-(d{2})/.exec(at);
+      const m = /^stock:(\d{4})-(\d{2})/.exec(at);
       return { month: m ? `${m[1]}-${m[2]}` : this.current, kind: 'end' };
     }
     if (at instanceof Date && !isNaN(at.getTime())) {

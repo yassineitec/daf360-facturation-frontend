@@ -108,6 +108,57 @@
     (pageChange)="goToPage($event)"
     (pageSizeChange)="onPageSize($event)" />
 
+  <!-- Archive : brouillons supprimés, visibles via le filtre « Afficher les affaires supprimées ». -->
+  @if (showDeleted()) {
+    <section class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface p-4">
+      <h3 class="flex items-center gap-2 text-title-md text-on-surface">
+        <span class="material-symbols-outlined text-danger">delete</span>
+        {{ 'AFFAIRES.LIST.DELETED_TITLE' | translate }} ({{ deletedAffaires().length }})
+      </h3>
+      @if (!deletedAffaires().length) {
+        <p class="text-body-md text-on-surface-variant">{{ 'AFFAIRES.LIST.DELETED_EMPTY' | translate }}</p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table class="w-full text-body-md">
+            <thead>
+              <tr class="text-left text-on-surface-variant border-b border-outline-variant">
+                <th class="py-2 pr-3">{{ 'AFFAIRES.LIST.DELETED_COL_REFERENCE' | translate }}</th>
+                <th class="py-2 pr-3">{{ 'AFFAIRES.LIST.TABLE.HEADERS.CLIENT' | translate }}</th>
+                <th class="py-2 pr-3">{{ 'AFFAIRES.LIST.TABLE.HEADERS.MANAGER' | translate }}</th>
+                <th class="py-2 pr-3">{{ 'AFFAIRES.LIST.DELETED_COL_AT' | translate }}</th>
+                <th class="py-2 pr-3">{{ 'AFFAIRES.LIST.DELETED_COL_BY' | translate }}</th>
+                <th class="py-2"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of deletedAffaires(); track a.id) {
+                <tr class="border-b border-outline-variant/50 opacity-80">
+                  <td class="py-2 pr-3">
+                    <div class="font-medium line-through">{{ a.reference }}</div>
+                    <div class="text-on-surface-variant">{{ a.intitule }}</div>
+                    <span class="inline-block mt-1 rounded-full bg-danger/10 px-2 text-label-sm text-danger">{{ 'AFFAIRES.LIST.DELETED_BADGE' | translate }}</span>
+                  </td>
+                  <td class="py-2 pr-3">{{ a.clientName ?? '—' }}</td>
+                  <td class="py-2 pr-3">{{ a.responsableFullName ?? '—' }}</td>
+                  <td class="py-2 pr-3">{{ a.deletedAt ? (a.deletedAt | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+                  <td class="py-2 pr-3">{{ a.deletedByName ?? '—' }}</td>
+                  <td class="py-2 text-right">
+                    @if (canDelete() && canRestoreDeleted()) {
+                      <daf-button
+                        [options]="{ variant: 'ghost', size: 'sm', iconStart: 'restore_from_trash',
+                                     label: 'AFFAIRES.LIST.RESTORE.CONFIRM' | translate }"
+                        (onClick)="confirmRestore(a)" />
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
 </daf-page>
 
 <!-- Guide de la page, lancé par « Aide & guides » ou la bulle « Première visite ? ». Les étapes

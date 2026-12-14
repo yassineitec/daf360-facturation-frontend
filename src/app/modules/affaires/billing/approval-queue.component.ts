@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal, computed, effect, untracked, viewChild, ViewChild, TemplateRef, WritableSignal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed, effect, untracked, viewChild, ViewChild, TemplateRef, WritableSignal } from '@angular/core';
+import { CountryPickerService } from '../../../core/country-picker.service';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { FinancePaths } from '../../../core/finance-paths';
@@ -190,6 +191,12 @@ const ACTIVITIES_GUIDE_STEPS: GuideStep[] = [
   styleUrl: './approval-queue.component.scss',
 })
 export class ApprovalQueueComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont des éléments en attente de validation (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('billing-approval'), inject(DestroyRef));
+  })();
+
   private readonly svc        = inject(BillingService);
   private readonly invoiceSvc = inject(InvoiceService);
   private readonly translate  = inject(TranslateService);

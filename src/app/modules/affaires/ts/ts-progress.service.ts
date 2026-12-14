@@ -42,8 +42,19 @@ export class TsProgressService {
     return this.http.put<TsTauxDto>(`${this.base}/taux/${tauxId}`, body, this.opts);
   }
 
+  /** Suppression logique (is_deleted) ; la ligne de facturation liée est annulée. */
   deleteTaux(tauxId: number): Observable<void> {
     return this.http.delete<void>(`${this.base}/taux/${tauxId}`, this.opts);
+  }
+
+  /** Restauration : une déclaration EN_ATTENTE retrouve une ligne « en attente client ». */
+  restoreTaux(tauxId: number): Observable<TsTauxDto> {
+    return this.http.post<TsTauxDto>(`${this.base}/taux/${tauxId}/restore`, {}, this.opts);
+  }
+
+  /** Déclarations supprimées d'un TS, avec `deletedAt` / `deletedBy`. */
+  getDeletedTauxHistory(tsId: number): Observable<TsTauxDto[]> {
+    return this.http.get<TsTauxDto[]>(`${this.base}/${tsId}/taux/deleted`, this.opts);
   }
 
   /** Read-only: the exact client email submitTaux()/updateTaux() would send for this body,

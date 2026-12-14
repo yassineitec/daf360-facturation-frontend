@@ -1,6 +1,5 @@
-import { Injectable, inject } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { filter } from 'rxjs';
+import { Injectable } from '@angular/core';
+import { clearOnModuleExit } from '../../../core/module-zone';
 import { ApprovalKind } from './approval-item';
 
 /** Tout ce qui décrit la file d'approbation des coûts telle que l'utilisateur l'a laissée. */
@@ -19,31 +18,19 @@ export interface CostApprovalQueueState {
 }
 
 /**
- * Zone où les filtres survivent : la file (`cost/approval`) et la fiche d'une facture de
- * coût qu'elle ouvre (`cost/42`). Sans préfixe fixe, pour valoir sous le shell
- * (`/finance/cost/approval`) comme en app servie seule (`/cost/approval`).
- */
-const COST_APPROVAL_ZONE = /\/cost(\/approval|\/\d+)$/;
-
-/**
  * Mémorise les filtres de la file d'approbation des coûts pour que le retour depuis la
  * fiche d'une facture retrouve la file telle qu'on l'a quittée.
  *
  * Volontairement en mémoire seulement : un rechargement (F5) repart d'une file propre.
- * Et toute navigation hors de la zone file / fiche efface l'état — revenir par le menu
- * après être passé ailleurs ne ramène pas l'ancien filtre.
+ * Changer de module (accueil du shell, autre module) efface l'état ; toute page du
+ * module le garde, et revenir par le menu retrouve l'ancien filtre.
  */
 @Injectable({ providedIn: 'root' })
 export class CostApprovalQueueStateService {
   private state: CostApprovalQueueState | null = null;
 
   constructor() {
-    inject(Router).events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(e => {
-        const path = e.urlAfterRedirects.split(/[?#]/)[0];
-        if (!COST_APPROVAL_ZONE.test(path)) this.state = null;
-      });
+    clearOnModuleExit(() => { this.state = null; });
   }
 
   save(state: CostApprovalQueueState): void {

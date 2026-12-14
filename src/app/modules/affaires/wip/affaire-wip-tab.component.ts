@@ -3,15 +3,16 @@ import {
   Renderer2, ViewChild, WritableSignal,
   effect, inject, signal, computed, untracked, viewChild,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, DatePipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent,
   StepperComponent, StepperStep, StepperConfig,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow, BadgeCell,
   SearchToolbarComponent, SearchToolbarFilterConfig, StatusBadgeComponent, FilterField, FilterResult,
-  AccordionCardComponent, PaginationComponent, TabsComponent, TabItem, 
+  AccordionCardComponent, PaginationComponent, TabsComponent, TabItem, ModalService,
 } from '@khalilrebhiitec/daf360';
+import { UserStore } from '../../../core/user.store';
 import { ExportService } from '../../../core/export.service';
 import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -43,7 +44,7 @@ type WipFilterValues = Record<string, string | Date[] | null>;
 @Component({
   selector: 'app-affaire-wip-tab',
   standalone: true,
-  imports: [ExcelExportButtonComponent, 
+  imports: [ExcelExportButtonComponent, DatePipe, 
     TranslatePipe, ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent, StepperComponent,
     DataTableComponent, DafCellDirective, DisplayCurrencyPipe, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent,
     SearchToolbarComponent, StatusBadgeComponent, AccordionCardComponent, PaginationComponent, TabsComponent,
@@ -255,7 +256,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   private readonly renderer = inject(Renderer2);
   private readonly document = inject(DOCUMENT);
   private readonly toast = inject(ToastService);
+  private readonly modals = inject(ModalService);
   private readonly exportSvc = inject(ExportService);
+  private readonly userStore = inject(UserStore);
 
   /** Export Excel en cours (généré par le backend) — met le bouton concerné en chargement
    * et empêche un double clic de lancer deux téléchargements. */
@@ -396,7 +399,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * so far" is the sum of every validated increment, mirroring the backend's own
    * sumValidatedTaux() change exactly. */
   readonly lastValidatedTaux = computed(() => {
-    const vals = this.tauxHistory().filter(t => t.statut === 'VALIDE');
+    // Un taux validé en cours de modification (2026-12-11) sort du cumul, comme côté serveur.
+    const vals = this.tauxHistory().filter(t => t.statut === 'VALIDE' && t.id !== this.editingTauxId());
     // Rounded to 6 decimals (taux_saisi's column scale since V86): plain floating-point
     // addition drifts (e.g. 33.846 + 11.109 renders as 44.955000000000005) since binary
     // floats can't represent most decimal fractions exactly, and this value is shown
@@ -408,7 +412,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * the backend's sumValidatedMontant(). What's left to declare is contract − this, read as
    * an amount rather than rebuilt from a percentage. */
   readonly lastValidatedMontant = computed(() => {
-    const vals = this.tauxHistory().filter(t => t.statut === 'VALIDE');
+    const vals = this.tauxHistory().filter(t => t.statut === 'VALIDE' && t.id !== this.editingTauxId());
     return Number(vals.reduce((sum, t) => sum + t.montantIncremental, 0).toFixed(3));
   });
 
@@ -1376,7 +1380,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     if (this.affaire.billingMode === 'FORFAIT') { this.loadTauxHistory(); this.loadAvLineHistory(); }
     if (this.affaire.billingMode === 'REGIE') { this.loadTmPreview(); this.loadTmHistory(); }
-    if (this.affaire.billingMode === 'LIVRABLE') { this.loadLivrables(); this.loadActiveBatches(); }
+    if (this.affaire.billingMode === 'LIVRABLE') { this.loadLivrables(); this.loadActiveBatches(); this.loadInvoicedBatches(); }
     // Voir onChipRemoveCapture — capture (true) pour passer avant le bouton "x" de la lib.
     this.document.addEventListener('click', this.onChipRemoveCapture, true);
   }
@@ -1389,6 +1393,25 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       next:  h => { this.tauxHistory.set(h); this.loadingTaux.set(false); },
       error: () => this.loadingTaux.set(false),
     });
+    this.loadDeletedTaux();
+  }
+
+  /** Taux supprimés (suppression logique V127) — demandés au serveur seulement s'ils sont affichés. */
+  readonly showDeletedTaux    = signal(false);
+  readonly deletedTauxHistory = signal<WipTauxDto[]>([]);
+
+  private loadDeletedTaux(): void {
+    if (!this.showDeletedTaux()) { this.deletedTauxHistory.set([]); return; }
+    this.svc.getDeletedTauxHistory(this.affaire.id).subscribe({
+      next:  list => this.deletedTauxHistory.set(list),
+      error: () => this.deletedTauxHistory.set([]),
+    });
+  }
+
+  /** Horodatage de suppression : « 09/12/2026 15:20 ». */
+  private formatDateTime(d: string): string {
+    return new Date(d).toLocaleString('fr-FR',
+      { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   }
 
   /** Every billing line for this affaire — same generic endpoint RÉGIE's own loadTmHistory()
@@ -1602,18 +1625,70 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     });
   }
 
-  deleteTaux(tauxId: number): void {
-    if (!confirm(this.translate.instant('AFFAIRES.WIP.DELETE_TAUX_CONFIRM'))) return;
-    this.deleteTauxError.set(null);
-    this.svc.deleteTaux(tauxId).subscribe({
-      next: () => {
-        if (this.editingTauxId() === tauxId) this.cancelEditTaux();
-        this.loadTauxHistory();
-        this.loadAvLineHistory();
-        this.dataChanged.emit();
-      },
-      error: err => this.deleteTauxError.set(err?.error?.detail ?? this.translate.instant('AFFAIRES.WIP.DELETE_TAUX_ERROR')),
+  /** Suppression logique (V127), après confirmation dans une modale de la lib (plus de confirm()). */
+  deleteTaux(taux: WipTauxDto): void {
+    const t = (k: string) => this.translate.instant(k, {
+      periode: this.formatWipPeriod(taux.periodDateFrom, taux.periodDateTo),
     });
+    this.modals.open({
+      title: t('AFFAIRES.WIP.AV_DELETE_TITLE'),
+      icon:  'delete',
+      size:  'sm',
+      // Un taux validé se supprime aussi (règle du 2026-12-10) : sa facture est annulée.
+      body:  t(taux.statut === 'VALIDE' ? 'AFFAIRES.WIP.AV_DELETE_CONFIRM_VALIDE' : 'AFFAIRES.WIP.AV_DELETE_CONFIRM'),
+      buttons: [
+        { label: t('AFFAIRES.WIP.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.WIP.DELETE'), variant: 'primary', icon: 'delete',
+          action: r => {
+            r.close();
+            this.deleteTauxError.set(null);
+            this.svc.deleteTaux(taux.id).subscribe({
+              next: () => {
+                if (this.editingTauxId() === taux.id) this.cancelEditTaux();
+                this.toast.success(t('AFFAIRES.WIP.AV_DELETE_SUCCESS'));
+                this.reloadAvAfterChange();
+              },
+              error: err => this.deleteTauxError.set(err?.error?.message ?? err?.error?.detail
+                ?? this.translate.instant('AFFAIRES.WIP.DELETE_TAUX_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  /** Restauration : un taux en attente retrouve une ligne « en attente client » (sans email). */
+  restoreTaux(taux: WipTauxDto): void {
+    const t = (k: string) => this.translate.instant(k, {
+      periode: this.formatWipPeriod(taux.periodDateFrom, taux.periodDateTo),
+    });
+    this.modals.open({
+      title: t('AFFAIRES.WIP.AV_RESTORE_TITLE'),
+      icon:  'restore_from_trash',
+      size:  'sm',
+      body:  t('AFFAIRES.WIP.AV_RESTORE_BODY'),
+      buttons: [
+        { label: t('AFFAIRES.WIP.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.WIP.RESTORE'), variant: 'primary', icon: 'restore_from_trash',
+          action: r => {
+            r.close();
+            this.svc.restoreTaux(taux.id).subscribe({
+              next: () => { this.toast.success(t('AFFAIRES.WIP.AV_RESTORE_SUCCESS')); this.reloadAvAfterChange(); },
+              error: err => this.toast.error(err?.error?.message ?? err?.error?.detail
+                ?? this.translate.instant('AFFAIRES.WIP.AV_RESTORE_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  private reloadAvAfterChange(): void {
+    this.loadTauxHistory();
+    this.loadAvLineHistory();
+    this.dataChanged.emit();
   }
 
   // ── Historique des taux (AV) — daf-data-table, même bibliothèque que tmHistoryColumns/
@@ -1641,6 +1716,11 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       { key: 'statut',           label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'invoices',         label: t('AFFAIRES.WIP.COL_INVOICE'), type: 'custom', sortable: true,
         sortAccessor: row => (row['_invoices'] as { label: string }[])[0]?.label ?? null },
+      // Colonne « Supprimée le » : seulement quand les taux supprimés sont affichés.
+      ...(this.showDeletedTaux() ? [{
+        key: 'deletedAt', label: t('AFFAIRES.WIP.COL_DELETED_AT'), sortable: true,
+        sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
+      } satisfies TableColumn] : []),
     ];
   });
 
@@ -1657,14 +1737,19 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     const invoiceNumbers = this.avInvoiceNumbers();
     const invoiceInfo = this.avInvoiceInfo();
     const draftLabel = this.translate.instant('AFFAIRES.WIP.INVOICE_DRAFT');
-    return this.tauxHistory().map(t => {
+    // Les supprimés (liste vide tant que la case n'est pas cochée) s'intercalent par période,
+    // mais n'entrent pas dans le cumul. Tri stable : l'ordre serveur est gardé.
+    const all = [...this.tauxHistory(), ...this.deletedTauxHistory()]
+      .sort((a, b) => a.periodDateFrom.localeCompare(b.periodDateFrom));
+    return all.map(t => {
       // Rounded to 6 decimals at every step, not just for display: plain floating-point
       // addition drifts (e.g. 33.846 + 11.109 renders as 44.955000000000005) since binary
       // floats can't represent most decimal fractions exactly. taux values themselves are
       // never stored with more than 6 decimals (NUMERIC(9,6) since V86), so the running
       // total shouldn't show more either.
-      runningCumul = Number((runningCumul + t.tauxSaisi).toFixed(6));
-      const line = lines.find(l => l.tauxAvancementId === t.id) ?? null;
+      if (!t.deleted) runningCumul = Number((runningCumul + t.tauxSaisi).toFixed(6));
+      // Un taux supprimé n'a plus de ligne vivante (elle est ANNULE et déliée) : rien à afficher.
+      const line = t.deleted ? null : lines.find(l => l.tauxAvancementId === t.id) ?? null;
       // factureProgress column — how much of montantIncremental has ACTUALLY been invoiced
       // so far, across every invoice touching this WIP period (the original MT Client amount
       // AND any later carry-forward pickups), not just the first one. `line` may be null in
@@ -1678,8 +1763,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
         id:      t.id,
         period:  this.formatWipPeriod(t.periodDateFrom, t.periodDateTo),
         taux:    `${t.tauxSaisi}%`,
-        cumul:   `${runningCumul}%`,
-        _cumul:  runningCumul,
+        cumul:   t.deleted ? '—' : `${runningCumul}%`,
+        _cumul:  t.deleted ? null : runningCumul,
+        deletedAt: t.deletedAt ? this.formatDateTime(t.deletedAt) : '—',
         // Montant d'une période passée : taux moyen du mois de la période (celui de la ligne de
         // facturation si elle existe), comme le P&L — pas le taux du mois en cours.
         montant: this.currency.transform(t.montantIncremental, this.affaire.devise, periodFxAt(line ?? t)),
@@ -1688,8 +1774,12 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
         // since its content is either an input, formatted text, or a dash depending on
         // the linked line's own state (see
         // docs/superpowers/specs/2026-09-22-av-inline-client-amount-design.md §3).
-        statut:  { label: enumLabel(this.translate, 'WIP_TAUX_STATUT', t.statut),
-                   options: { variant: WIP_TAUX_STATUT_BADGE[t.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
+        // Un taux supprimé affiche « Supprimée » à la place de son statut.
+        statut:  t.deleted
+          ? { label: this.translate.instant('AFFAIRES.WIP.DELETED_BADGE'),
+              options: { variant: 'neutral', dot: true } } satisfies BadgeCell
+          : { label: enumLabel(this.translate, 'WIP_TAUX_STATUT', t.statut),
+              options: { variant: WIP_TAUX_STATUT_BADGE[t.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
         _source: t,
         _line:   line,
         // factureProgress itself isn't set here either — same reason as mtClient (type:
@@ -1735,15 +1825,28 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       type:    'select',
       options: (['PENDING', 'ENTERED'] as const)
         .map(value => ({ value, label: t('AFFAIRES.WIP.FILTER_CLIENT_AMOUNT_' + value) })),
+    }, {
+      name:  'showDeleted',
+      label: t('AFFAIRES.WIP.FILTER_SHOW_DELETED'),
+      type:  'checkbox',
     }];
   });
 
   readonly tauxHistoryFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
-    initialValues: this.filterSeed(this.tauxHistoryFilters(), ['statut', 'invoicing', 'clientAmount']),
+    initialValues: {
+      ...this.filterSeed(this.tauxHistoryFilters(), ['statut', 'invoicing', 'clientAmount']),
+      // Case à cocher : un booléen, hors de tauxHistoryFilters (qui ne garde que du texte).
+      showDeleted: this.showDeletedTaux(),
+    } as FilterResult,
   }));
 
   onTauxHistoryFilterApply(result: FilterResult): void {
-    this.tauxHistoryFilters.set(this.normalizeFilters(result, ['period']));
+    const { showDeleted, ...rest } = result;
+    this.tauxHistoryFilters.set(this.normalizeFilters(rest as FilterResult, ['period']));
+    if ((showDeleted === true) !== this.showDeletedTaux()) {
+      this.showDeletedTaux.set(showDeleted === true);
+      this.loadDeletedTaux();
+    }
   }
 
   /** Avancement de la facturation d'une ligne de taux — mêmes valeurs que la colonne
@@ -1804,16 +1907,28 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
         id:      'edit',
         icon:    'edit',
         tooltip: this.translate.instant('AFFAIRES.WIP.EDIT'),
-        onClick: (row: TableRow) => this.startEditTaux(row['_source'] as WipTauxDto),
-        hidden:  (row: TableRow) => !this.isTauxEditable((row['_source'] as WipTauxDto).statut),
+        onClick: (row: TableRow) => this.requestEditTaux(row['_source'] as WipTauxDto),
+        hidden:  (row: TableRow) => !this.isTauxEditable(row['_source'] as WipTauxDto),
       },
       {
         id:      'delete',
         icon:    'delete',
         tooltip: this.translate.instant('AFFAIRES.WIP.DELETE'),
         variant: 'danger',
-        onClick: (row: TableRow) => this.deleteTaux((row['_source'] as WipTauxDto).id),
-        hidden:  (row: TableRow) => !this.isTauxEditable((row['_source'] as WipTauxDto).statut),
+        onClick: (row: TableRow) => this.deleteTaux(row['_source'] as WipTauxDto),
+        // Tout statut est supprimable ; un taux validé demande FACT_DELETE_ENGAGED.
+        hidden:  (row: TableRow) => {
+          const t = row['_source'] as WipTauxDto;
+          return !!t.deleted || (t.statut === 'VALIDE' && !this.canDeleteEngaged());
+        },
+      },
+      {
+        // Seulement sur un taux supprimé (filtre « Afficher les déclarations supprimées »).
+        id:      'restore',
+        icon:    'restore_from_trash',
+        tooltip: this.translate.instant('AFFAIRES.WIP.RESTORE'),
+        onClick: (row: TableRow) => this.restoreTaux(row['_source'] as WipTauxDto),
+        hidden:  (row: TableRow) => !(row['_source'] as WipTauxDto).deleted || !this.canRestoreDeleted(),
       },
       {
         id:      'validateClient',
@@ -1840,8 +1955,32 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     ],
   }));
 
-  private isTauxEditable(statut: WipTauxStatut): boolean {
-    return statut === 'EN_ATTENTE' || statut === 'REFUSE';
+  /** Un taux supprimé ne se modifie pas : on le restaure d'abord. */
+  private isTauxEditable(t: WipTauxDto): boolean {
+    return !t.deleted && (t.statut === 'EN_ATTENTE' || t.statut === 'REFUSE'
+      || (t.statut === 'VALIDE' && this.canEditEngaged()));
+  }
+
+  /** Modifier un élément validé ou facturé (2026-12-11). */
+  canEditEngaged(): boolean {
+    return this.userStore.hasPermission('FACT_EDIT_ENGAGED');
+  }
+
+  /** Un taux validé se modifie aussi : confirmation d'abord (facture annulée, retour en attente). */
+  requestEditTaux(t: WipTauxDto): void {
+    if (t.statut !== 'VALIDE') { this.startEditTaux(t); return; }
+    const tr = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: tr('AFFAIRES.WIP.EDIT_VALIDE_TITLE'),
+      icon:  'edit',
+      size:  'sm',
+      body:  tr('AFFAIRES.WIP.EDIT_VALIDE_BODY'),
+      buttons: [
+        { label: tr('AFFAIRES.DETAIL.MODAL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: tr('AFFAIRES.WIP.EDIT'), variant: 'primary', icon: 'edit',
+          action: r => { r.close(); this.startEditTaux(t); } },
+      ],
+    });
   }
 
   // ── TM actions ────────────────────────────────────────────────────────────
@@ -1948,23 +2087,50 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Une ligne facturée s'annule aussi (règle du 2026-12-10) : sa facture est annulée. */
   isTmLineCancellable(statut: string): boolean {
-    return this.cancellableTmStatuses.has(statut);
+    return this.cancellableTmStatuses.has(statut) || (statut === 'FACTURE' && this.canDeleteEngaged());
+  }
+
+  /** Supprimer / annuler un élément validé ou facturé (2026-12-10). */
+  canDeleteEngaged(): boolean {
+    return this.userStore.hasPermission('FACT_DELETE_ENGAGED');
+  }
+
+  canRestoreDeleted(): boolean {
+    return this.userStore.hasPermission('FACT_RESTORE_DELETED');
   }
 
   /** Cancelling releases the line's locked wip_tm_hours, so both the history table and the
    * current period's preview (which those hours may now fall back into) need a fresh reload. */
-  cancelLine(billingLineId: number): void {
-    if (!confirm(this.translate.instant('AFFAIRES.WIP.CANCEL_LINE_CONFIRM'))) return;
-    this.cancelLineError.set(null);
-    this.svc.cancelLine(this.affaire.id, billingLineId).subscribe({
-      next: () => {
-        this.setClientAmountInput(billingLineId, null);
-        this.loadTmHistory();
-        this.loadTmPreview();
-        this.dataChanged.emit();
-      },
-      error: err => this.cancelLineError.set(err?.error?.detail ?? this.translate.instant('AFFAIRES.WIP.CANCEL_LINE_ERROR')),
+  cancelLine(billingLineId: number, statut?: string): void {
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t('AFFAIRES.WIP.CANCEL_LINE_TITLE'),
+      icon:  'cancel',
+      size:  'sm',
+      body:  t(statut === 'FACTURE' ? 'AFFAIRES.WIP.CANCEL_LINE_CONFIRM_FACTURE' : 'AFFAIRES.WIP.CANCEL_LINE_CONFIRM'),
+      buttons: [
+        { label: t('AFFAIRES.WIP.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.WIP.CANCEL_LINE_ACTION'), variant: 'primary', icon: 'cancel',
+          action: r => {
+            r.close();
+            this.cancelLineError.set(null);
+            this.svc.cancelLine(this.affaire.id, billingLineId).subscribe({
+              next: () => {
+                this.setClientAmountInput(billingLineId, null);
+                this.toast.success(t('AFFAIRES.WIP.CANCEL_LINE_SUCCESS'));
+                this.loadTmHistory();
+                this.loadTmPreview();
+                this.dataChanged.emit();
+              },
+              error: err => this.cancelLineError.set(err?.error?.message ?? err?.error?.detail
+                ?? t('AFFAIRES.WIP.CANCEL_LINE_ERROR')),
+            });
+          },
+        },
+      ],
     });
   }
 
@@ -2030,7 +2196,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
         icon:    'cancel',
         tooltip: this.translate.instant('AFFAIRES.WIP.CANCEL'),
         variant: 'danger',
-        onClick: (row: TableRow) => this.cancelLine((row['_source'] as LineDetailDto).id),
+        onClick: (row: TableRow) => this.cancelLine((row['_source'] as LineDetailDto).id,
+                                                    (row['_source'] as LineDetailDto).statut),
         hidden:  (row: TableRow) => !this.isTmLineCancellable((row['_source'] as LineDetailDto).statut),
       },
     ],
@@ -2370,18 +2537,48 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     });
   }
 
-  cancelBatch(batchId: number): void {
-    if (!confirm(this.translate.instant('AFFAIRES.WIP.CANCEL_BATCH_CONFIRM'))) return;
-    this.livrableCancelError.set(null);
-    this.livrableSvc.cancelBatch(this.affaire.id, batchId).subscribe({
-      next: () => {
-        if (this.editingBatchId() === batchId) this.cancelEditBatch();
-        this.setLivrableClientAmountInput(batchId, null);
-        this.loadActiveBatches();
-        this.dataChanged.emit();
-      },
-      error: err => this.livrableCancelError.set(
-        err?.error?.detail ?? this.translate.instant('AFFAIRES.WIP.CANCEL_BATCH_ERROR')),
+  /** Un lot facturé s'annule aussi (règle du 2026-12-10) : facture annulée, documents
+   *  remis au % d'avant le lot. */
+  cancelBatch(batchId: number, invoiced = false): void {
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t('AFFAIRES.WIP.CANCEL_BATCH_TITLE'),
+      icon:  'cancel',
+      size:  'sm',
+      body:  t(invoiced ? 'AFFAIRES.WIP.CANCEL_BATCH_CONFIRM_FACTURE' : 'AFFAIRES.WIP.CANCEL_BATCH_CONFIRM'),
+      buttons: [
+        { label: t('AFFAIRES.WIP.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: t('AFFAIRES.WIP.CANCEL_BATCH_ACTION'), variant: 'primary', icon: 'cancel',
+          action: r => {
+            r.close();
+            this.livrableCancelError.set(null);
+            this.livrableSvc.cancelBatch(this.affaire.id, batchId).subscribe({
+              next: () => {
+                if (this.editingBatchId() === batchId) this.cancelEditBatch();
+                this.setLivrableClientAmountInput(batchId, null);
+                this.toast.success(t('AFFAIRES.WIP.CANCEL_BATCH_SUCCESS'));
+                this.loadActiveBatches();
+                this.loadInvoicedBatches();
+                this.loadLivrables();
+                this.dataChanged.emit();
+              },
+              error: err => this.livrableCancelError.set(err?.error?.message ?? err?.error?.detail
+                ?? t('AFFAIRES.WIP.CANCEL_BATCH_ERROR')),
+            });
+          },
+        },
+      ],
+    });
+  }
+
+  /** Lots déjà facturés — carte « Lots facturés », d'où on peut les annuler. */
+  readonly invoicedBatches = signal<LivrableBatchDto[]>([]);
+
+  loadInvoicedBatches(): void {
+    this.livrableSvc.getInvoicedBatches(this.affaire.id).subscribe({
+      next: b => this.invoicedBatches.set(b),
+      error: () => this.invoicedBatches.set([]),
     });
   }
 

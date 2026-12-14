@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { CountryPickerService } from '../../core/country-picker.service';
 import { Router, ActivatedRoute } from '@angular/router';
 import { Store } from '@ngrx/store';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -130,6 +131,12 @@ const ACTIVITY_CONFIG: Record<string, { icon: string; tone: string }> = {
   templateUrl: './home.component.html',
 })
 export class HomeComponent implements OnInit {
+  /** Sélecteur de pays : seulement les pays qui ont au moins une affaire ou une facture (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('home'), inject(DestroyRef));
+  })();
+
   private readonly paymentSvc     = inject(PaymentService);
   private readonly invoiceSvc     = inject(InvoiceService);
   private readonly router         = inject(Router);

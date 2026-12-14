@@ -132,6 +132,8 @@ export class PaymentModalComponent {
   private onSaved?: () => void;
 
   readonly invoice     = signal<InvoiceListItem | InvoiceDetail | null>(null);
+  /** Paiement modifié (2026-12-11) — null en saisie. */
+  readonly editingPaymentId = signal<number | null>(null);
   readonly dateIso     = signal('');
   readonly montant     = signal<number | null>(null);
   readonly mode        = signal('');
@@ -165,7 +167,21 @@ export class PaymentModalComponent {
       : '');
   }
 
-  open(invoice: InvoiceListItem | InvoiceDetail, onSaved: () => void): void {
+  /** Modification d'un paiement existant : mêmes champs, préremplis ; la facture est
+   *  recalculée côté serveur. */
+  openEdit(invoice: InvoiceListItem | InvoiceDetail,
+           payment: { id: number; paymentDate: string | null; amountLocal: number | null;
+                      paymentMethod: string | null; bankReference: string | null },
+           onSaved: () => void): void {
+    this.open(invoice, onSaved, payment.id);
+    this.dateIso.set(payment.paymentDate ?? '');
+    this.montant.set(payment.amountLocal);
+    this.mode.set(payment.paymentMethod ?? '');
+    this.reference.set(payment.bankReference ?? '');
+  }
+
+  open(invoice: InvoiceListItem | InvoiceDetail, onSaved: () => void, editingPaymentId: number | null = null): void {
+    this.editingPaymentId.set(editingPaymentId);
     this.invoice.set(invoice);
     this.onSaved = onSaved;
     this.setDate(new Date());
@@ -185,7 +201,7 @@ export class PaymentModalComponent {
     });
 
     this.modalRef = this.modal.open({
-      title: this.translate.instant('INVOICING.PAYMENT_MODAL.TITLE'),
+      title: this.translate.instant(editingPaymentId ? 'INVOICING.PAYMENT_MODAL.TITLE_EDIT' : 'INVOICING.PAYMENT_MODAL.TITLE'),
       icon:  'payments',
       body:  this.tpl,
       size:  'md',
@@ -208,12 +224,15 @@ export class PaymentModalComponent {
     this.saving.set(true);
     this.serverError.set(null);
 
-    this.svc.recordPayment(invoice.id, {
+    const dto = {
       paymentDate:   this.dateIso(),
       amountLocal:   this.montant()!,
       paymentMethod: this.mode(),
       bankReference: this.reference().trim() || null,
-    }).subscribe({
+    };
+    const editingId = this.editingPaymentId();
+    const call$ = editingId ? this.svc.updatePayment(editingId, dto) : this.svc.recordPayment(invoice.id, dto);
+    call$.subscribe({
       next: () => {
         this.saving.set(false);
         this.modalRef?.close();
@@ -221,7 +240,8 @@ export class PaymentModalComponent {
       },
       error: err => {
         this.saving.set(false);
-        this.serverError.set(err?.error?.message ?? this.translate.instant('INVOICING.PAYMENT_MODAL.ERROR'));
+        this.serverError.set(err?.error?.message ?? err?.error?.detail
+          ?? this.translate.instant('INVOICING.PAYMENT_MODAL.ERROR'));
       },
     });
   }

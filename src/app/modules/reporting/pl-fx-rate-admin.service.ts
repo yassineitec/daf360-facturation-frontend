@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   FxApiRefreshResult, FxImportApplyRequest, FxImportPreviewDto, FxImportResultDto,
-  ManualFxRateRequest, PlMonthlyExchangeRateDto, RatesUsedPanelRowDto,
+  ManualFxRateRequest, PlDailyExchangeRateDto, PlMonthlyExchangeRateDto, RatesUsedPanelRowDto,
 } from './pl-fx-rate.model';
 
 /** Thin wrapper over `/api/fact/admin/pl-fx-rates` — every call needs `FACT_MANAGE_FX_RATES`
@@ -18,6 +18,12 @@ export class PlFxRateAdminService {
   listRates(currencyPair: string): Observable<PlMonthlyExchangeRateDto[]> {
     const params = new HttpParams().set('currencyPair', currencyPair);
     return this.http.get<PlMonthlyExchangeRateDto[]>(this.base, { params });
+  }
+
+  /** Cours du jour d'une paire (Historique), du plus récent au plus ancien. */
+  listDailyRates(currencyPair: string): Observable<PlDailyExchangeRateDto[]> {
+    const params = new HttpParams().set('currencyPair', currencyPair);
+    return this.http.get<PlDailyExchangeRateDto[]>(`${this.base}/daily`, { params });
   }
 
   confirm(ids: number[]): Observable<PlMonthlyExchangeRateDto[]> {
@@ -51,8 +57,8 @@ export class PlFxRateAdminService {
     return this.http.post<FxImportResultDto>(`${this.base}/import/apply`, req);
   }
 
-  /** Remplit les taux mensuels des mois terminés depuis l'API Forex (jamais un taux confirmé,
-   *  importé ou saisi). Mois « YYYY-MM », bornes incluses. */
+  /** Remplit les taux mensuels des mois terminés depuis l'API Forex. Un taux importé, saisi ou
+   *  confirmé par une personne n'est remplacé que si `replaceManual`. Mois « YYYY-MM », bornes incluses. */
   refreshFromApi(fromMonth: string, toMonth: string): Observable<FxApiRefreshResult> {
     return this.http.post<FxApiRefreshResult>(`${this.base}/api-refresh`, { fromMonth, toMonth });
   }

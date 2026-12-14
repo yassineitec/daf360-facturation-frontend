@@ -2,6 +2,7 @@ import {
   Component, OnInit, inject, signal, computed, ViewChild, ElementRef, TemplateRef,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { rememberPageState } from '../../../core/page-state';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import {
@@ -311,6 +312,11 @@ export class DocumentTemplatesAdminComponent implements OnInit {
 
   /** Recherche texte côté client (tous les modèles sont chargés en un appel). */
   readonly search = signal('');
+  /** Type de document, inactifs et recherche gardés en changeant de page Finance. */
+  private readonly memory = rememberPageState('admin.document-templates', {
+    filterDocumentType: this.filterDocumentType, pendingDocType: this.pendingDocType,
+    showInactive: this.showInactive, search: this.search,
+  });
   readonly filteredRows = computed<TableRow[]>(() =>
     searchTableRows(this.rows(), this.columns(), this.search()));
 

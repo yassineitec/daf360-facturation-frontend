@@ -10,7 +10,7 @@ import type {
   MultiDatePickerConfig, SelectOption, UploadedFile,
 } from '@khalilrebhiitec/daf360';
 
-import { BillingService } from '../billing.service';
+import { BillingService, ExpenseDto } from '../billing.service';
 import { FactListService } from '../../../../core/fact-list.service';
 import { AffaireDetail } from '../../affaire.model';
 import { ListValueDto } from '../../../cost/cost.model';
@@ -111,6 +111,8 @@ export class ExpenseFormComponent implements OnInit {
    * porte alors « Annuler » et « Soumettre », côte à côte.
    */
   showSubmit = input(true);
+  /** Frais à modifier (2026-12-11) — null en saisie. */
+  expense = input<ExpenseDto | null>(null);
 
   /** Émis après un enregistrement réussi — l'hôte rafraîchit son historique. */
   readonly submitted = output<void>();
@@ -139,11 +141,19 @@ export class ExpenseFormComponent implements OnInit {
     this.categories().find(c => c.id === this.categoryId()));
 
   readonly receiptRequired = computed(() =>
-    this.selectedCategory()?.requiresReceipt === true);
+    this.selectedCategory()?.requiresReceipt === true && !this.expense()?.justificatifUrl);
 
   ngOnInit(): void {
     const paysId = this.affaire().paysId;
     this.devise.set(this.affaire().devise || this.currencyContext.defaultCurrency() || 'EUR');
+    const e = this.expense();
+    if (e) {
+      this.categoryId.set(e.expenseCategoryId);
+      this.montant.set(e.montant);
+      this.devise.set(e.devise);
+      this.dateDepense.set(e.expenseDate ? new Date(e.expenseDate + 'T00:00:00') : null);
+      this.commentaire.set(e.commentaire ?? '');
+    }
 
     this.listSvc.getListValues('EXPENSE_CATEGORY', paysId)
       .subscribe(v => this.categories.set(v.filter(c => c.isActive)));
@@ -308,7 +318,9 @@ export class ExpenseFormComponent implements OnInit {
     const file = this.validFile();
     if (file) fd.append('justificatif', file);
 
-    this.svc.submitExpense(this.affaire().id, fd).subscribe({
+    const edited = this.expense();
+    const call$ = edited ? this.svc.updateExpense(edited.id, fd) : this.svc.submitExpense(this.affaire().id, fd);
+    call$.subscribe({
       next: () => {
         this.saving.set(false);
         this.reset();

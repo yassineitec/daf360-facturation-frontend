@@ -64,6 +64,26 @@ export interface ForexRefreshLogDto {
   unsupported: string[];
   monthsWithoutData: string[];
   message: string | null;
+  /** Taux de l'API gardés de côté (mois qui avaient déjà un taux), appliqués par « Mettre à jour ». */
+  proposedCount: number;
+  proposed: ForexProposedRate[];
+  /** « yyyy-MM-ddTHH:mm » ; nul tant que le bouton « Mettre à jour » n'a pas servi. */
+  appliedAt: string | null;
+  appliedByName: string | null;
+  appliedCount: number | null;
+}
+
+/** Taux de l'API en attente pour un mois (« 1 EUR = x devise »), et le taux en place au moment du passage. */
+export interface ForexProposedRate {
+  pair: string;
+  year: number;
+  month: number;
+  avg: number;
+  end: number | null;
+  currentAvg: number | null;
+  currentEnd: number | null;
+  currentStatus: string | null;
+  currentSource: string | null;
 }
 
 export type ForexAutoFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
@@ -75,6 +95,11 @@ export class ForexApiConfigService {
 
   refresh(): Observable<ForexRefreshResultDto> {
     return this.http.post<ForexRefreshResultDto>(`${this.base}/refresh`, {});
+  }
+
+  /** Mois en cours « à date » : taux provisoire, affiné aux passages suivants. */
+  refreshCurrent(): Observable<ForexRefreshResultDto> {
+    return this.http.post<ForexRefreshResultDto>(`${this.base}/refresh-current`, {});
   }
 
   history(): Observable<ForexRefreshLogDto[]> {

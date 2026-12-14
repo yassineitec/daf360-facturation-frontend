@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { CountryPickerService } from '../../core/country-picker.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -46,6 +47,12 @@ const GUIDE_STEPS: GuideStep[] = [
   templateUrl: './subcontracting.component.html',
 })
 export class SubcontractingComponent {
+  /** Sélecteur de pays : seulement les pays qui ont des sous-traitants ou des ordres de sous-traitance (liste complète rendue en quittant la page). */
+  private readonly usedPaysRestriction = (() => {
+    const picker = inject(CountryPickerService);
+    picker.restrictWhileAlive(this, picker.usedPays('subcontracting'), inject(DestroyRef));
+  })();
+
   private readonly translate  = inject(TranslateService);
 
   /** Adossé au paramètre d'URL : voir tabParam. Survit au rechargement et au précédent. */

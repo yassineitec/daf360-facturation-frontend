@@ -16,7 +16,7 @@ import {
   AffaireInvoiceItem, AffairePaymentItem,
   TmWorkedHoursLine, AffaireRessourceRef,
   AffaireRessourceManageDto, AddAffaireRessourceRequest, UpdateResourceRateRequest,
-  AffaireWorkedHoursSummaryDto, AffaireChartsDto, AffaireChartsQuery,
+  AffaireWorkedHoursSummaryDto, AffaireChartsDto, AffaireChartsQuery, DeletedAffaireItem,
 } from './affaire.model';
 
 @Injectable({ providedIn: 'root' })
@@ -124,6 +124,17 @@ export class AffaireService {
     return this.http.delete<void>(`${this.base}/affaires/${id}`);
   }
 
+  restoreAffaire(id: number): Observable<unknown> {
+    return this.http.post(`${this.base}/affaires/${id}/restore`, {});
+  }
+
+  /** Brouillons supprimés du périmètre (mêmes drapeaux que la liste). */
+  getDeletedAffaires(paysId: string | null): Observable<DeletedAffaireItem[]> {
+    let params = new HttpParams();
+    if (paysId) params = params.set('paysId', paysId);
+    return this.http.get<DeletedAffaireItem[]>(`${this.base}/affaires/deleted`, { params });
+  }
+
   // ── Travaux supplémentaires ──────────────────────────────────────────
 
   getTS(affaireId: number): Observable<TsDto[]> {
@@ -138,9 +149,23 @@ export class AffaireService {
     return this.http.put<TsDto>(`${this.base}/ts/${tsId}`, dto);
   }
 
-  /** « Supprimer » : suppression logique côté serveur (statut ANNULE), l'historique reste. */
+  /** « Annuler » : décision métier (statut ANNULE), le TS reste visible avec son historique. */
   annulerTS(tsId: number, motif: string | null): Observable<TsDto> {
     return this.http.post<TsDto>(`${this.base}/ts/${tsId}/annuler`, { motif });
+  }
+
+  /** « Supprimer » : suppression logique (is_deleted = 1), restaurable. */
+  deleteTS(tsId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/ts/${tsId}`);
+  }
+
+  restoreTS(tsId: number): Observable<TsDto> {
+    return this.http.post<TsDto>(`${this.base}/ts/${tsId}/restore`, {});
+  }
+
+  /** TS supprimés de l'affaire, avec `deletedAt` / `deletedBy`. */
+  getDeletedTS(affaireId: number): Observable<TsDto[]> {
+    return this.http.get<TsDto[]>(`${this.base}/affaires/${affaireId}/ts/deleted`);
   }
 
   getTsHistory(tsId: number): Observable<TsHistoryEntry[]> {
@@ -171,6 +196,41 @@ export class AffaireService {
       map(res => res.content ?? []),
       catchError(() => of([] as AffaireInvoiceItem[])),
     );
+  }
+
+  /** Suppression logique d'un brouillon (V129) : ses lignes repartent en attente DF, la
+   * facture reste en archive, restaurable. */
+  deleteDraftInvoice(invoiceId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/billing/df/invoices/${invoiceId}`);
+  }
+
+  /** Restauration : les lignes sont revalidées dans la même facture (refusé si elles ont
+   * été traitées entre-temps). */
+  restoreDraftInvoice(invoiceId: number): Observable<void> {
+    return this.http.post<void>(`${this.base}/billing/df/invoices/${invoiceId}/restore`, {});
+  }
+
+  /** Brouillons supprimés de l'affaire, avec `deletedAt` / `deletedBy`. */
+  getDeletedInvoices(affaireId: number): Observable<AffaireInvoiceItem[]> {
+    const params = new HttpParams().set('affaireId', String(affaireId));
+    return this.http.get<AffaireInvoiceItem[]>(`${this.base}/invoices/deleted`, { params }).pipe(
+      catchError(() => of([] as AffaireInvoiceItem[])),
+    );
+  }
+
+  getDeletedPayments(affaireId: number): Observable<AffairePaymentItem[]> {
+    const params = new HttpParams().set('affaireId', String(affaireId));
+    return this.http.get<AffairePaymentItem[]>(`${this.base}/payments/deleted`, { params }).pipe(
+      catchError(() => of([] as AffairePaymentItem[])),
+    );
+  }
+
+  deletePayment(paymentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/payments/${paymentId}`);
+  }
+
+  restorePayment(paymentId: number): Observable<void> {
+    return this.http.post<void>(`${this.base}/payments/${paymentId}/restore`, {});
   }
 
   getAffairePayments(affaireId: number): Observable<AffairePaymentItem[]> {
@@ -239,6 +299,23 @@ export class AffaireService {
     return this.http.patch<void>(`${this.base}/affaires/${affaireId}/ressources/${ressourceId}/deactivate`, {});
   }
 
+  /** Suppression logique (V128) — distincte de la désactivation : la ressource est masquée,
+   * restaurable. */
+  deleteRessource(affaireId: number, ressourceId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/affaires/${affaireId}/ressources/${ressourceId}`);
+  }
+
+  restoreRessource(affaireId: number, ressourceId: number): Observable<AffaireRessourceManageDto> {
+    return this.http.post<AffaireRessourceManageDto>(
+      `${this.base}/affaires/${affaireId}/ressources/${ressourceId}/restore`, {});
+  }
+
+  getDeletedRessources(affaireId: number): Observable<AffaireRessourceManageDto[]> {
+    return this.http.get<AffaireRessourceManageDto[]>(`${this.base}/affaires/${affaireId}/ressources/deleted`).pipe(
+      catchError(() => of([])),
+    );
+  }
+
   updateRessourceRate(affaireId: number, ressourceId: number, dto: UpdateResourceRateRequest): Observable<unknown> {
     return this.http.patch(`${this.base}/affaires/${affaireId}/ressources/${ressourceId}/rate`, dto);
   }
@@ -258,6 +335,11 @@ export class AffaireService {
    * pipe partagé pour qu'un échec ne fige pas un cache vide indéfiniment... voir plus bas.
    */
   private paysCache$?: Observable<PaysRefDto[]>;
+
+  /** Codes ISO des pays qui ont au moins une affaire (périmètre du rôle) — pour le sélecteur de pays. */
+  getUsedPaysIsoCodes(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/affaires/pays-utilises`);
+  }
 
   getPays(): Observable<PaysRefDto[]> {
     // Sur échec on ne mémorise rien : le prochain appelant retentera, au lieu de garder

@@ -48,6 +48,16 @@ export class WipService {
     return this.http.delete<void>(`${this.base}/av/taux/${tauxId}`, this.opts);
   }
 
+  /** Suppression logique : rétablit une déclaration supprimée (une EN_ATTENTE retrouve
+   * une ligne client, sans renvoi d'email). */
+  restoreTaux(tauxId: number): Observable<WipTauxDto> {
+    return this.http.post<WipTauxDto>(`${this.base}/av/taux/${tauxId}/restore`, {}, this.opts);
+  }
+
+  getDeletedTauxHistory(affaireId: number): Observable<WipTauxDto[]> {
+    return this.http.get<WipTauxDto[]>(`${this.base}/av/${affaireId}/taux/deleted`, this.opts);
+  }
+
   /** Read-only: the exact client email submitTaux()/updateTaux() would send for this body,
    * without persisting or sending anything — lets the WIP tab show a review-and-confirm popup
    * before the user triggers the real submit. */
