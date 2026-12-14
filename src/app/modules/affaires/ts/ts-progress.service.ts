@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { EmailPreviewDto } from '../wip/wip.model';
-import { TsProgressSummaryDto, TsTauxDto } from './ts-progress.model';
+import { TsProgressSummaryDto, TsRegieWipLine, TsRegieWipPreview, TsTauxDto } from './ts-progress.model';
 
 /** `montantSaisi` is set only in "Montant" mode — mirrors WipTauxSubmitBody (wip.service.ts)
  * exactly. */
@@ -60,5 +60,38 @@ export class TsProgressService {
     return this.http.patch(
       `${this.base}/${tsId}/taux/${tauxId}/client-amount`,
       { clientApprovedAmount }, this.opts);
+  }
+
+  // ── TS en régie (TsRegieWipController) — les heures du timesheet au taux du TS ──
+
+  private readonly regieBase = `${environment.factApiUrl}/api/fact/billing/ts-regie`;
+
+  regiePreview(tsId: number, dateFrom: string, dateTo: string): Observable<TsRegieWipPreview> {
+    return this.http.get<TsRegieWipPreview>(`${this.regieBase}/${tsId}/preview`,
+      { ...this.opts, params: { dateFrom, dateTo } });
+  }
+
+  regieLines(tsId: number): Observable<TsRegieWipLine[]> {
+    return this.http.get<TsRegieWipLine[]>(`${this.regieBase}/${tsId}/lines`, this.opts);
+  }
+
+  regiePreviewEmail(tsId: number, dateFrom: string, dateTo: string): Observable<EmailPreviewDto> {
+    return this.http.get<EmailPreviewDto>(`${this.regieBase}/${tsId}/validate/preview-email`,
+      { ...this.opts, params: { dateFrom, dateTo } });
+  }
+
+  regieValidate(tsId: number, dateFrom: string, dateTo: string,
+                emailSubject: string, emailBody: string): Observable<TsRegieWipLine> {
+    return this.http.post<TsRegieWipLine>(`${this.regieBase}/${tsId}/validate`, null,
+      { ...this.opts, params: { dateFrom, dateTo, emailSubject, emailBody } });
+  }
+
+  regieClientAmount(tsId: number, lineId: number, clientApprovedAmount: number): Observable<TsRegieWipLine> {
+    return this.http.patch<TsRegieWipLine>(`${this.regieBase}/${tsId}/lines/${lineId}/client-amount`,
+      { clientApprovedAmount }, this.opts);
+  }
+
+  regieCancel(tsId: number, lineId: number): Observable<TsRegieWipLine> {
+    return this.http.post<TsRegieWipLine>(`${this.regieBase}/${tsId}/lines/${lineId}/cancel`, null, this.opts);
   }
 }

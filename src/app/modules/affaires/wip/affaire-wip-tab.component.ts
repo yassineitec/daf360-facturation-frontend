@@ -31,6 +31,7 @@ import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { ToastService } from '../../../core/toast.service';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
+import { WipHoursDiagnosticsComponent } from './wip-hours-diagnostics.component';
 import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE, LIVRABLE_BATCH_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from './wip-tm-collaborator-detail.component';
@@ -44,6 +45,7 @@ type WipFilterValues = Record<string, string | Date[] | null>;
   selector: 'app-affaire-wip-tab',
   standalone: true,
   imports: [ExcelExportButtonComponent, 
+    WipHoursDiagnosticsComponent,
     TranslatePipe, ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent, StepperComponent,
     DataTableComponent, DafCellDirective, DisplayCurrencyPipe, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent,
     SearchToolbarComponent, StatusBadgeComponent, AccordionCardComponent, PaginationComponent, TabsComponent,

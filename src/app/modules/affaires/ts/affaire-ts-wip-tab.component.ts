@@ -9,7 +9,9 @@ import {
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow, BadgeCell,
   TabsComponent, TabItem, LoadingComponent, AccordionCardComponent, MultiDatePickerComponent, MetricCardComponent,
   SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult, PaginationComponent,
+  HelpPopoverComponent, StepperComponent, StepperConfig, StepperStep,
 } from '@khalilrebhiitec/daf360';
+import { TsRegieWipPanelComponent } from './ts-regie-wip-panel.component';
 import { TsProgressService, TsTauxSubmitBody } from './ts-progress.service';
 import { TsProgressSummaryDto, TsTauxDto } from './ts-progress.model';
 import { BillingService, LineDetailDto } from '../billing/billing.service';
@@ -52,6 +54,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
     DataTableComponent, DafCellDirective, TabsComponent, LoadingComponent, AccordionCardComponent,
     MultiDatePickerComponent, SearchToolbarComponent, PaginationComponent, NgTemplateOutlet,
     MetricCardComponent, EmailPreviewModalComponent, DafModalComponent,
+    HelpPopoverComponent, StepperComponent, TsRegieWipPanelComponent,
   ],
   providers: [DisplayCurrencyPipe],
   styleUrl: './affaire-ts-wip-tab.component.scss',
@@ -92,10 +95,42 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                 <span class="material-symbols-outlined text-label-md text-on-surface-variant transition-transform duration-200"
                   [class.rotate-180]="selectorOpen()" aria-hidden="true">expand_more</span>
               </button>
-              <daf-badge [label]="'ENUMS.TS_STATUT.' + ts.statut | translate"
-                [options]="{ variant: ts.statut === 'FACTURE' ? 'success' : 'warning', size: 'sm' }" />
+              <div class="flex items-center gap-2">
+                <!-- Mode du TS (V149) : il décide de la carte de saisie ci-dessous. -->
+                @if (modeLabel(ts); as mode) {
+                  <daf-badge [label]="mode"
+                    [options]="{ variant: isRegie(ts) ? 'info' : 'teal', size: 'sm' }" />
+                }
+                <daf-badge [label]="'ENUMS.TS_STATUT.' + ts.statut | translate"
+                  [options]="{ variant: ts.statut === 'FACTURE' ? 'success' : 'warning', size: 'sm' }" />
+              </div>
             </div>
 
+            @if (isRegie(ts)) {
+              <!-- Régie : enveloppe du TS, montant facturé (et sa part), reste, heures en WIP. -->
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <daf-metric-card
+                  [label]="'AFFAIRES.WIP.TS_REGIE.KPI_BUDGET' | translate"
+                  [value]="ts.montantEstime | displayCurrency : ts.devise : (ts.fxMonth ?? undefined)"
+                  [options]="{ icon: 'receipt_long', iconColor: 'text-primary', iconBg: 'bg-primary/10',
+                               valueColor: 'text-primary' }" />
+                <daf-metric-card
+                  [label]="('AFFAIRES.WIP.TS_REGIE.KPI_BILLED' | translate) + ' (' + ts.cumulTauxValide + '%)'"
+                  [value]="ts.cumulMontantValide | displayCurrency : ts.devise : 'stock'"
+                  [options]="{ icon: 'pending_actions', iconColor: 'text-teal', iconBg: 'bg-teal/10',
+                               valueColor: 'text-primary' }" />
+                <daf-metric-card
+                  [label]="'AFFAIRES.WIP.TS_COL_REMAINING' | translate"
+                  [value]="ts.remainingMontant | displayCurrency : ts.devise : 'stock'"
+                  [options]="{ icon: 'account_balance_wallet', iconColor: 'text-warning', iconBg: 'bg-warning/10',
+                               valueColor: ts.remainingMontant < 0 ? 'text-danger' : 'text-primary' }" />
+                <daf-metric-card
+                  [label]="'AFFAIRES.WIP.TS_REGIE.KPI_HOURS' | translate"
+                  [value]="hoursText(ts.hoursInWip)"
+                  [options]="{ icon: 'schedule', iconColor: 'text-info', iconBg: 'bg-info/10',
+                               valueColor: 'text-primary' }" />
+              </div>
+            } @else {
             <!-- Les 3 chiffres du TS sur daf-metric-card, la tuile KPI de la lib — même
                  composant et même palette icône/couleur que la rangée KPI de la fiche affaire
                  (kpiTiles de affaire-detail). Classes de couleur en littéraux complets, pour
@@ -117,9 +152,14 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                 [options]="{ icon: 'account_balance_wallet', iconColor: 'text-warning', iconBg: 'bg-warning/10',
                              valueColor: 'text-primary' }" />
             </div>
+            }
           </div>
         </daf-card>
 
+        @if (isRegie(ts)) {
+          <!-- TS en régie : heures du timesheet au taux du TS, comme la régie de l'affaire. -->
+          <app-ts-regie-wip-panel [ts]="ts" (changed)="onRegieChanged()" />
+        } @else {
         @if (ts.statut !== 'FACTURE') {
           <!-- Formulaire de déclaration, dans sa propre carte repliable — même
                daf-accordion-card / classe wip-accordion que la saisie AV de affaire-wip-tab.
@@ -129,7 +169,23 @@ type TsFilterValues = Record<string, string | Date[] | null>;
             [options]="{ title: ('AFFAIRES.WIP.FORFAIT_ENTRY_TITLE' | translate), subtitle: ts.referenceTs,
                          icon: 'edit_calendar', variant: 'outlined', radius: 'lg' }"
             [(open)]="declarationOpen">
-            <div class="flex flex-col gap-4">
+            <div class="relative flex flex-col gap-4">
+              <!-- Même aide (i) et même rail d'étapes que la carte Forfait de l'affaire. -->
+              <button type="button" #tsHelpBtn
+                class="absolute top-0 right-0 z-10 inline-flex items-center justify-center w-4 h-4 rounded-full
+                       text-outline hover:text-tertiary focus:text-tertiary focus:outline-none
+                       focus-visible:ring-2 focus-visible:ring-tertiary/40 transition-colors cursor-help"
+                [attr.aria-label]="'AFFAIRES.WIP.HELP_ARIA' | translate"
+                (mouseenter)="helpOpen.set(true)" (mouseleave)="helpOpen.set(false)"
+                (focus)="helpOpen.set(true)" (blur)="helpOpen.set(false)">
+                <span class="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">info</span>
+              </button>
+              <daf-help-popover [anchor]="tsHelpBtn" [text]="'AFFAIRES.WIP.TS_FORFAIT_EXPLAIN' | translate"
+                placement="bottom" align="end" [open]="helpOpen()" />
+
+              <daf-stepper orientation="horizontal" class="block mb-2"
+                [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
+
               <div class="self-start w-fit">
                 <daf-tabs variant="pill" [tabs]="modeTabs()" [active]="inputMode()" (activeChange)="onModeTabChange($event)"
                   [tabsLabel]="'AFFAIRES.WIP.TAUX_MODE_ARIA' | translate" idPrefix="ts-wip-mode" />
@@ -143,10 +199,12 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                 <div class="taux-field-compact w-full sm:w-64">
                   @if (inputMode() === 'POURCENTAGE') {
                     <daf-form-field [value]="newTauxValue()" (valueChange)="newTauxValue.set(parseNumberInput($event))"
-                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.TS_TAUX_LABEL' | translate), fullWidth: true }" />
+                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.TS_TAUX_LABEL' | translate), fullWidth: true,
+                                   hint: lastValidatedHint() }" />
                   } @else {
                     <daf-form-field [value]="newAmountValue()" (valueChange)="newAmountValue.set(parseNumberInput($event))"
-                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.TS_MONTANT_LABEL' | translate), fullWidth: true }" />
+                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.TS_MONTANT_LABEL' | translate), fullWidth: true,
+                                   hint: lastValidatedHint() }" />
                   }
                 </div>
 
@@ -176,10 +234,18 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                 </div>
               </div>
 
-              @if (wipPreview(); as preview) {
-                <p class="text-[12px] text-on-surface-variant">
-                  {{ 'AFFAIRES.WIP.TS_PREVIEW_AMOUNT' | translate }}: <strong>{{ preview | displayCurrency : ts.devise : 'stock' }}</strong>
-                </p>
+              <!-- Même habillage que « WIP calculé » de l'affaire : libellé discret, montant en gros. -->
+              @if (inputMode() === 'POURCENTAGE' && wipPreview() !== null) {
+                <div>
+                  <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
+                  <p class="text-[20px] font-black text-success">{{ wipPreview() | displayCurrency : ts.devise : 'stock' }}</p>
+                </div>
+              }
+              @if (wipPreviewPercent() !== null) {
+                <div>
+                  <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED_PERCENT' | translate }}</p>
+                  <p class="text-[20px] font-black text-success">{{ wipPreviewPercent() }}%</p>
+                </div>
               }
 
               <daf-form-field [value]="tauxComment()" (valueChange)="tauxComment.set($any($event))"
@@ -260,6 +326,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
           </daf-card>
         } @else {
           <p class="text-body-sm text-on-surface-variant">{{ 'AFFAIRES.WIP.TS_HISTORY_EMPTY' | translate }}</p>
+        }
         }
       }
 
@@ -440,6 +507,9 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                   (checkedChange)="toggleExportTs(s.tsId, $event)" />
               </span>
               <span class="flex-1 min-w-0 truncate">{{ s.referenceTs }}</span>
+              @if (modeLabel(s); as mode) {
+                <daf-badge [label]="mode" [options]="{ variant: isRegie(s) ? 'info' : 'teal', size: 'sm' }" />
+              }
               @if (s.tsId === selectedTsId()) {
                 <span class="material-symbols-outlined text-teal text-label-sm shrink-0" aria-hidden="true">check</span>
               }
@@ -842,6 +912,76 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     }
     return Number(((taux * ts.montantEstime) / 100).toFixed(3));
   });
+
+  /** Équivalent en % d'un montant saisi (mode Montant) — « Pourcentage calculé », comme la
+   *  saisie AV de l'affaire. */
+  readonly wipPreviewPercent = computed<number | null>(() =>
+    this.inputMode() === 'MONTANT' ? this.effectiveTauxPercent() : null);
+
+  // ── Alignement sur la carte Forfait de l'affaire : rail d'étapes, aide (i), indices ──
+
+  /** Une ligne du TS attend la réponse du client. */
+  readonly awaitingClient = computed(() => this.lineHistory().some(l => l.statut === 'EN_ATTENTE_CLIENT'));
+
+  /** Rail en lecture seule, mêmes 4 étapes et même logique que avStepIndex de l'affaire. */
+  readonly stepIndex = computed<number>(() => {
+    if (this.awaitingClient()) return 3;
+    if (this.manualVerified()) return 2;
+    if (this.effectiveTauxPercent() !== null && this.canSubmitTaux()) return 1;
+    return 0;
+  });
+
+  readonly steps = computed<StepperStep[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const idx = this.stepIndex();
+    return [
+      { title: t('AFFAIRES.WIP.STEP_REVIEW') },
+      { title: t('AFFAIRES.WIP.STEP_VERIFY') },
+      { title: t('AFFAIRES.WIP.STEP_VALIDATE') },
+      { title: t('AFFAIRES.WIP.STEP_CLIENT') },
+    ].map((s, i) => ({ ...s, completed: i < idx, disabled: i > idx }));
+  });
+
+  readonly stepperConfig = computed<StepperConfig>(() => {
+    this.translate.currentLang();
+    return { chrome: 'header-only', clickableSteps: false,
+             stepperLabel: this.translate.instant('AFFAIRES.WIP.STEPPER_LABEL') };
+  });
+
+  helpOpen = signal(false);
+
+  /** Indices sous le champ : le cumul validé en % ou en montant, comme l'AV de l'affaire. */
+  readonly lastValidatedHint = computed(() => {
+    const ts = this.selectedTs();
+    if (!ts) return '';
+    const label = this.translate.instant('AFFAIRES.WIP.LAST_VALIDATED');
+    return this.inputMode() === 'POURCENTAGE'
+      ? label + ' : ' + ts.cumulTauxValide + '%'
+      : label + ' : ' + this.currency.transform(ts.cumulMontantValide, ts.devise, 'stock');
+  });
+
+  // ── Mode du TS ──────────────────────────────────────────────────────────
+
+  /** Un TS en régie se facture sur ses heures (app-ts-regie-wip-panel) ; un TS au forfait ou
+   *  créé avant la configuration « sous-affaire » garde la déclaration % / montant. */
+  isRegie(ts: TsProgressSummaryDto | null): boolean {
+    return ts?.billingMode === 'REGIE';
+  }
+
+  modeLabel(ts: TsProgressSummaryDto): string | null {
+    return ts.billingMode ? this.translate.instant('AFFAIRES.wizard.shell.mode.' + ts.billingMode) : null;
+  }
+
+  hoursText(h: number | null | undefined): string {
+    return (h ?? 0).toLocaleString(this.translate.currentLang() || 'fr', { maximumFractionDigits: 2 }) + ' h';
+  }
+
+  /** Une ligne du TS en régie a changé : tuiles et liste à jour, fiche prévenue. */
+  onRegieChanged(): void {
+    this.loadSummaries();
+    this.dataChanged.emit();
+  }
 
   private resetForm(): void {
     if (this.showDatePicker()) this.closeDatePicker();

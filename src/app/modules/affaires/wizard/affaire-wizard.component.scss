@@ -1,4 +1,4 @@
-@import '../../../shared/design-tokens';
+@use '../../../shared/design-tokens' as *;
 
 $green:      $brand-green;   // #006b58
 $teal:       $brand-teal;    // #79D7BE

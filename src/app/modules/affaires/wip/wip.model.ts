@@ -43,6 +43,27 @@ export interface WipTmPreviewDto {
    * client-approval workflow displays it separately (see AFFAIRES.WIP.CARRIED_FORWARD_*). */
   carriedForwardAmount: number;
   carriedForwardFromLineId: number | null;
+  /** Heures trouvées / écartées et état du timesheet (absent d'un serveur plus ancien). */
+  diagnostics?: WipHoursDiagnostics | null;
+}
+
+/**
+ * `WipHoursDiagnosticsDto.java` — pourquoi un WIP régie (affaire ou TS) a ces heures, et
+ * surtout pourquoi il n'en a aucune.
+ */
+export interface WipHoursDiagnostics {
+  /** Référence envoyée au timesheet (référence interne de l'affaire). */
+  reference: string | null;
+  /** Forme « AA.NNN » attendue par le timesheet. */
+  referenceFormatOk: boolean;
+  /** null = joignable ; NOT_CONFIGURED ; UNREACHABLE — vérifié seulement sans aucune heure. */
+  timesheetProblem: 'NOT_CONFIGURED' | 'UNREACHABLE' | null;
+  hoursFound: number;
+  hoursNoUser: number;
+  hoursNotCollaborator: number;
+  hoursAlreadyBilled: number;
+  hoursReservedForTs: number;
+  reservingTs: string[];
 }
 
 /** Matches the backend's EmailPreviewDto record exactly (ProgressBillingService/WipTmService/

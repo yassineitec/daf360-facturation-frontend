@@ -4,7 +4,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   selectSelectedCountryId,
-  ButtonComponent, CardComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FilterField,
+  ButtonComponent, CardComponent, FieldMessageComponent, FilterField,
   FilterResult, FormFieldComponent, MetricCardOptions, ModalRef, ModalService,
   MultiDatePickerComponent, MultiDatePickerConfig, PageComponent, PageHeaderComponent,
   PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig, SelectComponent,
@@ -57,7 +57,7 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-employee-cost',
   standalone: true,
   imports: [ExcelExportButtonComponent, 
-    TranslatePipe, ButtonComponent, CardComponent, DafCellDirective, DataTableComponent,
+    TranslatePipe, ButtonComponent, CardComponent,
     FieldMessageComponent, FormFieldComponent, MultiDatePickerComponent, PageComponent, PageHeaderComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, EmployeeCostTableSectionComponent,
     EmployeeCostCardsSectionComponent,

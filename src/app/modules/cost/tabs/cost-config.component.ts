@@ -15,7 +15,7 @@ import {
 import {
   DataTableComponent, DafCellDirective, TableColumn, TableConfig,
   SelectComponent, SelectOption, TabsComponent, TabItem, ButtonComponent,
-  FormFieldComponent, CheckboxComponent, StatusBadgeComponent, SectionTitleComponent,
+  FormFieldComponent, CheckboxComponent, SectionTitleComponent,
   SectionCardComponent, SearchToolbarComponent, ModalService, ModalRef,
 } from '@khalilrebhiitec/daf360';
 
@@ -27,7 +27,7 @@ type ConfigSection = 'thresholds' | 'lists';
   standalone: true,
   imports: [CommonModule, FormsModule, DataTableComponent, DafCellDirective, TranslatePipe,
             SelectComponent, TabsComponent, ButtonComponent, FormFieldComponent,
-            CheckboxComponent, StatusBadgeComponent, SectionTitleComponent, SectionCardComponent, SearchToolbarComponent,
+            CheckboxComponent, SectionTitleComponent, SectionCardComponent, SearchToolbarComponent,
             DisplayCurrencyPipe, CostImportPanelComponent],
   templateUrl: './cost-config.component.html',
   styleUrl: './cost-config.component.scss',

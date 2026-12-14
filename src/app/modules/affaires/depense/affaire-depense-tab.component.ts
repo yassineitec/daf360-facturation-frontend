@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslateService } from '@ngx-translate/core';
 import { MetricCardComponent, FilterOption, FilterResult } from '@khalilrebhiitec/daf360';
 import { DepenseService } from './depense.service';
 import { DepensePreview, DepenseLigne, DepenseExportCriteria } from './depense.model';
@@ -26,7 +26,6 @@ const NO_PAYS = '__NONE__';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MetricCardComponent, DepenseSummaryTableComponent, DepenseCollaboratorDetailComponent,
-    TranslatePipe,
   ],
   providers: [DisplayCurrencyPipe],
   templateUrl: './affaire-depense-tab.component.html',

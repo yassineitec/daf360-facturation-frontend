@@ -1,4 +1,4 @@
-@import '../../../../shared/design-tokens';
+@use '../../../../shared/design-tokens' as *;
 
 :host { display: block; }
 

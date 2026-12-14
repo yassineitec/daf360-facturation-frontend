@@ -3957,7 +3957,7 @@
             "desc": "Facturation basée sur les heures validées en timesheet × taux contractuels par ressource."
           },
           "LIVRABLE": {
-            "label": "Livrables documentaires",
+            "label": "Livrables par document",
             "desc": "Facturation déclenchée à la validation de livrables définis par discipline et WBS."
           }
         },
@@ -3996,7 +3996,7 @@
         "mode_config": {
           "FORFAIT": "répartition contractuelle",
           "REGIE": "régie Time & Materials",
-          "LIVRABLE": "livrables documentaires"
+          "LIVRABLE": "livrables par document"
         }
       },
       "av": {
@@ -4140,8 +4140,8 @@
         "user_hash": "Utilisateur #{{id}}"
       },
       "livrable": {
-        "info": "Sélectionnez une discipline, naviguez dans les WBS et affectez un budget aux livrables documentaires.",
-        "info_strong": "La base documentaire est chargée depuis le projet ERP associé.",
+        "info": "Sélectionnez une discipline, naviguez dans les WBS et affectez un budget à chaque document livrable.",
+        "info_strong": "La liste des documents est chargée depuis le projet ERP associé.",
         "err_no_ref": "Cette affaire n'a pas de référence. La sélection de livrables nécessite une référence d'affaire valide.",
         "sec1": "Sélectionner une discipline",
         "empty_disc": "Aucune discipline trouvée pour cette affaire. Vérifiez la référence ERP.",
@@ -5176,7 +5176,31 @@
       "FILTER_PROGRESS_ZERO": "0 %",
       "FILTER_PROGRESS_IN_PROGRESS": "En cours (1 à 79 %)",
       "FILTER_PROGRESS_ALMOST": "Presque terminé (80 % et plus)",
-      "FILTER_NO_BATCH": "Aucun lot en cours"
+      "FILTER_NO_BATCH": "Aucun lot en cours",
+      "TS_FORFAIT_EXPLAIN": "WIP = montant du TS × taux d’avancement de la période. Saisissez l’avancement de la période en % ou en montant : le client le confirme par email, puis le DAF le valide.",
+      "TS_REGIE": {
+        "EXPLAIN": "WIP = heures approuvées du timesheet, saisies sur l’affaire parente par les collaborateurs du TS pendant les dates du TS, × le taux du TS (un taux journalier est réparti sur 8 h). Pendant ces dates, ces heures sont au TS : le WIP régie de l’affaire ne les compte plus.",
+        "HOURS_AND_COST": "{{hours}} du {{period}}",
+        "OVER_BUDGET": "Montant du TS dépassé : déjà engagé {{engaged}} + ce calcul {{amount}} dépasse {{budget}}. La validation reste possible.",
+        "NO_HOURS": "Aucune heure approuvée à facturer sur cette période.",
+        "COL_AMOUNT": "Montant",
+        "ERROR": "Erreur lors du calcul du WIP du TS.",
+        "KPI_BUDGET": "Montant du TS",
+        "KPI_BILLED": "Facturé",
+        "KPI_HOURS": "Heures en WIP"
+      },
+      "DIAG": {
+        "TITLE": "Pourquoi ces heures ?",
+        "NOT_CONFIGURED": "Le timesheet n’est pas configuré sur ce serveur (clé API absente) : aucune heure ne peut être lue.",
+        "UNREACHABLE": "Le timesheet ne répond pas (réseau ou clé API refusée) : aucune heure n’a pu être lue. Réessayez plus tard.",
+        "NONE_FOUND": "Le timesheet ne renvoie aucune heure approuvée pour la référence « {{ref}} » sur cette période.",
+        "REFERENCE_FORMAT": "La référence « {{ref}} » n’a pas la forme AA.NNN (ex. 26.001) utilisée par le timesheet : les heures y sont sans doute saisies sous une autre référence.",
+        "FOUND": "{{hours}} approuvées trouvées dans le timesheet sur cette période, dont :",
+        "RESERVED": "{{hours}} réservées au(x) TS en régie {{ts}} (leurs collaborateurs, pendant leurs dates) ;",
+        "ALREADY_BILLED": "{{hours}} déjà portées par une ligne WIP ;",
+        "NOT_COLLABORATOR": "{{hours}} de personnes qui ne sont pas collaborateurs (avec un taux) ;",
+        "NO_USER": "{{hours}} de personnes inconnues de CORE360 (e-mail du timesheet introuvable)."
+      }
     },
     "RESSOURCES": {
       "TITLE": "Ressources Temps & Matériels",

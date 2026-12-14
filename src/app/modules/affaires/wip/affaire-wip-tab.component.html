@@ -448,6 +448,12 @@
           </div>
         }
 
+        <!-- Pourquoi ces heures (ou aucune) : sans heure, le rail reste sur « Revue » ;
+             ce bloc dit si c'est le timesheet, la référence, les collaborateurs ou un TS. -->
+        @if (tmPreview() && !loadingTm()) {
+          <app-wip-hours-diagnostics [diagnostics]="tmPreview()!.diagnostics" />
+        }
+
         @if (tmError()) {
           <p class="text-[12px] text-danger">{{ tmError() }}</p>
         }

@@ -1,4 +1,4 @@
-@import '../../../shared/design-tokens';
+@use '../../../shared/design-tokens' as *;
 $tertiary:     var(--color-tertiary);   // #00c1ad — couleur interactive
 $tertiary-hex: #00c1ad;                 // valeur fixe pour rgba()
 

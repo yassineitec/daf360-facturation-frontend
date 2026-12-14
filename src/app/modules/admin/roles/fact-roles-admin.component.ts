@@ -159,9 +159,9 @@ const GUIDE_STEPS: GuideStep[] = [
     .banner {
       padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.875rem;
       margin-bottom: 1rem;
-      &--error   { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-      &--success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     }
+    .banner--error   { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .banner--success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
 
     .role-name  { font-size: 0.875rem; color: #0f172a; font-weight: 500; }
 
@@ -175,11 +175,11 @@ const GUIDE_STEPS: GuideStep[] = [
       display: flex; align-items: center; gap: 0.625rem;
       padding: 0.5rem 0.875rem; border-top: 1px solid #f1f5f9;
       &:hover { background: #fafafa; }
-      &--fact { background: #f0f9ff; &:hover { background: #e0f2fe; } }
-      /* Ligne cochée mise en évidence — même idée que /rh/admin (rpt-perm-checked),
-         teinte distincte du bleu "--fact" pour ne pas se confondre avec lui. */
-      &--checked { background: #f0fdfa; &:hover { background: #ccfbf1; } }
     }
+    .perm-item--fact { background: #f0f9ff; &:hover { background: #e0f2fe; } }
+    /* Ligne cochée mise en évidence — même idée que /rh/admin (rpt-perm-checked),
+       teinte distincte du bleu "--fact" pour ne pas se confondre avec lui. */
+    .perm-item--checked { background: #f0fdfa; &:hover { background: #ccfbf1; } }
     .perm-code  { font-size: 0.775rem; font-family: monospace; color: #0f172a; min-width: 230px; }
     .perm-label { font-size: 0.775rem; color: #64748b; }
 

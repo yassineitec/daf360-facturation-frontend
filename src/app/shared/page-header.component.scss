@@ -1,4 +1,4 @@
-@import 'design-tokens';
+@use 'design-tokens' as *;
 
 :host { display: block; }
 

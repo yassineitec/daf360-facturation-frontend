@@ -9,7 +9,7 @@ import {
   DrawerComponent, FilterChipsComponent, FilterComponent, FormFieldComponent, FormFieldOptions,
   AvatarComponent, HelpPopoverComponent, ModalService,
   PageComponent, PageHeaderComponent, ProgressBarComponent, ProgressBarOptions,
-  PaginationComponent, RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SelectComponent, SkeletonComponent,
+  PaginationComponent, RadioGroupComponent, SearchToolbarComponent, SectionCardComponent, SkeletonComponent,
   StatusBadgeComponent, TabsComponent,
   countActiveFilters, tabParam,
 } from '@khalilrebhiitec/daf360';
@@ -311,7 +311,7 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
     TranslatePipe, DisplayCurrencyPipe, DecimalPipe, PermissionDirective, RouterLink, DafCellDirective,
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent, ButtonComponent,
     ProgressBarComponent, StatusBadgeComponent, SearchToolbarComponent, DataTableComponent, MetricCardComponent,
-    DrawerComponent, RadioGroupComponent, FormFieldComponent, SelectComponent,
+    DrawerComponent, RadioGroupComponent, FormFieldComponent,
     BarChartComponent, AvatarComponent, FilterComponent, FilterChipsComponent, SkeletonComponent,
     HelpPopoverComponent, PageGuideComponent,
     PaginationComponent, TsRowMenuComponent, AffaireTsWipTabComponent, AffaireWipTabComponent, AffaireRessourcesTabComponent, AffaireDepenseTabComponent, AffaireOstComponent,

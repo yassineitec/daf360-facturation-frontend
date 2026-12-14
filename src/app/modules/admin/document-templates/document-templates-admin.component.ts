@@ -72,7 +72,7 @@ const GUIDE_STEPS: GuideStep[] = [
           [options]="documentTypeSelectOptions()"
           [config]="{ label: ('ADMIN.DOCUMENT_TEMPLATES.FIELD_TYPE' | translate), placeholder: ('ADMIN.DOCUMENT_TEMPLATES.ALL_TYPES' | translate) }"
           [selected]="pendingDocType() ? [pendingDocType()] : []"
-          (selectedChange)="pendingDocType.set($event[0] ?? '')" />
+          (selectedChange)="pendingDocType.set($event.at(0) ?? '')" />
       </app-filter-panel>
       <daf-button [options]="{ variant: 'teal', iconStart: 'add', label: 'ADMIN.DOCUMENT_TEMPLATES.NEW' | translate }"
         (onClick)="openCreateModal()" />
@@ -113,7 +113,7 @@ const GUIDE_STEPS: GuideStep[] = [
           [options]="documentTypeSelectOptions(false)"
           [config]="{ label: ('ADMIN.DOCUMENT_TEMPLATES.FIELD_TYPE' | translate), required: true }"
           [selected]="[form.documentType]"
-          (selectedChange)="form.documentType = $event[0] ?? documentTypes[0].value" />
+          (selectedChange)="form.documentType = $event.at(0) ?? documentTypes[0].value" />
       </div>
       <div class="field field--grow">
         <daf-form-field
@@ -179,8 +179,8 @@ const GUIDE_STEPS: GuideStep[] = [
     .page-title { font-size: 1.375rem; font-weight: 700; color: #0f172a; margin: 0 0 0.25rem; }
     .page-sub   { font-size: 0.875rem; color: #64748b; margin: 0; }
 
-    .banner { padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.875rem; margin-bottom: 1rem;
-      &--error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; } }
+    .banner { padding: 0.75rem 1rem; border-radius: 6px; font-size: 0.875rem; margin-bottom: 1rem; }
+    .banner--error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
     .header-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: nowrap; }
     .header-actions daf-select { min-width: 220px; }

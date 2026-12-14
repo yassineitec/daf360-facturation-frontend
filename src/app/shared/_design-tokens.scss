@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Design tokens partagés — source unique de vérité pour toute l'application
-// Usage : @import '../../../shared/design-tokens';
+// Usage : @use '../../../shared/design-tokens' as *;
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── Couleurs de marque ───────────────────────────────────────────────────────

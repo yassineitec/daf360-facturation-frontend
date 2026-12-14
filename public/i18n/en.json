@@ -5176,7 +5176,31 @@
       "FILTER_PROGRESS_ZERO": "0%",
       "FILTER_PROGRESS_IN_PROGRESS": "In progress (1 to 79%)",
       "FILTER_PROGRESS_ALMOST": "Nearly done (80% and above)",
-      "FILTER_NO_BATCH": "No batch in progress"
+      "FILTER_NO_BATCH": "No batch in progress",
+      "TS_FORFAIT_EXPLAIN": "WIP = VO amount × progress of the period. Enter the period progress as a % or an amount: the client confirms it by email, then the CFO validates it.",
+      "TS_REGIE": {
+        "EXPLAIN": "WIP = approved timesheet hours booked on the parent project by the VO collaborators during the VO dates, × the VO rate (a daily rate is spread over 8 h). During those dates these hours belong to the VO: the project T&M WIP no longer counts them.",
+        "HOURS_AND_COST": "{{hours}} from {{period}}",
+        "OVER_BUDGET": "VO amount exceeded: already committed {{engaged}} + this calculation {{amount}} is over {{budget}}. You can still validate.",
+        "NO_HOURS": "No approved hours to bill for this period.",
+        "COL_AMOUNT": "Amount",
+        "ERROR": "Error while computing the VO WIP.",
+        "KPI_BUDGET": "VO amount",
+        "KPI_BILLED": "Billed",
+        "KPI_HOURS": "Hours in WIP"
+      },
+      "DIAG": {
+        "TITLE": "Why these hours?",
+        "NOT_CONFIGURED": "The timesheet is not configured on this server (missing API key): no hours can be read.",
+        "UNREACHABLE": "The timesheet is not answering (network or API key refused): no hours could be read. Try again later.",
+        "NONE_FOUND": "The timesheet returns no approved hours for reference “{{ref}}” in this period.",
+        "REFERENCE_FORMAT": "Reference “{{ref}}” is not in the YY.NNN form (e.g. 26.001) the timesheet uses: hours are probably booked under another reference.",
+        "FOUND": "{{hours}} of approved hours found in the timesheet for this period, of which:",
+        "RESERVED": "{{hours}} reserved for the T&M VO(s) {{ts}} (their collaborators, during their dates);",
+        "ALREADY_BILLED": "{{hours}} already on a WIP line;",
+        "NOT_COLLABORATOR": "{{hours}} from people who are not collaborators (with a rate);",
+        "NO_USER": "{{hours}} from people unknown to CORE360 (timesheet e-mail not found)."
+      }
     },
     "RESSOURCES": {
       "TITLE": "Time & Materials resources",

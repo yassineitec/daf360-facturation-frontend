@@ -1,4 +1,4 @@
-@import '../../../shared/design-tokens';
+@use '../../../shared/design-tokens' as *;
 $tertiary:     var(--color-tertiary);
 $tertiary-hex: #00c1ad;
 
