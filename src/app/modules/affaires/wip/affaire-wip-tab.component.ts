@@ -31,7 +31,9 @@ import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { ToastService } from '../../../core/toast.service';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
-import { WipHoursDiagnosticsComponent } from './wip-hours-diagnostics.component';
+import { WipHoursPickerComponent } from './wip-hours-picker.component';
+import { WipClientAmount, WipClientResponseCardComponent } from './wip-client-response-card.component';
+import { RegieSelectionBody } from './regie-timesheet.model';
 import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE, LIVRABLE_BATCH_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from './wip-tm-collaborator-detail.component';
@@ -44,8 +46,8 @@ type WipFilterValues = Record<string, string | Date[] | null>;
 @Component({
   selector: 'app-affaire-wip-tab',
   standalone: true,
-  imports: [ExcelExportButtonComponent, 
-    WipHoursDiagnosticsComponent,
+  imports: [ExcelExportButtonComponent,
+    WipHoursPickerComponent, WipClientResponseCardComponent,
     TranslatePipe, ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent, StepperComponent,
     DataTableComponent, DafCellDirective, DisplayCurrencyPipe, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent,
     SearchToolbarComponent, StatusBadgeComponent, AccordionCardComponent, PaginationComponent, TabsComponent,
@@ -661,6 +663,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.tmDateFrom.set(this.toIso(value[0]));
     this.tmDateTo.set(this.toIso(value[1]));
     this.tmPickerCleared.set(false);
+    // Nouvelle période : le sélecteur d'heures vide sa sélection (ngOnChanges) — le calcul
+    // repart donc de zéro entrée, sans attendre son émission.
+    this.tmSelection.set([]);
     this.loadTmPreview();
     // Ne referme plus tout seul une fois les deux bornes posées — seul le bouton
     // "Confirmer" (ou Échap) referme désormais, pour laisser le temps de vérifier/corriger
@@ -1335,7 +1340,33 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   // ── TM — client-approval workflow (lines sitting at EN_ATTENTE_CLIENT) ───────────
   readonly pendingClientLines = computed(() => this.tmHistory().filter(l => l.statut === 'EN_ATTENTE_CLIENT'));
-  clientAmountInputs   = signal<Map<number, number | null>>(new Map());
+  /** La carte partagée « En attente de réponse client » — vidée après une confirmation. */
+  private readonly tmClientCard = viewChild<WipClientResponseCardComponent>('tmClientCard');
+
+  // ── TM — choix des heures (2026-12-14) ─────────────────────────────────────────
+  // Rien n'est pris automatiquement : app-wip-hours-picker émet les ids des entrées
+  // timesheet cochées, le calcul (previewTm) et la validation n'utilisent que celles-ci.
+  tmSelection    = signal<number[]>([]);
+  /** Incrémenté après une validation : le sélecteur vide sa sélection et relit tout. */
+  tmPickerReset  = signal(0);
+  /** Incrémenté après une annulation / réponse client : disponibilités relues. */
+  tmPickerReload = signal(0);
+  private tmPreviewTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly tmCollaboratorsFn = (from: string, to: string) => this.svc.tmCollaborators(this.affaire.id, from, to);
+  readonly tmEntriesFn = (userId: number, from: string, to: string) =>
+    this.svc.tmEntries(this.affaire.id, userId, from, to);
+
+  /** La sélection a changé : calcul relancé (la vérification manuelle est à refaire). */
+  onTmSelection(ids: number[]): void {
+    this.tmSelection.set(ids);
+    if (this.tmPreviewTimer) clearTimeout(this.tmPreviewTimer);
+    this.tmPreviewTimer = setTimeout(() => this.loadTmPreview(), 300);
+  }
+
+  private tmBody(dateFrom: string, dateTo: string): RegieSelectionBody {
+    return { dateFrom, dateTo, recordIds: this.tmSelection() };
+  }
   submittingClientLine = signal<number | null>(null);
   clientAmountError    = signal<string | null>(null);
 
@@ -1346,26 +1377,17 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   ]);
   cancelLineError = signal<string | null>(null);
 
-  getClientAmountInput(lineId: number): number | null {
-    return this.clientAmountInputs().get(lineId) ?? null;
-  }
-
-  setClientAmountInput(lineId: number, value: number | null): void {
-    const map = new Map(this.clientAmountInputs());
-    map.set(lineId, value);
-    this.clientAmountInputs.set(map);
-  }
-
-  confirmClientAmount(line: LineDetailDto): void {
-    const amount = this.getClientAmountInput(line.id);
-    if (amount === null || amount < 0 || this.submittingClientLine() !== null) return;
-    this.submittingClientLine.set(line.id);
+  /** Montant confirmé saisi dans la carte partagée « En attente de réponse client ». */
+  confirmClientAmount({ lineId, amount }: WipClientAmount): void {
+    if (amount < 0 || this.submittingClientLine() !== null) return;
+    this.submittingClientLine.set(lineId);
     this.clientAmountError.set(null);
-    this.svc.enterClientAmount(this.affaire.id, line.id, amount).subscribe({
+    this.svc.enterClientAmount(this.affaire.id, lineId, amount).subscribe({
       next: () => {
         this.submittingClientLine.set(null);
-        this.setClientAmountInput(line.id, null);
+        this.tmClientCard()?.clear(lineId);
         this.loadTmHistory();
+        this.tmPickerReload.update(n => n + 1);
         this.dataChanged.emit();
       },
       error: err => {
@@ -1862,7 +1884,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     const affaireRef = this.affaire.reference ?? String(this.affaire.id);
     const dateFrom = this.tmDateFrom(), dateTo = this.tmDateTo();
     this.runExport('tm',
-      this.svc.exportTm(this.affaire.id, dateFrom, dateTo, this.exportLang()),
+      this.svc.exportTm(this.affaire.id, this.tmBody(dateFrom, dateTo), this.exportLang()),
       `WIP_${affaireRef}_${dateFrom}_${dateTo}.xlsx`);
   }
 
@@ -1875,7 +1897,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.tmError.set(null);
     this.selectedCollaboratorUserId.set(null);
     this.resetWipStepper();
-    this.svc.previewTm(this.affaire.id, this.tmDateFrom(), this.tmDateTo()).subscribe({
+    this.svc.previewTm(this.affaire.id, this.tmBody(this.tmDateFrom(), this.tmDateTo())).subscribe({
       next: p => {
         this.tmPreview.set(p);
         this.loadingTm.set(false);
@@ -1901,7 +1923,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.validatingTm.set(true);
     this.tmError.set(null);
     const dateFrom = this.tmDateFrom(), dateTo = this.tmDateTo();
-    this.svc.previewValidateTmEmail(this.affaire.id, dateFrom, dateTo).subscribe({
+    this.svc.previewValidateTmEmail(this.affaire.id, this.tmBody(dateFrom, dateTo)).subscribe({
       next: preview => {
         this.validatingTm.set(false);
         this.emailPreviewModal().open(preview, (subject, emailBody, done) =>
@@ -1917,10 +1939,13 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   private doValidateTm(dateFrom: string, dateTo: string,
                         emailSubject: string, emailBody: string,
                         done: (errorMessage?: string) => void): void {
-    this.svc.validateTm(this.affaire.id, dateFrom, dateTo, emailSubject, emailBody).subscribe({
+    this.svc.validateTm(this.affaire.id, { ...this.tmBody(dateFrom, dateTo), emailSubject, emailBody }).subscribe({
       next: () => {
         done();
         this.showTmDetails.set(false);
+        // Les entrées validées sont maintenant verrouillées : sélection vidée, tout relu.
+        this.tmSelection.set([]);
+        this.tmPickerReset.update(n => n + 1);
         this.loadTmPreview();
         this.loadTmHistory();
         // The line just moved to EN_ATTENTE_CLIENT — focus the rail on step 4 even before
@@ -1961,9 +1986,10 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.cancelLineError.set(null);
     this.svc.cancelLine(this.affaire.id, billingLineId).subscribe({
       next: () => {
-        this.setClientAmountInput(billingLineId, null);
+        this.tmClientCard()?.clear(billingLineId);
         this.loadTmHistory();
         this.loadTmPreview();
+        this.tmPickerReload.update(n => n + 1); // les heures de la ligne redeviennent disponibles
         this.dataChanged.emit();
       },
       error: err => this.cancelLineError.set(err?.error?.detail ?? this.translate.instant('AFFAIRES.WIP.CANCEL_LINE_ERROR')),

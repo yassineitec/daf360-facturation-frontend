@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { EmailPreviewDto, WipTauxDto, WipTmPreviewDto } from './wip.model';
+import { RegieSelectionBody, RegieTimesheetCollaborators, RegieTimesheetEntries } from './regie-timesheet.model';
 
 /** `montantSaisi` is set only in "Montant" mode: the backend then stores that amount as-is
  * and re-derives `tauxSaisi` from it (the one sent here is only indicative).
@@ -67,29 +68,35 @@ export class WipService {
 
   // ── TM — new endpoints (WipTmController) ──────────────────────────────────────
 
-  /** dateFrom/dateTo are ISO date strings (yyyy-MM-dd) — an arbitrary range, no longer tied
-   * to a calendar month (see WipTmController/WipTmService). */
-  previewTm(affaireId: number, dateFrom: string, dateTo: string): Observable<WipTmPreviewDto> {
-    return this.http.get<WipTmPreviewDto>(
-      `${this.base}/wip/tm/${affaireId}/preview?dateFrom=${dateFrom}&dateTo=${dateTo}`,
-      this.opts);
+  // Choix des heures (2026-12-14) : rien n'est pris automatiquement — ressource de l'affaire
+  // → ses entrées timesheet cochées (recordIds), relues côté serveur. Même API que le TS.
+
+  /** Ressources actives de l'affaire ayant pointé pendant la période (module timesheet). */
+  tmCollaborators(affaireId: number, dateFrom: string, dateTo: string): Observable<RegieTimesheetCollaborators> {
+    return this.http.get<RegieTimesheetCollaborators>(`${this.base}/wip/tm/${affaireId}/timesheet/collaborators`,
+      { ...this.opts, params: { dateFrom, dateTo } });
   }
 
-  validateTm(affaireId: number, dateFrom: string, dateTo: string,
-             emailSubject?: string | null, emailBody?: string | null): Observable<unknown> {
-    let url = `${this.base}/wip/tm/${affaireId}/validate?dateFrom=${dateFrom}&dateTo=${dateTo}`;
-    if (emailSubject) url += `&emailSubject=${encodeURIComponent(emailSubject)}`;
-    if (emailBody)    url += `&emailBody=${encodeURIComponent(emailBody)}`;
-    return this.http.post(url, {}, this.opts);
+  /** Entrées timesheet (documents, WBS, heures) d'une ressource de l'affaire. */
+  tmEntries(affaireId: number, userId: number, dateFrom: string, dateTo: string): Observable<RegieTimesheetEntries> {
+    return this.http.get<RegieTimesheetEntries>(`${this.base}/wip/tm/${affaireId}/timesheet/hours`,
+      { ...this.opts, params: { userId, dateFrom, dateTo } });
   }
 
-  /** Read-only: the exact client email validateTm() would send for this period, without
+  /** Calcul sur les entrées choisies. dateFrom/dateTo : ISO (yyyy-MM-dd), plage libre. */
+  previewTm(affaireId: number, body: RegieSelectionBody): Observable<WipTmPreviewDto> {
+    return this.http.post<WipTmPreviewDto>(`${this.base}/wip/tm/${affaireId}/preview`, body, this.opts);
+  }
+
+  validateTm(affaireId: number, body: RegieSelectionBody): Observable<unknown> {
+    return this.http.post(`${this.base}/wip/tm/${affaireId}/validate`, body, this.opts);
+  }
+
+  /** Read-only: the exact client email validateTm() would send for this selection, without
    * persisting or sending anything — lets the WIP tab show a review-and-confirm popup before
    * the user triggers the real validate. */
-  previewValidateTmEmail(affaireId: number, dateFrom: string, dateTo: string): Observable<EmailPreviewDto> {
-    return this.http.get<EmailPreviewDto>(
-      `${this.base}/wip/tm/${affaireId}/validate/preview-email?dateFrom=${dateFrom}&dateTo=${dateTo}`,
-      this.opts);
+  previewValidateTmEmail(affaireId: number, body: RegieSelectionBody): Observable<EmailPreviewDto> {
+    return this.http.post<EmailPreviewDto>(`${this.base}/wip/tm/${affaireId}/validate/preview-email`, body, this.opts);
   }
 
   /** Records what the client actually confirmed (read out of their email reply) — moves the
@@ -116,10 +123,10 @@ export class WipService {
     return `${environment.factApiUrl}/api/fact/affaires/${affaireId}/wip/export`;
   }
 
-  /** Résumé / Détails / Heures par semaine de la période — recalculés côté serveur. */
-  exportTm(affaireId: number, dateFrom: string, dateTo: string, lang: string): Observable<Blob> {
-    return this.http.get(`${this.exportBase(affaireId)}/tm.xlsx`, {
-      params: { dateFrom, dateTo, lang }, responseType: 'blob', withCredentials: true,
+  /** Résumé / Détails / Heures par semaine des heures CHOISIES — recalculés côté serveur. */
+  exportTm(affaireId: number, body: RegieSelectionBody, lang: string): Observable<Blob> {
+    return this.http.post(`${this.exportBase(affaireId)}/tm.xlsx`, body, {
+      params: { lang }, responseType: 'blob', withCredentials: true,
     });
   }
 

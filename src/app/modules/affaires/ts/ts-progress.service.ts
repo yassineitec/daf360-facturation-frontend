@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { EmailPreviewDto } from '../wip/wip.model';
 import { TsProgressSummaryDto, TsRegieWipLine, TsRegieWipPreview, TsTauxDto } from './ts-progress.model';
+import { RegieSelectionBody, RegieTimesheetCollaborators, RegieTimesheetEntries } from '../wip/regie-timesheet.model';
 
 /** `montantSaisi` is set only in "Montant" mode — mirrors WipTauxSubmitBody (wip.service.ts)
  * exactly. */
@@ -66,24 +67,33 @@ export class TsProgressService {
 
   private readonly regieBase = `${environment.factApiUrl}/api/fact/billing/ts-regie`;
 
-  regiePreview(tsId: number, dateFrom: string, dateTo: string): Observable<TsRegieWipPreview> {
-    return this.http.get<TsRegieWipPreview>(`${this.regieBase}/${tsId}/preview`,
+  /** Collaborateurs configurés du TS ayant pointé sur l'affaire parente (module timesheet). */
+  regieCollaborators(tsId: number, dateFrom: string, dateTo: string): Observable<RegieTimesheetCollaborators> {
+    return this.http.get<RegieTimesheetCollaborators>(`${this.regieBase}/${tsId}/timesheet/collaborators`,
       { ...this.opts, params: { dateFrom, dateTo } });
+  }
+
+  /** Entrées timesheet (documents, WBS, heures) d'un collaborateur du TS. */
+  regieEntries(tsId: number, userId: number, dateFrom: string, dateTo: string): Observable<RegieTimesheetEntries> {
+    return this.http.get<RegieTimesheetEntries>(`${this.regieBase}/${tsId}/timesheet/hours`,
+      { ...this.opts, params: { userId, dateFrom, dateTo } });
+  }
+
+  /** Calcul sur les entrées choisies (relues côté serveur). */
+  regiePreview(tsId: number, body: RegieSelectionBody): Observable<TsRegieWipPreview> {
+    return this.http.post<TsRegieWipPreview>(`${this.regieBase}/${tsId}/preview`, body, this.opts);
   }
 
   regieLines(tsId: number): Observable<TsRegieWipLine[]> {
     return this.http.get<TsRegieWipLine[]>(`${this.regieBase}/${tsId}/lines`, this.opts);
   }
 
-  regiePreviewEmail(tsId: number, dateFrom: string, dateTo: string): Observable<EmailPreviewDto> {
-    return this.http.get<EmailPreviewDto>(`${this.regieBase}/${tsId}/validate/preview-email`,
-      { ...this.opts, params: { dateFrom, dateTo } });
+  regiePreviewEmail(tsId: number, body: RegieSelectionBody): Observable<EmailPreviewDto> {
+    return this.http.post<EmailPreviewDto>(`${this.regieBase}/${tsId}/validate/preview-email`, body, this.opts);
   }
 
-  regieValidate(tsId: number, dateFrom: string, dateTo: string,
-                emailSubject: string, emailBody: string): Observable<TsRegieWipLine> {
-    return this.http.post<TsRegieWipLine>(`${this.regieBase}/${tsId}/validate`, null,
-      { ...this.opts, params: { dateFrom, dateTo, emailSubject, emailBody } });
+  regieValidate(tsId: number, body: RegieSelectionBody): Observable<TsRegieWipLine> {
+    return this.http.post<TsRegieWipLine>(`${this.regieBase}/${tsId}/validate`, body, this.opts);
   }
 
   regieClientAmount(tsId: number, lineId: number, clientApprovedAmount: number): Observable<TsRegieWipLine> {
@@ -93,5 +103,11 @@ export class TsProgressService {
 
   regieCancel(tsId: number, lineId: number): Observable<TsRegieWipLine> {
     return this.http.post<TsRegieWipLine>(`${this.regieBase}/${tsId}/lines/${lineId}/cancel`, null, this.opts);
+  }
+
+  /** Résumé / Détails / Heures par semaine des heures CHOISIES — même classeur que l'affaire. */
+  regieExport(affaireId: number, tsId: number, body: RegieSelectionBody, lang: string): Observable<Blob> {
+    return this.http.post(`${environment.factApiUrl}/api/fact/affaires/${affaireId}/wip/export/ts-regie/${tsId}/tm.xlsx`,
+      body, { params: { lang }, responseType: 'blob', withCredentials: true });
   }
 }

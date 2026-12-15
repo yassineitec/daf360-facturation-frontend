@@ -3,32 +3,41 @@ import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AccordionCardComponent, BadgeCell, ButtonComponent, CardComponent, CheckboxComponent, DafCellDirective,
-  DataTableComponent, FormFieldComponent, HelpPopoverComponent, LoadingComponent, MultiDatePickerComponent,
+  DataTableComponent, HelpPopoverComponent, LoadingComponent, SearchToolbarComponent,
   StatusBadgeComponent, StepperComponent, StepperConfig, StepperStep, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { TsProgressService } from './ts-progress.service';
 import { TsProgressSummaryDto, TsRegieWipLine, TsRegieWipPreview } from './ts-progress.model';
+import { RegieSelectionBody } from '../wip/regie-timesheet.model';
 import { InvoiceService } from '../../invoicing/invoice.service';
 import { FinancePaths } from '../../../core/finance-paths';
+import { ToastService } from '../../../core/toast.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { periodFxAt } from '../../../shared/display-sum';
+import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { BILLING_LINE_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
-import { tableTools } from '../../../shared/table-tools';
+import { searchTableRows, tableTools } from '../../../shared/table-tools';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 import { EmailPreviewModalComponent } from '../wip/email-preview-modal.component';
 import { WipTmDetailTableComponent } from '../wip/wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from '../wip/wip-tm-collaborator-detail.component';
+import { WipHoursPickerComponent } from '../wip/wip-hours-picker.component';
+import { WipClientAmount, WipClientResponseCardComponent } from '../wip/wip-client-response-card.component';
+import { WipPeriod, WipPeriodButtonComponent } from '../wip/wip-period-button.component';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
-import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.component';
 
 /**
- * WIP d'un TS en régie, dans l'onglet TS WIP — le pendant, pour UN TS, de la carte « Régie
- * Time &amp; Materials » de l'onglet WIP de l'affaire (affaire-wip-tab) : mêmes étapes (Revue →
- * Vérification manuelle → Validation → Réponse client), même calcul affiché, mêmes Détails
- * par collaborateur, même email au client, même saisie du montant confirmé.
+ * WIP d'un TS en régie, dans l'onglet TS WIP — même écran que la carte « Régie Time &amp;
+ * Materials » de l'onglet WIP de l'affaire (affaire-wip-tab) : mêmes étapes (Revue →
+ * Vérification manuelle → Validation → Réponse client), même choix des heures
+ * (app-wip-hours-picker), même pastille d'actions (période, export, détails, valider), même
+ * carte de réponse client (app-wip-client-response-card), même historique.
  *
- * Le calcul (TsRegieWipService) : heures APPROUVÉES du timesheet sur l'affaire parente, des
- * seuls collaborateurs du TS, pendant les dates du TS, au taux du TS (un taux journalier est
- * réparti sur 8 h). Une heure facturée ici ne peut plus l'être sur l'affaire, et inversement.
+ * Le calcul (TsRegieWipService) : rien n'est pris automatiquement — le responsable choisit un
+ * collaborateur CONFIGURÉ du TS ayant pointé sur l'affaire parente, puis coche ses entrées
+ * timesheet (documents). Seules les entrées cochées sont facturées, au taux du TS (un taux
+ * journalier est réparti sur 8 h) ; le serveur relit la sélection avant chaque calcul. Une
+ * entrée facturée ici ne peut plus l'être sur l'affaire, et inversement.
  */
 @Component({
   selector: 'app-ts-regie-wip-panel',
@@ -36,10 +45,10 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
   imports: [
     TranslatePipe, DisplayCurrencyPipe,
     AccordionCardComponent, ButtonComponent, CardComponent, CheckboxComponent, DafCellDirective,
-    DataTableComponent, FormFieldComponent, HelpPopoverComponent, LoadingComponent, MultiDatePickerComponent,
-    StatusBadgeComponent, StepperComponent,
+    DataTableComponent, HelpPopoverComponent, LoadingComponent, SearchToolbarComponent,
+    StatusBadgeComponent, StepperComponent, ExcelExportButtonComponent,
     EmailPreviewModalComponent, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent, DafModalComponent,
-    WipHoursDiagnosticsComponent,
+    WipHoursPickerComponent, WipClientResponseCardComponent, WipPeriodButtonComponent,
   ],
   providers: [DisplayCurrencyPipe],
   styleUrl: './affaire-ts-wip-tab.component.scss',
@@ -49,9 +58,9 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
         [options]="{ title: ('AFFAIRES.WIP.REGIE_ENTRY_TITLE' | translate), subtitle: ts.referenceTs,
                      icon: 'schedule', variant: 'outlined', radius: 'lg' }"
         [(open)]="open">
-        <div class="relative flex flex-col gap-5">
+        <div class="relative">
           <button type="button" #helpBtn
-            class="absolute top-0 right-0 z-10 inline-flex items-center justify-center w-4 h-4 rounded-full
+            class="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-4 h-4 rounded-full
                    text-outline hover:text-tertiary focus:text-tertiary focus:outline-none
                    focus-visible:ring-2 focus-visible:ring-tertiary/40 transition-colors cursor-help"
             [attr.aria-label]="'AFFAIRES.WIP.HELP_ARIA' | translate"
@@ -61,53 +70,55 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
           </button>
           <daf-help-popover [anchor]="helpBtn" [text]="helpText()" placement="bottom" align="end" [open]="helpOpen()" />
 
-          <daf-stepper orientation="horizontal" class="block"
+          <daf-stepper orientation="horizontal" class="block mb-6"
             [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
 
-          <!-- Période : calendrier de la lib, borné aux dates du TS. -->
-          <div class="w-full sm:w-80">
-            <daf-multi-date-picker
-              [value]="range()"
-              (valueChange)="onRangeChange($event)"
-              [config]="{ label: ('AFFAIRES.WIP.PERIOD' | translate), selectionMode: 'range',
-                          minDate: minDate() ?? undefined, maxDate: maxDate() ?? undefined, fullWidth: true }" />
-          </div>
+          <div class="flex flex-col gap-8 pb-2">
+            <!-- Choix des heures : collaborateur configuré du TS → ses entrées cochées. -->
+            <app-wip-hours-picker
+              [dateFrom]="dateFrom()" [dateTo]="dateTo()" [devise]="ts.devise"
+              [loadCollaborators]="collaboratorsFn" [loadEntries]="entriesFn"
+              [resetKey]="pickerReset()" [reloadKey]="pickerReload()"
+              (selectionChange)="onSelection($event)" />
 
-          @if (loadingPreview()) {
-            <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.LOADING' | translate" />
-          } @else if (preview(); as p) {
-            @if (p.carriedForwardAmount > 0) {
-              <div class="rounded-lg bg-warning/10 border border-warning/30 p-3 flex flex-col gap-1">
-                <p class="text-[12px] font-semibold text-warning">{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TITLE' | translate }}</p>
-                <div class="grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-3">
-                  <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_PREVIOUS' | translate }}:
-                    <strong>{{ p.carriedForwardAmount | displayCurrency : ts.devise : 'stock' }}</strong></span>
-                  <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_NEW' | translate }}:
-                    <strong>{{ p.totalSell | displayCurrency : ts.devise : 'stock' }}</strong></span>
-                  <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TOTAL' | translate }}:
-                    <strong>{{ (p.totalSell + p.carriedForwardAmount) | displayCurrency : ts.devise : 'stock' }}</strong></span>
+            @if (loadingPreview()) {
+              <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.LOADING' | translate" />
+            } @else if (preview(); as p) {
+              @if (p.carriedForwardAmount > 0) {
+                <div class="rounded-lg bg-warning/10 border border-warning/30 p-3 flex flex-col gap-1">
+                  <p class="text-[12px] font-semibold text-warning">{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TITLE' | translate }}</p>
+                  <div class="grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-3">
+                    <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_PREVIOUS' | translate }}:
+                      <strong>{{ p.carriedForwardAmount | displayCurrency : ts.devise : 'stock' }}</strong></span>
+                    <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_NEW' | translate }}:
+                      <strong>{{ p.totalSell | displayCurrency : ts.devise : 'stock' }}</strong></span>
+                    <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TOTAL' | translate }}:
+                      <strong>{{ (p.totalSell + p.carriedForwardAmount) | displayCurrency : ts.devise : 'stock' }}</strong></span>
+                  </div>
                 </div>
-              </div>
+              }
+
+              @if (p.overBudget) {
+                <div class="flex items-start gap-2 rounded-lg bg-warning/10 border border-warning/30 p-3 text-[12px] text-on-surface">
+                  <span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">warning</span>
+                  <span>{{ 'AFFAIRES.WIP.TS_REGIE.OVER_BUDGET' | translate: overBudgetParams() }}</span>
+                </div>
+              }
             }
 
-            @if (p.overBudget) {
-              <div class="flex items-start gap-2 rounded-lg bg-warning/10 border border-warning/30 p-3 text-[12px] text-on-surface">
-                <span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">warning</span>
-                <span>{{ 'AFFAIRES.WIP.TS_REGIE.OVER_BUDGET' | translate: overBudgetParams() }}</span>
-              </div>
-            }
-
-            <!-- WIP calculé | vérification | actions — même grille que la carte Régie de l'affaire. -->
+            <!-- WIP calculé | vérification | pastille d'actions — même grille que l'affaire. -->
             <div class="grid items-end gap-4" style="grid-template-columns: auto 1fr auto;">
               <div style="grid-column:1" class="flex flex-col gap-1">
                 <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
                 <p class="text-[20px] font-black text-success">
-                  {{ (p.totalSell + p.carriedForwardAmount) | displayCurrency : ts.devise : 'stock' }}
+                  {{ ((preview()?.totalSell ?? 0) + (preview()?.carriedForwardAmount ?? 0)) | displayCurrency : ts.devise : 'stock' }}
                 </p>
-                <p class="text-[12px] text-on-surface-variant">
-                  {{ 'AFFAIRES.WIP.TS_REGIE.HOURS_AND_COST' | translate: { hours: hoursText(totalHours()), period: periodText(p.dateFrom, p.dateTo) } }}
-                  · {{ 'AFFAIRES.WIP.COL_COST' | translate }} {{ p.totalCost | displayCurrency : ts.devise : 'stock' }}
-                </p>
+                @if (preview(); as p) {
+                  <p class="text-[12px] text-on-surface-variant">
+                    {{ 'AFFAIRES.WIP.TS_REGIE.HOURS_AND_COST' | translate: { hours: hoursText(totalHours()), period: periodText(p.dateFrom, p.dateTo) } }}
+                    · {{ 'AFFAIRES.WIP.COL_COST' | translate }} {{ p.totalCost | displayCurrency : ts.devise : 'stock' }}
+                  </p>
+                }
               </div>
 
               @if (stepIndex() >= 1) {
@@ -120,8 +131,13 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
 
               <div style="grid-column:3" class="wip-icon-actions flex items-center gap-1
                           bg-white/90 backdrop-blur-sm p-1 rounded-lg border border-outline-variant shadow-sm">
+                <app-wip-period-button [dateFrom]="dateFrom()" [dateTo]="dateTo()"
+                  [minDate]="minDate()" [maxDate]="maxDate()" (periodChange)="onPeriodChange($event)" />
+                <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+                  [disabled]="!preview()?.hours?.length" [loading]="exporting()" size="sm"
+                  (pressed)="exportExcel()" />
                 <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'visibility',
-                                          title: ('AFFAIRES.WIP.DETAILS' | translate), disabled: !p.hours.length }"
+                                          title: ('AFFAIRES.WIP.DETAILS' | translate), disabled: !preview()?.hours?.length }"
                   (onClick)="showDetails.set(true)" />
                 <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'check',
                                           title: ('AFFAIRES.WIP.VALIDATE' | translate), loading: validating(),
@@ -130,48 +146,46 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
               </div>
             </div>
 
-            @if (!p.hours.length && p.carriedForwardAmount <= 0) {
-              <p class="text-[12px] text-on-surface-variant">{{ 'AFFAIRES.WIP.TS_REGIE.NO_HOURS' | translate }}</p>
+            @if (error()) {
+              <p class="text-[12px] text-danger">{{ error() }}</p>
             }
-            <!-- Pourquoi ces heures (ou aucune) : timesheet, référence, collaborateurs, déjà facturées. -->
-            <app-wip-hours-diagnostics [diagnostics]="p.diagnostics" />
-          }
-
-          @if (error()) {
-            <p class="text-[12px] text-danger">{{ error() }}</p>
-          }
+          </div>
         </div>
       </daf-accordion-card>
 
-      <!-- Lignes WIP du TS : période, heures, montant, coût, réponse client, statut, facture. -->
+      <!-- En attente de réponse client : la même carte que l'affaire. -->
+      <app-wip-client-response-card #clientCard
+        [lines]="pendingClientLines()" [devise]="ts.devise"
+        [submittingLineId]="submittingLine()" [error]="clientError()"
+        (confirm)="confirmClientAmount($event)" />
+
+      <!-- Historique WIP du TS : même carte que l'historique de l'affaire. -->
       <daf-card [options]="{ variant: 'glass', radius: 'xl', padding: 'md' }" class="history-card-static">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h3 class="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
             <span class="material-symbols-outlined text-[18px]">history</span>
             {{ 'AFFAIRES.WIP.HISTORY_TITLE' | translate }}
           </h3>
-          <daf-badge [label]="lines().length + ' ' + ('AFFAIRES.WIP.HISTORY_COUNT_UNIT' | translate)"
-            [options]="{ variant: 'neutral', size: 'sm' }" />
+          <div class="flex items-center gap-2">
+            <daf-badge [label]="lines().length + ' ' + ('AFFAIRES.WIP.HISTORY_COUNT_UNIT' | translate)"
+              [options]="{ variant: 'neutral', size: 'sm' }" />
+            <div class="wip-icon-actions flex items-center gap-1
+                        bg-white/90 backdrop-blur-sm p-1 rounded-lg border border-outline-variant shadow-sm">
+              <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_full',
+                                        title: ('AFFAIRES.WIP.HISTORY_SHOW_ALL' | translate) }"
+                (onClick)="showHistory.set(true)" />
+            </div>
+          </div>
         </div>
         @if (loadingLines()) {
           <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.LOADING' | translate" />
         } @else {
-          <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
-            <ng-template dafCell="mtClient" let-row>
-              @if ($any(row['_line']).statut === 'EN_ATTENTE_CLIENT') {
-                <div class="mt-client-field w-32">
-                  <daf-form-field
-                    [value]="clientInput($any(row['_line']).id)"
-                    (valueChange)="setClientInput($any(row['_line']).id, $event)"
-                    [options]="{ type: 'number', align: 'end', fullWidth: true,
-                                 placeholder: $any(row['_line']).montantHt + '' }" />
-                </div>
-              } @else if ($any(row['_line']).clientApprovedAmount != null) {
-                {{ $any(row['_line']).clientApprovedAmount | displayCurrency : ts.devise : periodAt($any(row['_line'])) }}
-              } @else {
-                —
-              }
-            </ng-template>
+          <daf-search-toolbar [card]="false"
+            [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
+            [value]="historySearch()" [debounce]="200"
+            (valueChange)="historySearch.set($event)"
+            [table]="historyTable" />
+          <daf-data-table #historyTable [columns]="columns()" [rows]="filteredRows()" [config]="tableConfig()">
             <ng-template dafCell="invoice" let-row>
               @if ($any(row['_line']).invoiceId) {
                 <a class="text-[12px] font-semibold uppercase tracking-wider text-outline underline cursor-pointer whitespace-nowrap"
@@ -186,6 +200,22 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
           <p class="mt-2 text-[12px] text-danger">{{ lineError() }}</p>
         }
       </daf-card>
+
+      <!-- Popup « Afficher tout » de l'historique — même daf modal que l'affaire. -->
+      @if (showHistory()) {
+        <app-daf-modal [title]="('AFFAIRES.WIP.HISTORY_TITLE' | translate) + ' — ' + ts.referenceTs" icon="history"
+          [visible]="true" (closed)="showHistory.set(false)">
+          <div class="daf-modal-fill">
+            <daf-search-toolbar [card]="false"
+              [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
+              [value]="historyModalSearch()" [debounce]="200"
+              (valueChange)="historyModalSearch.set($event)"
+              [table]="historyModalTable" />
+            <daf-data-table #historyModalTable class="daf-modal-grow"
+              [columns]="columns()" [rows]="modalRows()" [config]="modalTableConfig()" />
+          </div>
+        </app-daf-modal>
+      }
 
       @if (showDetails() && preview()) {
         <app-daf-modal [title]="('AFFAIRES.WIP.DETAILS' | translate) + ' — ' + ts.referenceTs" icon="visibility"
@@ -208,6 +238,8 @@ import { WipHoursDiagnosticsComponent } from '../wip/wip-hours-diagnostics.compo
 })
 export class TsRegieWipPanelComponent implements OnChanges {
   @Input({ required: true }) ts!: TsProgressSummaryDto;
+  /** Affaire parente — pour l'export Excel des heures choisies. */
+  @Input({ required: true }) affaireId!: number;
   /** Après une validation, une réponse client ou une annulation : l'onglet recharge ses tuiles. */
   @Output() readonly changed = new EventEmitter<void>();
 
@@ -217,14 +249,16 @@ export class TsRegieWipPanelComponent implements OnChanges {
   private readonly paths      = inject(FinancePaths);
   private readonly translate  = inject(TranslateService);
   private readonly currency   = inject(DisplayCurrencyPipe);
+  private readonly toast      = inject(ToastService);
   private readonly emailPreviewModal = viewChild.required<EmailPreviewModalComponent>('emailPreviewModal');
+  private readonly clientCard = viewChild<WipClientResponseCardComponent>('clientCard');
 
-  protected readonly periodAt = periodFxAt;
-
-  open        = signal(true);
-  helpOpen    = signal(false);
-  showDetails = signal(false);
+  open         = signal(true);
+  helpOpen     = signal(false);
+  showDetails  = signal(false);
+  showHistory  = signal(false);
   detailUserId = signal<number | null>(null);
+  exporting    = signal(false);
 
   // ── Période ──────────────────────────────────────────────────────────────
   dateFrom = signal<string | null>(null);
@@ -232,23 +266,35 @@ export class TsRegieWipPanelComponent implements OnChanges {
   readonly minDate = computed(() => this.toDate(this.ts?.dateDebut ?? null));
   readonly maxDate = computed(() => this.toDate(this.ts?.dateFin ?? null));
 
-  private rangeCache: { key: string; range: Date[] } | null = null;
-  /** Même référence tant que la période ne change pas : un nouveau tableau à chaque lecture
-   *  ré-imposerait la plage à la lib pendant que l'utilisateur en choisit une autre. */
-  range(): Date[] | null {
-    const from = this.dateFrom(), to = this.dateTo();
-    if (!from || !to) return null;
-    const key = from + '|' + to;
-    if (this.rangeCache?.key !== key) this.rangeCache = { key, range: [this.toDate(from)!, this.toDate(to)!] };
-    return this.rangeCache.range;
-  }
-
-  onRangeChange(value: Date | Date[] | null): void {
-    if (!Array.isArray(value) || value.length !== 2) return;
-    this.dateFrom.set(this.toIso(value[0]));
-    this.dateTo.set(this.toIso(value[1]));
+  onPeriodChange(p: WipPeriod): void {
+    this.dateFrom.set(p.from);
+    this.dateTo.set(p.to);
+    // Le sélecteur vide sa sélection (ngOnChanges) : le calcul repart de zéro entrée.
+    this.selection.set([]);
     this.manualVerified.set(false);
     this.loadPreview();
+  }
+
+  // ── Choix des heures ─────────────────────────────────────────────────────
+  readonly selection   = signal<number[]>([]);
+  readonly pickerReset  = signal(0);
+  readonly pickerReload = signal(0);
+  private previewTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly collaboratorsFn = (from: string, to: string) => this.svc.regieCollaborators(this.ts.tsId, from, to);
+  readonly entriesFn = (userId: number, from: string, to: string) =>
+    this.svc.regieEntries(this.ts.tsId, userId, from, to);
+
+  /** La sélection a changé : vérification manuelle à refaire, calcul relancé. */
+  onSelection(ids: number[]): void {
+    this.selection.set(ids);
+    this.manualVerified.set(false);
+    if (this.previewTimer) clearTimeout(this.previewTimer);
+    this.previewTimer = setTimeout(() => this.loadPreview(), 300);
+  }
+
+  private body(from: string, to: string): RegieSelectionBody {
+    return { dateFrom: from, dateTo: to, recordIds: this.selection() };
   }
 
   // ── Calcul ───────────────────────────────────────────────────────────────
@@ -257,6 +303,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
   manualVerified = signal(false);
   validating     = signal(false);
   error          = signal<string | null>(null);
+  private previewSeq = 0;
 
   readonly totalHours = computed(() =>
     (this.preview()?.hours ?? []).reduce((s, h) => s + (h.hoursValidated ?? 0), 0));
@@ -270,7 +317,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
     this.hasSomethingToBill() && this.manualVerified() && !this.validating() && this.ts?.statut === 'INTEGRE');
 
   /** Rail : 1 Revue (un calcul à relire), 2 Vérification (case cochée), 3 Validation (prête),
-   *  4 Réponse client (une ligne attend le client). Lecture seule, comme le rail AV. */
+   *  4 Réponse client (une ligne attend le client). Lecture seule, comme l'affaire. */
   readonly stepIndex = computed(() => {
     if (this.lines().some(l => l.statut === 'EN_ATTENTE_CLIENT')) return 3;
     if (this.manualVerified() && this.hasSomethingToBill()) return 2;
@@ -312,25 +359,30 @@ export class TsRegieWipPanelComponent implements OnChanges {
   });
 
   // ── Lignes ───────────────────────────────────────────────────────────────
-  lines        = signal<TsRegieWipLine[]>([]);
-  loadingLines = signal(false);
-  lineError    = signal<string | null>(null);
+  lines         = signal<TsRegieWipLine[]>([]);
+  loadingLines  = signal(false);
+  lineError     = signal<string | null>(null);
+  clientError   = signal<string | null>(null);
+  submittingLine = signal<number | null>(null);
+  historySearch      = signal('');
+  historyModalSearch = signal('');
   private readonly invoiceNumbers = signal<Map<number, string | null>>(new Map());
-  private readonly clientInputs   = signal<Map<number, number | null>>(new Map());
-  private readonly submittingLine = signal<number | null>(null);
+
+  readonly pendingClientLines = computed(() => this.lines().filter(l => l.statut === 'EN_ATTENTE_CLIENT'));
 
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const line = (row: TableRow) => row['_line'] as TsRegieWipLine;
     return [
-      { key: 'periode', label: t('AFFAIRES.WIP.COL_PERIOD'), sortable: true, sortAccessor: r => line(r).periodDateFrom },
-      { key: 'heures',  label: t('AFFAIRES.WIP.COL_HOURS'), align: 'right', sortable: true, sortAccessor: r => line(r).hours },
-      { key: 'montant', label: t('AFFAIRES.WIP.TS_REGIE.COL_AMOUNT'), align: 'right', sortable: true, sortAccessor: r => line(r).montantHt },
-      { key: 'cout',    label: t('AFFAIRES.WIP.COL_COST'), align: 'right', sortable: true, sortAccessor: r => line(r).wipAmount },
-      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom' },
-      { key: 'statut',  label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
-      { key: 'invoice', label: t('AFFAIRES.WIP.COL_INVOICE'), type: 'custom' },
+      { key: 'periode',  label: t('AFFAIRES.WIP.COL_PERIOD'), sortable: true, sortAccessor: r => line(r).periodDateFrom },
+      { key: 'heures',   label: t('AFFAIRES.WIP.COL_HOURS'), align: 'right', sortable: true, sortAccessor: r => line(r).hours },
+      { key: 'montant',  label: t('AFFAIRES.WIP.TS_REGIE.COL_AMOUNT'), align: 'right', sortable: true, sortAccessor: r => line(r).montantHt },
+      { key: 'cout',     label: t('AFFAIRES.WIP.COL_COST'), align: 'right', sortable: true, sortAccessor: r => line(r).wipAmount },
+      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), align: 'right', sortable: true,
+        sortAccessor: r => line(r).clientApprovedAmount },
+      { key: 'statut',   label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
+      { key: 'invoice',  label: t('AFFAIRES.WIP.COL_INVOICE'), type: 'custom' },
     ];
   });
 
@@ -338,32 +390,28 @@ export class TsRegieWipPanelComponent implements OnChanges {
     const numbers = this.invoiceNumbers();
     const draft = this.translate.instant('AFFAIRES.WIP.INVOICE_DRAFT');
     return this.lines().map(l => ({
-      id:      l.id,
-      periode: this.periodText(l.periodDateFrom, l.periodDateTo),
-      heures:  this.hoursText(l.hours),
-      montant: this.currency.transform(l.montantHt, l.devise || this.ts.devise, periodFxAt(l)),
-      cout:    l.wipAmount != null ? this.currency.transform(l.wipAmount, l.devise || this.ts.devise, periodFxAt(l)) : '—',
-      statut:  { label: enumLabel(this.translate, 'BILLING_LINE_STATUT', l.statut),
-                 options: { variant: BILLING_LINE_STATUT_BADGE[l.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
+      id:       l.id,
+      periode:  this.periodText(l.periodDateFrom, l.periodDateTo),
+      heures:   this.hoursText(l.hours),
+      montant:  this.currency.transform(l.montantHt, l.devise || this.ts.devise, periodFxAt(l)),
+      cout:     l.wipAmount != null ? this.currency.transform(l.wipAmount, l.devise || this.ts.devise, periodFxAt(l)) : '—',
+      mtClient: l.clientApprovedAmount != null
+        ? this.currency.transform(l.clientApprovedAmount, l.devise || this.ts.devise, periodFxAt(l)) : '—',
+      statut:   { label: enumLabel(this.translate, 'BILLING_LINE_STATUT', l.statut),
+                  options: { variant: BILLING_LINE_STATUT_BADGE[l.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
       _invoiceLabel: l.invoiceId != null ? (numbers.get(l.invoiceId) ?? draft + ' #' + l.invoiceId) : null,
-      _line:   l,
+      _line:    l,
     }));
   });
 
-  readonly tableConfig = computed<TableConfig>(() => ({
-    showHeader: false,
+  readonly filteredRows = computed(() => searchTableRows(this.rows(), this.columns(), this.historySearch()));
+  readonly modalRows    = computed(() => searchTableRows(this.rows(), this.columns(), this.historyModalSearch()));
+
+  private readonly baseTableConfig = computed<TableConfig>(() => ({
     hoverable:  false,
     emptyMessage: this.translate.instant('AFFAIRES.WIP.NO_HISTORY'),
     ...tableTools(this.translate),
     actions: [
-      {
-        id: 'validateClient', icon: 'check_circle',
-        tooltip: this.translate.instant('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
-        onClick: (row: TableRow) => this.confirmClientAmount(row['_line'] as TsRegieWipLine),
-        hidden:   (row: TableRow) => (row['_line'] as TsRegieWipLine).statut !== 'EN_ATTENTE_CLIENT',
-        disabled: (row: TableRow) => !this.isClientAmountValid(row['_line'] as TsRegieWipLine)
-          || this.submittingLine() === (row['_line'] as TsRegieWipLine).id,
-      },
       {
         id: 'cancel', icon: 'close', variant: 'danger',
         tooltip: this.translate.instant('AFFAIRES.WIP.CANCEL'),
@@ -373,6 +421,9 @@ export class TsRegieWipPanelComponent implements OnChanges {
     ],
   }));
 
+  readonly tableConfig      = computed<TableConfig>(() => ({ ...this.baseTableConfig(), showHeader: false }));
+  readonly modalTableConfig = computed<TableConfig>(() => ({ ...this.baseTableConfig(), stickyHeader: true }));
+
   // ── Cycle de vie ─────────────────────────────────────────────────────────
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -381,10 +432,11 @@ export class TsRegieWipPanelComponent implements OnChanges {
     // Nouveau TS : on repart de zéro.
     this.preview.set(null);
     this.lines.set([]);
+    this.selection.set([]);
     this.manualVerified.set(false);
     this.error.set(null);
     this.lineError.set(null);
-    this.clientInputs.set(new Map());
+    this.clientError.set(null);
     this.loadLines(true);
   }
 
@@ -428,15 +480,17 @@ export class TsRegieWipPanelComponent implements OnChanges {
     const from = this.dateFrom(), to = this.dateTo();
     if (!from || !to) return;
     const tsId = this.ts.tsId;
+    const seq = ++this.previewSeq;
     this.loadingPreview.set(true);
     this.error.set(null);
-    this.svc.regiePreview(tsId, from, to).subscribe({
+    this.svc.regiePreview(tsId, this.body(from, to)).subscribe({
       next: p => {
-        if (tsId !== this.ts.tsId) return;
+        if (tsId !== this.ts.tsId || seq !== this.previewSeq) return;
         this.preview.set(p);
         this.loadingPreview.set(false);
       },
       error: err => {
+        if (seq !== this.previewSeq) return;
         this.preview.set(null);
         this.loadingPreview.set(false);
         this.error.set(this.message(err, 'AFFAIRES.WIP.TS_REGIE.ERROR'));
@@ -448,16 +502,21 @@ export class TsRegieWipPanelComponent implements OnChanges {
     const p = this.preview();
     if (!p || !this.canValidate()) return;
     const tsId = this.ts.tsId;
+    const body = this.body(p.dateFrom, p.dateTo);
     this.validating.set(true);
     this.error.set(null);
-    this.svc.regiePreviewEmail(tsId, p.dateFrom, p.dateTo).subscribe({
+    this.svc.regiePreviewEmail(tsId, body).subscribe({
       next: email => {
         this.validating.set(false);
-        this.emailPreviewModal().open(email, (subject, body, done) =>
-          this.svc.regieValidate(tsId, p.dateFrom, p.dateTo, subject, body).subscribe({
+        this.emailPreviewModal().open(email, (subject, emailBody, done) =>
+          this.svc.regieValidate(tsId, { ...body, emailSubject: subject, emailBody }).subscribe({
             next: () => {
               done();
+              this.showDetails.set(false);
               this.manualVerified.set(false);
+              // Les entrées validées sont verrouillées : sélection vidée, tout relu.
+              this.selection.set([]);
+              this.pickerReset.update(n => n + 1);
               this.loadLines(true);
               this.changed.emit();
             },
@@ -471,39 +530,41 @@ export class TsRegieWipPanelComponent implements OnChanges {
     });
   }
 
-  clientInput(lineId: number): number | null {
-    return this.clientInputs().get(lineId) ?? null;
+  /** Même classeur que l'affaire (Résumé / Détails / Heures par semaine), sur les heures choisies. */
+  exportExcel(): void {
+    const p = this.preview();
+    if (!p?.hours.length || this.exporting()) return;
+    this.exporting.set(true);
+    this.svc.regieExport(this.affaireId, this.ts.tsId, this.body(p.dateFrom, p.dateTo),
+      this.translate.currentLang() || 'fr').subscribe({
+      next: blob => {
+        this.exporting.set(false);
+        saveBlob(blob, 'WIP_' + this.ts.referenceTs + '_' + p.dateFrom + '_' + p.dateTo + '.xlsx');
+      },
+      error: err => {
+        this.exporting.set(false);
+        readBlobError(err, this.translate.instant('AFFAIRES.WIP.EXPORT_ERROR')).then(msg => this.toast.error(msg));
+      },
+    });
   }
 
-  setClientInput(lineId: number, raw: unknown): void {
-    const s = raw == null ? '' : String(raw).replace(/\s/g, '').replace(',', '.');
-    const n = s === '' ? null : Number(s);
-    this.clientInputs.update(m => new Map(m).set(lineId, n != null && Number.isFinite(n) ? n : null));
-  }
-
-  /** Champ vide = le client accepte tout le montant calculé (même repli qu'au forfait).
-   * Pas de plafond : le client peut confirmer plus que le calculé ; seul un négatif bloque. */
-  isClientAmountValid(line: TsRegieWipLine): boolean {
-    const v = this.clientInput(line.id);
-    return v === null || v >= 0;
-  }
-
-  confirmClientAmount(line: TsRegieWipLine): void {
-    const amount = this.clientInput(line.id) ?? line.montantHt;
+  /** Montant confirmé saisi dans la carte partagée « En attente de réponse client ». */
+  confirmClientAmount({ lineId, amount }: WipClientAmount): void {
     if (amount < 0 || this.submittingLine() !== null) return;
-    this.submittingLine.set(line.id);
-    this.lineError.set(null);
-    this.svc.regieClientAmount(this.ts.tsId, line.id, amount).subscribe({
+    this.submittingLine.set(lineId);
+    this.clientError.set(null);
+    this.svc.regieClientAmount(this.ts.tsId, lineId, amount).subscribe({
       next: () => {
         this.submittingLine.set(null);
-        this.clientInputs.update(m => { const n = new Map(m); n.delete(line.id); return n; });
+        this.clientCard()?.clear(lineId);
         this.loadLines();
         this.loadPreview();
+        this.pickerReload.update(n => n + 1);
         this.changed.emit();
       },
       error: err => {
         this.submittingLine.set(null);
-        this.lineError.set(this.message(err, 'AFFAIRES.WIP.CLIENT_AMOUNT_ERROR'));
+        this.clientError.set(this.message(err, 'AFFAIRES.WIP.CLIENT_AMOUNT_ERROR'));
       },
     });
   }
@@ -513,8 +574,10 @@ export class TsRegieWipPanelComponent implements OnChanges {
     this.lineError.set(null);
     this.svc.regieCancel(this.ts.tsId, line.id).subscribe({
       next: () => {
+        this.clientCard()?.clear(line.id);
         this.loadLines();
         this.loadPreview();
+        this.pickerReload.update(n => n + 1); // les heures de la ligne redeviennent disponibles
         this.changed.emit();
       },
       error: err => this.lineError.set(this.message(err, 'AFFAIRES.WIP.CANCEL_LINE_ERROR')),

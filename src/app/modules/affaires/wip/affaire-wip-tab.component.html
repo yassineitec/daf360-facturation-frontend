@@ -363,6 +363,16 @@
           </button>
         </div>
 
+        <!-- Choix des heures (2026-12-14) : rien n'est pris automatiquement — le responsable
+             choisit une ressource de l'affaire puis coche ses entrées timesheet (par jour ou
+             par document). Ce qui n'est pas coché reste disponible pour un TS. Même composant
+             que le WIP d'un TS en régie. -->
+        <app-wip-hours-picker
+          [dateFrom]="tmDateFrom()" [dateTo]="tmDateTo()" [devise]="affaire.devise"
+          [loadCollaborators]="tmCollaboratorsFn" [loadEntries]="tmEntriesFn"
+          [resetKey]="tmPickerReset()" [reloadKey]="tmPickerReload()"
+          (selectionChange)="onTmSelection($event)" />
+
         @if (loadingTm()) {
           <p class="text-[13px] text-on-surface-variant">{{ 'AFFAIRES.WIP.LOADING' | translate }}</p>
         } @else if (tmPreview()) {
@@ -448,12 +458,6 @@
           </div>
         }
 
-        <!-- Pourquoi ces heures (ou aucune) : sans heure, le rail reste sur « Revue » ;
-             ce bloc dit si c'est le timesheet, la référence, les collaborateurs ou un TS. -->
-        @if (tmPreview() && !loadingTm()) {
-          <app-wip-hours-diagnostics [diagnostics]="tmPreview()!.diagnostics" />
-        }
-
         @if (tmError()) {
           <p class="text-[12px] text-danger">{{ tmError() }}</p>
         }
@@ -537,47 +541,12 @@
     }
 
     <!-- ── Lignes en attente de réponse client — la réponse arrive par email hors système,
-         l'utilisateur saisit ici ce que le client a réellement confirmé. ──────────────── -->
-    @if (pendingClientLines().length) {
-      <!-- TEST : daf-card (comme "Historique WIP" ci-dessus), à la place d'un <div> fait
-           main — même en-tête icône + titre uppercase que les autres cartes de cet onglet. -->
-      <daf-card [options]="{ variant: 'glass', radius: 'xl', padding: 'md', hoverable: true }">
-        <div class="flex flex-col gap-3">
-          <h3 class="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
-            <span class="material-symbols-outlined text-[18px]">forward_to_inbox</span>
-            {{ 'AFFAIRES.WIP.PENDING_CLIENT_TITLE' | translate }}
-          </h3>
-          <p class="text-[12px] text-on-surface-variant">{{ 'AFFAIRES.WIP.PENDING_CLIENT_EXPLAIN' | translate }}</p>
-
-          @for (l of pendingClientLines(); track l.id) {
-            <div class="rounded-lg bg-surface-variant/30 p-3 flex flex-col gap-2">
-              <div class="flex items-center justify-between text-[12px]">
-                <span>
-                  @if (l.periodDateFrom && l.periodDateTo) { {{ formatWipPeriod(l.periodDateFrom, l.periodDateTo) }} }
-                  @else { {{ l.periodMonth }}/{{ l.periodYear }} }
-                </span>
-                <span>{{ 'AFFAIRES.WIP.CALCULATED' | translate }}: <strong>{{ l.montantHt | displayCurrency : affaire.devise : wipPeriodAt(l) }}</strong></span>
-              </div>
-              <div class="flex items-end gap-2">
-                <daf-form-field
-                  [value]="getClientAmountInput(l.id)"
-                  (valueChange)="setClientAmountInput(l.id, $any($event))"
-                  [options]="{ label: ('AFFAIRES.WIP.CLIENT_AMOUNT_LABEL' | translate) + ' (' + affaire.devise + ')',
-                               type: 'number', fullWidth: true }" />
-                <daf-button [options]="{ variant: 'teal', label: ('AFFAIRES.WIP.CLIENT_AMOUNT_CONFIRM' | translate),
-                                          loading: submittingClientLine() === l.id,
-                                          disabled: getClientAmountInput(l.id) === null || getClientAmountInput(l.id)! < 0 }"
-                  (onClick)="confirmClientAmount(l)" />
-              </div>
-            </div>
-          }
-
-          @if (clientAmountError()) {
-            <p class="text-[12px] text-danger">{{ clientAmountError() }}</p>
-          }
-        </div>
-      </daf-card>
-    }
+         l'utilisateur saisit ici ce que le client a réellement confirmé. Carte partagée avec
+         le WIP d'un TS en régie (même saisie, même validation). ─────────────────────────── -->
+    <app-wip-client-response-card #tmClientCard
+      [lines]="pendingClientLines()" [devise]="affaire.devise"
+      [submittingLineId]="submittingClientLine()" [error]="clientAmountError()"
+      (confirm)="confirmClientAmount($event)" />
 
     <!-- Popup "Historique WIP" — daf modal (app-daf-modal) : ouverte en grand (marge 60px,
          90vh), redimensionnable et agrandissable ; le contenu de l'onglet reste monté dessous. -->

@@ -158,7 +158,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 
         @if (isRegie(ts)) {
           <!-- TS en régie : heures du timesheet au taux du TS, comme la régie de l'affaire. -->
-          <app-ts-regie-wip-panel [ts]="ts" (changed)="onRegieChanged()" />
+          <app-ts-regie-wip-panel [ts]="ts" [affaireId]="affaire.id" (changed)="onRegieChanged()" />
         } @else {
         @if (ts.statut !== 'FACTURE') {
           <!-- Formulaire de déclaration, dans sa propre carte repliable — même
