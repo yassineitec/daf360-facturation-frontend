@@ -688,7 +688,7 @@ export class CostLineDetailComponent implements OnInit {
         sortAccessor: row => row['_size'] as number | null },
       { key: 'date',     label: t('COST.DETAIL.ATTACHMENTS.COL_DATE'), type: 'text', sortable: true,
         sortAccessor: row => row['_date'] as string | null },
-      { key: '_actions', label: '', type: 'custom' },
+      { key: '_actions', label: '', type: 'custom', align: 'right', width: '7rem' }, // 2 boutons
     ];
   });
 
@@ -788,7 +788,7 @@ export class CostLineDetailComponent implements OnInit {
       { key: 'soldeCrediteur',  label: t('COST.DETAIL.LEDGER.COL_SOLDE_CREDITEUR'), type: 'text', align: 'right', sortable: true, sortAccessor: raw('soldeCrediteur') },
     ];
     if (this.canManageReglements()) {
-      cols.push({ key: 'actions', label: '', type: 'custom' });
+      cols.push({ key: 'actions', label: '', type: 'custom', align: 'right', width: '7rem' }); // 2 boutons
     }
     return cols;
   });

@@ -5,18 +5,23 @@
 
   <div class="rounded-xl border border-outline-variant p-4 flex flex-col gap-3">
     <p class="text-[15px] font-semibold">{{ userFullName() }}</p>
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
       <div>
         <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.COL_HOURS' | translate }}</p>
         <p class="text-[15px] font-semibold">{{ summary().totalHours.toFixed(2) }}</p>
       </div>
+      <!-- Taux saisi sur la ressource de l'affaire / le collaborateur du TS, et ce qu'il facture. -->
       <div>
-        <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.COL_COST' | translate }}</p>
-        <p class="text-[15px] font-semibold">{{ fmtAmt(summary().totalCost) }}</p>
+        <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.COL_RATE' | translate }}</p>
+        <p class="text-[15px] font-semibold">{{ summary().rate }}</p>
       </div>
       <div>
-        <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.AVG_RATE' | translate }}</p>
-        <p class="text-[15px] font-semibold">{{ fmtAmt(summary().avgRate) }}</p>
+        <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.COL_BILLED_AMOUNT' | translate }}</p>
+        <p class="text-[15px] font-semibold text-success">{{ fmtAmt(summary().totalAmount) }}</p>
+      </div>
+      <div>
+        <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.COL_INTERNAL_COST' | translate }}</p>
+        <p class="text-[15px] font-semibold">{{ fmtAmt(summary().totalCost) }}</p>
       </div>
       <div>
         <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.DAYS_WORKED' | translate }}</p>
@@ -25,12 +30,17 @@
     </div>
   </div>
 
-  <!-- Barre ajoutée pour porter [table] : réinitialiser + choix des colonnes à droite. -->
+  <!-- Recherche, un filtre par colonne, export Excel, puis réinitialiser + colonnes. -->
   <daf-search-toolbar [card]="false"
     [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
     [value]="search()" [debounce]="200"
     (valueChange)="search.set($event)"
-    [table]="detailTable" />
+    [filterFields]="filterFields()" [filterConfig]="{ initialValues: filters() }"
+    (filterApply)="filters.set($event)" (filterReset)="filters.set({})"
+    [table]="detailTable">
+    <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+      [disabled]="!rowsForUser().length" [loading]="exportLoading()" (pressed)="exportClick.emit()" />
+  </daf-search-toolbar>
   <daf-data-table #detailTable [columns]="columns()" [rows]="filteredRows()" [config]="config()" />
 
 </div>

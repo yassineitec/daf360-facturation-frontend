@@ -8,8 +8,8 @@ import {
   ButtonComponent, CardComponent, CheckboxComponent, FormFieldComponent, StatusBadgeComponent,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow, BadgeCell,
   TabsComponent, TabItem, LoadingComponent, AccordionCardComponent, MultiDatePickerComponent, MetricCardComponent,
-  SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult, PaginationComponent,
-  HelpPopoverComponent, StepperComponent, StepperConfig, StepperStep,
+  SearchToolbarFilterConfig, FilterField, FilterResult,
+  HelpPopoverComponent, StepperComponent, StepperConfig, StepperStep, ActionMenuComponent, ActionMenuItem,
   ModalService,
 } from '@khalilrebhiitec/daf360';
 import { TsRegieWipPanelComponent } from './ts-regie-wip-panel.component';
@@ -25,13 +25,13 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { periodFxAt } from '../../../shared/display-sum';
 import { WIP_TAUX_STATUT_BADGE } from '../../../shared/enum-labels';
 import { EmailPreviewModalComponent } from '../wip/email-preview-modal.component';
-import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { UserStore } from '../../../core/user.store';
 import { ExportService } from '../../../core/export.service';
 import {
   TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort,
 } from '../../../shared/table-tools';
-import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { WipHistoryModalComponent } from '../wip/wip-history-modal.component';
+import { WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
 
 /** Valeurs à plat du panneau Filtres : texte pour un select/montant, dates pour une plage. */
 type TsFilterValues = Record<string, string | Date[] | null>;
@@ -51,12 +51,12 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 @Component({
   selector: 'app-affaire-ts-wip-tab',
   standalone: true,
-  imports: [ExcelExportButtonComponent, 
+  imports: [ActionMenuComponent, WipHistoryModalComponent, WipHistoryCardComponent,
     TranslatePipe, DisplayCurrencyPipe,
     ButtonComponent, CardComponent, CheckboxComponent, FormFieldComponent, StatusBadgeComponent,
     DataTableComponent, DafCellDirective, TabsComponent, LoadingComponent, AccordionCardComponent,
-    MultiDatePickerComponent, SearchToolbarComponent, PaginationComponent, NgTemplateOutlet,
-    MetricCardComponent, EmailPreviewModalComponent, DafModalComponent,
+    MultiDatePickerComponent, NgTemplateOutlet,
+    MetricCardComponent, EmailPreviewModalComponent,
     HelpPopoverComponent, StepperComponent, TsRegieWipPanelComponent,
   ],
   providers: [DisplayCurrencyPipe],
@@ -77,7 +77,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
         <!-- Variante 'default' (fond + ombre légère) et non 'outlined' : sans la bordure
              qui dessinait un cadre noir autour du panneau du TS. -->
         <daf-card [options]="{ variant: 'default', radius: 'lg' }">
-          <div class="flex flex-col gap-4 p-4">
+          <div class="flex flex-col gap-3 p-3">
             <!-- ── Sélecteur de TS ─────────────────────────────────────────── -->
             <!-- En tête de la carte, le titre du TS en cours : un clic dessus ouvre, AU-DESSUS
                  du titre, la liste des TS (références seules) avec une recherche par
@@ -111,7 +111,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 
             @if (isRegie(ts)) {
               <!-- Régie : enveloppe du TS, montant facturé (et sa part), reste, heures en WIP. -->
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="ts-kpi-compact grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <daf-metric-card
                   [label]="'AFFAIRES.WIP.TS_REGIE.KPI_BUDGET' | translate"
                   [value]="ts.montantEstime | displayCurrency : ts.devise : (ts.fxMonth ?? undefined)"
@@ -138,7 +138,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                  composant et même palette icône/couleur que la rangée KPI de la fiche affaire
                  (kpiTiles de affaire-detail). Classes de couleur en littéraux complets, pour
                  le scan Tailwind. Une colonne sur mobile, trois dès 640px. -->
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="ts-kpi-compact grid grid-cols-1 gap-2 sm:grid-cols-3">
               <daf-metric-card
                 [label]="'AFFAIRES.WIP.TS_COL_MONTANT' | translate"
                 [value]="ts.montantEstime | displayCurrency : ts.devise : (ts.fxMonth ?? undefined)"
@@ -161,7 +161,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 
         @if (isRegie(ts)) {
           <!-- TS en régie : heures du timesheet au taux du TS, comme la régie de l'affaire. -->
-          <app-ts-regie-wip-panel [ts]="ts" (changed)="onRegieChanged()" />
+          <app-ts-regie-wip-panel [ts]="ts" [affaireId]="affaire.id" (changed)="onRegieChanged()" />
         } @else {
         @if (ts.statut !== 'FACTURE') {
           <!-- Formulaire de déclaration, dans sa propre carte repliable — même
@@ -186,81 +186,68 @@ type TsFilterValues = Record<string, string | Date[] | null>;
               <daf-help-popover [anchor]="tsHelpBtn" [text]="'AFFAIRES.WIP.TS_FORFAIT_EXPLAIN' | translate"
                 placement="bottom" align="end" [open]="helpOpen()" />
 
-              <daf-stepper orientation="horizontal" class="block mb-2"
+              <daf-stepper orientation="horizontal" class="wip-stepper-compact block mb-4"
                 [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
 
-              <div class="self-start w-fit">
-                <daf-tabs variant="pill" [tabs]="modeTabs()" [active]="inputMode()" (activeChange)="onModeTabChange($event)"
-                  [tabsLabel]="'AFFAIRES.WIP.TAUX_MODE_ARIA' | translate" idPrefix="ts-wip-mode" />
-              </div>
-
-              <!-- Même ligne que la saisie AV de affaire-wip-tab : le champ % / montant, puis
-                   la pastille d'actions (calendrier de la période + soumettre), puis la
-                   période choisie. Le spaceur invisible reprend le style du <label> de
-                   daf-form-field pour aligner la pastille sur le champ, pas sur son label. -->
-              <div class="flex flex-wrap gap-3 items-start">
-                <div class="taux-field-compact w-full sm:w-64">
-                  @if (inputMode() === 'POURCENTAGE') {
-                    <daf-form-field [value]="newTauxValue()" (valueChange)="newTauxValue.set(parseNumberInput($event))"
-                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.TS_TAUX_LABEL' | translate), fullWidth: true,
-                                   hint: lastValidatedHint() }" />
-                  } @else {
-                    <daf-form-field [value]="newAmountValue()" (valueChange)="newAmountValue.set(parseNumberInput($event))"
-                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.TS_MONTANT_LABEL' | translate), fullWidth: true,
-                                   hint: lastValidatedHint() }" />
-                  }
+              <!-- Même formulaire que la saisie Forfait de l'affaire (affaire-wip-tab) : cadre
+                   propre, mode % / Montant, puis Période (1er champ) · Avancement · Cumul
+                   validé · Commentaire, et en bas vérification manuelle + « Soumettre l'avancement ». -->
+              <div class="wip-entry-form flex flex-col gap-4">
+                <div class="wip-mode-tabs self-start w-fit">
+                  <daf-tabs variant="pill" [tabs]="modeTabs()" [active]="inputMode()" (activeChange)="onModeTabChange($event)"
+                    [tabsLabel]="'AFFAIRES.WIP.TAUX_MODE_ARIA' | translate" idPrefix="ts-wip-mode" />
                 </div>
 
-                <div class="flex flex-col gap-1.5">
-                  <span class="invisible text-[10px] font-semibold uppercase tracking-wider" aria-hidden="true">&nbsp;</span>
-                  <div class="wip-icon-actions w-fit h-10 flex items-center gap-1
-                              bg-white/90 backdrop-blur-sm p-1 rounded-lg border border-outline-variant shadow-sm">
-                    <daf-button #tsDatePickerTrigger
-                      [options]="{ variant: 'ghost', size: 'sm', iconStart: 'calendar_month', title: ('AFFAIRES.WIP.PERIOD' | translate) }"
-                      (onClick)="toggleDatePicker()" />
-                    <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'send',
-                                              title: ('AFFAIRES.WIP.TS_SUBMIT' | translate),
-                                              loading: submittingTaux(), disabled: !canSubmitTaux() || !manualVerified() || submittingTaux() }"
-                      (onClick)="submitTaux()" />
+                <div class="wip-entry-grid">
+                  <daf-multi-date-picker
+                    [value]="dateRange()"
+                    (valueChange)="onDateRangeChange($event)"
+                    [config]="{ label: ('AFFAIRES.WIP.DECLARATION_PERIOD' | translate), required: true,
+                                selectionMode: 'range', fullWidth: true }" />
+
+                  @if (inputMode() === 'POURCENTAGE') {
+                    <daf-form-field [value]="newTauxValue()" (valueChange)="newTauxValue.set(parseNumberInput($event))"
+                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.NEW_TAUX' | translate), required: true,
+                                   suffixText: '%', fullWidth: true, hint: previewHint() }" />
+                  } @else {
+                    <daf-form-field [value]="newAmountValue()" (valueChange)="newAmountValue.set(parseNumberInput($event))"
+                      [options]="{ type: 'number', label: ('AFFAIRES.WIP.NEW_MONTANT' | translate), required: true,
+                                   suffixText: ts.devise, fullWidth: true, hint: previewHint() }" />
+                  }
+
+                  <div class="flex flex-col gap-1.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.LAST_VALIDATED' | translate }}</span>
+                    <div class="wip-cumul-tile">
+                      <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">check_circle</span>
+                      <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">{{ cumulValidatedText() }}</span>
+                    </div>
+                  </div>
+
+                  <daf-form-field [value]="tauxComment()" (valueChange)="tauxComment.set($any($event))"
+                    [options]="{ type: 'textarea', label: ('AFFAIRES.WIP.COMMENT_OPTIONAL' | translate), rows: 1, maxLength: 500,
+                                 placeholder: ('AFFAIRES.WIP.COMMENT_PLACEHOLDER' | translate), fullWidth: true }" />
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <daf-checkbox [checked]="manualVerified()"
+                    [options]="{ label: ('AFFAIRES.WIP.MANUAL_VERIFY_LABEL' | translate) }"
+                    (checkedChange)="manualVerified.set($event)" />
+                  <div class="flex items-center gap-2">
                     @if (editingTauxId()) {
-                      <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'close', title: ('AFFAIRES.WIP.CANCEL_EDIT' | translate) }"
+                      <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('AFFAIRES.WIP.CANCEL_EDIT' | translate) }"
                         (onClick)="cancelEdit()" />
                     }
+                    <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', iconEnd: 'chevron_right',
+                                              label: (editingTauxId() ? 'AFFAIRES.WIP.UPDATE_PROGRESS' : 'AFFAIRES.WIP.SUBMIT_PROGRESS') | translate,
+                                              loading: submittingTaux(), disabled: !canSubmitTaux() || !manualVerified() || submittingTaux() }"
+                      (onClick)="submitTaux()" />
                   </div>
                 </div>
 
-                <div class="flex flex-col gap-1.5">
-                  <span class="invisible text-[10px] font-semibold uppercase tracking-wider" aria-hidden="true">&nbsp;</span>
-                  <span class="h-10 flex items-center text-[10px] font-semibold uppercase tracking-wider text-outline whitespace-nowrap">
-                    {{ formatPeriod(periodDateFrom(), periodDateTo()) }}
-                  </span>
-                </div>
+                @if (tauxError()) {
+                  <p class="text-body-sm text-danger m-0">{{ tauxError() }}</p>
+                }
               </div>
-
-              <!-- Même habillage que « WIP calculé » de l'affaire : libellé discret, montant en gros. -->
-              @if (inputMode() === 'POURCENTAGE' && wipPreview() !== null) {
-                <div>
-                  <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
-                  <p class="text-[20px] font-black text-success">{{ wipPreview() | displayCurrency : ts.devise : 'stock' }}</p>
-                </div>
-              }
-              @if (wipPreviewPercent() !== null) {
-                <div>
-                  <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED_PERCENT' | translate }}</p>
-                  <p class="text-[20px] font-black text-success">{{ wipPreviewPercent() }}%</p>
-                </div>
-              }
-
-              <daf-form-field [value]="tauxComment()" (valueChange)="tauxComment.set($any($event))"
-                [options]="{ type: 'textarea', label: ('AFFAIRES.WIP.TS_COMMENT_LABEL' | translate), fullWidth: true }" />
-
-              <daf-checkbox [checked]="manualVerified()"
-                [options]="{ label: ('AFFAIRES.WIP.MANUAL_VERIFY_LABEL' | translate) }"
-                (checkedChange)="manualVerified.set($event)" />
-
-              @if (tauxError()) {
-                <p class="text-body-sm text-danger">{{ tauxError() }}</p>
-              }
             </div>
           </daf-accordion-card>
         }
@@ -268,50 +255,19 @@ type TsFilterValues = Record<string, string | Date[] | null>;
         @if (loadingTaux()) {
           <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.LOADING' | translate" />
         } @else if (tauxHistory().length > 0) {
-          <!-- Titre + Recherche/Filtres dans une même carte, comme les historiques de
-               affaire-wip-tab ; [table] ajoute à droite de Filtres la réinitialisation et le
-               choix des colonnes du tableau juste dessous. -->
-          <!-- À droite du titre : le compteur et les actions Export Excel / Afficher tout,
-               dans la même pastille révélée au survol que l'historique Livrable de
-               affaire-wip-tab. -->
-          <daf-card [options]="{ variant: 'glass', padding: 'none', radius: 'xl' }" class="history-card-static"
-            (mouseenter)="historyCardHovered.set(true)"
-            (mouseleave)="historyCardHovered.set(false)">
-            <div class="ts-toolbar-title flex items-center justify-between gap-2">
-              <h3 class="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
-                <span class="material-symbols-outlined text-[18px]">history</span>
-                {{ 'AFFAIRES.WIP.TS_HISTORY_TITLE' | translate }}
-              </h3>
-              <div class="flex items-center gap-2">
-                <daf-badge [label]="tauxHistory().length + ' ' + ('AFFAIRES.WIP.HISTORY_COUNT_UNIT' | translate)"
-                  [options]="{ variant: 'neutral', size: 'sm' }" />
-                <div class="wip-icon-actions flex items-center gap-1 transition-opacity duration-200
-                            bg-white/90 backdrop-blur-sm p-1 rounded-lg border border-outline-variant shadow-sm"
-                  [class.opacity-0]="!historyCardHovered()"
-                  [class.opacity-100]="historyCardHovered()"
-                  [class.pointer-events-none]="!historyCardHovered()">
-                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_full',
-                                            title: ('AFFAIRES.WIP.HISTORY_SHOW_ALL' | translate) }"
-                    (onClick)="openHistoryPopup()" />
-                </div>
-              </div>
-            </div>
-            <daf-search-toolbar [card]="false"
-              [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
-              [value]="historySearch()" [debounce]="200"
-              (valueChange)="historySearch.set($event)"
-              [filterFields]="historyFilterFields()"
-              [filterConfig]="historyFilterConfig()"
-              (filterApply)="onHistoryFilterApply($event)"
-              [table]="historyTable">
-              <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
-                [disabled]="!filteredHistoryRows().length"
-                [loading]="exporting()"
-                (pressed)="exportHistoryExcel(filteredHistoryRows())" />
-            </daf-search-toolbar>
-            <!-- Le tableau dans la même carte que le titre et la Recherche/Filtres. -->
-            <div class="ts-history-body flex flex-col gap-2">
-              <daf-data-table #historyTable [columns]="historyColumns()" [rows]="filteredHistoryRows()" [config]="historyConfig()">
+          <!-- Même carte Historique que tous les WIP (wip-history-card) : titre à gauche,
+               recherche + filtres + export + Afficher tout en haut à droite, pagination. -->
+          <app-wip-history-card [title]="'AFFAIRES.WIP.TS_HISTORY_TITLE' | translate"
+            [rows]="filteredHistoryRows()" [columns]="historyColumns()"
+            [search]="historySearch()" (searchChange)="historySearch.set($event)"
+            [filterFields]="historyFilterFields()" [filterConfig]="historyFilterConfig()"
+            (filterApply)="onHistoryFilterApply($event)"
+            [exportDisabled]="!filteredHistoryRows().length" [exportLoading]="exporting()"
+            (export)="exportHistoryExcel(filteredHistoryRows())"
+            (showAllClick)="openHistoryPopup()">
+            <ng-template #body let-rows let-ctx="ctx">
+              <daf-data-table [columns]="historyColumns()" [rows]="rows"
+                [config]="{ ...historyConfig(), ...ctx.sortConfig }" (sortChange)="ctx.onSort($event)">
                 <ng-template dafCell="mtClient" let-row>
                   <ng-container [ngTemplateOutlet]="mtClientCell" [ngTemplateOutletContext]="{ $implicit: row, editable: true }" />
                 </ng-template>
@@ -321,12 +277,22 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                 <ng-template dafCell="invoices" let-row>
                   <ng-container [ngTemplateOutlet]="invoicesCell" [ngTemplateOutletContext]="{ $implicit: row }" />
                 </ng-template>
+                <!-- Actions de la ligne regroupées dans un menu (⋮), comme dans tous les WIP. -->
+                <ng-template dafCell="actions" let-row>
+                  @if (rowMenu(row).length) {
+                    <div class="flex justify-end">
+                      <daf-action-menu [items]="rowMenu(row)"
+                        [config]="{ label: ('AFFAIRES.WIP.ACTIONS' | translate) }"
+                        (itemClick)="onRowMenu(row, $event)" />
+                    </div>
+                  }
+                </ng-template>
               </daf-data-table>
-              @if (clientAmountError()) {
-                <p class="text-[12px] text-danger">{{ clientAmountError() }}</p>
-              }
-            </div>
-          </daf-card>
+            </ng-template>
+            @if (clientAmountError()) {
+              <p footer class="text-[12px] text-danger m-0">{{ clientAmountError() }}</p>
+            }
+          </app-wip-history-card>
         } @else {
           <p class="text-body-sm text-on-surface-variant">{{ 'AFFAIRES.WIP.TS_HISTORY_EMPTY' | translate }}</p>
         }
@@ -401,49 +367,32 @@ type TsFilterValues = Record<string, string | Date[] | null>;
            filtré, pagination et export. Lecture seule : sans la colonne Actions, la
            modification se fait depuis le formulaire de l'onglet. -->
       @if (showHistoryPopup()) {
-        <app-daf-modal [title]="('AFFAIRES.WIP.TS_HISTORY_TITLE' | translate) + (selectedTs() ? ' ' + selectedTs()!.referenceTs : '')" icon="history" [visible]="true" (closed)="showHistoryPopup.set(false)">
-          <div class="daf-modal-fill">
-              <div class="flex items-center gap-2 bg-white rounded-xl p-2">
-                <daf-search-toolbar class="flex-1" [card]="false"
-                  [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
-                  [value]="historySearch()" [debounce]="200"
-                  (valueChange)="onHistoryPopupSearch($event)"
-                  [filterFields]="historyFilterFields()"
-                  [filterConfig]="historyFilterConfig()"
-                  (filterApply)="onHistoryFilterApply($event)"
-                  [table]="historyPopupTable" />
-                <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
-                  [disabled]="!filteredHistoryRows().length"
-                  [loading]="exporting()"
-                  size="sm"
-                  (pressed)="exportHistoryExcel(sortedHistoryRows())" />
-              </div>
-              <daf-data-table #historyPopupTable [columns]="historyPopupColumns()" [rows]="paginatedHistoryRows()" [config]="historyPopupConfig()"
-                (sortChange)="onHistoryPopupSort($event)" (resetClick)="onHistoryPopupSort(null)">
-                <ng-template dafCell="mtClient" let-row>
-                  <ng-container [ngTemplateOutlet]="mtClientCell" [ngTemplateOutletContext]="{ $implicit: row, editable: false }" />
-                </ng-template>
-                <ng-template dafCell="factureProgress" let-row>
-                  <ng-container [ngTemplateOutlet]="factureProgressCell" [ngTemplateOutletContext]="{ $implicit: row }" />
-                </ng-template>
-                <ng-template dafCell="invoices" let-row>
-                  <ng-container [ngTemplateOutlet]="invoicesCell" [ngTemplateOutletContext]="{ $implicit: row }" />
-                </ng-template>
-              </daf-data-table>
-              <daf-pagination class="wip-pagination"
-                [currentPage]="historyPage()"
-                [totalPages]="historyTotalPages()"
-                [totalElements]="filteredHistoryRows().length"
-                [pageSize]="historyPageSize()"
-                [perPageLabel]="'AFFAIRES.WIP.HISTORY_PER_PAGE' | translate"
-                [summaryLabel]="'AFFAIRES.WIP.HISTORY_SUMMARY' | translate"
-                [firstPageLabel]="'AFFAIRES.WIP.HISTORY_FIRST_PAGE' | translate"
-                [lastPageLabel]="'AFFAIRES.WIP.HISTORY_LAST_PAGE' | translate"
-                [config]="{ showFirstLast: true }"
-                (pageChange)="historyPage.set($event)"
-                (pageSizeChange)="onHistoryPageSizeChange($event)" />
-            </div>
-        </app-daf-modal>
+        <!-- Popup partagée par tous les historiques WIP (app-wip-history-modal). -->
+        <app-wip-history-modal
+          [title]="('AFFAIRES.WIP.TS_HISTORY_TITLE' | translate) + (selectedTs() ? ' ' + selectedTs()!.referenceTs : '')"
+          [search]="historySearch()" (searchChange)="onHistoryPopupSearch($event)"
+          [filterFields]="historyFilterFields()" [filterConfig]="historyFilterConfig()"
+          (filterApply)="onHistoryFilterApply($event)"
+          [table]="historyPopupTable"
+          [exportDisabled]="!filteredHistoryRows().length" [exportLoading]="exporting()"
+          (export)="exportHistoryExcel(sortedHistoryRows())"
+          [currentPage]="historyPage()" [totalPages]="historyTotalPages()"
+          [totalElements]="filteredHistoryRows().length" [pageSize]="historyPageSize()"
+          (pageChange)="historyPage.set($event)" (pageSizeChange)="onHistoryPageSizeChange($event)"
+          (closed)="showHistoryPopup.set(false)">
+          <daf-data-table #historyPopupTable [columns]="historyPopupColumns()" [rows]="paginatedHistoryRows()" [config]="historyPopupConfig()"
+            (sortChange)="onHistoryPopupSort($event)" (resetClick)="onHistoryPopupSort(null)">
+            <ng-template dafCell="mtClient" let-row>
+              <ng-container [ngTemplateOutlet]="mtClientCell" [ngTemplateOutletContext]="{ $implicit: row, editable: false }" />
+            </ng-template>
+            <ng-template dafCell="factureProgress" let-row>
+              <ng-container [ngTemplateOutlet]="factureProgressCell" [ngTemplateOutletContext]="{ $implicit: row }" />
+            </ng-template>
+            <ng-template dafCell="invoices" let-row>
+              <ng-container [ngTemplateOutlet]="invoicesCell" [ngTemplateOutletContext]="{ $implicit: row }" />
+            </ng-template>
+          </daf-data-table>
+        </app-wip-history-modal>
       }
 
       <!-- Panneau du calendrier de la période — même principe que avDatePickerPanel de
@@ -982,14 +931,27 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
 
   helpOpen = signal(false);
 
-  /** Indices sous le champ : le cumul validé en % ou en montant, comme l'AV de l'affaire. */
-  readonly lastValidatedHint = computed(() => {
+  /** Valeur de la tuile « Cumul validé » : en % ou en montant selon le mode, comme l'AV de l'affaire. */
+  readonly cumulValidatedText = computed(() => {
     const ts = this.selectedTs();
     if (!ts) return '';
-    const label = this.translate.instant('AFFAIRES.WIP.LAST_VALIDATED');
     return this.inputMode() === 'POURCENTAGE'
-      ? label + ' : ' + ts.cumulTauxValide + '%'
-      : label + ' : ' + this.currency.transform(ts.cumulMontantValide, ts.devise, 'stock');
+      ? ts.cumulTauxValide + ' %'
+      : this.currency.transform(ts.cumulMontantValide, ts.devise, 'stock');
+  });
+
+  /** Aide sous le champ d'avancement : le WIP calculé (mode %) ou le % calculé (mode montant). */
+  readonly previewHint = computed(() => {
+    this.translate.currentLang();
+    const ts = this.selectedTs();
+    if (!ts) return '';
+    const t = (k: string) => this.translate.instant(k);
+    if (this.inputMode() === 'POURCENTAGE') {
+      const amount = this.wipPreview();
+      return amount === null ? '' : t('AFFAIRES.WIP.CALCULATED') + ' : ' + this.currency.transform(amount, ts.devise, 'stock');
+    }
+    const pct = this.wipPreviewPercent();
+    return pct === null ? '' : t('AFFAIRES.WIP.CALCULATED_PERCENT') + ' : ' + pct + ' %';
   });
 
   // ── Mode du TS ──────────────────────────────────────────────────────────
@@ -1207,6 +1169,8 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
         key: 'deletedAt', label: t('AFFAIRES.WIP.COL_DELETED_AT'), sortable: true,
         sortAccessor: (row: TableRow) => raw(row).deletedAt ?? null,
       } satisfies TableColumn] : []),
+      // Menu d'actions (⋮) de la ligne — absent de la popup en lecture seule.
+      { key: 'actions',  label: '', type: 'custom', width: WIP_MENU_COL_WIDTH },
     ];
   });
 
@@ -1264,50 +1228,41 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     hoverable:  false,
     emptyMessage: this.translate.instant('AFFAIRES.WIP.NO_HISTORY'),
     ...tableTools(this.translate),
-    // Les 3 mêmes boutons de ligne, dans le même ordre, que tauxHistoryConfig de
-    // affaire-wip-tab (historique AV) : Modifier, Supprimer (rouge, `danger`), Valider le
-    // montant client. La lib n'a pas d'état de chargement par ligne : `disabled` pendant
-    // l'envoi de la réponse client en tient lieu, comme en AV.
-    actions: [
-      {
-        id:      'edit',
-        icon:    'edit',
-        tooltip: this.translate.instant('AFFAIRES.WIP.EDIT'),
-        onClick: (row: TableRow) => this.requestEditTaux(row['_raw'] as TsTauxDto),
-        hidden:  (row: TableRow) => !this.isTauxEditable(row),
-      },
-      {
-        id:      'delete',
-        icon:    'delete',
-        tooltip: this.translate.instant('AFFAIRES.WIP.DELETE'),
-        variant: 'danger',
-        onClick: (row: TableRow) => this.deleteTaux(row['_raw'] as TsTauxDto),
-        // Tout statut est supprimable ; une déclaration validée demande FACT_DELETE_ENGAGED.
-        hidden:  (row: TableRow) => {
-          const t = row['_raw'] as TsTauxDto;
-          return !!t.deleted || (t.statut === 'VALIDE' && !this.userStore.hasPermission('FACT_DELETE_ENGAGED'));
-        },
-      },
-      {
-        id:      'validateClient',
-        icon:    'check_circle',
-        tooltip: this.translate.instant('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
-        onClick: (row: TableRow) => this.confirmClientAmount(row['_line'] as LineDetailDto, row['_raw'] as TsTauxDto),
-        hidden:   (row: TableRow) => !this.isAwaitingClient(row),
-        disabled: (row: TableRow) => !this.isClientAmountValid(row['_line'] as LineDetailDto)
-          || this.submittingClientTauxId() === (row['_raw'] as TsTauxDto).id,
-      },
-      {
-        // Seulement sur une déclaration supprimée (filtre « Afficher les supprimées »).
-        id:      'restore',
-        icon:    'restore_from_trash',
-        tooltip: this.translate.instant('AFFAIRES.WIP.RESTORE'),
-        onClick: (row: TableRow) => this.restoreTaux(row['_raw'] as TsTauxDto),
-        hidden:  (row: TableRow) => !(row['_raw'] as TsTauxDto).deleted
-          || !this.userStore.hasPermission('FACT_RESTORE_DELETED'),
-      },
-    ],
   }));
+
+  /** Menu (⋮) d'une ligne — mêmes actions, même ordre que l'historique AV de l'affaire :
+   *  Modifier, Supprimer, Valider le montant client, Restaurer ; seules celles possibles
+   *  pour la ligne. */
+  rowMenu(row: TableRow): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    const taux = row['_raw'] as TsTauxDto;
+    const items: ActionMenuItem[] = [];
+    if (this.isTauxEditable(row)) {
+      items.push({ id: 'edit', icon: 'edit', label: t('AFFAIRES.WIP.EDIT') });
+    }
+    // Tout statut est supprimable ; une déclaration validée demande FACT_DELETE_ENGAGED.
+    if (!taux.deleted && (taux.statut !== 'VALIDE' || this.userStore.hasPermission('FACT_DELETE_ENGAGED'))) {
+      items.push({ id: 'delete', icon: 'delete', label: t('AFFAIRES.WIP.DELETE'), variant: 'danger' });
+    }
+    if (this.isAwaitingClient(row)) {
+      items.push({ id: 'validateClient', icon: 'check_circle', label: t('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
+                   disabled: !this.isClientAmountValid(row['_line'] as LineDetailDto)
+                     || this.submittingClientTauxId() === taux.id });
+    }
+    // Seulement sur une déclaration supprimée (filtre « Afficher les supprimées »).
+    if (taux.deleted && this.userStore.hasPermission('FACT_RESTORE_DELETED')) {
+      items.push({ id: 'restore', icon: 'restore_from_trash', label: t('AFFAIRES.WIP.RESTORE') });
+    }
+    return items;
+  }
+
+  onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const taux = row['_raw'] as TsTauxDto;
+    if (item.id === 'edit') this.requestEditTaux(taux);
+    if (item.id === 'delete') this.deleteTaux(taux);
+    if (item.id === 'validateClient') this.confirmClientAmount(row['_line'] as LineDetailDto, taux);
+    if (item.id === 'restore') this.restoreTaux(taux);
+  }
 
   /** La ligne liée attend encore la réponse du client. */
   private isAwaitingClient(row: TableRow): boolean {
@@ -1431,9 +1386,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
 
   // ── Historique : actions de la carte + popup "Afficher tout" — même mécanique que la
   // popup Historique de affaire-wip-tab / de l'ancien onglet TS. ──
-  /** Révèle la pastille Export / Afficher tout au survol de la carte. */
-  historyCardHovered = signal(false);
-  showHistoryPopup   = signal(false);
+  showHistoryPopup = signal(false);
 
   /** Pagination de la popup — `currentPage` de daf-pagination est 0-indexé. */
   historyPage     = signal(0);
@@ -1445,13 +1398,12 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
   readonly historyPopupSort = signal<TableSort | null>(null);
 
   /** La popup est en lecture seule : pas de colonne Actions. */
-  readonly historyPopupColumns = computed(() => this.historyColumns());
+  readonly historyPopupColumns = computed(() => this.historyColumns().filter(c => c.key !== 'actions'));
 
-  /** La popup est en lecture seule : mêmes outils que le tableau de l'onglet, sans ses
-   * boutons de ligne. */
+  /** La popup est en lecture seule : mêmes outils que le tableau de l'onglet, sans menu. */
   readonly historyPopupConfig = computed<TableConfig>(() => ({
     ...this.historyConfig(),
-    actions: [],
+    stickyHeader: true,
     ...delegatedSort(untracked(this.historyPopupSort)),
   }));
 
