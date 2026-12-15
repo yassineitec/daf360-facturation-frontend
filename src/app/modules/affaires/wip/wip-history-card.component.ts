@@ -19,6 +19,14 @@ import { TableSort, delegatedSort, sortTableRows, toTableSort } from '../../../s
  */
 export const WIP_MENU_COL_WIDTH = '4rem';
 
+/**
+ * Largeur de la colonne « MT Client » de tous les historiques WIP (affaire + TS). La table est
+ * en layout fixe (8rem par défaut, padding px-4 compris) : le champ de saisie w-32 débordait
+ * sur la colonne voisine. Le champ prend maintenant w-full de la cellule, et la colonne est
+ * assez large pour un montant à 7 chiffres.
+ */
+export const MT_CLIENT_COL_WIDTH = '10rem';
+
 /** Ce que la carte passe au tableau de l'écran (`<ng-template #body let-rows let-ctx="ctx">`). */
 export interface WipHistoryCardContext {
   /** Les lignes de la page affichée, déjà triées sur tout le jeu. */

@@ -172,6 +172,11 @@ export interface AffaireDraftState {
   responsables: ResponsableItem[];
   budgetPrevisionnel?: number;
 
+  // Step 2 — Retenue à la source prise en charge par le client (V164). Non cochée par défaut ;
+  // cochée, le taux de majoration est obligatoire et le budget majoré s'affiche (calculé).
+  rasClient?: boolean;
+  rasTauxPct?: number;
+
   // Step 5 — Planification
   dateDebutFacturation?: string;
   dureeMois?: number;
@@ -234,6 +239,8 @@ export function mapDraftToState(dto: any, clientName: string, clientKycDone: boo
     contractAmount:              dto.contractAmount != null ? Number(dto.contractAmount) : undefined,
     contractCurrency:            dto.contractCurrency ?? 'EUR',
     budgetPrevisionnel:          dto.budgetPrevisionnel != null ? Number(dto.budgetPrevisionnel) : undefined,
+    rasClient:                   dto.rasClient === true,
+    rasTauxPct:                  dto.rasTauxPct != null ? Number(dto.rasTauxPct) : undefined,
     repartitions,
     repartitionTotal:            repartitions.reduce((s, r) => s + r.percentage, 0),
     jalons,

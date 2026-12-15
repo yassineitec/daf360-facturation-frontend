@@ -36,7 +36,7 @@ import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, t
 import { WipHoursTotals } from './wip-hours-picker.component';
 import { WipHoursPickerModalComponent } from './wip-hours-picker-modal.component';
 import { WipHistoryModalComponent } from './wip-history-modal.component';
-import { WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from './wip-history-card.component';
+import { MT_CLIENT_COL_WIDTH, WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from './wip-history-card.component';
 import { RegieSelectionBody } from './regie-timesheet.model';
 import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE, LIVRABLE_BATCH_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
@@ -944,7 +944,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       { key: 'documents', label: t('AFFAIRES.WIP.DOCUMENTS'), sortable: true, sortAccessor: r => batch(r).entries.length },
       { key: 'montant',   label: t('AFFAIRES.WIP.CALCULATED'), sortable: true, sortAccessor: r => batch(r).combinedMontant },
       { key: 'statut',    label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
-      { key: 'mtClient',  label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom' },
+      { key: 'mtClient',  label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', width: MT_CLIENT_COL_WIDTH },
       { key: 'actions',   label: '', type: 'custom', width: WIP_MENU_COL_WIDTH },
     ];
   });
@@ -1979,7 +1979,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
         sortAccessor: row => row['_cumul'] as number },
       { key: 'montant',          label: t('AFFAIRES.WIP.COL_INCREMENT'), sortable: true,
         sortAccessor: row => src(row).montantIncremental },
-      { key: 'mtClient',         label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true,
+      { key: 'mtClient',         label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true, width: MT_CLIENT_COL_WIDTH,
         sortAccessor: row => (row['_line'] as LineDetailDto | null)?.montantHt ?? null },
       { key: 'factureProgress',  label: t('AFFAIRES.WIP.COL_FACTURE_PROGRESS'), type: 'custom', sortable: true,
         sortAccessor: row => this.ratio(row['_montantFacture'] as number | null, src(row).montantIncremental) },
@@ -2412,7 +2412,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       { key: 'montant', label: t('AFFAIRES.WIP.COL_AMOUNT'), sortable: true,
         sortAccessor: row => src(row).montantHt },
       // Montant confirmé par le client : saisi dans la cellule tant que la ligne l'attend.
-      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true,
+      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true, width: MT_CLIENT_COL_WIDTH,
         sortAccessor: row => (src(row) as LineDetailDto & { clientApprovedAmount?: number | null }).clientApprovedAmount ?? null },
       { key: 'statut',  label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'actions', label: '', type: 'custom', width: WIP_MENU_COL_WIDTH },

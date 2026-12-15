@@ -326,6 +326,32 @@
               (selectedChange)="onCurrencyChange($event[0])" />
           </div>
           <p class="field-hint field-full" style="margin:0">{{ budgetHint() }}</p>
+
+          <!-- Retenue à la source (V164) : case toujours visible, non cochée par défaut.
+               Cochée : taux obligatoire (RG-01) + budget majoré calculé, lecture seule (RG-02).
+               Décochée : taux masqué (RG-05), le budget reste le budget initial (RG-06). -->
+          <div class="field field-full">
+            <daf-checkbox
+              [checked]="!!draft.rasClient"
+              [options]="{ label: ('AFFAIRES.wizard.info.ras_label' | translate) }"
+              (checkedChange)="onRasToggle($event)" />
+          </div>
+          @if (draft.rasClient) {
+            <div class="field">
+              <daf-form-field
+                [options]="{ type: 'number', label: ('AFFAIRES.wizard.info.ras_rate_label' | translate), required: true, suffixText: '%', placeholder: ('AFFAIRES.wizard.info.ras_rate_ph' | translate), fullWidth: true }"
+                [value]="draft.rasTauxPct ?? null"
+                (valueChange)="onRasTauxChange($event)">
+              </daf-form-field>
+            </div>
+            <div class="field">
+              <daf-form-field
+                [options]="{ type: 'text', label: ('AFFAIRES.wizard.info.ras_budget_label' | translate), readonly: true, fullWidth: true }"
+                [value]="budgetMajoreLabel()">
+              </daf-form-field>
+            </div>
+            <p class="field-hint field-full" style="margin:0">{{ 'AFFAIRES.wizard.info.ras_hint' | translate }}</p>
+          }
         </div>
       </div>
     }

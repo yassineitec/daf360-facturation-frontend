@@ -31,7 +31,7 @@ import {
   TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort,
 } from '../../../shared/table-tools';
 import { WipHistoryModalComponent } from '../wip/wip-history-modal.component';
-import { WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
+import { MT_CLIENT_COL_WIDTH, WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
 
 /** Valeurs à plat du panneau Filtres : texte pour un select/montant, dates pour une plage. */
 type TsFilterValues = Record<string, string | Date[] | null>;
@@ -348,7 +348,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                aligné à droite comme un montant de colonne, sans devise ; le montant
                déclaré en placeholder (champ vide = on l'accepte, voir confirmClientAmount) ;
                message d'erreur de la lib si le montant saisi dépasse les bornes. -->
-          <div class="mt-client-field w-32">
+          <div class="mt-client-field w-full min-w-0">
             <daf-form-field
               [value]="getClientAmountInput($any(row['_line']).id)"
               (valueChange)="setClientAmountInput($any(row['_line']).id, parseNumberInput($event))"
@@ -1156,7 +1156,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
       { key: 'montant',  label: t('AFFAIRES.WIP.COL_INCREMENT'), sortable: true,
         sortAccessor: row => raw(row).montantIncremental },
       // Même colonne que « MT Client » de l'historique AV : saisie inline en attente client.
-      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true,
+      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true, width: MT_CLIENT_COL_WIDTH,
         sortAccessor: row => (row['_line'] as (LineDetailDto & { clientApprovedAmount?: number | null }) | null)
           ?.clientApprovedAmount ?? null },
       { key: 'factureProgress', label: t('AFFAIRES.WIP.COL_FACTURE_PROGRESS'), type: 'custom', sortable: true,
