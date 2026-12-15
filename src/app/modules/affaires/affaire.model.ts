@@ -88,6 +88,12 @@ export interface AffaireChartBucket {
   wip:          ChartWipAmounts;
   payments:     number;
   paymentCount: number;
+  /** Part des TS dans `wip` (WIP de l'affaire seule = wip − tsWip) ; absent sur un ancien serveur. */
+  tsWip?:       ChartWipAmounts;
+  /** Part des factures de TS dans `invoiced` ; absente sur un ancien serveur. */
+  tsInvoiced?:  number;
+  /** Part des paiements de factures de TS dans `payments`. */
+  tsPayments?:  number;
 }
 
 export interface AffaireChartsDto {
@@ -107,6 +113,14 @@ export interface AffaireChartsDto {
   totalWip:          ChartWipAmounts;
   totalPayments:     number;
   totalPaymentCount: number;
+  /** Part des TS dans `openingWip` / `totalWip` ; absents sur un ancien serveur. */
+  openingTsWip?:     ChartWipAmounts;
+  totalTsWip?:       ChartWipAmounts;
+  /** Part des factures de TS dans `openingInvoiced` / `totalInvoiced`. */
+  openingTsInvoiced?: number;
+  totalTsInvoiced?:   number;
+  openingTsPayments?: number;
+  totalTsPayments?:   number;
 }
 
 /** Les filtres des graphiques — `from` / `to` au format `yyyy-MM`, null = toute l'étendue. */

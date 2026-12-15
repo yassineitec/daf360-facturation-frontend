@@ -71,7 +71,8 @@ describe('AffaireOstComponent', () => {
 
   it('bouton du formulaire : « Créer et lancer la négociation » en création, « Enregistrer » en modification', () => {
     const f = create();
-    const label = () => (document.querySelector('[data-action="save-ost"]') as HTMLElement | null)?.textContent?.trim();
+    // Bouton principal du pied de la modale de la lib (formButtons()).
+    const label = () => f.componentInstance.formButtons()[1]?.label;
     f.componentInstance.openCreate();
     f.detectChanges();
     expect(label()).toContain('Créer et lancer la négociation');

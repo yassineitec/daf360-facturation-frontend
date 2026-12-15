@@ -12,6 +12,7 @@ import {
 import { CostApprovalQueueComponent } from './cost-approval-queue.component';
 import { MissionApprovalQueueComponent } from '../missions/mission-approval-queue.component';
 import { SalaryAdvanceListComponent } from '../salary-advances/salary-advance-list.component';
+import { SituationApprovalQueueComponent } from '../../subcontracting/approvals/situation-approval-queue.component';
 import { APPROVAL_TABS } from './approval-tabs.config';
 
 /**
@@ -32,7 +33,7 @@ import { APPROVAL_TABS } from './approval-tabs.config';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe, NgTemplateOutlet, PageComponent, PageHeaderComponent, TabsComponent,
-    CostApprovalQueueComponent, MissionApprovalQueueComponent, SalaryAdvanceListComponent,
+    CostApprovalQueueComponent, MissionApprovalQueueComponent, SalaryAdvanceListComponent, SituationApprovalQueueComponent,
     ButtonComponent, DrawerComponent, CostApprovalActivityComponent,
   ],
   template: `
@@ -72,6 +73,12 @@ import { APPROVAL_TABS } from './approval-tabs.config';
             <app-salary-advance-list>
               <ng-container approvalTabs [ngTemplateOutlet]="tabsTpl" />
             </app-salary-advance-list>
+          }
+          @case ('subcontracting') {
+            <!-- Situations mensuelles soumises par les sous-traitants. -->
+            <app-situation-approval-queue>
+              <ng-container approvalTabs [ngTemplateOutlet]="tabsTpl" />
+            </app-situation-approval-queue>
           }
           @default {
             <app-cost-approval-queue>
@@ -143,11 +150,13 @@ export class ApprovalHubComponent {
   private readonly missionsPanel = viewChild(MissionApprovalQueueComponent);
 
   private readonly advancesPanel = viewChild(SalaryAdvanceListComponent);
+  private readonly subcontractingPanel = viewChild(SituationApprovalQueueComponent);
 
   /** Premier chargement du panneau actif. Le panneau existe même sous le squelette :
    *  le contenu projeté dans daf-page est créé par cette page, pas par daf-page. */
   private readonly panelFirstLoad = computed(() =>
-    (this.costPanel() ?? this.missionsPanel() ?? this.advancesPanel())?.firstLoad() ?? true);
+    (this.costPanel() ?? this.missionsPanel() ?? this.advancesPanel()
+      ?? this.subcontractingPanel())?.firstLoad() ?? true);
 
   /** Passe à vrai dès que le premier panneau a chargé — et n'en redescend plus. */
   private readonly pageReady = signal(false);
@@ -161,7 +170,7 @@ export class ApprovalHubComponent {
   /** Boutons du panneau actif. */
   readonly actionsTpl = computed(() =>
     this.costPanel()?.pageActions() ?? this.missionsPanel()?.pageActions()
-      ?? this.advancesPanel()?.pageActions() ?? null);
+      ?? this.advancesPanel()?.pageActions() ?? this.subcontractingPanel()?.pageActions() ?? null);
 
   /** Sous-titre de l'en-tête : ce que contient l'onglet actif. */
   readonly hintKey = computed(() =>

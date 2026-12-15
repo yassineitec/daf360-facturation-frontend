@@ -5,7 +5,7 @@ import { provideTranslateService, TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { OstNegociationSectionComponent } from './ost-negociation-section.component';
 import { StWorkflowService } from '../st-workflow.service';
-import { StNegociationTourDto } from '../subcontracting.model';
+import { StCircuitDto, StNegociationTourDto } from '../subcontracting.model';
 
 function tour(numero: number, p: Partial<StNegociationTourDto> = {}): StNegociationTourDto {
   return { id: numero, numero, initiateur: 'SOUS_TRAITANT', offreMontant: 5000 + numero * 100, offreDate: '2026-12-0' + numero,
@@ -32,8 +32,11 @@ describe('OstNegociationSectionComponent', () => {
     });
   });
 
-  function render(tours: StNegociationTourDto[], negotiating = true, canManage = true) {
+  function render(tours: StNegociationTourDto[], negotiating = true, canManage = true,
+                  circuits: StCircuitDto[] = [], actionableStepId: number | null = null) {
     const f = TestBed.createComponent(OstNegociationSectionComponent);
+    f.componentRef.setInput('circuits', circuits);
+    f.componentRef.setInput('actionableStepId', actionableStepId);
     f.componentRef.setInput('ordreId', 7);
     f.componentRef.setInput('devise', 'EUR');
     f.componentRef.setInput('tours', tours);
@@ -43,18 +46,27 @@ describe('OstNegociationSectionComponent', () => {
     return { f, el: f.nativeElement as HTMLElement };
   }
   const has = (el: HTMLElement, a: string) => !!el.querySelector(`[data-action="${a}"]`);
-  const click = (el: HTMLElement, a: string) => (el.querySelector(`[data-action="${a}"] button`) as HTMLButtonElement).click();
+  /** Les pop-ups (app-daf-modal → ModalService) vivent sous <body> : on cherche aussi dans le document. */
+  const click = (el: HTMLElement, a: string) => {
+    const sel = `[data-action="${a}"] button`;
+    ((el.querySelector(sel) ?? document.querySelector(sel)) as HTMLButtonElement).click();
+  };
   const actions = (el: HTMLElement) => Array.from(el.querySelectorAll('[data-action]')).map(e => e.getAttribute('data-action'));
 
-  it('une ligne par tour, avec l\'issue et l\'initiateur de chacun', () => {
-    const { el } = render([
+  it('historique : bouton à droite du titre, fil d\'activité dans un tiroir (un événement par fait)', () => {
+    const { f, el } = render([
       tour(1, { reponse: 'CONTRE_PROPOSE', contreMontant: 5000, decision: 'RELANCE', issue: 'RELANCEE' }),
       tour(2, { reponse: 'CONTRE_PROPOSE', contreMontant: 5300, decision: 'ACCEPTE', issue: 'ACCEPTEE', montantRetenu: 5300 }),
     ], false);
-    expect(el.querySelectorAll('[data-tour-row]').length).toBe(2);
-    expect(el.querySelector('[data-tour-row="2"]')?.getAttribute('data-issue')).toBe('ACCEPTEE');
-    expect(el.querySelector('[data-tour-row="1"]')?.getAttribute('data-initiateur')).toBe('SOUS_TRAITANT');
     expect(actions(el)).toEqual([]);
+    expect(document.querySelector('app-history-table')).toBeNull();
+    const ids = f.componentInstance.historyEntries().map(e => e.id).sort();
+    expect(ids).toEqual(['tour-1-decision', 'tour-1-offre', 'tour-1-reponse',
+      'tour-2-decision', 'tour-2-offre', 'tour-2-reponse', 'tour-2-retenu']);
+    expect(f.componentInstance.historyEntries().find(e => e.id === 'tour-1-decision')?.eventType).toBe('RELANCE_SOUS_TRAITANT');
+    f.componentInstance.historyOpen.set(true);
+    f.detectChanges();
+    expect(document.querySelector('app-history-table')).not.toBeNull();
   });
 
   it('sans tour en négociation : attente de la demande du sous-traitant, saisie du premier montant', () => {
@@ -64,7 +76,7 @@ describe('OstNegociationSectionComponent', () => {
     click(el, 'first-request');
     f.detectChanges();
     f.componentInstance.form.montant = 6000;
-    click(el, 'confirm-tour');
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     expect(wf.openFirstRequest).toHaveBeenCalledWith(7, expect.objectContaining({ montant: 6000 }));
   });
 
@@ -80,11 +92,11 @@ describe('OstNegociationSectionComponent', () => {
   });
 
   it('proposition du sous-traitant sans réponse : « En validation », aucune action', () => {
-    TestBed.inject(TranslateService).setTranslation('fr', { SUBCONTRACTING: { NEGO: { ISSUE_STATE: { EN_VALIDATION: 'En validation' } } } });
+    TestBed.inject(TranslateService).setTranslation('fr', { SUBCONTRACTING: { NEGO: { TOUR_N: 'Tour {{n}}', ISSUE_STATE: { EN_VALIDATION: 'En validation' } } } });
     TestBed.inject(TranslateService).use('fr');
     const { el } = render([tour(1)]);
     expect(el.querySelector('[data-tour-state]')?.getAttribute('data-tour-state')).toBe('EN_VALIDATION');
-    expect(el.querySelector('[data-tour-row="1"]')?.textContent).toContain('En validation');
+    expect(el.querySelector('[data-next-action]')?.textContent).toContain('Tour 1');
     expect(actions(el)).toEqual([]);
   });
 
@@ -98,18 +110,18 @@ describe('OstNegociationSectionComponent', () => {
     const { f, el } = render([countered()]);
     click(el, 'counter-accept');
     f.detectChanges();
-    click(el, 'confirm-tour');
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({ decision: 'ACCEPTE' }));
   });
 
-  it('refus définitif : confirmation en ligne avant l\'appel, sans confirm() natif', () => {
+  it('refus définitif (bouton rouge) : confirmation en pop-up avant l\'appel, sans confirm() natif', () => {
     const native = vi.spyOn(window, 'confirm');
     const { f, el } = render([countered()]);
     click(el, 'counter-refuse');
     f.detectChanges();
     expect(wf.decide).not.toHaveBeenCalled();
-    expect(el.querySelector('[data-nego-dialog]')).not.toBeNull();
-    click(el, 'confirm-tour');
+    expect(document.querySelector('[data-nego-dialog]')).not.toBeNull();
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({ decision: 'REFUSE' }));
     expect(native).not.toHaveBeenCalled();
     native.mockRestore();
@@ -119,12 +131,12 @@ describe('OstNegociationSectionComponent', () => {
     const { f, el } = render([countered()]);
     click(el, 'relaunch-st');
     f.detectChanges();
-    click(el, 'confirm-tour');
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     f.detectChanges();
     expect(wf.decide).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
     f.componentInstance.form.montant = 5700;
-    click(el, 'confirm-tour');
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     expect(wf.decide).toHaveBeenCalledWith(7, 1, expect.objectContaining({
       decision: 'RELANCE', relancePar: 'SOUS_TRAITANT', nouvelleOffre: expect.objectContaining({ montant: 5700 }) }));
   });
@@ -135,10 +147,10 @@ describe('OstNegociationSectionComponent', () => {
     f.detectChanges();
     f.componentInstance.form.montant = 5700;
     f.componentInstance.form.date = '2999-01-01';
-    click(el, 'confirm-tour');
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     f.detectChanges();
     expect(wf.decide).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it('tour ARX repris sans réponse : le sous-traitant accepte ou refuse seulement', () => {
@@ -146,7 +158,7 @@ describe('OstNegociationSectionComponent', () => {
     expect(actions(el).sort()).toEqual(['resp-accept', 'resp-refuse']);
     click(el, 'resp-accept');
     f.detectChanges();
-    click(el, 'confirm-tour');
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     expect(wf.respond).toHaveBeenCalledWith(7, 1, expect.objectContaining({ reponse: 'ACCEPTE' }));
   });
 
@@ -155,34 +167,36 @@ describe('OstNegociationSectionComponent', () => {
     expect(actions(el).sort()).toEqual(['counter-refuse', 'relaunch-st']);
   });
 
-  it('clic sur une ligne : détail du tour (commentaires, auteurs)', () => {
-    const { f, el } = render([tour(1, { offreCommentaire: 'Offre initiale lot VRD', reponse: 'CONTRE_PROPOSE', contreMontant: 6000,
-      reponseCommentaire: 'Prix acier en hausse', reponseParName: 'Bob Martin', reponseAt: '2026-12-02T09:00:00' })]);
-    expect(el.querySelector('[data-tour-detail="1"]')).toBeNull();
-    (el.querySelector('[data-tour-row="1"]') as HTMLElement).click();
-    f.detectChanges();
-    const detail = el.querySelector('[data-tour-detail="1"]')!;
-    expect(detail.textContent).toContain('Offre initiale lot VRD');
-    expect(detail.textContent).toContain('Prix acier en hausse');
-    expect(detail.textContent).toContain('Bob Martin');
+  it('fil : commentaires et auteurs de chaque fait, du plus récent au plus ancien', () => {
+    const { f } = render([tour(1, { offreCommentaire: 'Offre initiale lot VRD', offreAt: '2026-12-01T10:00:00', reponse: 'CONTRE_PROPOSE',
+      contreMontant: 6000, reponseCommentaire: 'Prix acier en hausse', reponseParName: 'Bob Martin', reponseAt: '2026-12-02T09:00:00' })]);
+    const [first, second] = f.componentInstance.historyEntries();
+    expect(first.id).toBe('tour-1-reponse');
+    expect(first.userName).toBe('Bob Martin');
+    expect(first.comment).toBe('Prix acier en hausse');
+    expect(first.changes.map(c => c.field)).toContain('contreMontant');
+    expect(second.comment).toBe('Offre initiale lot VRD');
   });
 
-  it('clavier : Entrée et Espace ouvrent le détail', () => {
-    const { f, el } = render([tour(1)]);
-    const row = el.querySelector('[data-tour-row="1"]') as HTMLElement;
-    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
-    row.dispatchEvent(space);
-    f.detectChanges();
-    expect(space.defaultPrevented).toBe(true);
-    expect(el.querySelector('[data-tour-detail="1"]')).not.toBeNull();
-    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    f.detectChanges();
-    expect(el.querySelector('[data-tour-detail="1"]')).toBeNull();
+
+  it('étape de validation à décider : carte « À faire maintenant » avec Valider / Refuser, étapes dans le fil', () => {
+    const circuit: StCircuitDto = { id: 50, phase: 'NEGOCIATION', montant: 5100, devise: 'EUR', montantEur: 5100, statut: 'EN_COURS',
+      startedAt: '2026-12-01T10:00:00', closedAt: null, tourId: 1, tourNumero: 1,
+      steps: [{ id: 900, stepOrder: 1, roleCode: 'DAF', statut: 'EN_ATTENTE', acteurId: null, acteurName: null,
+        actedAt: null, commentaire: null, noRecipient: false }] };
+    const { f, el } = render([tour(1)], true, true, [circuit], 900);
+    const emitted: unknown[] = [];
+    f.componentInstance.stepDecision.subscribe(e => emitted.push(e));
+    expect(el.querySelector('[data-next-action]')).not.toBeNull();
+    // Étape encore en attente : pas dans le fil (seules les décisions prises y figurent).
+    expect(f.componentInstance.historyEntries().some(e => e.id === 'step-900')).toBe(false);
+    click(el, 'reject');
+    expect(emitted).toEqual([{ kind: 'reject', stepId: 900, devise: 'EUR' }]);
   });
 
   it('sans droit de gestion : historique seul', () => {
     const { el } = render([countered()], true, false);
     expect(actions(el)).toEqual([]);
-    expect(el.querySelectorAll('[data-tour-row]').length).toBe(1);
+    expect(el.querySelector('[data-open-history]')).not.toBeNull();
   });
 });

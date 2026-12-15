@@ -410,3 +410,14 @@ export function linesAmount(lines: { quantite: number | null; tarif: number }[])
 /** `<input type="month">` (`YYYY-MM`) → période (`YYYY-MM-01`). */
 export function monthToPeriode(month: string): string { return `${month}-01`; }
 export function periodeToMonth(periode: string): string { return periode.slice(0, 7); }
+
+/** Situation soumise (EN_VALIDATION) — onglet « Sous-traitance » de /finance/cost/approval.
+ *  Montants dans la devise de la sous-traitance ; budget et cumul validé pour l'aperçu (RG-12). */
+export interface StPendingSituationDto {
+  id: number; ordreId: number; referenceOst: string; titre: string | null;
+  affaireId: number; affaireReference: string; sousTraitantName: string | null;
+  typeContrat: string | null; ordreStatut: string;
+  periode: string; pctAvancement: number | null; montantInitial: number;
+  montantBudget: number; cumulValide: number; devise: string;
+  createdByName: string | null; submittedAt: string | null;
+}

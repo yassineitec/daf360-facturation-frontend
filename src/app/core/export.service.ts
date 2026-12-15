@@ -52,6 +52,11 @@ export class ExportService {
     return this.post(`/affaires/${affaireId}/export/expenses.xlsx`, { ids });
   }
 
+  /** Onglet Sous-traitance : ids = sous-traitances affichées après recherche et filtres. */
+  affaireSousTraitances(affaireId: number, ids: number[]): Observable<Blob> {
+    return this.post(`/affaires/${affaireId}/export/subcontracting.xlsx`, { ids });
+  }
+
   /**
    * Onglet Historique : exception au contrat « ids seuls » — les lignes partent avec leurs
    * libellés déjà traduits (plus de 150 codes d'événements et de champs, traduits côté
@@ -222,6 +227,14 @@ export class ExportService {
   }
 
   /** Onglet Historique de la fiche client : lignes affichées, libellés traduits. */
+  /** Historique de la négociation d'une sous-traitance (tiroir de la fiche affaire). */
+  ordreNegociation(ordreId: number, rows: {
+    id: string; date: string; category: string; event: string;
+    reference: string | null; user: string; details: string;
+  }[]): Observable<Blob> {
+    return this.post(`/ordres-st/${ordreId}/export/negociation.xlsx`, { rows });
+  }
+
   clientHistory(clientId: number, rows: {
     id: string; date: string; category: string; event: string;
     reference: string | null; user: string; details: string;

@@ -1,20 +1,21 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Component, TemplateRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
-  SelectComponent, SelectOption, TableColumn, TableConfig, TableRow,
+  BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent,
+  ModalRef, ModalService, SearchToolbarComponent, SelectComponent, SelectOption, TableColumn, TableConfig, TableRow,
+  ToggleComponent,
 } from '@khalilrebhiitec/daf360';
-import { TableActionComponent } from '../../../shared/table-action.component';
 import { tableTools } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
-import { StApprovalTierDto } from '../subcontracting.model';
-import { matrixWarnings } from './st-matrix.util';
+import { fmtAmt, StApprovalTierDto } from '../subcontracting.model';
+import { MatrixWarning, matrixWarnings } from './st-matrix.util';
 
+/** Onglet « Matrice sous-traitance » de l'administration finance : tranches de montant (EUR) du
+ *  pays sélectionné → rôles valideurs ordonnés. Même trame que l'onglet Relances. */
 @Component({
   selector: 'app-st-matrix',
-  imports: [NgTemplateOutlet, TranslatePipe, ButtonComponent, CheckboxComponent, DafCellDirective,
-            DataTableComponent, FormFieldComponent, SelectComponent, TableActionComponent],
+  imports: [TranslatePipe, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent,
+            FormFieldComponent, SearchToolbarComponent, SelectComponent, ToggleComponent],
   templateUrl: './st-matrix.component.html',
 })
 export class StMatrixComponent {
@@ -22,73 +23,114 @@ export class StMatrixComponent {
 
   private readonly wf = inject(StWorkflowService);
   private readonly translate = inject(TranslateService);
+  private readonly modal = inject(ModalService);
+
+  private readonly formTpl = viewChild.required<TemplateRef<unknown>>('formTpl');
+  private formRef: ModalRef | null = null;
 
   readonly tiers = signal<StApprovalTierDto[]>([]);
   readonly roles = signal<string[]>([]);
+  readonly loading = signal(true);
   readonly editing = signal<StApprovalTierDto | null>(null);
-  readonly confirmDelete = signal<number | null>(null);
   readonly error = signal<string | null>(null);
-  /** Avertissements sur la matrice telle qu'elle serait une fois la tranche en cours d'édition enregistrée. */
+  readonly formError = signal<string | null>(null);
+  readonly saving = signal(false);
+  readonly search = signal('');
+  readonly roleToAdd = signal('');
+
+  /** Trous et chevauchements de la matrice enregistrée. */
+  readonly savedWarnings = computed(() => matrixWarnings(this.tiers()));
+  /** Même contrôle sur la matrice telle qu'elle serait une fois la tranche éditée enregistrée. */
   readonly warnings = computed(() => {
     const e = this.editing();
-    let list = this.tiers();
-    if (e) {
-      const draft = { ...e, minAmountEur: Number(e.minAmountEur ?? 0) };
-      list = e.id != null ? list.map(t => t.id === e.id ? draft : t) : [...list, draft];
-    }
+    if (!e) return [];
+    const draft = { ...e, minAmountEur: Number(e.minAmountEur ?? 0) };
+    const list = e.id != null ? this.tiers().map(t => t.id === e.id ? draft : t) : [...this.tiers(), draft];
     return matrixWarnings(list);
   });
-  roleToAdd = '';
 
-  /** Tranche dont la suppression attend confirmation (panneau au-dessus du tableau). */
-  readonly confirmTier = computed(() => this.tiers().find(t => t.id === this.confirmDelete()) ?? null);
+  warningText(w: MatrixWarning): string {
+    return w.kind === 'gap'
+      ? this.translate.instant('SUBCONTRACTING.MATRIX.GAP', { from: w.from, to: w.to })
+      : this.translate.instant('SUBCONTRACTING.MATRIX.OVERLAP', { a: w.a, b: w.b });
+  }
 
   protected readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
     return [
-      { key: 'min',      label: t('SUBCONTRACTING.MATRIX.COL.MIN'),    type: 'text', align: 'right', sortable: true,
+      { key: 'min',    label: t('SUBCONTRACTING.MATRIX.COL.MIN'),    type: 'text', align: 'right', sortable: true,
         sortAccessor: row => (row['_raw'] as StApprovalTierDto).minAmountEur },
-      { key: 'max',      label: t('SUBCONTRACTING.MATRIX.COL.MAX'),    type: 'text', align: 'right', sortable: true,
-        sortAccessor: row => (row['_raw'] as StApprovalTierDto).maxAmountEur },
-      { key: 'roles',    label: t('SUBCONTRACTING.MATRIX.COL.ROLES'),  type: 'custom' },
-      { key: 'active',   label: t('SUBCONTRACTING.MATRIX.COL.ACTIVE'), type: 'badge' },
-      { key: '_actions', label: '', align: 'right', width: '7rem' },
+      { key: 'max',    label: t('SUBCONTRACTING.MATRIX.COL.MAX'),    type: 'text', align: 'right', sortable: true,
+        sortAccessor: row => (row['_raw'] as StApprovalTierDto).maxAmountEur ?? Number.MAX_VALUE },
+      { key: 'roles',  label: t('SUBCONTRACTING.MATRIX.COL.ROLES'),  type: 'custom' },
+      { key: 'active', label: t('SUBCONTRACTING.MATRIX.COL.ACTIVE'), type: 'badge', sortable: true,
+        sortAccessor: row => (row['_raw'] as StApprovalTierDto).isActive ? 1 : 0 },
     ];
   });
 
+  /** Tranches triées par minimum ; la recherche porte sur les rôles et les bornes. */
   protected readonly rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
-    return this.tiers().map(tier => ({
-      id:     tier.id ?? '',
-      min:    tier.minAmountEur,
-      max:    tier.maxAmountEur ?? t('SUBCONTRACTING.MATRIX.NO_MAX'),
-      active: {
-        label:   tier.isActive ? '✓' : '—',
-        options: { variant: tier.isActive ? 'success' : 'neutral', size: 'sm' },
-      } satisfies BadgeCell,
-      _raw:   tier,
-    }));
+    const q = this.search().trim().toLowerCase();
+    return [...this.tiers()]
+      .sort((a, b) => a.minAmountEur - b.minAmountEur)
+      .filter(tier => !q || [String(tier.minAmountEur), String(tier.maxAmountEur ?? ''), ...tier.roles]
+        .some(v => v.toLowerCase().includes(q)))
+      .map(tier => ({
+        id:     tier.id ?? '',
+        min:    fmtAmt(tier.minAmountEur, 'EUR'),
+        max:    tier.maxAmountEur != null ? fmtAmt(tier.maxAmountEur, 'EUR') : t('SUBCONTRACTING.MATRIX.NO_MAX'),
+        active: {
+          label:   t(tier.isActive ? 'SUBCONTRACTING.MATRIX.COL.ACTIVE' : 'SUBCONTRACTING.MATRIX.INACTIVE'),
+          options: { variant: tier.isActive ? 'success' : 'neutral', dot: true, size: 'sm' },
+        } satisfies BadgeCell,
+        _raw:   tier,
+      }));
   });
 
-  protected readonly config = computed<TableConfig>(() => ({
-    showHeader: false,
-    hoverable:  true,
-    ...tableTools(this.translate),
-  }));
+  protected readonly config = computed<TableConfig>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return {
+      showHeader:   false,
+      hoverable:    true,
+      loading:      this.loading(),
+      skeletonRows: 3,
+      emptyMessage: t('SUBCONTRACTING.MATRIX.EMPTY'),
+      ...tableTools(this.translate),
+      actions: [
+        { id: 'edit', icon: 'edit', tooltip: t('SUBCONTRACTING.MATRIX.A11Y.EDIT'),
+          onClick: (row: TableRow) => this.edit(this.raw(row)) },
+        { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('SUBCONTRACTING.MATRIX.A11Y.DELETE'),
+          onClick: (row: TableRow) => this.confirmRemove(this.raw(row)) },
+      ],
+    };
+  });
 
   /** Rôles encore ajoutables à la tranche éditée, pour le daf-select. */
-  protected readonly roleOptions = computed<SelectOption[]>(() =>
-    this.availableRoles().map(r => ({ value: r, label: r })));
+  protected readonly roleOptions = computed<SelectOption[]>(() => {
+    const used = new Set((this.editing()?.roles ?? []).map(r => r.toLowerCase()));
+    return this.roles().filter(r => !used.has(r.toLowerCase())).map(r => ({ value: r, label: r }));
+  });
 
   protected raw(row: TableRow): StApprovalTierDto { return row['_raw'] as StApprovalTierDto; }
 
+  /** Champ numérique de la lib : vide → null. */
+  num(v: unknown): number | null { return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); }
+
   private readonly reload = effect(() => { this.paysId(); this.load(); });
 
-  constructor() { this.wf.roles().subscribe({ next: r => this.roles.set(r), error: e => this.fail(e) }); }
+  constructor() { this.wf.roles().subscribe({ next: r => this.roles.set(r), error: e => this.error.set(this.errorText(e)) }); }
 
-  load(): void { this.wf.listTiers(this.paysId()).subscribe({ next: t => this.tiers.set(t), error: e => this.fail(e) }); }
+  load(): void {
+    this.loading.set(true);
+    this.wf.listTiers(this.paysId()).subscribe({
+      next: t => { this.tiers.set(t); this.loading.set(false); },
+      error: e => { this.error.set(this.errorText(e)); this.loading.set(false); },
+    });
+  }
 
   /** Modifie un champ de la tranche en cours d'édition (met à jour le signal, donc les avertissements). */
   patch(change: Partial<StApprovalTierDto>): void {
@@ -96,19 +138,48 @@ export class StMatrixComponent {
     if (e) this.editing.set({ ...e, ...change });
   }
 
+  /** Nouvelle tranche : commence juste après le plafond de la dernière tranche active. */
   add(): void {
     const last = [...this.tiers()].filter(t => t.isActive).sort((a, b) => a.minAmountEur - b.minAmountEur).at(-1);
     const min = last?.maxAmountEur != null ? +(last.maxAmountEur + 0.001).toFixed(3) : 0;
     this.edit({ id: null, paysId: this.paysId(), minAmountEur: min, maxAmountEur: null, isActive: true, roles: [] });
   }
-  edit(t: StApprovalTierDto): void { this.error.set(null); this.roleToAdd = ''; this.editing.set({ ...t, roles: [...t.roles] }); }
+
+  edit(t: StApprovalTierDto): void {
+    this.formError.set(null);
+    this.roleToAdd.set('');
+    this.editing.set({ ...t, roles: [...t.roles] });
+    const tr = (k: string) => this.translate.instant(k);
+    this.formRef = this.modal.open({
+      minWidth:    '360px',
+      minHeight:   '260px',
+      resizable:   true,
+      maximizable: true,
+      title: tr(t.id != null ? 'SUBCONTRACTING.MATRIX.EDIT_TITLE' : 'SUBCONTRACTING.MATRIX.NEW_TITLE'),
+      icon:  'account_tree',
+      body:  this.formTpl(),
+      size:  'md',
+      closeOnBackdrop: false,
+      buttons: [
+        { label: tr('ADMIN.COMMON.CANCEL'), variant: 'secondary', action: () => this.closeForm() },
+        { label: tr('ADMIN.COMMON.SAVE'),   variant: 'primary', icon: 'save', action: () => this.save() },
+      ],
+    });
+  }
+
+  closeForm(): void {
+    this.formRef?.close();
+    this.formRef = null;
+    this.editing.set(null);
+  }
 
   addRole(): void {
-    const e = this.editing();
-    if (!e || !this.roleToAdd || e.roles.some(r => r.toLowerCase() === this.roleToAdd.toLowerCase())) return;
-    this.editing.set({ ...e, roles: [...e.roles, this.roleToAdd] });
-    this.roleToAdd = '';
+    const e = this.editing(), role = this.roleToAdd();
+    if (!e || !role || e.roles.some(r => r.toLowerCase() === role.toLowerCase())) return;
+    this.editing.set({ ...e, roles: [...e.roles, role] });
+    this.roleToAdd.set('');
   }
+
   move(i: number, delta: -1 | 1): void {
     const e = this.editing();
     if (!e) return;
@@ -118,6 +189,7 @@ export class StMatrixComponent {
     [r[i], r[j]] = [r[j], r[i]];
     this.editing.set({ ...e, roles: r });
   }
+
   removeRole(i: number): void {
     const e = this.editing();
     if (e) this.editing.set({ ...e, roles: e.roles.filter((_, k) => k !== i) });
@@ -125,26 +197,44 @@ export class StMatrixComponent {
 
   save(): void {
     const e = this.editing();
-    if (!e || !e.roles.length) return;
+    if (!e || this.saving()) return;
+    // Les boutons de la modale sont figés à l'ouverture : la validation se signale ici.
+    if (!e.roles.length) { this.formError.set(this.translate.instant('SUBCONTRACTING.MATRIX.ERROR_ROLES')); return; }
+    this.saving.set(true);
+    this.formError.set(null);
     this.wf.saveTier(e).subscribe({
-      next: () => { this.editing.set(null); this.load(); },
-      error: err => this.fail(err),
+      next: () => { this.saving.set(false); this.closeForm(); this.load(); },
+      error: err => { this.saving.set(false); this.formError.set(this.errorText(err)); },
     });
   }
+
+  /** Suppression confirmée dans une petite pop-up, comme la désactivation d'une valeur de liste. */
+  confirmRemove(tier: StApprovalTierDto): void {
+    if (tier.id == null) return;
+    const t = (k: string) => this.translate.instant(k);
+    const max = tier.maxAmountEur != null ? fmtAmt(tier.maxAmountEur, 'EUR') : t('SUBCONTRACTING.MATRIX.NO_MAX');
+    this.modal.open({
+      title: t('SUBCONTRACTING.MATRIX.A11Y.DELETE'),
+      body:  `${t('SUBCONTRACTING.MATRIX.DELETE_CONFIRM')} (${fmtAmt(tier.minAmountEur, 'EUR')} → ${max})`,
+      size:  'sm',
+      buttons: [
+        { label: t('ADMIN.COMMON.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: t('ADMIN.COMMON.DELETE'), variant: 'primary', icon: 'delete', action: r => { r.close(); this.remove(tier.id!); } },
+      ],
+    });
+  }
+
+  private remove(id: number): void {
+    this.error.set(null);
+    this.wf.deleteTier(id).subscribe({ next: () => this.load(), error: e => this.error.set(this.errorText(e)) });
+  }
+
   /** 422 → libellé de la règle s'il existe, sinon `detail` ; 403 → accès refusé. */
-  private fail(e: unknown): void {
+  private errorText(e: unknown): string {
     const { key, detail } = StWorkflowService.errorKey(e);
     const translated = key ? this.translate.instant(key) : null;
-    if (translated && translated !== key) { this.error.set(translated); return; }
+    if (translated && translated !== key) return translated;
     const status = (e as { status?: number })?.status;
-    this.error.set(status === 403 ? this.translate.instant('ERRORS.FORBIDDEN')
-      : detail || this.translate.instant('ERRORS.SERVER'));
-  }
-  remove(id: number): void {
-    this.wf.deleteTier(id).subscribe({ next: () => { this.confirmDelete.set(null); this.load(); }, error: e => { this.confirmDelete.set(null); this.fail(e); } });
-  }
-  availableRoles(): string[] {
-    const used = new Set((this.editing()?.roles ?? []).map(r => r.toLowerCase()));
-    return this.roles().filter(r => !used.has(r.toLowerCase()));
+    return status === 403 ? this.translate.instant('ERRORS.FORBIDDEN') : detail || this.translate.instant('ERRORS.SERVER');
   }
 }

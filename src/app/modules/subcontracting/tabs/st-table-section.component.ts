@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
+  AvatarCell, BadgeCell, DataTableComponent,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { SousTraitantDto } from '../subcontracting.model';
-import { TableActionComponent } from '../../../shared/table-action.component';
 import { initials } from '../subcontracting-display';
 import { tableTools } from '../../../shared/table-tools';
 
@@ -13,33 +12,20 @@ import { tableTools } from '../../../shared/table-tools';
  * List view of the Sous-traitants tab on the house table style (UI-PLAYBOOK §6b): no
  * wrapper and no outer card, `showHeader: false`, `emptyMessage`, icon-only row actions.
  *
- * Stateless: list in, `(edit)` / `(deactivate)` out.
+ * Stateless: list in, `(open)` out — comme le tableau clients : une seule action « Voir la
+ * fiche » ; Modifier et Désactiver sont sur la fiche.
  */
 @Component({
   selector: 'app-st-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TableActionComponent],
+  imports: [DataTableComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
       [columns]="columns()"
       [rows]="rows()"
-      [config]="config()">
-
-      <!-- Conditional per row (deactivate only on an active one) and permission-gated,
-           so it cannot be config.actions: TableAction has no row predicate (§6b rule 4). -->
-      <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          @if (canManage()) {
-            <fact-table-action id="edit" [tooltip]="tips().edit" (action)="edit.emit(row['_raw'])" />
-            @if (row['_raw'].isActive) {
-              <fact-table-action id="delete" variant="danger" [tooltip]="tips().deactivate"
-                                 (action)="deactivate.emit(row['_raw'])" />
-            }
-          }
-        </div>
-      </ng-template>
-
+      [config]="config()"
+      (rowClick)="open.emit($any($event)['_raw'])">
     </daf-data-table>
   `,
 })
@@ -53,18 +39,9 @@ export class StTableSectionComponent {
   list         = input.required<SousTraitantDto[]>();
   loading      = input(false);
   emptyMessage = input('');
-  canManage    = input(false);
 
-  readonly edit       = output<SousTraitantDto>();
-  readonly deactivate = output<SousTraitantDto>();
-
-  protected readonly tips = computed(() => {
-    this.translate.currentLang();
-    return {
-      edit:       this.translate.instant('SUBCONTRACTING.ST.EDIT'),
-      deactivate: this.translate.instant('SUBCONTRACTING.ST.DEACTIVATE'),
-    };
-  });
+  /** Clic sur la ligne : fiche sous-traitant (subcontracting/:id). */
+  readonly open = output<SousTraitantDto>();
 
   protected readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
@@ -77,9 +54,6 @@ export class StTableSectionComponent {
       { key: 'city',   label: t('SUBCONTRACTING.ST.CITY'),       type: 'text',   sortable: true },
       { key: 'taxId',   label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'),  type: 'text',   sortable: true },
       { key: 'status',  label: t('SUBCONTRACTING.ST.TABLE.STATUS'),  type: 'badge',  sortable: true },
-      // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
-      // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
-      { key: '_actions', label: '', align: 'right', width: '7rem' }, // jusqu'à 2 boutons
     ];
   });
 
@@ -108,13 +82,18 @@ export class StTableSectionComponent {
     }));
   });
 
-  protected readonly config = computed<TableConfig>(() => ({
+  protected readonly config = computed<TableConfig>(() => (this.translate.currentLang(), {
     showHeader:   false,
-    // Not hoverable and no rowClick: a subcontractor has no detail page to open.
-    hoverable:    false,
+    // Ligne cliquable : ouvre la fiche sous-traitant.
+    hoverable:    true,
     loading:      this.loading(),
     skeletonRows: 6,
     emptyMessage: this.emptyMessage(),
     ...tableTools(this.translate),
+    actions: [{
+      id:      'view',
+      tooltip: this.translate.instant('SUBCONTRACTING.ST.SEE_FILE'),
+      onClick: (row: TableRow) => this.open.emit(row['_raw'] as SousTraitantDto),
+    }],
   }));
 }

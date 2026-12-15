@@ -1833,7 +1833,15 @@
     "SUBCONTRACTING": {
       "PAGE": "Sous-traitance",
       "INTRO_TITLE": "La sous-traitance",
-      "INTRO_TEXT": "Trois niveaux : l'annuaire des sous-traitants, les ordres de sous-traitance (ordres ST) passés sur une affaire, et l'analyse de marge d'une affaire. Le guide ouvre chaque onglet et vous rend le vôtre à la fin.",
+      "INTRO_TEXT": "L'annuaire des prestataires externes : indicateurs de sous-traitance, recherche, filtres et fiche de chaque sous-traitant. Ce guide fait le tour de la page.",
+      "NEW_TITLE": "Nouveau sous-traitant",
+      "NEW_TEXT": "Ouvre l'assistant de création d'un sous-traitant (identité, coordonnées, contacts). Le nom doit être unique dans l'entité. Le bouton n'apparaît qu'avec le droit de gérer la sous-traitance.",
+      "KPIS_TITLE": "Les indicateurs",
+      "KPIS_TEXT": "Totaux des sous-traitances engagées (en cours, suspendues ou clôturées) des pays cochés : budget, validé, payé, reste à facturer et reste à payer, dans la devise d'affichage. « ≈ » signale qu'un taux du mois n'est pas encore confirmé.",
+      "TOOLBAR_TITLE": "Rechercher et filtrer",
+      "TOOLBAR_TEXT": "La recherche porte sur le nom, le contact, la ville, l'e-mail, le téléphone, le n° fiscal et le pays. « Filtres » combine statut (actifs / inactifs), pays, date de création et fiches sans n° fiscal. Les icônes à droite basculent entre cartes et tableau ; l'export Excel reprend la liste filtrée.",
+      "LIST_TITLE": "La liste",
+      "LIST_TEXT": "Chaque sous-traitant montre son e-mail, son téléphone, son n° fiscal, son pays et sa ville. Un clic ouvre sa fiche, où se trouvent ses ordres, « Modifier » et « Désactiver ». Au retour, vous retrouvez votre recherche, vos filtres, votre vue et le nombre de lignes par page.",
       "TABS_TITLE": "Les onglets",
       "TABS_TEXT": "Sous-traitants, Ordres ST et Analyse des coûts. Une phrase sous les onglets rappelle ce que contient chacun. L'onglet ouvert est gardé dans l'adresse (?tab=…).",
       "ST_TITLE": "Sous-traitants",
@@ -3616,10 +3624,10 @@
         "SLIDE_POSITION": "Graphique {{index}} sur {{count}} : {{title}}",
         "PREV": "Graphique précédent",
         "NEXT": "Graphique suivant",
-        "HELP_INVOICED": "Somme des montants TTC des factures émises, à leur date d'émission, quel que soit leur statut — le graphique de facturation d'origine. En vue par période, la ligne pointillée est le budget prévisionnel réparti linéairement sur la durée de l'affaire, rapporté au mois, au trimestre ou à l'année : ce n'est pas un objectif saisi. En vue cumulée, c'est le budget (plus les TS intégrés s'ils sont inclus).",
-        "HELP_WIP": "Le WIP déclaré dans les onglets WIP et TS WIP, empilé par statut : facturé (validé par la DF), en attente (client ou DF, y compris le solde client non repris) et refusé / annulé. Une déclaration compte dans le mois de fin de sa période. Sur toute l'affaire, TS compris et tous statuts cochés, la somme des barres est la tuile WIP. Les modes autres que Forfait, Régie et Livrable ne déclarent que le WIP des TS.",
+        "HELP_INVOICED": "Les factures émises, à leur date d'émission, quel que soit leur statut, en deux parts empilées : facturé du WIP de l'affaire (orange) et facturé des TS (orange foncé). En vue par période, la ligne pointillée est le budget prévisionnel réparti linéairement sur la durée de l'affaire, rapporté au mois, au trimestre ou à l'année : ce n'est pas un objectif saisi. En vue cumulée, c'est le budget (plus les TS intégrés s'ils sont inclus).",
+        "HELP_WIP": "Le WIP déclaré dans les onglets WIP et TS WIP, en deux parts empilées : le WIP de l'affaire (bleu) et le WIP des TS (bleu foncé), sur les statuts cochés dans les filtres. Une déclaration compte dans le mois de fin de sa période. Sur toute l'affaire, TS compris et tous statuts cochés, la somme des barres est la tuile WIP. Le tableau sous le graphique donne aussi le détail par statut.",
         "HELP_PAYMENTS": "Les règlements reçus sur les factures de l'affaire, à leur date de paiement. Sur toute l'affaire, leur somme est l'encaissé de la jauge « Santé du projet ». En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
-        "HELP_COMPARE": "Les séries choisies au Ctrl + clic, côte à côte par période, dans l'ordre du chemin de l'argent : WIP déclaré (HT, statuts cochés), facturé (TTC, factures émises à leur date d'émission) et encaissé (TTC, règlements à leur date de paiement). Les barres sont groupées et non empilées : le WIP est HT et les deux autres TTC, ils ne se soustraient pas l'un de l'autre. Quand facturé et encaissé sont affichés ensemble, le taux rapporte l'encaissé au facturé, tous deux TTC. En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
+        "HELP_COMPARE": "Les séries choisies au Ctrl + clic, côte à côte par période, dans l'ordre du chemin de l'argent : WIP déclaré (statuts cochés), facturé (factures émises à leur date d'émission) et encaissé (règlements à leur date de paiement). Les barres sont groupées et non empilées. Quand facturé et encaissé sont affichés ensemble, le taux rapporte l'encaissé au facturé. En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
         "FILTERS_TITLE": "Filtrer les graphiques",
         "CLEAR_ALL": "Tout effacer",
         "REMOVE_FILTER": "Retirer le filtre",
@@ -3681,13 +3689,19 @@
         "TABLE_PAYMENT_COUNT_PERIOD": "Paiements de la période",
         "TOTAL_RANGE": "Total de la période",
         "TOTAL_END": "Cumul en fin de période",
-        "INVOICED": "Facturé TTC",
-        "INVOICED_CUMUL": "Facturé TTC cumulé",
+        "INVOICED": "Facturé",
+        "INVOICED_CUMUL": "Facturé cumulé",
         "INVOICE_COUNT": "{{count}} facture(s)",
         "COLLECTED": "Encaissé",
         "COLLECTED_CUMUL": "Encaissé cumulé",
-        "WIP_HT": "WIP HT",
-        "COLLECTED_TTC": "Encaissé TTC",
+        "WIP_HT": "WIP",
+        "WIP_AFFAIRE": "WIP",
+        "WIP_TS": "TS WIP",
+        "INV_AFFAIRE": "Facturé WIP",
+        "INV_TS": "Facturé TS WIP",
+        "PAY_AFFAIRE": "Encaissé WIP",
+        "PAY_TS": "Encaissé TS WIP",
+        "COLLECTED_TTC": "Encaissé",
         "CMP_COLLECTED_RATE": "{{pct}} % du facturé",
         "CMP_STAT_COLLECTED": "Encaissé / facturé",
         "CMP_UNITS_NOTE": "WIP en HT ; facturé et encaissé en TTC.",
@@ -5700,6 +5714,7 @@
       "TAB_HINT_REQUESTS": "Les factures de coût, demandes d'embauche, avances et révisions salariales en attente de votre décision.",
       "TAB_HINT_MISSIONS": "Les ordres de mission chiffrés par les RH, en attente de la décision finance.",
       "TAB_HINT_ADVANCES": "Les avances sur salaire de votre périmètre : décision, signature et remboursement.",
+      "TAB_HINT_SUBCONTRACTING": "Les situations mensuelles soumises par les sous-traitants, en attente de validation.",
       "SUBTITLE": "Flux de travail consolidé pour les validations financières.",
       "SEARCH_PLACEHOLDER": "ID, titre, ou montant...",
       "FILTERS": "Filtres",
@@ -7770,6 +7785,60 @@
       "ERROR_LOAD": "Impossible de charger les sous-traitants.",
       "ERROR_SAVE": "Erreur lors de l'enregistrement.",
       "ERROR_DELETE": "Erreur lors de la suppression.",
+      "DETAIL": {
+        "BACK_TO_LIST": "Sous-traitants",
+        "NOT_FOUND": "Sous-traitant introuvable ou hors de votre périmètre.",
+        "AFFAIRES_BADGE": "{{n}} affaire(s)",
+        "TABS_ARIA": "Sections de la fiche sous-traitant",
+        "TABS": {
+          "OVERVIEW": "Vue générale",
+          "CONTACT": "Contacts",
+          "TRACE": "Suivi"
+        },
+        "ACTIONS": {
+          "TITLE": "Actions",
+          "EDIT": "Modifier le sous-traitant",
+          "EDIT_CONTACTS": "Modifier les contacts",
+          "READ_ONLY": "Consultation seule : vous n'avez pas le droit de modifier les sous-traitants."
+        },
+        "SHOW_AFFAIRE": "Afficher l'affaire",
+        "NO_ORDERS": "Aucune sous-traitance engagée (active, suspendue ou clôturée) pour ce sous-traitant.",
+        "SEARCH_PH": "Rechercher une affaire, une sous-traitance, un statut…",
+        "NO_MATCH": "Aucune sous-traitance ne correspond à la recherche.",
+        "CONTACTS_TITLE": "Interlocuteurs",
+        "PRIMARY": "Principal",
+        "NO_CONTACTS": "Aucun contact enregistré.",
+        "TRACE": {
+          "CREATED_AT": "Créé le",
+          "STATUS": "Statut",
+          "AFFAIRES": "Affaires",
+          "ORDRES": "Sous-traitances engagées",
+          "CONTACTS": "Contacts"
+        }
+      },
+      "WIZARD": {
+        "TITLE": "Nouveau sous-traitant",
+        "TITLE_EDIT": "Modifier le sous-traitant",
+        "SUBTITLE": "Renseignez la fiche du prestataire externe",
+        "BREADCRUMB_LIST": "Sous-traitants",
+        "BREADCRUMB_NEW": "Nouveau",
+        "BREADCRUMB_EDIT": "Modifier",
+        "BREADCRUMB_ARIA": "Fil d'Ariane",
+        "STEPS": [
+          "Identité",
+          "Coordonnées",
+          "Contacts"
+        ],
+        "STEP_COUNTER": "Étape {{current}} sur {{total}}",
+        "NEXT": "Suivant",
+        "PREV": "Précédent",
+        "CANCEL": "Annuler",
+        "CREATE": "Créer le sous-traitant",
+        "SAVE": "Enregistrer",
+        "PROGRESS": "Progression",
+        "LOAD_ERROR": "Impossible de charger ce sous-traitant.",
+        "NO_ENTITY": "Aucune entité : sélectionnez un pays dans la barre avant de créer un sous-traitant."
+      },
       "MODAL": {
         "EDIT_TITLE": "Modifier sous-traitant",
         "NEW_TITLE": "Nouveau sous-traitant",
@@ -7804,6 +7873,9 @@
       "VIEW_GRID": "Vue grille",
       "VIEW_LIST": "Vue liste",
       "FILTER_ALL": "Tous",
+      "FILTERS": "Filtres",
+      "FILTER_APPLY": "Appliquer",
+      "SEE_FILE": "Voir la fiche",
       "FILTER_TITLE": "Filtrer les sous-traitants",
       "FILTER_RESET": "Réinitialiser",
       "KPI": {
@@ -7849,6 +7921,14 @@
       "SYNTHESE": "Sous-traitants engagés (sous-traitance active, suspendue ou clôturée) : budget en vigueur, validé, payé et restes, par sous-traitant puis par affaire. Montants dans la devise d'affichage, au taux mensuel du P&L."
     },
     "WF": {
+      "MENU": "Actions du lot",
+      "BACK_TO_LIST": "Sous-traitances",
+      "SUMMARY": {
+        "RETENU": "Montant retenu",
+        "DEMANDE": "Demandé (sous-traitant)",
+        "ECART": "Écart négocié"
+      },
+      "NO_CONTACT": "Aucun contact",
       "TAB_TITLE": "Sous-traitance",
       "NEW": "Nouvelle sous-traitance",
       "KPI": {
@@ -8064,7 +8144,63 @@
       "NEW_LOCKED": "Les sous-traitances se créent sur une affaire en cours : validez l'affaire pour en ajouter.",
       "EMPTY_FILTER": "Aucune sous-traitance ne correspond à la recherche.",
       "FORM_EDIT": "Modifier la sous-traitance",
-      "AFFAIRE_PERIOD": "Période de l'affaire : du {{from}} au {{to}}"
+      "AFFAIRE_PERIOD": "Période de l'affaire : du {{from}} au {{to}}",
+      "FRISE": {
+        "LABEL": "Avancement de la sous-traitance",
+        "NEGOCIATION": "Négociation",
+        "CONTRAT": "Contrat",
+        "EXECUTION": "Exécution",
+        "CLOTURE": "Clôture",
+        "DONE": "Terminée",
+        "SCOPE": "Périmètre"
+      },
+      "META": {
+        "CONTACT": "Contact",
+        "CHANGE": "Changer le contact",
+        "DAYS": "{{n}} j",
+        "ELAPSED": "{{n}} % du temps écoulé",
+        "ADD_CONTACT": "Ajouter un contact"
+      },
+      "OST_KPI": {
+        "DEMANDE": "Demandé (sous-traitant)",
+        "DEMANDE_HELP": "Dernier montant demandé par le sous-traitant.",
+        "ARX": "Proposition ARX",
+        "ARX_HELP": "Dernier montant proposé par ARX (offre ou contre-proposition).",
+        "ECART": "Écart",
+        "ECART_HELP": "Écart entre la proposition ARX et la demande du sous-traitant.",
+        "TOUR": "Tour",
+        "TOUR_HELP": "Numéro du tour de négociation en cours, ou du dernier tour.",
+        "TOUR_OPEN": "en cours",
+        "TOUR_CLOSED": "clos",
+        "TOURS": "Tours de négociation",
+        "TOURS_HELP": "Nombre de tours avant l'accord.",
+        "RETENU": "Montant retenu",
+        "RETENU_HELP": "Montant convenu à l'issue de la négociation (budget de la sous-traitance).",
+        "DEMANDE_INIT": "Demande initiale",
+        "DEMANDE_INIT_HELP": "Premier montant demandé par le sous-traitant.",
+        "ECART_NEGO": "Écart négocié",
+        "ECART_NEGO_HELP": "Écart entre le montant retenu et la demande initiale du sous-traitant.",
+        "REALISE": "Réalisé",
+        "REALISE_HELP": "Coûts enregistrés sur la sous-traitance.",
+        "RESTE": "Reste",
+        "RESTE_HELP": "Montant retenu moins le réalisé.",
+        "CONSO": "Consommation",
+        "CONSO_HELP": "Part du montant retenu déjà réalisée."
+      },
+      "LAYOUT": {
+        "PROGRESSION": "Progression",
+        "STEP": "Étape",
+        "DETAILS": "Détails du lot",
+        "DUREE": "Durée",
+        "SCOPE": "Périmètre du lot",
+        "CONTRAT_SUB": "Le contrat signé est obligatoire pour activer la sous-traitance.",
+        "CIRCUIT_SUB": "Chaque valideur approuve ou refuse, dans l'ordre du circuit.",
+        "CONTRAT_DONE": "Contrat signé et joint à la sous-traitance.",
+        "CONTRAT_WAIT": "Le contrat se joint une fois la validation finale terminée.",
+        "CONTRAT_HELP": "Joignez le contrat signé (PDF, Word ou image, 10 Mo au plus) avec une description. La sous-traitance devient active dès que le contrat est joint.",
+        "CLOTURE_SUB": "La sous-traitance est clôturée : budget et situations en consultation seule.",
+        "EXEC_TABS": "Suivi de la sous-traitance"
+      }
     },
     "APPROVALS": {
       "TITLE": "Sous-traitances à valider",
@@ -8079,9 +8215,23 @@
         "STEP": "Étape",
         "SUBMITTED": "Soumise le"
       },
+      "SUBTITLE": "Circuits de validation des sous-traitances en attente de votre décision : propositions, validations initiale et finale, avenants.",
+      "KPI_TOTAL": "À valider",
+      "KPI_AVENANTS": "Avenants",
+      "TAB_ALL": "Toutes",
+      "SEARCH_PH": "Rechercher une affaire, un sous-traitant, une sous-traitance…",
+      "FILTER_TITLE": "Filtrer les validations",
+      "EMPTY_FILTERED": "Aucune validation ne correspond à la recherche ou aux filtres.",
       "OPEN": "Ouvrir dans l'affaire"
     },
     "MATRIX": {
+      "NEW_TITLE": "Nouvelle tranche",
+      "EDIT_TITLE": "Modifier la tranche",
+      "EMPTY": "Aucune tranche : aucune sous-traitance de ce pays ne peut être soumise à validation.",
+      "INACTIVE": "Inactive",
+      "ROLES_EMPTY": "Aucun rôle : ajoutez au moins un valideur.",
+      "ERROR_ROLES": "Ajoutez au moins un rôle à la tranche.",
+      "SECTION_ROLES": "Valideurs, dans l'ordre",
       "A11Y": {
         "EDIT": "Modifier la tranche",
         "DELETE": "Supprimer la tranche",
@@ -8105,6 +8255,8 @@
       "DELETE_CONFIRM": "Supprimer cette tranche ?"
     },
     "BUDGET": {
+      "PAID_OF": "{{paid}} payés sur {{budget}}",
+      "INITIAL_WAS": "Budget initial : {{amount}}",
       "TITLE": "Budget",
       "EN_VIGUEUR": "Budget en vigueur",
       "INITIAL": "Budget initial",
@@ -8133,7 +8285,34 @@
       "HINT": "Une ligne déjà utilisée par une situation garde son tarif : désactivez-la puis créez-en une nouvelle.",
       "DELETE_CONFIRM": "Supprimer définitivement cette ligne de paramétrage ?"
     },
+    "SIT_QUEUE": {
+      "KPI_COUNT": "Situations à valider",
+      "KPI_OST": "Sous-traitances concernées",
+      "KPI_ST": "Sous-traitants",
+      "SEARCH_PH": "Rechercher une affaire, une sous-traitance, un sous-traitant, un mois…",
+      "FILTER_TITLE": "Filtrer les situations",
+      "EMPTY": "Aucune situation en attente de validation.",
+      "EMPTY_FILTERED": "Aucune situation ne correspond à la recherche.",
+      "SUBMITTED_AMOUNT": "Montant soumis par le sous-traitant : {{amount}}",
+      "REMAINING": "Déjà validé : {{validated}} — reste sur le budget après cette validation : {{remaining}}",
+      "VALIDATE_NOT_ACTIVE": "Valider (sous-traitance non active)",
+      "MENU": "Actions",
+      "MODAL_VALIDATE": "Valider la situation",
+      "MODAL_REFUSE": "Refuser la situation",
+      "COL": {
+        "AFFAIRE": "Affaire",
+        "OST": "Sous-traitance",
+        "ST": "Sous-traitant",
+        "MOIS": "Mois",
+        "PCT": "Avancement",
+        "MONTANT": "Montant soumis",
+        "SUBMITTED": "Soumise le"
+      }
+    },
     "SIT": {
+      "TOTAL": "Total",
+      "PAY_FUTURE": "La date de paiement ne peut pas être postérieure à aujourd'hui.",
+      "MONTH_PH": "Choisir un mois",
       "TITLE": "Situations",
       "NEW": "Nouvelle situation",
       "READ_ONLY": "Sous-traitance non active : situations en lecture seule (facture et paiement restent possibles).",
@@ -8166,6 +8345,7 @@
       "EMPTY": "Aucune situation.",
       "COL": {
         "MOIS": "Mois",
+        "PCT": "Avancement du mois",
         "INITIAL": "Montant initial",
         "MODE": "Validation",
         "VALIDE": "Montant validé",
@@ -8226,6 +8406,24 @@
         "DELETE": "Supprimer"
       }
     },
+    "KPI": {
+      "ENGAGED": "Sous-traitants engagés",
+      "ENGAGED_DELTA": "{{n}} sous-traitance(s) engagée(s)",
+      "INACTIVE": "{{n}} désactivé(s)",
+      "ENGAGED_HELP": "Sous-traitants ayant au moins une sous-traitance active, suspendue ou clôturée dans les pays sélectionnés.",
+      "BUDGET": "Budget en vigueur",
+      "BUDGET_HELP": "Somme des budgets des sous-traitances engagées, au taux de fin du mois en cours du P&L.",
+      "VALIDE": "Validé",
+      "VALIDE_DELTA": "{{pct}} du budget",
+      "VALIDE_HELP": "Montants validés des situations (validées, en attente de paiement ou payées), au taux moyen du mois de chaque situation.",
+      "PAYE": "Payé",
+      "PAYE_DELTA": "{{pct}} du validé",
+      "PAYE_HELP": "Montants des situations payées, au taux moyen du mois de chaque situation.",
+      "RESTE_FACTURER": "Reste à facturer",
+      "RESTE_FACTURER_HELP": "Budget en vigueur moins le validé : ce que les sous-traitants peuvent encore facturer.",
+      "RESTE_PAYER": "Reste à payer",
+      "RESTE_PAYER_HELP": "Validé moins payé : situations validées pas encore réglées."
+    },
     "SYN": {
       "EMPTY": "Aucun sous-traitant engagé dans ce périmètre.",
       "LOADING": "Chargement…",
@@ -8261,6 +8459,91 @@
       "EN_VALIDATION_HINT": "Proposition de {{amount}} en validation : ARX répond par ses valideurs.",
       "REJECT_HINT": "Refuser la proposition du sous-traitant revient à lui faire une contre-proposition : saisissez le nouveau montant d'ARX.",
       "EMPTY": "Aucun tour de négociation.",
+      "DANGER_HINT": "Cette action refuse définitivement la sous-traitance : elle passera au statut Refusée.",
+      "HIST": {
+        "SEARCH": "Rechercher dans la négociation…",
+        "EMPTY": "Aucun événement de négociation.",
+        "CATEGORIES": {
+          "PROPOSITION": "Proposition",
+          "VALIDATION": "Validation",
+          "REPONSE": "Réponse",
+          "DECISION": "Décision"
+        },
+        "EVENTS": {
+          "OFFRE_SOUS_TRAITANT": "Demande du sous-traitant",
+          "OFFRE_ARX": "Proposition d'ARX",
+          "STEP_APPROUVE": "Proposition validée",
+          "STEP_REFUSE": "Proposition refusée",
+          "STEP_ANNULE": "Étape de validation annulée",
+          "REPONSE_ACCEPTE": "Proposition acceptée",
+          "REPONSE_REFUSE": "Proposition refusée",
+          "REPONSE_CONTRE_PROPOSE": "Contre-proposition",
+          "DECISION_ACCEPTE": "Contre-proposition acceptée",
+          "DECISION_REFUSE": "Refus définitif",
+          "DECISION_RELANCE": "Tour relancé",
+          "RELANCE_SOUS_TRAITANT": "Relancé par le sous-traitant",
+          "RELANCE_ARX": "Relancé par ARX",
+          "RETENU": "Montant retenu"
+        },
+        "FIELDS": {
+          "montant": "Montant",
+          "dateOffre": "Date de la proposition",
+          "canal": "Canal",
+          "role": "Rôle",
+          "etape": "Étape",
+          "partie": "Partie",
+          "contreMontant": "Contre-proposition",
+          "ecart": "Écart",
+          "dateReponse": "Date de la réponse",
+          "montantRetenu": "Montant retenu"
+        }
+      },
+      "HISTORY": "Historique de la négociation",
+      "TOUR_N": "Tour {{n}}",
+      "NEXT": {
+        "TITLE": "À faire maintenant",
+        "DECIDE": "Proposition de {{amount}} à valider — étape {{order}} · {{role}}",
+        "EN_VALIDATION": "Proposition de {{amount}} en cours de validation",
+        "WAITING_ROLE": "en attente de : {{role}}",
+        "ATTENTE_ST": "En attente de la réponse du sous-traitant à la contre-proposition de {{amount}}",
+        "ARX_SANS_REPONSE": "En attente de la réponse du sous-traitant à la proposition d'ARX de {{amount}}",
+        "ST_ANSWER": "Réponse du sous-traitant :",
+        "HELP_ARIA": "Explication",
+        "MORE": "Autres réponses",
+        "HELP": {
+          "EN_VALIDATION": "La proposition du sous-traitant passe par le circuit de validation. Chaque valideur l'approuve, ou la refuse avec une contre-proposition d'ARX.",
+          "ATTENTE_ST": "Un valideur a fait une contre-proposition. Enregistrez la réponse du sous-traitant : il accepte (le montant est retenu), il fait une nouvelle demande (nouveau tour) ou il refuse définitivement (la sous-traitance est refusée).",
+          "ARX_SANS_REPONSE": "ARX a fait une proposition. Enregistrez la réponse du sous-traitant : il accepte (le montant est retenu) ou il refuse.",
+          "DECIDE": "Vous êtes le valideur attendu. Valider fait passer la proposition à l'étape suivante ; refuser ouvre une contre-proposition d'ARX.",
+          "WAITING": "Saisissez le montant demandé par le sous-traitant pour ouvrir le premier tour de négociation."
+        },
+        "SUB": {
+          "ATTENTE_ST": "Enregistrez la réponse du sous-traitant pour passer à l'étape du contrat.",
+          "ARX_SANS_REPONSE": "Enregistrez la réponse du sous-traitant pour passer à l'étape du contrat.",
+          "EN_VALIDATION": "La proposition du sous-traitant est en cours de validation.",
+          "DECIDE": "Votre décision est attendue sur la proposition du sous-traitant.",
+          "WAITING": "Saisissez la demande du sous-traitant pour ouvrir la négociation.",
+          "EMPTY": "La négociation n'a pas encore commencé."
+        }
+      },
+      "EV": {
+        "OFFRE": {
+          "SOUS_TRAITANT": "Le sous-traitant demande {{amount}}",
+          "ARX": "ARX propose {{amount}}"
+        },
+        "REPONSE": {
+          "ACCEPTE": "{{partie}} accepte",
+          "REFUSE": "{{partie}} refuse",
+          "CONTRE_PROPOSE": "{{partie}} contre-propose {{amount}}"
+        },
+        "STEP": {
+          "APPROUVE": "{{role}} valide",
+          "REFUSE": "{{role}} refuse",
+          "EN_ATTENTE": "Validation attendue : {{role}}",
+          "ANNULE": "{{role}} : étape annulée"
+        },
+        "WAITING_ST": "Réponse du sous-traitant attendue"
+      },
       "RETENU": "Montant retenu",
       "CONFIRM": "Confirmer",
       "DATE_HINT": "Aujourd'hui au plus tard.",
@@ -8334,7 +8617,13 @@
           "SOUS_TRAITANT": "Le sous-traitant refuse définitivement",
           "ARX": "Refuser définitivement"
         },
-        "RELAUNCH_ST": "Le sous-traitant contre-propose (nouvelle demande)"
+        "RELAUNCH_ST": "Le sous-traitant contre-propose (nouvelle demande)",
+        "SHORT": {
+          "ACCEPT": "Accepte {{amount}}",
+          "ACCEPT_PLAIN": "Accepter",
+          "RELAUNCH": "Nouvelle demande",
+          "REFUSE_FINAL": "Refus définitif"
+        }
       },
       "DIALOG": {
         "first-request": "Demande du sous-traitant (tour {{n}}) : elle part en validation auprès des valideurs",
@@ -8353,6 +8642,10 @@
         "AMOUNT": "Saisissez un montant positif.",
         "DATE": "La date est obligatoire.",
         "DATE_FUTURE": "La date ne peut pas être dans le futur."
+      },
+      "RECAP": {
+        "DONE": "Négociation terminée en {{n}} tour(s), montant retenu {{amount}}.",
+        "NO_DEAL": "Négociation close sans accord après {{n}} tour(s)."
       }
     }
   },

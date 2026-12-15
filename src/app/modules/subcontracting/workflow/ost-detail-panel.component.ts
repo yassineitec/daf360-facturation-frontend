@@ -1,22 +1,22 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  BadgeVariant, ButtonComponent, CardComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent,
-  SelectComponent, SelectOption, StatusBadgeComponent, UploadedFile,
+  ActionMenuComponent, ActionMenuItem, ProgressBarComponent, BadgeVariant, ButtonComponent, CardComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent,
+  AvatarComponent, MetricCardComponent, MetricCardOptions, MetricDelta, SectionCardComponent, SectionTitleComponent, SelectComponent, SelectOption, StatusBadgeComponent,
+  ModalButton, StepperConfig, StepperStep, TabItem, TabsComponent, UploadedFile,
 } from '@khalilrebhiitec/daf360';
+import { ModalButtonsMemo } from '../../../shared/modal-buttons';
 import { UserStore } from '../../../core/user.store';
 import { StWorkflowService } from '../st-workflow.service';
 import { StContactService } from '../st-contact.service';
-import { OST_BADGE_VARIANT, stCircuitLabel } from '../subcontracting-display';
-import { OstCoutsSectionComponent } from './ost-couts-section.component';
-import { OstBudgetSectionComponent } from './ost-budget-section.component';
+import { OST_BADGE_VARIANT, ostPeriodText, stCircuitLabel } from '../subcontracting-display';
 import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { OstSituationsSectionComponent } from './ost-situations-section.component';
-import { OstAvenantsSectionComponent } from './ost-avenants-section.component';
-import { OstNegociationSectionComponent } from './ost-negociation-section.component';
-import { fmtAmt, OstDetailDto, StCircuitDto, StContactDto } from '../subcontracting.model';
+import { OstNegociationSectionComponent, StepDecision } from './ost-negociation-section.component';
+import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { fmtAmt, fmtPct, OstDetailDto, StCircuitDto, StContactDto } from '../subcontracting.model';
 
 type Dialog = null
   | { kind: 'approve'; stepId: number }
@@ -29,19 +29,25 @@ type Dialog = null
  *  Composants de la bibliothèque daf360 (carte, boutons, champs, badges). */
 @Component({
   selector: 'app-ost-detail-panel',
-  imports: [DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
-            FormFieldComponent, SelectComponent,
-            OstCoutsSectionComponent, OstBudgetSectionComponent, OstTarifsSectionComponent, OstSituationsSectionComponent, OstAvenantsSectionComponent,
-            OstNegociationSectionComponent],
+  imports: [ActionMenuComponent, ProgressBarComponent, DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
+            FormFieldComponent, SelectComponent, AvatarComponent, SectionCardComponent, SectionTitleComponent, MetricCardComponent, TabsComponent,
+            OstTarifsSectionComponent, OstSituationsSectionComponent,
+            OstNegociationSectionComponent, DafModalComponent],
   templateUrl: './ost-detail-panel.component.html',
+  // Cartes KPI un peu plus petites (2026-12-15) : la lib n'a pas d'option de taille.
+  styles: [`
+    [data-ost-kpis] ::ng-deep .glass-card { padding: 0.75rem; }
+    [data-ost-kpis] ::ng-deep .glass-card > div:first-child { margin-bottom: 0.375rem; }
+    [data-ost-kpis] ::ng-deep .glass-card p.text-\\[22px\\] { font-size: 18px; }
+  `],
 })
 export class OstDetailPanelComponent {
   readonly detail = input.required<OstDetailDto>();
   /** Le détail a changé côté serveur (nouvelle version à afficher et liste à recharger) ; null = supprimée. */
   readonly changed = output<OstDetailDto | null>();
   readonly editRequested = output<OstDetailDto>();
-  /** Bouton « Masquer » de l'en-tête. */
-  readonly closed = output<void>();
+  /** Retour à la liste (bouton « Sous-traitances » de la barre du haut). */
+  readonly back = output<void>();
 
   private readonly wf = inject(StWorkflowService);
   private readonly contactSvc = inject(StContactService);
@@ -72,6 +78,15 @@ export class OstDetailPanelComponent {
     }
   }
   readonly fmtAmt = fmtAmt;
+
+  /** Écart entre le montant demandé par le sous-traitant et le montant retenu (négociation). */
+  readonly negotiatedGap = computed(() => {
+    const { montantPropose: asked, montantBudget: kept } = this.detail().ordre;
+    if (!asked || kept == null) return '—';
+    const pct = (kept - asked) * 100 / asked;
+    return (pct > 0 ? '+' : pct < 0 ? '−' : '') + fmtPct(Math.abs(pct));
+  });
+
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_ST'));
   readonly statut = computed(() => this.detail().ordre.statut);
   readonly is = (s: string) => this.statut() === s;
@@ -89,9 +104,242 @@ export class OstDetailPanelComponent {
              : this.translate.instant('SUBCONTRACTING.WF.STEP_WAITING', { label });
   });
 
+  /** Frise d'avancement (Négociation → Contrat → Exécution → Clôture) : index de l'étape en cours
+   *  selon le statut ; -1 = pas de frise (sous-traitance refusée). 4 = tout est terminé (clôturée). */
+  readonly friseIndex = computed(() => {
+    switch (this.statut()) {
+      case 'BROUILLON': case 'VALIDATION_INITIALE': case 'EN_NEGOCIATION': return 0;
+      case 'VALIDATION_FINALE': case 'CONTRAT_EN_ATTENTE': return 1;
+      case 'ACTIVE': case 'SUSPENDUE': return 2;
+      case 'CLOTUREE': return 4;
+      default: return -1;
+    }
+  });
+
+  /** Champ « Étape » des détails du lot (remplace la carte Progression, 2026-12-15) : l'étape en
+   *  cours (Négociation, Contrat…) et, dessous, l'étape réelle ou le statut. Refusée : le statut seul. */
+  readonly stepInfo = computed(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const idx = this.friseIndex();
+    const statut = t('SUBCONTRACTING.WF.STATUT.' + this.statut());
+    if (idx < 0) return { title: statut, sub: null as string | null };
+    const keys = ['NEGOCIATION', 'CONTRAT', 'EXECUTION', 'CLOTURE'];
+    return {
+      title: t('SUBCONTRACTING.WF.FRISE.' + keys[Math.min(idx, 3)]),
+      sub: idx > 3 ? t('SUBCONTRACTING.WF.FRISE.DONE') : (this.stepLabel() ?? statut),
+    };
+  });
+
+  /** Étapes de la frise : la ligne sous l'étape en cours reprend l'étape réelle (« Tour 1 en cours »,
+   *  « En attente : … ») ou, à défaut, le statut (Validation finale, Suspendue…). */
+  readonly friseSteps = computed<StepperStep[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const idx = this.friseIndex();
+    // Sous l'étape en cours : l'étape réelle (« Tour 1 en cours », « En attente : … ») ou le statut.
+    const current = this.stepLabel() ?? t('SUBCONTRACTING.WF.STATUT.' + this.statut());
+    return ['NEGOCIATION', 'CONTRAT', 'EXECUTION', 'CLOTURE'].map((k, i) => ({
+      title: t('SUBCONTRACTING.WF.FRISE.' + k),
+      subtitle: i === idx ? current : i < idx ? t('SUBCONTRACTING.WF.FRISE.DONE') : undefined,
+      completed: i < idx,
+      disabled: i > idx,
+    }));
+  });
+
+  /** Dernier montant avancé par une partie : son offre quand elle ouvre le tour, sa contre-proposition
+   *  quand elle répond. Tours dans l'ordre ; null si la partie n'a rien proposé. */
+  private lastAmount(party: 'SOUS_TRAITANT' | 'ARX', first = false): number | null {
+    let found: number | null = null;
+    for (const t of [...this.detail().tours].sort((x, y) => x.numero - y.numero)) {
+      const amt = t.initiateur === party ? t.offreMontant
+        : t.reponse === 'CONTRE_PROPOSE' ? t.contreMontant : null;
+      if (amt != null) { found = amt; if (first) break; }
+    }
+    return found;
+  }
+
+  /** Cartes KPI (daf-metric-card, comme en haut de la fiche affaire), selon l'avancement :
+   *  négociation (ou refus) = demandé / proposition ARX / écart / tour ; contrat = retenu / demande
+   *  initiale / écart négocié / tours ; exécution et clôture = retenu / réalisé / reste / consommation. */
+  readonly kpis = computed<{ label: string; value: string; delta: MetricDelta | null; options: MetricCardOptions }[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant('SUBCONTRACTING.WF.OST_KPI.' + k);
+    const { ordre: o, tours } = this.detail();
+    const amt = (v: number | null | undefined) => (v == null ? '—' : fmtAmt(v, o.devise));
+    const gap = (to: number | null, from: number | null) => {
+      if (to == null || !from) return '—';
+      const pct = (to - from) * 100 / from;
+      return (pct > 0 ? '+' : pct < 0 ? '−' : '') + fmtPct(Math.abs(pct));
+    };
+    const kpi = (key: string, value: string, icon: string, tone: string, extra: Partial<MetricCardOptions> = {}, delta: MetricDelta | null = null) =>
+      ({ label: t(key), value, delta, options: { icon, iconColor: 'text-' + tone, iconBg: 'bg-' + tone + '/10', help: t(key + '_HELP'), ...extra } });
+    const idx = this.friseIndex();
+    if (idx < 1) {
+      const st = this.lastAmount('SOUS_TRAITANT') ?? o.montantPropose;
+      const arx = this.lastAmount('ARX');
+      const last = tours.reduce<typeof tours[number] | null>((m, x) => (!m || x.numero > m.numero ? x : m), null);
+      const open = !!last && last.issue === 'EN_COURS' && this.is('EN_NEGOCIATION');
+      return [
+        kpi('DEMANDE', amt(st), 'request_quote', 'primary'),
+        kpi('ARX', amt(arx), 'handshake', 'teal'),
+        kpi('ECART', gap(arx, st), 'compare_arrows', 'warning', { valueColor: 'text-warning' }),
+        kpi('TOUR', last ? String(last.numero) : '—', 'forum', 'secondary', {},
+            last ? { value: t(open ? 'TOUR_OPEN' : 'TOUR_CLOSED'), direction: 'neutral' } : null),
+      ];
+    }
+    if (idx === 1) {
+      return [
+        kpi('RETENU', amt(o.montantBudget), 'task_alt', 'teal', { valueColor: 'text-teal' }),
+        kpi('DEMANDE_INIT', amt(this.lastAmount('SOUS_TRAITANT', true) ?? o.montantPropose), 'request_quote', 'primary'),
+        kpi('ECART_NEGO', gap(o.montantBudget, this.lastAmount('SOUS_TRAITANT', true) ?? o.montantPropose), 'compare_arrows', 'warning', { valueColor: 'text-warning' }),
+        kpi('TOURS', String(tours.length), 'forum', 'secondary'),
+      ];
+    }
+    const reste = o.montantBudget - o.montantRealise;
+    return [
+      kpi('RETENU', amt(o.montantBudget), 'task_alt', 'teal', { valueColor: 'text-teal' }),
+      kpi('REALISE', amt(o.montantRealise), 'receipt_long', 'secondary'),
+      kpi('RESTE', amt(reste), 'pending_actions', reste < 0 ? 'error' : 'warning', reste < 0 ? { valueColor: 'text-error' } : {}),
+      kpi('CONSO', o.montantBudget ? fmtPct(o.montantRealise * 100 / o.montantBudget) : '—', 'donut_large', 'primary'),
+    ];
+  });
+
+  readonly friseConfig = computed<StepperConfig>(() => {
+    this.translate.currentLang();
+    return { chrome: 'header-only', clickableSteps: true, labelDensity: 'quiet',
+             stepperLabel: this.translate.instant('SUBCONTRACTING.WF.FRISE.LABEL') };
+  });
+
+  /** « décembre 2026 » pour un mois entier, sinon « jj/mm/aaaa → jj/mm/aaaa ». */
+  readonly periodText = computed(() => {
+    const { dateDebut, dateFin } = this.detail().ordre;
+    const day = (v: string) => `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}`;
+    return ostPeriodText(dateDebut, dateFin, this.translate.currentLang(), day);
+  });
+
+  /** Durée de la période en jours, bornes comprises (null si une date manque). */
+  readonly periodDays = computed(() => {
+    const { dateDebut, dateFin } = this.detail().ordre;
+    if (!dateDebut || !dateFin) return null;
+    const ms = new Date(dateFin).getTime() - new Date(dateDebut).getTime();
+    return Number.isFinite(ms) && ms >= 0 ? Math.round(ms / 86_400_000) + 1 : null;
+  });
+
+  /** Part de la période déjà écoulée (0 à 100), bornes comprises ; null si une date manque. */
+  readonly elapsedPct = computed(() => {
+    const days = this.periodDays();
+    const debut = this.detail().ordre.dateDebut;
+    if (!days || !debut) return null;
+    const done = Math.floor((Date.now() - new Date(debut).getTime()) / 86_400_000) + 1;
+    return Math.min(100, Math.max(0, Math.round(done / days * 100)));
+  });
+
+  /** Étape en cours (0 à 3) ; une sous-traitance refusée reste sur la négociation. */
+  readonly currentStep = computed(() => Math.min(Math.max(this.friseIndex(), 0), 3));
+  /** Étape affichée dans la colonne principale : l'étape en cours, ou une étape passée cliquée dans la
+   *  frise. Revient à l'étape en cours quand le détail change (autre sous-traitance, nouveau statut). */
+  readonly shownStep = linkedSignal(() => this.currentStep());
+  showStep(i: number): void {
+    if (i > Math.max(this.friseIndex(), 0)) return;
+    this.shownStep.set(Math.min(i, 3));
+    // Frise → onglet : « Clôture » ouvre l'onglet clôture, « Exécution » le budget.
+    if (i >= 3 && this.execTabs().some(t => t.id === 'cloture')) this.execTab.set('cloture');
+    else if (i === 2) this.execTab.set(this.execTabs()[0]?.id ?? '');
+  }
+
+  /** Onglets d'exécution / clôture (daf-tabs sous les cartes KPI). */
+  readonly execTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    if (!(this.is('ACTIVE') || this.is('SUSPENDUE') || this.is('CLOTUREE'))) return [];
+    const o = this.detail().ordre;
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      ...(this.is('CLOTUREE') ? [{ id: 'cloture', label: t('SUBCONTRACTING.WF.FRISE.CLOTURE'), icon: 'lock' }] : []),
+      // Onglet « Budget » retiré le 2026-12-15 : ses chiffres sont déjà dans les cartes KPI.
+      ...(o.typeContrat === 'REGIE' || o.typeContrat === 'LIVRABLE'
+        ? [{ id: 'tarifs', label: t('SUBCONTRACTING.TARIF.TITLE_' + o.typeContrat), icon: 'tune' }] : []),
+      { id: 'situations', label: t('SUBCONTRACTING.SIT.TITLE'), icon: 'receipt_long' },
+    ];
+  });
+  /** Onglet actif : gardé tant qu'il existe (une action qui recharge le détail ne le change pas),
+   *  sinon le premier (clôture si la sous-traitance est clôturée). */
+  readonly execTab = linkedSignal<string, string>({
+    source: () => this.execTabs().map(x => x.id).join(','),
+    computation: (ids, prev) => {
+      const list = ids.split(',');
+      return prev && list.includes(prev.value) ? prev.value : list[0] ?? '';
+    },
+  });
+
+  /** Périmètre du lot, replié par défaut dans la colonne de gauche. */
+  readonly scopeOpen = signal(false);
+
+  /** Le bouton « Historique de la négociation » est dans la barre du haut ; le tiroir reste dans la section. */
+  private readonly nego = viewChild<OstNegociationSectionComponent>('nego');
+  openNegoHistory(): void { this.nego()?.historyOpen.set(true); }
+
+  /** Menu ⋮ de la carte du lot (2026-12-15) : remplace la barre de boutons du haut — historique de
+   *  la négociation puis les actions du statut (modifier, suspendre, réactiver, clôturer, supprimer). */
+  readonly menuItems = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const items: ActionMenuItem[] = [];
+    if (this.detail().tours.length || this.negoCircuits().length)
+      items.push({ id: 'history', icon: 'history', label: t('SUBCONTRACTING.NEGO.HISTORY') });
+    if (this.canChangeContact() && !this.editingContact()) {
+      const has = !!this.detail().ordre.contactName;
+      items.push({ id: 'change-contact', icon: has ? 'edit' : 'person_add',
+        label: t(has ? 'SUBCONTRACTING.WF.META.CHANGE' : 'SUBCONTRACTING.WF.META.ADD_CONTACT') });
+    }
+    if (this.canManage()) {
+      const busy = this.busy();
+      if (this.is('EN_NEGOCIATION')) items.push({ id: 'edit', icon: 'edit', label: t('SUBCONTRACTING.OST.EDIT') });
+      if (this.is('ACTIVE')) items.push({ id: 'suspend', icon: 'pause_circle', label: t('SUBCONTRACTING.WF.ACTION.SUSPEND'), disabled: busy });
+      if (this.is('SUSPENDUE')) items.push({ id: 'reactivate', icon: 'play_circle', label: t('SUBCONTRACTING.WF.ACTION.REACTIVATE'), disabled: busy });
+      if (this.is('ACTIVE') || this.is('SUSPENDUE')) items.push({ id: 'close', icon: 'task_alt', label: t('SUBCONTRACTING.WF.ACTION.CLOSE'), disabled: busy });
+      if ((this.is('EN_NEGOCIATION') && !this.hasResponse()) || this.is('REFUSEE'))
+        items.push({ id: 'delete', icon: 'delete', label: t('SUBCONTRACTING.WF.ACTION.DELETE'), variant: 'danger' });
+    }
+    return items;
+  });
+  /** Ids du menu, posés sur son hôte (data-menu) : les tests y lisent les actions offertes. */
+  readonly menuIds = computed(() => this.menuItems().map(i => i.id).join(' '));
+  onMenu(id: string): void {
+    switch (id) {
+      case 'history':    this.openNegoHistory(); break;
+      case 'change-contact': this.startContactEdit(); break;
+      case 'edit':       this.editRequested.emit(this.detail()); break;
+      case 'suspend':    this.status('suspendre'); break;
+      case 'reactivate': this.status('reactiver'); break;
+      case 'close':      this.status('cloturer'); break;
+      case 'delete':     this.open({ kind: 'delete' }); break;
+    }
+  }
+
   readonly dialog = signal<Dialog>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+
+  // Pieds des pop-ups (lib) : Annuler, puis l'action principale.
+  private readonly dialogButtonsMemo = new ModalButtonsMemo();
+  private readonly contactButtonsMemo = new ModalButtonsMemo();
+  dialogButtons(): ModalButton[] {
+    const t = (k: string) => this.translate.instant(k);
+    return this.dialogButtonsMemo.of([
+      { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.dialog.set(null) },
+      { label: t('SUBCONTRACTING.WF.ACTION.CONFIRM'), variant: 'primary', icon: 'check',
+        disabled: this.busy(), action: () => this.confirm() },
+    ]);
+  }
+  contactButtons(): ModalButton[] {
+    const t = (k: string) => this.translate.instant(k);
+    return this.contactButtonsMemo.of([
+      { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.editingContact.set(false) },
+      { label: t('SUBCONTRACTING.WF.ACTION.SAVE'), variant: 'primary', icon: 'check',
+        disabled: this.busy(), action: () => this.saveContact() },
+    ]);
+  }
 
   // champs des dialogues
   comment = '';
@@ -129,6 +377,22 @@ export class OstDetailPanelComponent {
           error: e => this.fail(e),
         });
     }
+  }
+
+  /** Circuits NEGOCIATION : affichés dans le fil de la négociation, pas dans le bloc « Circuit ». */
+  readonly negoCircuits = computed(() => this.detail().circuits.filter(c => c.phase === 'NEGOCIATION'));
+  readonly otherCircuits = computed(() => this.detail().circuits.filter(c => c.phase !== 'NEGOCIATION'));
+  /** Le dialogue porte sur une étape d'un circuit NEGOCIATION : il s'ouvre en pop-up. */
+  readonly negoDialog = computed(() => {
+    const d = this.dialog();
+    if (!d || d.kind === 'delete') return false;
+    return this.negoCircuits().some(c => c.steps.some(s => s.id === d.stepId));
+  });
+
+  /** Valider / refuser une étape de négociation depuis la carte « À faire maintenant ». */
+  onStepDecision(e: StepDecision): void {
+    this.open(e.kind === 'approve' ? { kind: 'approve', stepId: e.stepId }
+                                   : { kind: 'reject', stepId: e.stepId, nego: true, devise: e.devise });
   }
 
   /** Un tour de négociation a changé : nouvelle version du détail à afficher. */

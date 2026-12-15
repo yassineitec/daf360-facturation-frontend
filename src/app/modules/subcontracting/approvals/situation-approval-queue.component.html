@@ -1,0 +1,145 @@
+<!-- Onglet « Sous-traitance » de « Validation des dépenses » (approval-hub.component.ts) :
+     situations mensuelles soumises. KPI, onglets de la page, recherche, décision, liste. -->
+<div class="flex flex-col gap-8">
+
+  <section class="grid grid-cols-3 gap-2 sm:gap-6">
+    @for (k of kpis(); track k.label) {
+      <daf-metric-card [label]="k.label" [value]="k.value" [options]="k.options" />
+    }
+  </section>
+
+  <!-- Onglets de « Validation des dépenses », projetés par approval-hub.component.ts. -->
+  <ng-content select="[approvalTabs]" />
+
+  <div class="flex flex-col gap-6">
+
+    @if (error()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-[18px]">error</span>
+        {{ error() }}
+      </div>
+    }
+
+    <div class="flex flex-wrap items-center gap-3 rounded-xl bg-white p-3">
+      <daf-search-toolbar class="min-w-0 flex-1" [card]="false"
+        [placeholder]="'SUBCONTRACTING.SIT_QUEUE.SEARCH_PH' | translate"
+        [value]="search()" (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()" [filterConfig]="filterConfig()"
+        (filterApply)="onFilterApply($event)"
+        [table]="mainTable() ?? null" />
+    </div>
+
+    <daf-data-table
+      [columns]="columns()"
+      [rows]="tableRows()"
+      [config]="config()"
+      (rowClick)="open(raw($any($event)))">
+
+      <ng-template dafCell="affaire" let-row>
+        <a [routerLink]="paths.affaire(raw(row).affaireId)" [queryParams]="{ tab: 'sous-traitance' }"
+           class="cell-link" (click)="$event.stopPropagation()">
+          {{ raw(row).affaireReference }}
+        </a>
+      </ng-template>
+
+      <ng-template dafCell="ost" let-row>
+        <span class="cell-mono">{{ raw(row).referenceOst }}</span>
+        @if (raw(row).titre) {
+          <span class="cell-sub">{{ raw(row).titre }}</span>
+        }
+      </ng-template>
+
+      <ng-template dafCell="mois" let-row>
+        <span class="cell-nowrap first-letter:uppercase">{{ month(raw(row)) }}</span>
+      </ng-template>
+
+      <!-- Devise d'affichage au taux moyen du mois de la situation ; montant d'origine dessous. -->
+      <ng-template dafCell="montant" let-row>
+        <span class="cell-bold cell-nowrap">{{ raw(row).montantInitial | displayCurrency : raw(row).devise : raw(row).periode }}</span>
+        <span class="cell-sub">{{ fmtAmt(raw(row).montantInitial, raw(row).devise) }}</span>
+      </ng-template>
+
+      <ng-template dafCell="submitted" let-row>
+        <span class="cell-muted cell-nowrap">{{ row['submitted'] }}</span>
+        @if (raw(row).createdByName) {
+          <span class="cell-sub">{{ raw(row).createdByName }}</span>
+        }
+      </ng-template>
+
+      <!-- Un seul bouton « Actions » (⋮) : valider, refuser, ouvrir la sous-traitance. -->
+      <ng-template dafCell="_actions" let-row>
+        <div class="flex justify-end" (click)="$event.stopPropagation()">
+          <daf-action-menu data-action="row-menu" [items]="rowMenus().get(raw(row).id) ?? []"
+            [config]="{ label: ('SUBCONTRACTING.SIT_QUEUE.MENU' | translate), side: 'left' }"
+            (itemClick)="onRowMenu($event, raw(row))" />
+        </div>
+      </ng-template>
+    </daf-data-table>
+
+    @if (filtered().length > 0) {
+      <daf-pagination
+        [currentPage]="page()"
+        [totalPages]="totalPages()"
+        [totalElements]="filtered().length"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[10, 20, 50, 100]"
+        [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+        [summaryLabel]="'COMMON.PAGINATION.SUMMARY' | translate"
+        [firstPageLabel]="'COMMON.PAGINATION.FIRST' | translate"
+        [lastPageLabel]="'COMMON.PAGINATION.LAST' | translate"
+        (pageChange)="page.set($event)"
+        (pageSizeChange)="pageSize.set($event); page.set(0)" />
+    }
+  </div>
+</div>
+
+<!-- Corps de la fenêtre de décision (ModalService) : titre, situation et boutons sont dans la fenêtre. -->
+<ng-template #decisionTpl>
+  @if (decision(); as d) {
+    @let s = d.situation;
+    <div class="flex flex-col gap-3">
+      @if (decisionError()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-[18px]">error</span>
+          {{ decisionError() }}
+        </div>
+      }
+      @if (d.kind === 'validate') {
+        <p class="text-body-sm text-on-surface-variant">
+          {{ 'SUBCONTRACTING.SIT_QUEUE.SUBMITTED_AMOUNT' | translate: { amount: fmtAmt(s.montantInitial, s.devise) } }}
+        </p>
+        <daf-radio-group [options]="modeOptions()" [selected]="validation.mode"
+                         [config]="{ layout: 'horizontal' }"
+                         (selectedChange)="validation.mode = $any($event)" />
+        <div class="flex flex-wrap items-end gap-2">
+          @if (validation.mode === 'MONTANT') {
+            <daf-form-field class="w-56" data-field="montant"
+              [value]="validation.montant"
+              (valueChange)="validation.montant = optNum($event)"
+              [options]="{ type: 'number', align: 'end', suffixText: s.devise,
+                           label: ('SUBCONTRACTING.SIT.MONTANT_VALIDE' | translate) }" />
+          } @else {
+            <daf-form-field class="w-56" data-field="pourcentage"
+              [value]="validation.pourcentage"
+              (valueChange)="validation.pourcentage = optNum($event)"
+              [options]="{ type: 'number', align: 'end', suffixText: '%',
+                           label: ('SUBCONTRACTING.SIT.PCT_VALIDE' | translate) }" />
+          }
+        </div>
+        <p class="rounded-lg bg-surface-container-low px-3 py-2 text-body-sm font-semibold text-on-surface">
+          {{ 'SUBCONTRACTING.SIT.VALIDATE_PREVIEW' | translate: { amount: fmtAmt(validationPreview(s), s.devise), budget: fmtAmt(s.montantBudget, s.devise) } }}
+          <span class="block font-normal" [class]="remainingAfter(s) < 0 ? 'text-danger' : 'text-on-surface-variant'">
+            {{ 'SUBCONTRACTING.SIT_QUEUE.REMAINING' | translate: { validated: fmtAmt(s.cumulValide, s.devise), remaining: fmtAmt(remainingAfter(s), s.devise) } }}
+          </span>
+        </p>
+      } @else {
+        <daf-form-field
+          [value]="motif"
+          (valueChange)="motif = $any($event) ?? ''"
+          [options]="{ type: 'textarea', rows: 2, required: true,
+                       label: ('SUBCONTRACTING.SIT.MOTIF' | translate),
+                       placeholder: ('SUBCONTRACTING.SIT.MOTIF' | translate) }" />
+      }
+    </div>
+  }
+</ng-template>

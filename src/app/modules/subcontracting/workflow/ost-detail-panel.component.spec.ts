@@ -44,7 +44,9 @@ describe('OstDetailPanelComponent', () => {
     f.detectChanges();
     return (f.nativeElement as HTMLElement);
   }
-  const has = (el: HTMLElement, action: string) => !!el.querySelector(`[data-action="${action}"]`);
+  // Une action est soit un bouton (data-action), soit une entrée du menu ⋮ de la carte (data-menu).
+  const has = (el: HTMLElement, action: string) => !!el.querySelector(`[data-action="${action}"]`)
+    || (el.querySelector('[data-menu]')?.getAttribute('data-menu') ?? '').split(' ').includes(action);
 
   it('en négociation sans réponse : modifier et supprimer, pas de soumission', () => {
     const el = render(detail('EN_NEGOCIATION'));
@@ -82,7 +84,7 @@ describe('OstDetailPanelComponent', () => {
     d.ordre.currentStepLabel = 'TOUR:0';
     d.ordre.montantPropose = null;
     const el = render(d);
-    expect(el.querySelector('header')?.textContent).toContain('En attente de la demande du sous-traitant');
+    expect(el.querySelector('[data-progress]')?.textContent).toContain('En attente de la demande du sous-traitant');
     expect(!!el.querySelector('[data-action="first-request"]')).toBe(true);
   });
 
@@ -111,45 +113,41 @@ describe('OstDetailPanelComponent', () => {
     expect(has(el, 'close')).toBe(true);
   });
 
-  it('coûts : section visible pour ACTIVE, masquée en négociation', () => {
-    const active = render(detail('ACTIVE'));
-    expect(!!active.querySelector('[data-section="couts"]')).toBe(true);
-    expect(has(active, 'add-cout')).toBe(true);
-    expect(has(active, 'link-invoice')).toBe(true);
-    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="couts"]')).toBe(false);
+  it('avenants et coûts réalisés : retirés de la fiche affaire', () => {
+    const el = render(detail('ACTIVE'));
+    expect(!!el.querySelector('[data-section="avenants"]')).toBe(false);
+    expect(!!el.querySelector('[data-section="couts"]')).toBe(false);
   });
 
-  it('coûts : consultation seule pour SUSPENDUE', () => {
-    const el = render(detail('SUSPENDUE'));
-    expect(!!el.querySelector('[data-section="couts"]')).toBe(true);
-    expect(has(el, 'add-cout')).toBe(false);
-  });
+  /** Ouvre un onglet d'exécution (daf-tabs) et renvoie le panneau rendu. */
+  function renderTab(d: OstDetailDto, tab?: string) {
+    const f = TestBed.createComponent(OstDetailPanelComponent);
+    f.componentRef.setInput('detail', d);
+    f.detectChanges();
+    if (tab) { f.componentInstance.execTab.set(tab); f.detectChanges(); }
+    return { el: f.nativeElement as HTMLElement, tabs: f.componentInstance.execTabs().map(t => t.id) };
+  }
 
-  it('exécution : budget pour une sous-traitance active, paramétrage seulement en régie / livrable', () => {
-    const forfait = render(detail('ACTIVE'));
-    expect(!!forfait.querySelector('[data-section="budget"]')).toBe(true);
-    expect(!!forfait.querySelector('[data-section="tarifs"]')).toBe(false);
+  it('exécution : onglet situations, paramétrage seulement en régie / livrable', () => {
+    const forfait = renderTab(detail('ACTIVE'));
+    expect(forfait.tabs).toEqual(['situations']);
 
     const regie = detail('ACTIVE');
     regie.ordre.typeContrat = 'REGIE';
-    const el = render(regie);
-    expect(!!el.querySelector('[data-section="tarifs"]')).toBe(true);
-    expect(has(el, 'add-tarif')).toBe(true);
+    const r = renderTab(regie, 'tarifs');
+    expect(r.tabs).toEqual(['tarifs', 'situations']);
+    expect(!!r.el.querySelector('[data-section="tarifs"]')).toBe(true);
+    expect(has(r.el, 'add-tarif')).toBe(true);
 
-    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="budget"]')).toBe(false);
+    expect(renderTab(detail('EN_NEGOCIATION')).tabs).toEqual([]);
+    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-exec-tabs]')).toBe(false);
   });
 
-  it('situations : section visible dès que la sous-traitance est engagée', () => {
-    expect(!!render(detail('ACTIVE')).querySelector('[data-section="situations"]')).toBe(true);
-    expect(!!render(detail('CLOTUREE')).querySelector('[data-section="situations"]')).toBe(true);
-    expect(!!render(detail('EN_NEGOCIATION')).querySelector('[data-section="situations"]')).toBe(false);
-  });
-
-  it('avenants : section et bouton pour une sous-traitance active ou suspendue', () => {
-    const el = render(detail('ACTIVE'));
-    expect(!!el.querySelector('[data-section="avenants"]')).toBe(true);
-    expect(has(el, 'new-avenant')).toBe(true);
-    expect(has(render(detail('CLOTUREE')), 'new-avenant')).toBe(false);
+  it('clôturée : onglet clôture en premier, situations consultables', () => {
+    const c = renderTab(detail('CLOTUREE'));
+    expect(c.tabs).toEqual(['cloture', 'situations']);
+    expect(!!c.el.querySelector('[data-section="cloture"]')).toBe(true);
+    expect(!!renderTab(detail('CLOTUREE'), 'situations').el.querySelector('[data-section="situations"]')).toBe(true);
   });
 
   it('refus d\'une proposition du sous-traitant (NEGOCIATION) : nouveau montant obligatoire, motif facultatif', () => {
@@ -166,13 +164,14 @@ describe('OstDetailPanelComponent', () => {
     expect(el.textContent).toContain('Validation de la proposition — tour 2');
     (el.querySelector('[data-action="reject"] button') as HTMLButtonElement).click();
     f.detectChanges();
-    expect(el.querySelector('[data-field="new-amount"]')).not.toBeNull();
-    (el.querySelector('[data-action="confirm"] button') as HTMLButtonElement).click();
+    // Décision d'une étape de négociation : pop-up (app-daf-modal), rendue sous <body>.
+    expect(document.querySelector('[data-field="new-amount"]')).not.toBeNull();
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     f.detectChanges();
     expect(reject).not.toHaveBeenCalled();
-    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
     f.componentInstance.newAmount = 5000;
-    (el.querySelector('[data-action="confirm"] button') as HTMLButtonElement).click();
+    f.componentInstance.confirm(); // Confirmer : pied de la pop-up de la lib
     expect(reject).toHaveBeenCalledWith(7, 1000, null, 5000);
   });
 
@@ -184,8 +183,9 @@ describe('OstDetailPanelComponent', () => {
     const el = f.nativeElement as HTMLElement;
     (el.querySelector('[data-action="reject"] button') as HTMLButtonElement).click();
     f.detectChanges();
-    expect(el.querySelector('[data-field="new-amount"]')).toBeNull();
-    (el.querySelector('[data-action="confirm"] button') as HTMLButtonElement).click();
+    // Pop-up de la lib, rendue sous <body>.
+    expect(document.querySelector('[data-field="new-amount"]')).toBeNull();
+    f.componentInstance.confirm();
     expect(reject).not.toHaveBeenCalled();
   });
 

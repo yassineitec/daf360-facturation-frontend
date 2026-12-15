@@ -9,7 +9,7 @@
  * vérifient les services derrière (facturation, rh-service pour les missions,
  * payroll-service pour les avances).
  */
-export type ApprovalTab = 'requests' | 'missions' | 'advances';
+export type ApprovalTab = 'requests' | 'missions' | 'advances' | 'subcontracting';
 
 export interface ApprovalTabDef {
   id: ApprovalTab;
@@ -36,7 +36,14 @@ export const APPROVAL_TABS: ApprovalTabDef[] = [
     permissions: ['FACT_APPROVE_SALARY_ADVANCE', 'FACT_VALIDATE_SALARY_ADVANCE_ABOVE_THRESHOLD',
                   'FACT_VIEW_SALARY_ADVANCES'],
   },
+  {
+    // Situations mensuelles soumises par les sous-traitants (SituationApprovalQueueComponent) :
+    // même code que /situations-st/{sid}/valider et /refuser côté facturation-service.
+    id: 'subcontracting', icon: 'group',
+    labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING',
+    permissions: ['FACT_MANAGE_ST'],
+  },
 ];
 
-/** Union des codes des trois onglets : garde de la route `cost/approval` et entrée de sidebar. */
+/** Union des codes des onglets : garde de la route `cost/approval` et entrée de sidebar. */
 export const APPROVAL_TABS_PERMISSIONS: string[] = [...new Set(APPROVAL_TABS.flatMap(t => t.permissions))];

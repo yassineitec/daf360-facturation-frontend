@@ -1,5 +1,21 @@
 <div class="flex flex-col gap-6">
 
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  <!-- Une sous-traitance ouverte prend toute la place de l'onglet : KPI, barre et tableau
+       disparaissent, le bouton « Sous-traitances » y ramène (comme le détail de l'onglet Dépense). -->
+  @if (selected(); as d) {
+    <div #detailAnchor class="flex scroll-mt-4 flex-col gap-4">
+      <!-- Le retour « Sous-traitances » est dans la barre du haut du détail. -->
+      <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)" (back)="selected.set(null)" />
+    </div>
+  } @else {
+
   <!-- KPI de l'affaire : même tuiles que les autres onglets (Dépenses, WIP…). -->
   <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
     <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.COUNT' | translate"
@@ -12,12 +28,21 @@
                      [value]="kpi() ? fmtPct(kpi()!.partBudgetPct) : '—'" [options]="kpiPart" />
   </section>
 
-  <!-- Recherche locale + action de création, dans la barre commune à toutes les listes. -->
+  <!-- Recherche, filtres, export Excel et création, dans la barre commune à toutes les listes
+       (mêmes boutons que les onglets Factures / Paiements). -->
   <daf-search-toolbar
     [placeholder]="'SUBCONTRACTING.WF.FILTER_PH' | translate"
     [value]="filter()" [debounce]="200"
     (valueChange)="filter.set($event)"
+    [filterFields]="filterFields()"
+    [filterConfig]="filterConfig()"
+    (filterApply)="onFilterApply($event)"
+    (filterReset)="onFilterReset()"
     [table]="table() ?? null">
+    <app-excel-export-button [title]="'AFFAIRES.DETAIL.TOOLBAR.EXPORT' | translate"
+      [disabled]="visibleOrdres().length === 0"
+      [loading]="exporting()"
+      (pressed)="exportExcel()" />
     <ng-container *appHasPermission="'FACT_MANAGE_ST'">
       <daf-button data-action="new-ost"
         [options]="{ variant: 'teal', iconStart: 'add', label: ('SUBCONTRACTING.WF.NEW' | translate),
@@ -36,13 +61,6 @@
     </div>
   }
 
-  @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
-    </div>
-  }
-
   <daf-data-table
     [columns]="columns()"
     [rows]="rows()"
@@ -56,18 +74,22 @@
       } @else { <span class="text-outline">—</span> }
     </ng-template>
   </daf-data-table>
-
-  @if (selected(); as d) {
-    <div #detailAnchor class="scroll-mt-4">
-      <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)"
-                            (closed)="selected.set(null)" />
-    </div>
   }
 </div>
 
-<!-- Création / modification d'un brouillon : tiroir latéral, comme les coûts de l'onglet Ordres ST. -->
-<daf-drawer [(open)]="formOpen" [config]="drawerConfig()">
-  @if (formOpen()) {
+<!-- Création / modification d'un brouillon : daf modal (app-daf-modal), comme les pop-ups des
+     autres onglets de l'affaire (WIP, TS WIP, Dépense) et l'assistant T&M — en-tête, ✕, plein
+     écran et redimensionnement de la bibliothèque. Largeur 680px, hauteur selon le contenu.
+     Annuler / Enregistrer : pied de la modale de la lib ([buttons]). -->
+@if (formOpen()) {
+  <app-daf-modal
+    [title]="(editingId() ? 'SUBCONTRACTING.WF.FORM_EDIT' : 'SUBCONTRACTING.WF.NEW') | translate"
+    [icon]="editingId() ? 'edit_note' : 'handshake'"
+    width="680px"
+    height=""
+    [buttons]="formButtons()"
+    [visible]="true"
+    (closed)="formOpen.set(false)">
     <div class="flex flex-col gap-5">
 
       <div class="flex flex-col gap-1.5">
@@ -99,7 +121,9 @@
           }
 
           @if (newContactOpen()) {
-            <div class="mt-1 grid grid-cols-1 gap-3 rounded-xl bg-surface-container-low p-4 sm:grid-cols-2">
+            <!-- Cadre bordé sur fond blanc : un fond gris aurait la couleur des champs daf-form-field
+                 (sans bordure), qui disparaîtraient dedans. -->
+            <div class="mt-1 grid grid-cols-1 gap-3 rounded-xl border border-outline-variant/50 p-4 sm:grid-cols-2">
               <div class="sm:col-span-2" data-field="ncName">
                 <daf-form-field [value]="newContact.fullName" (valueChange)="newContact.fullName = asStr($event)"
                   [options]="{ type: 'text', required: true, maxLength: 255, label: ('SUBCONTRACTING.WF.CONTACT.FULL_NAME' | translate) }" />
@@ -142,13 +166,18 @@
       </div>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <!-- Calendrier de la lib (mode single) ; la fin ne peut pas précéder le début. -->
         <div data-field="dateDebut">
-          <daf-form-field [value]="form.dateDebut" (valueChange)="form.dateDebut = asStr($event)"
-            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.FIELD.DATE_DEBUT' | translate) }" />
+          <daf-multi-date-picker [value]="dates.dateOf(form.dateDebut)" (valueChange)="form.dateDebut = isoOf($event)"
+            [config]="{ selectionMode: 'single', required: true, fullWidth: true, allowPastDays: true, allowWeekends: true,
+                        label: ('SUBCONTRACTING.WF.FIELD.DATE_DEBUT' | translate),
+                        maxDate: dates.dateOf(form.dateFin) ?? undefined }" />
         </div>
         <div data-field="dateFin">
-          <daf-form-field [value]="form.dateFin" (valueChange)="form.dateFin = asStr($event)"
-            [options]="{ type: 'date', required: true, label: ('SUBCONTRACTING.WF.FIELD.DATE_FIN' | translate) }" />
+          <daf-multi-date-picker [value]="dates.dateOf(form.dateFin)" (valueChange)="form.dateFin = isoOf($event)"
+            [config]="{ selectionMode: 'single', required: true, fullWidth: true, allowPastDays: true, allowWeekends: true,
+                        label: ('SUBCONTRACTING.WF.FIELD.DATE_FIN' | translate),
+                        minDate: dates.dateOf(form.dateDebut) ?? undefined }" />
         </div>
       </div>
       @if (affaireDateDebut() || affaireDateFin()) {
@@ -181,14 +210,6 @@
         </div>
       }
 
-      <div class="flex justify-end gap-2 border-t border-outline-variant/30 pt-4">
-        <daf-button [options]="{ variant: 'ghost', label: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
-                    (onClick)="formOpen.set(false)" />
-        <daf-button data-action="save-ost"
-          [options]="{ variant: 'primary', iconStart: 'save', label: ((editingId() ? 'SUBCONTRACTING.WF.ACTION.SAVE' : 'SUBCONTRACTING.NEGO.CREATE_AND_START') | translate),
-                       loading: saving(), disabled: !formValid() }"
-          (onClick)="save()" />
-      </div>
     </div>
-  }
-</daf-drawer>
+  </app-daf-modal>
+}

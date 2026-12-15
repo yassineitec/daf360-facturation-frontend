@@ -1,14 +1,14 @@
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
-import { ProgressBarComponent } from '@khalilrebhiitec/daf360';
+import { ProgressBarComponent, SectionCardComponent, SkeletonComponent } from '@khalilrebhiitec/daf360';
 import { StExecutionService } from '../st-execution.service';
 import { fmtAmt, fmtPct, OSTDto, StBudgetDto } from '../subcontracting.model';
 
 /** Indicateurs budgétaires (section 7) et historique des budgets d'une sous-traitance engagée. */
 @Component({
   selector: 'app-ost-budget-section',
-  imports: [DatePipe, TranslatePipe, ProgressBarComponent],
+  imports: [DatePipe, TranslatePipe, ProgressBarComponent, SectionCardComponent, SkeletonComponent],
   templateUrl: './ost-budget-section.component.html',
 })
 export class OstBudgetSectionComponent {
@@ -20,6 +20,11 @@ export class OstBudgetSectionComponent {
   readonly failed = signal(false);
   readonly fmtAmt = fmtAmt;
   readonly fmtPct = fmtPct;
+
+  /** Part d'un montant dans le budget, en % (barres du flux). */
+  pctOf(v: number | null, budget: number | null): number {
+    return budget ? Math.round((Number(v) || 0) * 1000 / budget) / 10 : 0;
+  }
 
   /** Rechargé à chaque nouvelle version du détail (situation validée, avenant approuvé…). */
   private readonly reload = effect(() => {
