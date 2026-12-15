@@ -79,7 +79,7 @@
       <ng-template dafCell="_actions" let-row>
         <div class="flex items-center justify-end gap-2">
           @if (canAct(row['_source'])) {
-            <fact-table-action icon="gavel" [tooltip]="tips().decide" (action)="decide(row['_source'])" />
+            <fact-table-action icon="fact_check" [tooltip]="tips().decide" (action)="decide(row['_source'])" />
           }
           <fact-table-action icon="visibility" [tooltip]="tips().detail" (action)="openDetail(row['_source'])" />
         </div>
@@ -107,7 +107,7 @@
             {{ (a.status === 'PENDING_DIRECTOR' ? 'FACTURATION.ADVANCES.ACT_DIRECTOR' : 'FACTURATION.ADVANCES.ACT_DAF') | translate }}
           </span>
           <daf-button
-            [options]="{ variant: 'teal', size: 'sm', iconStart: 'gavel', label: ('FACTURATION.ADVANCES.DECIDE' | translate) }"
+            [options]="{ variant: 'teal', size: 'sm', iconStart: 'fact_check', label: ('FACTURATION.ADVANCES.DECIDE' | translate) }"
             (onClick)="decide(a)" />
         </div>
       }

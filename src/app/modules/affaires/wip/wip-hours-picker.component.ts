@@ -13,6 +13,17 @@ import {
   RegieTimesheetCollaborator, RegieTimesheetCollaborators, RegieTimesheetEntries, RegieTimesheetEntry,
 } from './regie-timesheet.model';
 
+/** Les entrées d'un document, tous collaborateurs choisis confondus. */
+interface DocumentGroup {
+  key: string;
+  label: string;
+  /** Entrées encore disponibles (non facturées). */
+  ids: number[];
+  available: number;
+  billed: number;
+  chosen: number;
+}
+
 /** Une entrée affichée, avec son collaborateur. */
 interface ShownEntry extends RegieTimesheetEntry {
   userId: number;
@@ -212,11 +223,12 @@ export class WipHoursPickerComponent implements OnChanges {
    *  facturées, et état de la case. */
   readonly documentGroups = computed(() => {
     const picked = this.picked();
-    const groups = new Map<string, { key: string; label: string; ids: number[]; available: number; billed: number; chosen: number }>();
+    const groups = new Map<string, DocumentGroup>();
     for (const e of this.entries()) {
       const key = e.document ?? '';
-      const g = groups.get(key) ?? { key, label: e.document || this.translate.instant('AFFAIRES.WIP.PICK.NO_DOCUMENT'),
-                                     ids: [], available: 0, billed: 0, chosen: 0 };
+      // Typé explicitement : instant() rend `any`, et l'objet littéral seul ferait de `ids` un never[].
+      const label: string = e.document || this.translate.instant('AFFAIRES.WIP.PICK.NO_DOCUMENT');
+      const g: DocumentGroup = groups.get(key) ?? { key, label, ids: [], available: 0, billed: 0, chosen: 0 };
       if (e.billed) {
         g.billed += e.hours;
       } else {
