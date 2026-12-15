@@ -4,6 +4,7 @@ import { ButtonComponent, DataTableComponent, SearchToolbarComponent, TableColum
 import { WipTmHourDto } from './wip.model';
 import { isoWeek } from '../../../shared/iso-week';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
+import { rateLabel } from './wip-tm-detail-table.component';
 /**
  * Drill-down for one collaborator out of a WIP T&M preview — the "most important
  * information" summary strip (hours, cost, average rate, days worked) plus the full
@@ -35,12 +36,16 @@ export class WipTmCollaboratorDetailComponent {
     const rows = this.rowsForUser();
     const totalHours = rows.reduce((sum, h) => sum + h.hoursValidated, 0);
     const totalCost  = rows.reduce((sum, h) => sum + h.costAmount, 0);
+    const totalAmount = rows.reduce((sum, h) => sum + (h.rateAmount ?? 0), 0);
     const days = new Set(rows.map(h => h.workDate)).size;
     const documents = new Set(rows.map(h => h.document).filter(Boolean)).size;
+    const withRate = rows.find(h => h.rate != null);
     return {
       totalHours,
       totalCost,
-      avgRate: totalHours > 0 ? totalCost / totalHours : 0,
+      totalAmount,
+      /** Taux saisi sur la ressource de l'affaire / le collaborateur du TS. */
+      rate: rateLabel(this.translate, withRate?.rate, withRate?.rateType),
       days,
       documents,
     };
@@ -62,7 +67,9 @@ export class WipTmCollaboratorDetailComponent {
       { key: 'document',   label: t('AFFAIRES.WIP.COL_DOCUMENT'),   type: 'text', sortable: true },
       { key: 'hours',      label: t('AFFAIRES.WIP.COL_HOURS'),      type: 'text', sortable: true,
         sortAccessor: row => src(row).hoursValidated },
-      { key: 'cost',       label: t('AFFAIRES.WIP.COL_COST'),       type: 'text', sortable: true,
+      { key: 'amount',     label: t('AFFAIRES.WIP.COL_BILLED_AMOUNT'), type: 'text', sortable: true,
+        sortAccessor: row => src(row).rateAmount },
+      { key: 'cost',       label: t('AFFAIRES.WIP.COL_INTERNAL_COST'), type: 'text', sortable: true,
         sortAccessor: row => src(row).costAmount },
     ];
   });
@@ -79,6 +86,7 @@ export class WipTmCollaboratorDetailComponent {
         wbs:        h.wbsName ?? h.wbsId ?? '—',
         document:   h.document ?? '—',
         hours:      h.hoursValidated.toFixed(2),
+        amount:     this.fmtAmt(h.rateAmount ?? 0),
         cost:       this.fmtAmt(h.costAmount),
         _source:    h,
       })),

@@ -3,6 +3,13 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DataTableComponent, SearchToolbarComponent, TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
 import { WipTmHourDto } from './wip.model';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
+
+/** « 400,00 / jour » — taux saisi sur la ressource de l'affaire / le collaborateur du TS. */
+export function rateLabel(translate: TranslateService, rate: number | null | undefined, rateType: string | null | undefined): string {
+  if (rate == null) return '—';
+  const value = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(rate);
+  return translate.instant(rateType === 'HOURLY' ? 'AFFAIRES.WIP.RATE_PER_HOUR' : 'AFFAIRES.WIP.RATE_PER_DAY', { rate: value });
+}
 /**
  * WIP T&M preview, aggregated one row per collaborator — the flat Date -> Collaborateur ->
  * Discipline -> WBS -> Document list this used to render directly became unreadable on a
@@ -36,17 +43,25 @@ export class WipTmDetailTableComponent {
   collaboratorSelected = output<number>();
 
   protected readonly aggregates = computed(() => {
-    const byUser = new Map<number, { userId: number; userFullName: string; totalHours: number; totalCost: number; days: Set<string> }>();
+    const byUser = new Map<number, {
+      userId: number; userFullName: string; totalHours: number; totalCost: number; totalAmount: number;
+      rate: number | null; rateType: string | null; days: Set<string>;
+    }>();
     for (const h of this.hours()) {
-      const entry = byUser.get(h.userId) ?? { userId: h.userId, userFullName: h.userFullName, totalHours: 0, totalCost: 0, days: new Set<string>() };
-      entry.totalHours += h.hoursValidated;
-      entry.totalCost  += h.costAmount;
+      const entry = byUser.get(h.userId) ?? {
+        userId: h.userId, userFullName: h.userFullName, totalHours: 0, totalCost: 0, totalAmount: 0,
+        rate: null, rateType: null, days: new Set<string>(),
+      };
+      entry.totalHours  += h.hoursValidated;
+      entry.totalCost   += h.costAmount;
+      entry.totalAmount += h.rateAmount ?? 0;
+      if (entry.rate == null && h.rate != null) { entry.rate = h.rate; entry.rateType = h.rateType ?? null; }
       entry.days.add(h.workDate);
       byUser.set(h.userId, entry);
     }
     return [...byUser.values()]
-      .map(e => ({ userId: e.userId, userFullName: e.userFullName, totalHours: e.totalHours, totalCost: e.totalCost, daysWorked: e.days.size }))
-      .sort((a, b) => b.totalCost - a.totalCost);
+      .map(e => ({ ...e, daysWorked: e.days.size }))
+      .sort((a, b) => b.totalAmount - a.totalAmount);
   });
 
   protected readonly columns = computed<TableColumn[]>(() => {
@@ -58,7 +73,12 @@ export class WipTmDetailTableComponent {
       { key: 'daysWorked', label: t('AFFAIRES.WIP.COL_DAYS'),         type: 'text', sortable: true },
       { key: 'hours',      label: t('AFFAIRES.WIP.COL_HOURS'),        type: 'text', sortable: true,
         sortAccessor: row => row['_hours'] as number },
-      { key: 'cost',       label: t('AFFAIRES.WIP.COL_COST'),         type: 'text', sortable: true,
+      // Taux saisi sur la ressource de l'affaire / le collaborateur du TS, et ce qu'il facture.
+      { key: 'rate',       label: t('AFFAIRES.WIP.COL_RATE'),         type: 'text', sortable: true,
+        sortAccessor: row => (row['_rate'] as number | null) ?? 0 },
+      { key: 'amount',     label: t('AFFAIRES.WIP.COL_BILLED_AMOUNT'), type: 'text', sortable: true,
+        sortAccessor: row => row['_amount'] as number },
+      { key: 'cost',       label: t('AFFAIRES.WIP.COL_INTERNAL_COST'), type: 'text', sortable: true,
         sortAccessor: row => row['_cost'] as number },
     ];
   });
@@ -70,8 +90,12 @@ export class WipTmDetailTableComponent {
       user:       a.userFullName,
       daysWorked: a.daysWorked,
       hours:      a.totalHours.toFixed(2),
+      rate:       rateLabel(this.translate, a.rate, a.rateType),
+      amount:     this.fmtAmt(a.totalAmount),
       cost:       this.fmtAmt(a.totalCost),
       _hours:     a.totalHours,
+      _rate:      a.rate,
+      _amount:    a.totalAmount,
       _cost:      a.totalCost,
     })),
   );

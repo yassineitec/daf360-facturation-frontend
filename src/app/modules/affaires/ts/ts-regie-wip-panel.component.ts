@@ -1,10 +1,10 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AccordionCardComponent, BadgeCell, ButtonComponent, CardComponent, CheckboxComponent, DafCellDirective,
-  DataTableComponent, HelpPopoverComponent, LoadingComponent, SearchToolbarComponent,
-  StatusBadgeComponent, StepperComponent, StepperConfig, StepperStep, TableColumn, TableConfig, TableRow,
+  AccordionCardComponent, ActionMenuComponent, ActionMenuItem, BadgeCell, ButtonComponent,
+  CheckboxComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent,
+  HelpPopoverComponent, MultiDatePickerComponent, StepperComponent, StepperConfig, StepperStep, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { TsProgressService } from './ts-progress.service';
 import { TsProgressSummaryDto, TsRegieWipLine, TsRegieWipPreview } from './ts-progress.model';
@@ -16,14 +16,17 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { BILLING_LINE_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
-import { searchTableRows, tableTools } from '../../../shared/table-tools';
-import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import {
+  TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort,
+} from '../../../shared/table-tools';
+import { WipService } from '../wip/wip.service';
+import { WipHistoryModalComponent } from '../wip/wip-history-modal.component';
+import { WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
 import { EmailPreviewModalComponent } from '../wip/email-preview-modal.component';
 import { WipTmDetailTableComponent } from '../wip/wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from '../wip/wip-tm-collaborator-detail.component';
-import { WipHoursPickerComponent } from '../wip/wip-hours-picker.component';
-import { WipClientAmount, WipClientResponseCardComponent } from '../wip/wip-client-response-card.component';
-import { WipPeriod, WipPeriodButtonComponent } from '../wip/wip-period-button.component';
+import { WipHoursTotals } from '../wip/wip-hours-picker.component';
+import { WipHoursPickerModalComponent } from '../wip/wip-hours-picker-modal.component';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
 
 /**
@@ -31,7 +34,8 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
  * Materials » de l'onglet WIP de l'affaire (affaire-wip-tab) : mêmes étapes (Revue →
  * Vérification manuelle → Validation → Réponse client), même choix des heures
  * (app-wip-hours-picker), même pastille d'actions (période, export, détails, valider), même
- * carte de réponse client (app-wip-client-response-card), même historique.
+ * historique : le montant confirmé par le client se saisit dans la colonne « Mt client » et se
+ * valide par le menu d'actions (⋮) de la ligne, comme dans tous les WIP.
  *
  * Le calcul (TsRegieWipService) : rien n'est pris automatiquement — le responsable choisit un
  * collaborateur CONFIGURÉ du TS ayant pointé sur l'affaire parente, puis coche ses entrées
@@ -44,19 +48,19 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
   standalone: true,
   imports: [
     TranslatePipe, DisplayCurrencyPipe,
-    AccordionCardComponent, ButtonComponent, CardComponent, CheckboxComponent, DafCellDirective,
-    DataTableComponent, HelpPopoverComponent, LoadingComponent, SearchToolbarComponent,
-    StatusBadgeComponent, StepperComponent, ExcelExportButtonComponent,
+    AccordionCardComponent, ActionMenuComponent, ButtonComponent, CheckboxComponent, DafCellDirective,
+    DataTableComponent, FormFieldComponent, HelpPopoverComponent,
+    StepperComponent,
     EmailPreviewModalComponent, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent, DafModalComponent,
-    WipHoursPickerComponent, WipClientResponseCardComponent, WipPeriodButtonComponent,
+    WipHoursPickerModalComponent, MultiDatePickerComponent, WipHistoryModalComponent, WipHistoryCardComponent,
   ],
   providers: [DisplayCurrencyPipe],
   styleUrl: './affaire-ts-wip-tab.component.scss',
   template: `
     <div class="flex flex-col gap-3">
       <daf-accordion-card class="wip-accordion"
-        [options]="{ title: ('AFFAIRES.WIP.REGIE_ENTRY_TITLE' | translate), subtitle: ts.referenceTs,
-                     icon: 'schedule', variant: 'outlined', radius: 'lg' }"
+        [options]="{ title: ('AFFAIRES.WIP.FORFAIT_ENTRY_TITLE' | translate), subtitle: ts.referenceTs,
+                     icon: 'edit_calendar', variant: 'outlined', radius: 'lg' }"
         [(open)]="open">
         <div class="relative">
           <button type="button" #helpBtn
@@ -73,119 +77,136 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
           <daf-stepper orientation="horizontal" class="block mb-6"
             [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
 
-          <div class="flex flex-col gap-8 pb-2">
-            <!-- Choix des heures : collaborateur configuré du TS → ses entrées cochées. -->
-            <app-wip-hours-picker
-              [dateFrom]="dateFrom()" [dateTo]="dateTo()" [devise]="ts.devise"
-              [loadCollaborators]="collaboratorsFn" [loadEntries]="entriesFn"
-              [resetKey]="pickerReset()" [reloadKey]="pickerReload()"
-              (selectionChange)="onSelection($event)" />
+          <!-- Même formulaire que la Régie de l'affaire : Période (1er champ, bornée aux dates
+               du TS) · Heures à facturer (ouvre la fenêtre de sélection) · tuiles Heures /
+               WIP calculé, puis vérification manuelle et « Valider le WIP ». -->
+          <div class="wip-entry-form flex flex-col gap-4">
+            <div class="wip-entry-grid wip-entry-grid--regie">
+              <daf-multi-date-picker
+                [value]="periodRange()"
+                (valueChange)="onPeriodRange($event)"
+                [config]="{ label: ('AFFAIRES.WIP.DECLARATION_PERIOD' | translate), required: true,
+                            selectionMode: 'range', fullWidth: true,
+                            minDate: minDate() ?? undefined, maxDate: maxDate() ?? undefined }" />
 
-            @if (loadingPreview()) {
-              <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.LOADING' | translate" />
-            } @else if (preview(); as p) {
+              <div class="wip-hours-field" role="button" tabindex="0"
+                [attr.aria-label]="'AFFAIRES.WIP.PICK.MODAL_TITLE' | translate"
+                (click)="hoursOpen.set(true)" (keydown.enter)="hoursOpen.set(true)" (keydown.space)="$event.preventDefault(); hoursOpen.set(true)">
+                <daf-form-field
+                  [value]="hoursFieldText()"
+                  [options]="{ label: ('AFFAIRES.WIP.PICK.FIELD_LABEL' | translate), required: true, readonly: true,
+                               placeholder: ('AFFAIRES.WIP.PICK.FIELD_PH' | translate), suffixIcon: 'edit_note', fullWidth: true,
+                               hint: selectionCleared() ? ('AFFAIRES.WIP.PICK.PERIOD_CLEARED' | translate) : '' }" />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.PICK.TILE_HOURS' | translate }}</span>
+                <div class="wip-cumul-tile wip-cumul-tile--neutral">
+                  <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">schedule</span>
+                  <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">{{ hoursText(totals()?.hours ?? 0) }}</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</span>
+                <div class="wip-cumul-tile">
+                  <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
+                  <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">
+                    @if (loadingPreview()) {
+                      …
+                    } @else {
+                      {{ ((preview()?.totalSell ?? 0) + (preview()?.carriedForwardAmount ?? 0)) | displayCurrency : ts.devise : 'stock' }}
+                    }
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            @if (!loadingPreview() && preview(); as p) {
               @if (p.carriedForwardAmount > 0) {
-                <div class="rounded-lg bg-warning/10 border border-warning/30 p-3 flex flex-col gap-1">
-                  <p class="text-[12px] font-semibold text-warning">{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TITLE' | translate }}</p>
-                  <div class="grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-3">
-                    <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_PREVIOUS' | translate }}:
-                      <strong>{{ p.carriedForwardAmount | displayCurrency : ts.devise : 'stock' }}</strong></span>
-                    <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_NEW' | translate }}:
-                      <strong>{{ p.totalSell | displayCurrency : ts.devise : 'stock' }}</strong></span>
-                    <span>{{ 'AFFAIRES.WIP.CARRIED_FORWARD_TOTAL' | translate }}:
-                      <strong>{{ (p.totalSell + p.carriedForwardAmount) | displayCurrency : ts.devise : 'stock' }}</strong></span>
-                  </div>
-                </div>
+                <p class="flex items-center gap-2 text-[12px] text-warning m-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">info</span>
+                  {{ 'AFFAIRES.WIP.PICK.CARRIED_FORWARD' | translate: {
+                       previous: (p.carriedForwardAmount | displayCurrency : ts.devise : 'stock'),
+                       total: ((p.totalSell + p.carriedForwardAmount) | displayCurrency : ts.devise : 'stock') } }}
+                </p>
               }
-
               @if (p.overBudget) {
-                <div class="flex items-start gap-2 rounded-lg bg-warning/10 border border-warning/30 p-3 text-[12px] text-on-surface">
-                  <span class="material-symbols-outlined text-[18px] text-warning" aria-hidden="true">warning</span>
+                <p class="flex items-start gap-2 text-[12px] text-warning m-0">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">warning</span>
                   <span>{{ 'AFFAIRES.WIP.TS_REGIE.OVER_BUDGET' | translate: overBudgetParams() }}</span>
-                </div>
+                </p>
               }
             }
 
-            <!-- WIP calculé | vérification | pastille d'actions — même grille que l'affaire. -->
-            <div class="grid items-end gap-4" style="grid-template-columns: auto 1fr auto;">
-              <div style="grid-column:1" class="flex flex-col gap-1">
-                <p class="text-[11px] uppercase tracking-wide text-on-surface-variant">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</p>
-                <p class="text-[20px] font-black text-success">
-                  {{ ((preview()?.totalSell ?? 0) + (preview()?.carriedForwardAmount ?? 0)) | displayCurrency : ts.devise : 'stock' }}
-                </p>
-                @if (preview(); as p) {
-                  <p class="text-[12px] text-on-surface-variant">
-                    {{ 'AFFAIRES.WIP.TS_REGIE.HOURS_AND_COST' | translate: { hours: hoursText(totalHours()), period: periodText(p.dateFrom, p.dateTo) } }}
-                    · {{ 'AFFAIRES.WIP.COL_COST' | translate }} {{ p.totalCost | displayCurrency : ts.devise : 'stock' }}
-                  </p>
-                }
-              </div>
-
-              @if (stepIndex() >= 1) {
-                <div style="grid-column:2" class="flex justify-center">
-                  <daf-checkbox [checked]="manualVerified()"
-                    [options]="{ label: ('AFFAIRES.WIP.MANUAL_VERIFY_LABEL' | translate) }"
-                    (checkedChange)="manualVerified.set($event)" />
-                </div>
-              }
-
-              <div style="grid-column:3" class="wip-icon-actions flex items-center gap-1
-                          bg-white/90 backdrop-blur-sm p-1 rounded-lg border border-outline-variant shadow-sm">
-                <app-wip-period-button [dateFrom]="dateFrom()" [dateTo]="dateTo()"
-                  [minDate]="minDate()" [maxDate]="maxDate()" (periodChange)="onPeriodChange($event)" />
-                <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
-                  [disabled]="!preview()?.hours?.length" [loading]="exporting()" size="sm"
-                  (pressed)="exportExcel()" />
-                <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'visibility',
-                                          title: ('AFFAIRES.WIP.DETAILS' | translate), disabled: !preview()?.hours?.length }"
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <!-- Même bas que la saisie Forfait ; l'export Excel est dans la fenêtre des heures. -->
+              <daf-checkbox [checked]="manualVerified()"
+                [options]="{ label: ('AFFAIRES.WIP.MANUAL_VERIFY_LABEL' | translate) }"
+                (checkedChange)="manualVerified.set($event)" />
+              <div class="flex items-center gap-2">
+                <daf-button [options]="{ variant: 'ghost', size: 'md', iconStart: 'visibility', label: ('AFFAIRES.WIP.DETAILS' | translate),
+                                          disabled: !preview()?.hours?.length }"
                   (onClick)="showDetails.set(true)" />
-                <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'check',
-                                          title: ('AFFAIRES.WIP.VALIDATE' | translate), loading: validating(),
-                                          disabled: !canValidate() }"
+                <daf-button [options]="{ variant: 'primary', size: 'md', iconStart: 'send', iconEnd: 'chevron_right',
+                                          label: ('AFFAIRES.WIP.PICK.VALIDATE' | translate), loading: validating(),
+                                          disabled: !canValidate() || loadingPreview() }"
                   (onClick)="validate()" />
               </div>
             </div>
 
             @if (error()) {
-              <p class="text-[12px] text-danger">{{ error() }}</p>
+              <p class="text-[12px] text-danger m-0">{{ error() }}</p>
             }
           </div>
+
+          <app-wip-hours-picker-modal
+            [open]="hoursOpen()" [subtitle]="ts.referenceTs + (dateFrom() && dateTo() ? ' · ' + periodText(dateFrom()!, dateTo()!) : '')"
+            [dateFrom]="dateFrom()" [dateTo]="dateTo()" [devise]="ts.devise"
+            [loadCollaborators]="collaboratorsFn" [loadEntries]="entriesFn"
+            [resetKey]="pickerReset()" [reloadKey]="pickerReload()"
+            [exportLoading]="exporting()" (exportClick)="exportExcel($event)"
+            (applied)="onApplied($event)" (closed)="hoursOpen.set(false)" />
         </div>
       </daf-accordion-card>
 
-      <!-- En attente de réponse client : la même carte que l'affaire. -->
-      <app-wip-client-response-card #clientCard
-        [lines]="pendingClientLines()" [devise]="ts.devise"
-        [submittingLineId]="submittingLine()" [error]="clientError()"
-        (confirm)="confirmClientAmount($event)" />
-
-      <!-- Historique WIP du TS : même carte que l'historique de l'affaire. -->
-      <daf-card [options]="{ variant: 'glass', radius: 'xl', padding: 'md' }" class="history-card-static">
-        <div class="mb-3 flex items-center justify-between gap-2">
-          <h3 class="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
-            <span class="material-symbols-outlined text-[18px]">history</span>
-            {{ 'AFFAIRES.WIP.HISTORY_TITLE' | translate }}
-          </h3>
-          <div class="flex items-center gap-2">
-            <daf-badge [label]="lines().length + ' ' + ('AFFAIRES.WIP.HISTORY_COUNT_UNIT' | translate)"
-              [options]="{ variant: 'neutral', size: 'sm' }" />
-            <div class="wip-icon-actions flex items-center gap-1
-                        bg-white/90 backdrop-blur-sm p-1 rounded-lg border border-outline-variant shadow-sm">
-              <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_full',
-                                        title: ('AFFAIRES.WIP.HISTORY_SHOW_ALL' | translate) }"
-                (onClick)="showHistory.set(true)" />
-            </div>
-          </div>
-        </div>
-        @if (loadingLines()) {
-          <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.LOADING' | translate" />
-        } @else {
-          <daf-search-toolbar [card]="false"
-            [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
-            [value]="historySearch()" [debounce]="200"
-            (valueChange)="historySearch.set($event)"
-            [table]="historyTable" />
-          <daf-data-table #historyTable [columns]="columns()" [rows]="filteredRows()" [config]="tableConfig()">
+      <!-- Historique WIP du TS : même carte Historique que tous les WIP (wip-history-card). -->
+      <app-wip-history-card [title]="'AFFAIRES.WIP.HISTORY_TITLE' | translate"
+        [loading]="loadingLines()"
+        [rows]="filteredRows()" [columns]="columns()"
+        [search]="historySearch()" (searchChange)="historySearch.set($event)"
+        [filterFields]="modalFilterFields()" [filterConfig]="{ initialValues: historyFilters() }"
+        (filterApply)="onHistoryFilterApply($event)" (filterReset)="onHistoryFilterApply({})"
+        [exportDisabled]="!filteredRows().length" [exportLoading]="exportingHistory()"
+        (export)="exportHistoryExcel(filteredRows())"
+        (showAllClick)="showHistory.set(true)">
+        <ng-template #body let-rows let-ctx="ctx">
+          <daf-data-table [columns]="columns()" [rows]="rows"
+            [config]="{ ...tableConfig(), ...ctx.sortConfig }" (sortChange)="ctx.onSort($event)">
+            <!-- « Mt client » : champ tant que la ligne attend le client (vide = le montant
+                 calculé est accepté), sinon le montant confirmé. Validé par le menu d'actions. -->
+            <ng-template dafCell="mtClient" let-row>
+              @if ($any(row['_line']).statut === 'EN_ATTENTE_CLIENT') {
+                <div class="mt-client-field w-32">
+                  <daf-form-field
+                    [value]="clientInput($any(row['_line']).id)"
+                    (valueChange)="setClientInput($any(row['_line']).id, $event)"
+                    [options]="{ type: 'number', align: 'end', fullWidth: true,
+                                 placeholder: $any(row['_line']).montantHt + '' }" />
+                </div>
+              } @else {
+                {{ row['mtClient'] }}
+              }
+            </ng-template>
+            <ng-template dafCell="actions" let-row>
+              @if (rowMenu(row).length) {
+                <div class="flex justify-end">
+                  <daf-action-menu [items]="rowMenu(row)"
+                    [config]="{ label: ('AFFAIRES.WIP.ACTIONS' | translate) }"
+                    (itemClick)="onRowMenu(row, $event)" />
+                </div>
+              }
+            </ng-template>
             <ng-template dafCell="invoice" let-row>
               @if ($any(row['_line']).invoiceId) {
                 <a class="text-[12px] font-semibold uppercase tracking-wider text-outline underline cursor-pointer whitespace-nowrap"
@@ -195,26 +216,36 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
               }
             </ng-template>
           </daf-data-table>
-        }
-        @if (lineError()) {
-          <p class="mt-2 text-[12px] text-danger">{{ lineError() }}</p>
-        }
-      </daf-card>
+        </ng-template>
+        <div footer class="flex flex-col gap-1">
+          @if (lineError()) {
+            <p class="text-[12px] text-danger m-0">{{ lineError() }}</p>
+          }
+          @if (clientError()) {
+            <p class="text-[12px] text-danger m-0">{{ clientError() }}</p>
+          }
+        </div>
+      </app-wip-history-card>
 
       <!-- Popup « Afficher tout » de l'historique — même daf modal que l'affaire. -->
       @if (showHistory()) {
-        <app-daf-modal [title]="('AFFAIRES.WIP.HISTORY_TITLE' | translate) + ' — ' + ts.referenceTs" icon="history"
-          [visible]="true" (closed)="showHistory.set(false)">
-          <div class="daf-modal-fill">
-            <daf-search-toolbar [card]="false"
-              [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
-              [value]="historyModalSearch()" [debounce]="200"
-              (valueChange)="historyModalSearch.set($event)"
-              [table]="historyModalTable" />
-            <daf-data-table #historyModalTable class="daf-modal-grow"
-              [columns]="columns()" [rows]="modalRows()" [config]="modalTableConfig()" />
-          </div>
-        </app-daf-modal>
+        <!-- Popup partagée par tous les historiques WIP (app-wip-history-modal) : recherche,
+             filtres, export, tableau, pagination — comme l'historique de l'affaire. -->
+        <app-wip-history-modal [title]="('AFFAIRES.WIP.HISTORY_TITLE' | translate) + ' — ' + ts.referenceTs"
+          [search]="historyModalSearch()" (searchChange)="onModalSearch($event)"
+          [filterFields]="modalFilterFields()" [filterConfig]="{ initialValues: modalFilters() }"
+          (filterApply)="onModalFilterApply($event)" (filterReset)="onModalFilterApply({})"
+          [table]="historyModalTable"
+          [exportDisabled]="!modalFilteredRows().length" [exportLoading]="exportingHistory()"
+          (export)="exportHistoryExcel()"
+          [currentPage]="modalPage()" [totalPages]="modalTotalPages()"
+          [totalElements]="modalFilteredRows().length" [pageSize]="modalPageSize()"
+          (pageChange)="modalPage.set($event)" (pageSizeChange)="onModalPageSizeChange($event)"
+          (closed)="showHistory.set(false)">
+          <daf-data-table #historyModalTable
+            [columns]="modalColumns()" [rows]="modalPageRows()" [config]="modalTableConfig()"
+            (sortChange)="onModalSort($event)" (resetClick)="onModalSort(null)" />
+        </app-wip-history-modal>
       }
 
       @if (showDetails() && preview()) {
@@ -244,6 +275,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
   @Output() readonly changed = new EventEmitter<void>();
 
   private readonly svc        = inject(TsProgressService);
+  private readonly wipSvc     = inject(WipService);
   private readonly invoiceSvc = inject(InvoiceService);
   private readonly router     = inject(Router);
   private readonly paths      = inject(FinancePaths);
@@ -251,7 +283,6 @@ export class TsRegieWipPanelComponent implements OnChanges {
   private readonly currency   = inject(DisplayCurrencyPipe);
   private readonly toast      = inject(ToastService);
   private readonly emailPreviewModal = viewChild.required<EmailPreviewModalComponent>('emailPreviewModal');
-  private readonly clientCard = viewChild<WipClientResponseCardComponent>('clientCard');
 
   open         = signal(true);
   helpOpen     = signal(false);
@@ -266,16 +297,51 @@ export class TsRegieWipPanelComponent implements OnChanges {
   readonly minDate = computed(() => this.toDate(this.ts?.dateDebut ?? null));
   readonly maxDate = computed(() => this.toDate(this.ts?.dateFin ?? null));
 
-  onPeriodChange(p: WipPeriod): void {
-    this.dateFrom.set(p.from);
-    this.dateTo.set(p.to);
+  /** Valeur du sélecteur de période — même référence tant que la période ne change pas. */
+  readonly periodRange = computed<Date[] | null>(() => {
+    const from = this.toDate(this.dateFrom()), to = this.toDate(this.dateTo());
+    return from && to ? [from, to] : null;
+  });
+
+  /** Période confirmée dans le sélecteur (`null` = vidée : on garde la période en cours). */
+  onPeriodRange(value: Date | Date[] | null): void {
+    if (!Array.isArray(value) || value.length !== 2) return;
+    const from = this.toIso(value[0]), to = this.toIso(value[1]);
+    if (from === this.dateFrom() && to === this.dateTo()) return;
+    // Des heures étaient choisies : elles sortent de la période, on le dit sous le champ.
+    this.selectionCleared.set(this.selection().length > 0);
+    this.dateFrom.set(from);
+    this.dateTo.set(to);
     // Le sélecteur vide sa sélection (ngOnChanges) : le calcul repart de zéro entrée.
     this.selection.set([]);
     this.manualVerified.set(false);
     this.loadPreview();
   }
 
-  // ── Choix des heures ─────────────────────────────────────────────────────
+  // ── Choix des heures (fenêtre app-wip-hours-picker-modal) ────────────────
+  hoursOpen        = signal(false);
+  /** Totaux de la sélection appliquée — résumé du champ et tuile Heures. */
+  totals           = signal<WipHoursTotals | null>(null);
+  selectionCleared = signal(false);
+
+  readonly hoursFieldText = computed(() => {
+    this.translate.currentLang();
+    const t = this.totals();
+    if (!t?.ids.length) return '';
+    return this.translate.instant('AFFAIRES.WIP.PICK.FIELD_VALUE', {
+      collaborators: t.collaborators, documents: t.documents, hours: this.hoursText(t.hours),
+    });
+  });
+
+  /** « Appliquer la sélection » (ou vidage reçu fenêtre fermée) : calcul relancé si besoin. */
+  onApplied(totals: WipHoursTotals): void {
+    this.totals.set(totals);
+    if (totals.ids.length) this.selectionCleared.set(false);
+    const current = this.selection();
+    const same = current.length === totals.ids.length && current.every((id, i) => id === totals.ids[i]);
+    if (!same) this.onSelection(totals.ids);
+  }
+
   readonly selection   = signal<number[]>([]);
   readonly pickerReset  = signal(0);
   readonly pickerReload = signal(0);
@@ -368,9 +434,10 @@ export class TsRegieWipPanelComponent implements OnChanges {
   historyModalSearch = signal('');
   private readonly invoiceNumbers = signal<Map<number, string | null>>(new Map());
 
-  readonly pendingClientLines = computed(() => this.lines().filter(l => l.statut === 'EN_ATTENTE_CLIENT'));
+  private readonly clientInputs = signal<Map<number, number | null>>(new Map());
 
-  readonly columns = computed<TableColumn[]>(() => {
+  /** Colonnes de la popup « Afficher tout » : lecture seule (montant client en texte, pas de menu). */
+  readonly modalColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const line = (row: TableRow) => row['_line'] as TsRegieWipLine;
@@ -382,9 +449,55 @@ export class TsRegieWipPanelComponent implements OnChanges {
       { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), align: 'right', sortable: true,
         sortAccessor: r => line(r).clientApprovedAmount },
       { key: 'statut',   label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
-      { key: 'invoice',  label: t('AFFAIRES.WIP.COL_INVOICE'), type: 'custom' },
+      { key: 'invoice',  label: t('AFFAIRES.WIP.COL_INVOICE'), sortable: true },
     ];
   });
+
+  /** Colonnes de la carte : « Mt client » saisissable et menu d'actions en dernière colonne. */
+  readonly columns = computed<TableColumn[]>(() => [
+    ...this.modalColumns().map(c =>
+      c.key === 'mtClient' || c.key === 'invoice' ? { ...c, type: 'custom' as const } : c),
+    { key: 'actions', label: '', type: 'custom' as const, width: WIP_MENU_COL_WIDTH },
+  ]);
+
+  // ── Réponse du client, dans le tableau ───────────────────────────────────
+
+  clientInput(lineId: number): number | null {
+    return this.clientInputs().get(lineId) ?? null;
+  }
+
+  setClientInput(lineId: number, raw: unknown): void {
+    const s = raw == null ? '' : String(raw).replace(/\s/g, '').replace(',', '.');
+    const n = s === '' ? null : Number(s);
+    this.clientInputs.update(m => new Map(m).set(lineId, n != null && Number.isFinite(n) ? n : null));
+  }
+
+  /** Champ vide = le client accepte tout le montant calculé. Pas de plafond ; seul un négatif bloque. */
+  isClientAmountValid(line: TsRegieWipLine): boolean {
+    const v = this.clientInput(line.id);
+    return v === null || v >= 0;
+  }
+
+  /** Menu d'actions d'une ligne : seules les actions possibles pour son statut. */
+  rowMenu(row: TableRow): ActionMenuItem[] {
+    const line = row['_line'] as TsRegieWipLine;
+    const items: ActionMenuItem[] = [];
+    if (line.statut === 'EN_ATTENTE_CLIENT') {
+      items.push({ id: 'validateClient', icon: 'check_circle',
+                   label: this.translate.instant('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
+                   disabled: !this.isClientAmountValid(line) || this.submittingLine() !== null });
+    }
+    if (CANCELLABLE.has(line.statut)) {
+      items.push({ id: 'cancel', icon: 'close', variant: 'danger', label: this.translate.instant('AFFAIRES.WIP.CANCEL') });
+    }
+    return items;
+  }
+
+  onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const line = row['_line'] as TsRegieWipLine;
+    if (item.id === 'validateClient') this.confirmClientAmount(line);
+    if (item.id === 'cancel') this.cancelLine(line);
+  }
 
   readonly rows = computed<TableRow[]>(() => {
     const numbers = this.invoiceNumbers();
@@ -399,30 +512,145 @@ export class TsRegieWipPanelComponent implements OnChanges {
         ? this.currency.transform(l.clientApprovedAmount, l.devise || this.ts.devise, periodFxAt(l)) : '—',
       statut:   { label: enumLabel(this.translate, 'BILLING_LINE_STATUT', l.statut),
                   options: { variant: BILLING_LINE_STATUT_BADGE[l.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
+      invoice:  l.invoiceId != null ? (numbers.get(l.invoiceId) ?? draft + ' #' + l.invoiceId) : '—',
       _invoiceLabel: l.invoiceId != null ? (numbers.get(l.invoiceId) ?? draft + ' #' + l.invoiceId) : null,
       _line:    l,
     }));
   });
 
-  readonly filteredRows = computed(() => searchTableRows(this.rows(), this.columns(), this.historySearch()));
-  readonly modalRows    = computed(() => searchTableRows(this.rows(), this.columns(), this.historyModalSearch()));
+  /** Filtres de la carte Historique de l'onglet — mêmes champs que la popup. */
+  readonly historyFilters = signal<FilterResult>({});
+
+  readonly filteredRows = computed(() => {
+    const f = this.historyFilters();
+    return searchTableRows(this.rows().filter(row => this.matchesFilters(f, row)), this.columns(), this.historySearch());
+  });
+
+  onHistoryFilterApply(result: FilterResult): void {
+    this.historyFilters.set(result);
+  }
 
   private readonly baseTableConfig = computed<TableConfig>(() => ({
     hoverable:  false,
     emptyMessage: this.translate.instant('AFFAIRES.WIP.NO_HISTORY'),
     ...tableTools(this.translate),
-    actions: [
-      {
-        id: 'cancel', icon: 'close', variant: 'danger',
-        tooltip: this.translate.instant('AFFAIRES.WIP.CANCEL'),
-        onClick: (row: TableRow) => this.cancelLine(row['_line'] as TsRegieWipLine),
-        hidden:  (row: TableRow) => !CANCELLABLE.has((row['_line'] as TsRegieWipLine).statut),
-      },
-    ],
   }));
 
-  readonly tableConfig      = computed<TableConfig>(() => ({ ...this.baseTableConfig(), showHeader: false }));
-  readonly modalTableConfig = computed<TableConfig>(() => ({ ...this.baseTableConfig(), stickyHeader: true }));
+  readonly tableConfig = computed<TableConfig>(() => ({ ...this.baseTableConfig(), showHeader: false }));
+
+  // ── Popup « Afficher tout » : recherche, filtres, tri, pagination, export — même
+  // mécanique que les popups d'historique de l'affaire (app-wip-history-modal). ─────────
+  readonly modalFilters  = signal<FilterResult>({});
+  readonly modalPage     = signal(0);
+  readonly modalPageSize = signal(20);
+  readonly modalSort     = signal<TableSort | null>(null);
+  readonly exportingHistory = signal(false);
+
+  readonly modalFilterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [{
+      name: 'statut', label: t('AFFAIRES.WIP.COL_STATUS'), type: 'select',
+      // Limité aux statuts réellement présents dans l'historique.
+      options: [...new Set(this.lines().map(l => l.statut))].sort()
+        .map(value => ({ value, label: enumLabel(this.translate, 'BILLING_LINE_STATUT', value) })),
+    }, {
+      name: 'period', label: t('AFFAIRES.WIP.COL_PERIOD'), type: 'daterange',
+    }, {
+      name: 'amountMin', label: t('AFFAIRES.WIP.HISTORY_FILTER_AMOUNT_MIN'), type: 'text',
+      placeholder: t('AFFAIRES.WIP.HISTORY_FILTER_AMOUNT_PH'),
+    }, {
+      name: 'amountMax', label: t('AFFAIRES.WIP.HISTORY_FILTER_AMOUNT_MAX'), type: 'text',
+      placeholder: t('AFFAIRES.WIP.HISTORY_FILTER_AMOUNT_PH'),
+    }];
+  });
+
+  /** Lignes de la popup après filtres et recherche, triées (le tri porte sur tout le jeu,
+   *  avant la découpe en pages — la config passe donc manualSort via delegatedSort). */
+  readonly modalFilteredRows = computed(() => {
+    const f = this.modalFilters();
+    const rows = this.rows().filter(row => this.matchesFilters(f, row));
+    return sortTableRows(searchTableRows(rows, this.modalColumns(), this.historyModalSearch()),
+      this.modalColumns(), this.modalSort());
+  });
+
+  /** Filtres Statut / Période / Montant min-max — partagés par la carte et la popup. */
+  private matchesFilters(f: FilterResult, row: TableRow): boolean {
+    const statut = this.filterText(f['statut']);
+    const range = Array.isArray(f['period']) && f['period'].length === 2 ? f['period'] as Date[] : null;
+    const from = range ? this.toIso(range[0]) : null, to = range ? this.toIso(range[1]) : null;
+    const min = this.parseAmount(this.filterText(f['amountMin'])), max = this.parseAmount(this.filterText(f['amountMax']));
+    const l = row['_line'] as TsRegieWipLine;
+    if (statut && l.statut !== statut) return false;
+    // Chevauchement : la période de la ligne croise la plage choisie.
+    if (from && to && !(l.periodDateFrom.slice(0, 10) <= to && l.periodDateTo.slice(0, 10) >= from)) return false;
+    if (min != null && l.montantHt < min) return false;
+    if (max != null && l.montantHt > max) return false;
+    return true;
+  }
+
+  readonly modalTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.modalFilteredRows().length / this.modalPageSize())));
+
+  readonly modalPageRows = computed(() => {
+    const start = this.modalPage() * this.modalPageSize();
+    return this.modalFilteredRows().slice(start, start + this.modalPageSize());
+  });
+
+  readonly modalTableConfig = computed<TableConfig>(() => ({
+    ...this.baseTableConfig(),
+    stickyHeader: true,
+    ...delegatedSort(untracked(this.modalSort)),
+  }));
+
+  onModalSearch(value: string): void {
+    this.historyModalSearch.set(value);
+    this.modalPage.set(0);
+  }
+
+  onModalFilterApply(result: FilterResult): void {
+    this.modalFilters.set(result);
+    this.modalPage.set(0);
+  }
+
+  onModalSort(event: Parameters<typeof toTableSort>[0]): void {
+    this.modalSort.set(toTableSort(event));
+    this.modalPage.set(0);
+  }
+
+  onModalPageSizeChange(size: number): void {
+    this.modalPageSize.set(size);
+    this.modalPage.set(0);
+  }
+
+  /** Même classeur que l'historique de l'affaire, restreint aux lignes affichées (carte ou popup). */
+  exportHistoryExcel(rows: TableRow[] = this.modalFilteredRows()): void {
+    const ids = rows.map(r => (r['_line'] as TsRegieWipLine).id);
+    if (!ids.length || this.exportingHistory()) return;
+    this.exportingHistory.set(true);
+    this.wipSvc.exportTmHistory(this.affaireId, ids, this.translate.currentLang() || 'fr').subscribe({
+      next: blob => {
+        this.exportingHistory.set(false);
+        saveBlob(blob, 'Historique_WIP_' + this.ts.referenceTs + '.xlsx');
+      },
+      error: err => {
+        this.exportingHistory.set(false);
+        readBlobError(err, this.translate.instant('AFFAIRES.WIP.EXPORT_ERROR')).then(msg => this.toast.error(msg));
+      },
+    });
+  }
+
+  /** Valeur texte d'un champ de filtre (un select peut renvoyer une liste d'une valeur). */
+  private filterText(v: unknown): string {
+    if (Array.isArray(v)) return v.length ? String(v[0]) : '';
+    return v == null ? '' : String(v).trim();
+  }
+
+  private parseAmount(s: string): number | null {
+    if (!s) return null;
+    const n = Number(s.replace(/\s/g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  }
 
   // ── Cycle de vie ─────────────────────────────────────────────────────────
 
@@ -531,15 +759,16 @@ export class TsRegieWipPanelComponent implements OnChanges {
   }
 
   /** Même classeur que l'affaire (Résumé / Détails / Heures par semaine), sur les heures choisies. */
-  exportExcel(): void {
-    const p = this.preview();
-    if (!p?.hours.length || this.exporting()) return;
+  /** `ids` : entrées cochées dans la fenêtre « Choisir les heures » (sélection en cours). */
+  exportExcel(ids: number[] = this.selection()): void {
+    const from = this.dateFrom(), to = this.dateTo();
+    if (!ids.length || !from || !to || this.exporting()) return;
     this.exporting.set(true);
-    this.svc.regieExport(this.affaireId, this.ts.tsId, this.body(p.dateFrom, p.dateTo),
+    this.svc.regieExport(this.affaireId, this.ts.tsId, { dateFrom: from, dateTo: to, recordIds: ids },
       this.translate.currentLang() || 'fr').subscribe({
       next: blob => {
         this.exporting.set(false);
-        saveBlob(blob, 'WIP_' + this.ts.referenceTs + '_' + p.dateFrom + '_' + p.dateTo + '.xlsx');
+        saveBlob(blob, 'WIP_' + this.ts.referenceTs + '_' + from + '_' + to + '.xlsx');
       },
       error: err => {
         this.exporting.set(false);
@@ -548,15 +777,17 @@ export class TsRegieWipPanelComponent implements OnChanges {
     });
   }
 
-  /** Montant confirmé saisi dans la carte partagée « En attente de réponse client ». */
-  confirmClientAmount({ lineId, amount }: WipClientAmount): void {
+  /** Montant confirmé saisi dans la colonne « Mt client » — vide = le montant calculé. */
+  confirmClientAmount(line: TsRegieWipLine): void {
+    const lineId = line.id;
+    const amount = this.clientInput(lineId) ?? line.montantHt;
     if (amount < 0 || this.submittingLine() !== null) return;
     this.submittingLine.set(lineId);
     this.clientError.set(null);
     this.svc.regieClientAmount(this.ts.tsId, lineId, amount).subscribe({
       next: () => {
         this.submittingLine.set(null);
-        this.clientCard()?.clear(lineId);
+        this.clientInputs.update(m => { const n = new Map(m); n.delete(lineId); return n; });
         this.loadLines();
         this.loadPreview();
         this.pickerReload.update(n => n + 1);
@@ -574,7 +805,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
     this.lineError.set(null);
     this.svc.regieCancel(this.ts.tsId, line.id).subscribe({
       next: () => {
-        this.clientCard()?.clear(line.id);
+        this.clientInputs.update(m => { const n = new Map(m); n.delete(line.id); return n; });
         this.loadLines();
         this.loadPreview();
         this.pickerReload.update(n => n + 1); // les heures de la ligne redeviennent disponibles

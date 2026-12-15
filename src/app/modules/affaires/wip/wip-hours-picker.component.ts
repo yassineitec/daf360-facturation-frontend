@@ -4,11 +4,11 @@ import {
 import { Observable, forkJoin } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, ButtonComponent, CheckboxComponent, DataTableComponent, LoadingComponent,
-  SelectComponent, SelectConfig, SelectOption, TableColumn, TableConfig, TableRow,
+  BadgeCell, ButtonComponent, CheckboxComponent, DataTableComponent, FilterField, FilterResult, LoadingComponent,
+  SearchToolbarComponent, SelectComponent, SelectConfig, SelectOption, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
-import { tableTools } from '../../../shared/table-tools';
+import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import {
   RegieTimesheetCollaborator, RegieTimesheetCollaborators, RegieTimesheetEntries, RegieTimesheetEntry,
 } from './regie-timesheet.model';
@@ -30,6 +30,21 @@ interface ShownEntry extends RegieTimesheetEntry {
   fullName: string;
 }
 
+/** Totaux d'une sélection — affichés dans le pied de la fenêtre et dans la carte. */
+export interface WipHoursTotals {
+  ids: number[];
+  collaborators: number;
+  documents: number;
+  hours: number;
+  amount: number;
+}
+
+/** État du sélecteur gardé à « Appliquer », remis en place sur « Annuler ». */
+export interface WipHoursSnapshot {
+  userIds: number[];
+  picked: Map<number, ShownEntry>;
+}
+
 /**
  * Choix des heures d'un WIP régie — commun au WIP de l'affaire et à celui d'un TS en régie
  * (décision du 2026-12-14) : rien n'est coché d'avance. Le responsable choisit un ou
@@ -48,14 +63,17 @@ interface ShownEntry extends RegieTimesheetEntry {
   imports: [
     TranslatePipe, DisplayCurrencyPipe,
     ButtonComponent, CheckboxComponent, DataTableComponent, LoadingComponent, SelectComponent,
+    SearchToolbarComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
     <div class="flex flex-col gap-3">
-      <p class="text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
-        {{ 'AFFAIRES.WIP.PICK.TITLE' | translate }}
-      </p>
+      @if (!embedded) {
+        <p class="text-[11px] font-black uppercase tracking-widest text-on-surface-variant">
+          {{ 'AFFAIRES.WIP.PICK.TITLE' | translate }}
+        </p>
+      }
 
       @if (loadingCollaborators()) {
         <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.PICK.LOADING' | translate" />
@@ -68,17 +86,60 @@ interface ShownEntry extends RegieTimesheetEntry {
               [options]="collaboratorOptions()" [config]="collaboratorConfig()"
               [selected]="selectedKeys()"
               (selectedChange)="onCollaboratorsChange($event)" />
-            @if (rateLines().length) {
+            @if (!embedded && rateLines().length) {
               <span class="text-[12px] text-on-surface-variant">{{ rateLines().join(' · ') }}</span>
             }
           </div>
+
+          <!-- Répartition par collaborateur choisi : taux, heures disponibles, heures cochées
+               (barre), entrées et montant — lisible d'un coup d'œil avant d'appliquer. -->
+          @if (embedded && collaboratorCards().length) {
+            <div class="flex flex-col gap-2">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">
+                {{ 'AFFAIRES.WIP.PICK.BREAKDOWN_TITLE' | translate }}
+              </span>
+              <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @for (c of collaboratorCards(); track c.userId) {
+                  <div class="flex flex-col gap-2 rounded-xl border border-outline-variant bg-surface p-3"
+                    [class.border-success]="c.selectedHours > 0">
+                    <div class="flex items-start gap-3">
+                      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tertiary/10 text-[13px] font-bold text-tertiary">
+                        {{ c.initials }}
+                      </span>
+                      <div class="flex min-w-0 flex-1 flex-col">
+                        <span class="truncate text-[14px] font-semibold text-on-surface" [title]="c.fullName">{{ c.fullName }}</span>
+                        <span class="text-[12px] text-on-surface-variant">{{ c.rate }}</span>
+                      </div>
+                      @if (c.selectedCount) {
+                        <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'close',
+                                                  title: ('AFFAIRES.WIP.PICK.SELECTION_REMOVE' | translate) }"
+                          (onClick)="removeCollaboratorSelection(c.userId)" />
+                      }
+                    </div>
+                    <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+                      <div class="h-full rounded-full bg-success transition-all" [style.width.%]="c.percent"></div>
+                    </div>
+                    <div class="flex flex-wrap items-end justify-between gap-2 text-[12px]">
+                      <span class="text-on-surface-variant">
+                        <strong class="text-[14px] text-on-surface">{{ hoursText(c.selectedHours) }}</strong>
+                        / {{ hoursText(c.availableHours) }} {{ 'AFFAIRES.WIP.PICK.CARD_AVAILABLE' | translate }}
+                        · {{ 'AFFAIRES.WIP.PICK.CARD_ENTRIES' | translate: { count: c.selectedCount } }}
+                      </span>
+                      <span class="text-[14px] font-bold text-success">{{ c.amount | displayCurrency : devise : 'stock' }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
 
           @if (selectedUserIds().length) {
             @if (loadingEntries()) {
               <daf-loading class="ts-loading" [message]="'AFFAIRES.WIP.PICK.LOADING' | translate" />
             } @else if (entryRows().length) {
               <!-- Tout un document d'un coup (tous collaborateurs choisis) : coché = toutes ses
-                   entrées disponibles. -->
+                   entrées disponibles. Pas dans la fenêtre : le choix s'y fait dans le tableau seul. -->
+              @if (!embedded) {
               <div class="flex flex-wrap gap-x-5 gap-y-2 rounded-lg bg-surface-variant/30 p-3">
                 <span class="w-full text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
                   {{ 'AFFAIRES.WIP.PICK.BY_DOCUMENT' | translate }}
@@ -90,7 +151,18 @@ interface ShownEntry extends RegieTimesheetEntry {
                     (checkedChange)="toggleDocument(d.key, $event)" />
                 }
               </div>
-              <daf-data-table [columns]="entryColumns()" [rows]="entryRows()" [config]="entryTableConfig()"
+              }
+              <!-- Recherche + un filtre par colonne. Cocher / décocher ne touche que les lignes
+                   affichées : une entrée cochée puis masquée par un filtre reste choisie. -->
+              <daf-search-toolbar [card]="false"
+                [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
+                [value]="search()" [debounce]="200"
+                (valueChange)="onSearch($event)"
+                [filterFields]="filterFields()"
+                [filterConfig]="{ initialValues: filters() }"
+                (filterApply)="onFilterApply($event)" (filterReset)="onFilterApply({})"
+                [table]="entryTable" />
+              <daf-data-table #entryTable [columns]="entryColumns()" [rows]="filteredRows()" [config]="entryTableConfig()"
                 [selected]="entrySelection()" (selectedChange)="onEntrySelection($event)" />
             } @else {
               <p class="text-[12px] text-on-surface-variant">{{ 'AFFAIRES.WIP.PICK.NO_ENTRY' | translate }}</p>
@@ -103,7 +175,8 @@ interface ShownEntry extends RegieTimesheetEntry {
         }
       }
 
-      <!-- Récapitulatif de la sélection, par collaborateur. -->
+      <!-- Récapitulatif de la sélection, par collaborateur (dans la fenêtre : son pied). -->
+      @if (!embedded) {
       <div class="flex flex-col gap-2 rounded-lg border border-outline-variant p-3">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[12px] font-semibold">{{ 'AFFAIRES.WIP.PICK.SELECTION_TITLE' | translate }}</span>
@@ -128,6 +201,7 @@ interface ShownEntry extends RegieTimesheetEntry {
           <p class="text-[12px] text-on-surface-variant">{{ 'AFFAIRES.WIP.PICK.SELECTION_EMPTY' | translate }}</p>
         }
       </div>
+      }
     </div>
   `,
 })
@@ -143,6 +217,10 @@ export class WipHoursPickerComponent implements OnChanges {
   @Input() resetKey = 0;
   /** Incrémenté par le parent après une annulation / réponse client : disponibilités relues. */
   @Input() reloadKey = 0;
+  /** Dans la fenêtre « Choisir les heures » : sans titre ni récapitulatif (le pied les porte). */
+  @Input() embedded = false;
+  /** Hauteur max. du tableau des entrées. */
+  @Input() tableMaxHeight = '360px';
   /** Ids des entrées choisies, à chaque changement. */
   @Output() readonly selectionChange = new EventEmitter<number[]>();
 
@@ -289,7 +367,7 @@ export class WipHoursPickerComponent implements OnChanges {
     selectable:   true,
     hoverable:    false,
     stickyHeader: true,
-    maxHeight:    '360px',
+    maxHeight:    this.tableMaxHeight,
     rowId:        (row: TableRow) => row['id'] as string,
     defaultSort:  { key: 'document', dir: 'asc' },
     emptyMessage: this.translate.instant('AFFAIRES.WIP.PICK.NO_ENTRY'),
@@ -309,6 +387,118 @@ export class WipHoursPickerComponent implements OnChanges {
     return [...groups.values()].sort((a, b) => a.fullName.localeCompare(b.fullName));
   });
 
+  // ── Recherche + filtres du tableau ───────────────────────────────────────
+  readonly search  = signal('');
+  readonly filters = signal<FilterResult>({});
+
+  /** Un filtre par colonne : liste des valeurs présentes, plage pour la date, min/max pour
+   *  les heures. */
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant('AFFAIRES.WIP.PICK.' + k);
+    const rows = this.entryRows();
+    const select = (name: string, label: string): FilterField => ({
+      name, label, type: 'select',
+      options: [...new Set(rows.map(r => String(r[name] ?? '—')))].sort((a, b) => a.localeCompare(b))
+        .map(v => ({ value: v, label: v })),
+    });
+    return [
+      select('collaborateur', t('COL_COLLABORATOR')),
+      { name: 'date', label: t('COL_DATE'), type: 'daterange' },
+      select('document', t('COL_DOCUMENT')),
+      select('discipline', t('COL_DISCIPLINE')),
+      select('wbs', t('COL_WBS')),
+      select('tache', t('COL_TASK')),
+      select('categorie', t('COL_CATEGORY')),
+      select('type', t('COL_TYPE')),
+      { name: 'hoursMin', label: t('FILTER_HOURS_MIN'), type: 'text' },
+      { name: 'hoursMax', label: t('FILTER_HOURS_MAX'), type: 'text' },
+      { name: 'etat', label: t('COL_STATE'), type: 'select', options: [
+        { value: 'AVAILABLE', label: t('STATE_AVAILABLE') },
+        { value: 'BILLED',    label: t('FILTER_STATE_BILLED') },
+      ] },
+    ];
+  });
+
+  /** Lignes affichées : filtres puis recherche. */
+  readonly filteredRows = computed<TableRow[]>(() => {
+    const f = this.filters();
+    const text = (k: string) => { const v = f[k]; return (Array.isArray(v) ? v[0] : v) as string | undefined || ''; };
+    const range = Array.isArray(f['date']) && f['date'].length === 2 && f['date'][0] instanceof Date
+      ? [this.isoOf(f['date'][0] as Date), this.isoOf(f['date'][1] as Date)] : null;
+    const num = (k: string) => { const s = text(k).replace(',', '.').trim(); const n = Number(s); return s && Number.isFinite(n) ? n : null; };
+    const min = num('hoursMin'), max = num('hoursMax');
+    const etat = text('etat');
+    const selects = ['collaborateur', 'document', 'discipline', 'wbs', 'tache', 'categorie', 'type'];
+    const rows = this.entryRows().filter(r => {
+      const e = r['_entry'] as ShownEntry;
+      for (const k of selects) { const v = text(k); if (v && String(r[k] ?? '—') !== v) return false; }
+      if (range && (e.date.slice(0, 10) < range[0] || e.date.slice(0, 10) > range[1])) return false;
+      if (min != null && e.hours < min) return false;
+      if (max != null && e.hours > max) return false;
+      if (etat === 'AVAILABLE' && e.billed) return false;
+      if (etat === 'BILLED' && !e.billed) return false;
+      return true;
+    });
+    return searchTableRows(rows, this.entryColumns(), this.search());
+  });
+
+  onSearch(value: string): void {
+    this.search.set(value);
+    queueMicrotask(() => this.syncTableSelection());
+  }
+
+  onFilterApply(result: FilterResult): void {
+    this.filters.set(result);
+    queueMicrotask(() => this.syncTableSelection());
+  }
+
+  /** Une carte par collaborateur choisi : taux, heures disponibles / cochées, montant. */
+  readonly collaboratorCards = computed(() => {
+    const picked = [...this.picked().values()];
+    return this.selectedCollaborators().map(c => {
+      const mine = picked.filter(e => e.userId === c.userId);
+      const selectedHours = mine.reduce((s, e) => s + e.hours, 0);
+      const name = c.fullName || c.email;
+      return {
+        userId:         c.userId,
+        fullName:       name,
+        initials:       name.split(/[\s.@]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join(''),
+        rate:           this.rateText(c).slice(name.length + 3),
+        availableHours: c.hoursAvailable,
+        selectedHours,
+        selectedCount:  mine.length,
+        amount:         mine.reduce((s, e) => s + e.sellAmount, 0),
+        percent:        c.hoursAvailable > 0 ? Math.min(100, (selectedHours / c.hoursAvailable) * 100) : 0,
+      };
+    });
+  });
+
+  /** Totaux de toute la sélection (tous collaborateurs). */
+  readonly totals = computed<WipHoursTotals>(() => {
+    const picked = [...this.picked().values()];
+    return {
+      ids:           [...this.picked().keys()].sort((a, b) => a - b),
+      collaborators: new Set(picked.map(e => e.userId)).size,
+      documents:     new Set(picked.map(e => e.document ?? '')).size,
+      hours:         picked.reduce((s, e) => s + e.hours, 0),
+      amount:        picked.reduce((s, e) => s + e.sellAmount, 0),
+    };
+  });
+
+  /** État courant (collaborateurs choisis + entrées cochées), pour « Annuler ». */
+  snapshot(): WipHoursSnapshot {
+    return { userIds: [...this.selectedUserIds()], picked: new Map(this.picked()) };
+  }
+
+  /** Remet un état gardé par snapshot() ; les entrées des collaborateurs sont relues. */
+  restore(state: WipHoursSnapshot): void {
+    this.selectedUserIds.set([...state.userIds]);
+    this.picked.set(new Map(state.picked));
+    this.loadEntryLists();
+    this.emit();
+  }
+
   // ── Actions ──────────────────────────────────────────────────────────────
 
   /** Liste des collaborateurs choisis : un collaborateur retiré de la liste sort aussi de la
@@ -325,7 +515,18 @@ export class WipHoursPickerComponent implements OnChanges {
 
   /** Coche / décoche dans le tableau : une entrée déjà facturée n'est jamais retenue. */
   onEntrySelection(keys: string[]): void {
-    this.setShownSelection(new Set(keys.map(Number)));
+    // Seules les lignes affichées (filtres / recherche) changent : une entrée cochée puis
+    // masquée reste choisie.
+    const visible = new Set(this.filteredRows().map(r => Number(r['id'])));
+    const shown = new Map(this.entries().map(e => [e.recordId, e]));
+    const chosen = keys.map(Number).filter(id => visible.has(id) && shown.get(id) && !shown.get(id)!.billed);
+    this.picked.update(m => {
+      const next = new Map([...m].filter(([id]) => !visible.has(id)));
+      for (const id of chosen) next.set(id, shown.get(id)!);
+      return next;
+    });
+    this.syncTableSelection();
+    this.emit();
   }
 
   /** Coche / décoche toutes les entrées disponibles d'un document (tous collaborateurs choisis). */
@@ -376,9 +577,14 @@ export class WipHoursPickerComponent implements OnChanges {
     this.emit();
   }
 
+  /** Cases du tableau = entrées choisies parmi les lignes affichées. */
   private syncTableSelection(): void {
     const picked = this.picked();
-    this.entrySelection.set(this.entries().filter(e => picked.has(e.recordId)).map(e => String(e.recordId)));
+    this.entrySelection.set(this.filteredRows().map(r => Number(r['id'])).filter(id => picked.has(id)).map(String));
+  }
+
+  private isoOf(d: Date): string {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   private clearAll(): void {

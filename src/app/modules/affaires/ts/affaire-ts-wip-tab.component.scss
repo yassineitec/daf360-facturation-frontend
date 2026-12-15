@@ -123,3 +123,66 @@
     padding: 0 1.25rem 1.25rem;
   }
 }
+
+/* Formulaire de saisie TS Forfait — mêmes règles que la saisie Forfait de affaire-wip-tab
+   (styles de son .ts) : switch % / Montant en vert, cadre propre, ligne
+   Période · Avancement · Cumul validé · Commentaire. */
+.wip-mode-tabs {
+  --color-tertiary: #006b58;
+  --color-tertiary-container: #d1fae5;
+  --color-on-tertiary-container: #065f46;
+}
+/* Sans cadre interne ; tous les champs de la ligne à 44 px (h-11 des champs de la lib). */
+::ng-deep .wip-entry-grid button[data-trigger],
+::ng-deep .wip-entry-grid input,
+::ng-deep .wip-entry-grid textarea {
+  height: 2.75rem;
+  min-height: 2.75rem;
+}
+::ng-deep .wip-entry-grid textarea {
+  resize: none;
+}
+.wip-entry-grid {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) {
+  .wip-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .wip-entry-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1.4fr); }
+}
+.wip-cumul-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 9rem;
+  height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 0.75rem;
+  background: rgb(0 107 88 / 0.08);
+}
+
+/* Régie (ts-regie-wip-panel, même feuille) : Période · Heures à facturer · Heures · WIP calculé. */
+@media (min-width: 1280px) {
+  .wip-entry-grid.wip-entry-grid--regie {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+  }
+}
+.wip-cumul-tile--neutral {
+  background: var(--color-surface-container, #eceef0);
+}
+/* Champ « Heures à facturer » : lecture seule de la lib, mais tout le bloc est cliquable. */
+.wip-hours-field {
+  cursor: pointer;
+  border-radius: 0.5rem;
+}
+::ng-deep .wip-hours-field input {
+  cursor: pointer;
+}
+.wip-hours-field:focus-visible {
+  outline: 2px solid var(--color-tertiary, #1a6b7c);
+  outline-offset: 2px;
+}

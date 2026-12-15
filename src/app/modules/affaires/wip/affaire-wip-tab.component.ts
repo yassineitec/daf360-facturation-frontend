@@ -10,7 +10,8 @@ import {
   StepperComponent, StepperStep, StepperConfig,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow, BadgeCell,
   SearchToolbarComponent, SearchToolbarFilterConfig, StatusBadgeComponent, FilterField, FilterResult,
-  AccordionCardComponent, PaginationComponent, TabsComponent, TabItem, 
+  AccordionCardComponent, TabsComponent, TabItem,
+  ActionMenuComponent, ActionMenuItem, CheckboxComponent,
 } from '@khalilrebhiitec/daf360';
 import { ExportService } from '../../../core/export.service';
 import { Router } from '@angular/router';
@@ -31,8 +32,10 @@ import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { ToastService } from '../../../core/toast.service';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
-import { WipHoursPickerComponent } from './wip-hours-picker.component';
-import { WipClientAmount, WipClientResponseCardComponent } from './wip-client-response-card.component';
+import { WipHoursTotals } from './wip-hours-picker.component';
+import { WipHoursPickerModalComponent } from './wip-hours-picker-modal.component';
+import { WipHistoryModalComponent } from './wip-history-modal.component';
+import { WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from './wip-history-card.component';
 import { RegieSelectionBody } from './regie-timesheet.model';
 import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE, LIVRABLE_BATCH_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
@@ -47,11 +50,11 @@ type WipFilterValues = Record<string, string | Date[] | null>;
   selector: 'app-affaire-wip-tab',
   standalone: true,
   imports: [ExcelExportButtonComponent,
-    WipHoursPickerComponent, WipClientResponseCardComponent,
+    WipHoursPickerModalComponent, ActionMenuComponent, WipHistoryModalComponent, WipHistoryCardComponent,
     TranslatePipe, ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent, StepperComponent,
     DataTableComponent, DafCellDirective, DisplayCurrencyPipe, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent,
-    SearchToolbarComponent, StatusBadgeComponent, AccordionCardComponent, PaginationComponent, TabsComponent,
-    EmailPreviewModalComponent, DafModalComponent,
+    SearchToolbarComponent, StatusBadgeComponent, AccordionCardComponent, TabsComponent,
+    EmailPreviewModalComponent, DafModalComponent, CheckboxComponent,
   ],
   providers: [DisplayCurrencyPipe],
   templateUrl: './affaire-wip-tab.component.html',
@@ -148,6 +151,63 @@ type WipFilterValues = Record<string, string | Date[] | null>;
       --color-tertiary: #006b58;
       --color-tertiary-container: #d1fae5;
       --color-on-tertiary-container: #065f46;
+    }
+
+    /* Formulaire de saisie Forfait (même règles dans affaire-ts-wip-tab.component.scss) :
+       sans cadre interne, une ligne Période · Avancement · Cumul validé · Commentaire,
+       tous à la même hauteur (44 px = h-11 des champs de la lib). */
+    ::ng-deep .wip-entry-grid button[data-trigger],
+    ::ng-deep .wip-entry-grid input,
+    ::ng-deep .wip-entry-grid textarea {
+      height: 2.75rem;
+      min-height: 2.75rem;
+    }
+    ::ng-deep .wip-entry-grid textarea {
+      resize: none;
+    }
+    .wip-entry-grid {
+      display: grid;
+      gap: 1rem;
+      align-items: start;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 768px) {
+      .wip-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1280px) {
+      .wip-entry-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1.4fr); }
+    }
+    .wip-cumul-tile {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 9rem;
+      height: 2.75rem;
+      padding: 0 1rem;
+      border-radius: 0.75rem;
+      background: rgb(0 107 88 / 0.08);
+    }
+
+    /* Régie : Période · Heures à facturer (plus large) · Heures · WIP calculé. */
+    @media (min-width: 1280px) {
+      .wip-entry-grid.wip-entry-grid--regie {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+      }
+    }
+    .wip-cumul-tile--neutral {
+      background: var(--color-surface-container, #eceef0);
+    }
+    /* Champ « Heures à facturer » : lecture seule de la lib, mais tout le bloc est cliquable. */
+    .wip-hours-field {
+      cursor: pointer;
+      border-radius: 0.5rem;
+    }
+    ::ng-deep .wip-hours-field input {
+      cursor: pointer;
+    }
+    .wip-hours-field:focus-visible {
+      outline: 2px solid var(--color-tertiary, #1a6b7c);
+      outline-offset: 2px;
     }
 
     /* Champ "Nouveau %" du tableau Livrable : les flèches haut/bas natives du navigateur
@@ -515,6 +575,18 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   readonly lastValidatedAmountHint = computed(() =>
     this.currency.transform(this.lastValidatedMontant(), this.affaire.devise, 'stock'));
 
+  /** Aide sous le champ d'avancement : le WIP calculé (mode %) ou le % calculé (mode montant). */
+  readonly avPreviewHint = computed(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    if (this.avInputMode() === 'POURCENTAGE') {
+      const amount = this.avWipPreview();
+      return amount === null ? '' : t('AFFAIRES.WIP.CALCULATED') + ' : ' + this.currency.transform(amount, this.affaire.devise, 'stock');
+    }
+    const pct = this.avWipPreviewPercent();
+    return pct === null ? '' : t('AFFAIRES.WIP.CALCULATED_PERCENT') + ' : ' + pct + ' %';
+  });
+
   /** Same 4 i18n keys RÉGIE's own wipStepperSteps already uses (STEP_REVIEW/STEP_VERIFY/
    * STEP_VALIDATE/STEP_CLIENT) — no new i18n keys needed, matching this file's own
    * established convention of sharing plain-word keys across billing-mode branches. */
@@ -660,8 +732,12 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       return;
     }
     if (!Array.isArray(value) || value.length !== 2) return;
-    this.tmDateFrom.set(this.toIso(value[0]));
-    this.tmDateTo.set(this.toIso(value[1]));
+    const from = this.toIso(value[0]), to = this.toIso(value[1]);
+    if (from === this.tmDateFrom() && to === this.tmDateTo()) { this.tmPickerCleared.set(false); return; }
+    // Des heures étaient choisies : elles sortent de la période, on le dit sous le champ.
+    this.tmSelectionCleared.set(this.tmSelection().length > 0);
+    this.tmDateFrom.set(from);
+    this.tmDateTo.set(to);
     this.tmPickerCleared.set(false);
     // Nouvelle période : le sélecteur d'heures vide sa sélection (ngOnChanges) — le calcul
     // repart donc de zéro entrée, sans attendre son émission.
@@ -688,7 +764,6 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   // "Livrables en attente" elle-même : sa pastille (dont "Soumettre") est maintenant
   // toujours visible plutôt que révélée au survol — voir le commentaire à côté de ce
   // bloc côté HTML. ──────────────────────────
-  livrableBatchesCardHovered  = signal(false);
   livrableHistoryCardHovered  = signal(false);
 
   /** TEST : même repli daf-accordion-card que la carte FORFAIT (voir forfaitDrawerOpen)
@@ -813,6 +888,70 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   readonly livrableClientBatches = computed(() =>
     this.activeBatches().filter(b => b.statut === 'EN_ATTENTE_CLIENT'));
 
+  // ── Batches en cours : un tableau (une ligne par batch), « Mt client » saisi dans la
+  // cellule, actions dans le menu ⋮ — même forme que les historiques WIP. ──────────────
+  readonly livrableBatchColumns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const batch = (row: TableRow) => row['_batch'] as LivrableBatchDto;
+    return [
+      { key: 'documents', label: t('AFFAIRES.WIP.DOCUMENTS'), sortable: true, sortAccessor: r => batch(r).entries.length },
+      { key: 'montant',   label: t('AFFAIRES.WIP.CALCULATED'), sortable: true, sortAccessor: r => batch(r).combinedMontant },
+      { key: 'statut',    label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
+      { key: 'mtClient',  label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom' },
+      { key: 'actions',   label: '', type: 'custom', width: WIP_MENU_COL_WIDTH },
+    ];
+  });
+
+  readonly livrableBatchRows = computed<TableRow[]>(() => {
+    const docs = this.translate.instant('AFFAIRES.WIP.DOCUMENTS');
+    return this.activeBatches().map(b => ({
+      id:        b.batchId,
+      documents: `${b.entries.length} ${docs}`,
+      montant:   this.currency.transform(b.combinedMontant, this.affaire.devise, 'stock'),
+      statut:    { label: this.translate.instant('AFFAIRES.WIP.BATCH_STATUS_' + b.statut),
+                   options: { variant: this.livrableBatchBadgeVariant(b.statut), dot: true } } satisfies BadgeCell,
+      _batch:    b,
+    }));
+  });
+
+  readonly livrableBatchConfig = computed<TableConfig>(() => ({
+    showHeader:   false,
+    hoverable:    false,
+    emptyMessage: this.translate.instant('AFFAIRES.WIP.NO_HISTORY'),
+    ...tableTools(this.translate),
+  }));
+
+  /** Champ vide = le montant calculé du batch est accepté ; sinon entre 0 et ce montant
+   *  (le plafond des livrables est conservé). */
+  isLivrableClientAmountValid(batch: LivrableBatchDto): boolean {
+    const v = this.getLivrableClientAmountInput(batch.batchId);
+    return v === null || (v >= 0 && v <= batch.combinedMontant);
+  }
+
+  /** Menu (⋮) d'un batch : Modifier, Valider le montant client, Annuler — selon son statut. */
+  livrableBatchMenu(row: TableRow): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    const b = row['_batch'] as LivrableBatchDto;
+    const items: ActionMenuItem[] = [];
+    if (b.statut === 'EN_ATTENTE_CLIENT' || b.statut === 'RETOURNE' || b.statut === 'A_VERIFIER') {
+      items.push({ id: 'edit', icon: 'edit', label: t('AFFAIRES.WIP.EDIT') });
+    }
+    if (b.statut === 'EN_ATTENTE_CLIENT') {
+      items.push({ id: 'validateClient', icon: 'check_circle', label: t('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
+                   disabled: !this.isLivrableClientAmountValid(b) || this.submittingLivrableClientBatch() !== null });
+    }
+    items.push({ id: 'cancel', icon: 'close', label: t('AFFAIRES.WIP.CANCEL'), variant: 'danger' });
+    return items;
+  }
+
+  onLivrableBatchMenu(row: TableRow, item: ActionMenuItem): void {
+    const b = row['_batch'] as LivrableBatchDto;
+    if (item.id === 'edit') this.startEditBatch(b);
+    if (item.id === 'validateClient') this.confirmLivrableClientAmount(b);
+    if (item.id === 'cancel') this.cancelBatch(b.batchId);
+  }
+
   /** Historique Livrable — même habillage (carte + daf-data-table + badge de statut) que
    * l'historique WIP de la carte Régie. */
   readonly livrableHistoryColumns = computed<TableColumn[]>(() => {
@@ -900,11 +1039,13 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   readonly tmHistoryPopupConfig = computed<TableConfig>(() => ({
     ...this.tmHistoryConfig(),
+    stickyHeader: true,
     ...delegatedSort(untracked(this.historyPopupSort)),
   }));
 
   readonly livrableHistoryPopupConfig = computed<TableConfig>(() => ({
     ...this.livrableHistoryConfig(),
+    stickyHeader: true,
     ...delegatedSort(untracked(this.livrableHistoryPopupSort)),
   }));
 
@@ -1316,7 +1457,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.translate.currentLang();
     return {
       chrome: 'header-only',
-      clickableSteps: true,
+      // En lecture seule, comme le rail Forfait : il suit l'état réel de la saisie.
+      clickableSteps: false,
       stepperLabel: this.translate.instant('AFFAIRES.WIP.STEPPER_LABEL'),
     };
   });
@@ -1340,8 +1482,20 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   // ── TM — client-approval workflow (lines sitting at EN_ATTENTE_CLIENT) ───────────
   readonly pendingClientLines = computed(() => this.tmHistory().filter(l => l.statut === 'EN_ATTENTE_CLIENT'));
-  /** La carte partagée « En attente de réponse client » — vidée après une confirmation. */
-  private readonly tmClientCard = viewChild<WipClientResponseCardComponent>('tmClientCard');
+  /** Montants saisis dans la colonne « Mt client » de l'historique régie, par ligne. */
+  private readonly tmClientInputs = signal<Map<number, number | null>>(new Map());
+
+  getClientAmountInput(lineId: number): number | null {
+    return this.tmClientInputs().get(lineId) ?? null;
+  }
+
+  setClientAmountInput(lineId: number, value: number | null): void {
+    this.tmClientInputs.update(m => new Map(m).set(lineId, value));
+  }
+
+  private clearClientAmountInput(lineId: number): void {
+    this.tmClientInputs.update(m => { const next = new Map(m); next.delete(lineId); return next; });
+  }
 
   // ── TM — choix des heures (2026-12-14) ─────────────────────────────────────────
   // Rien n'est pris automatiquement : app-wip-hours-picker émet les ids des entrées
@@ -1356,6 +1510,38 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   readonly tmCollaboratorsFn = (from: string, to: string) => this.svc.tmCollaborators(this.affaire.id, from, to);
   readonly tmEntriesFn = (userId: number, from: string, to: string) =>
     this.svc.tmEntries(this.affaire.id, userId, from, to);
+
+  /** Fenêtre « Choisir les heures » ouverte. */
+  tmHoursOpen = signal(false);
+  /** Totaux de la sélection appliquée — résumé du champ et tuile Heures. */
+  tmTotals = signal<WipHoursTotals | null>(null);
+  /** Vrai quand un changement de période a vidé une sélection : message sous le champ. */
+  tmSelectionCleared = signal(false);
+
+  readonly tmHoursFieldText = computed(() => {
+    this.translate.currentLang();
+    const t = this.tmTotals();
+    if (!t?.ids.length) return '';
+    return this.translate.instant('AFFAIRES.WIP.PICK.FIELD_VALUE', {
+      collaborators: t.collaborators, documents: t.documents, hours: this.hoursLabel(t.hours),
+    });
+  });
+
+  readonly tmHoursTileText = computed(() => this.hoursLabel(this.tmTotals()?.hours ?? 0));
+
+  private hoursLabel(h: number): string {
+    return h.toLocaleString(this.translate.currentLang() || 'fr', { maximumFractionDigits: 2 }) + ' h';
+  }
+
+  /** « Appliquer la sélection » (ou vidage reçu fenêtre fermée) : calcul relancé si les
+   *  entrées ont changé. */
+  onTmApplied(totals: WipHoursTotals): void {
+    this.tmTotals.set(totals);
+    if (totals.ids.length) this.tmSelectionCleared.set(false);
+    const current = this.tmSelection();
+    const same = current.length === totals.ids.length && current.every((id, i) => id === totals.ids[i]);
+    if (!same) this.onTmSelection(totals.ids);
+  }
 
   /** La sélection a changé : calcul relancé (la vérification manuelle est à refaire). */
   onTmSelection(ids: number[]): void {
@@ -1377,15 +1563,18 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   ]);
   cancelLineError = signal<string | null>(null);
 
-  /** Montant confirmé saisi dans la carte partagée « En attente de réponse client ». */
-  confirmClientAmount({ lineId, amount }: WipClientAmount): void {
+  /** Montant confirmé saisi dans la colonne « Mt client » — vide = le montant calculé est
+   *  accepté (même repli qu'en AV). Pas de plafond ; seul un montant négatif est refusé. */
+  confirmClientAmount(line: LineDetailDto): void {
+    const lineId = line.id;
+    const amount = this.getClientAmountInput(lineId) ?? line.montantHt;
     if (amount < 0 || this.submittingClientLine() !== null) return;
     this.submittingClientLine.set(lineId);
     this.clientAmountError.set(null);
     this.svc.enterClientAmount(this.affaire.id, lineId, amount).subscribe({
       next: () => {
         this.submittingClientLine.set(null);
-        this.tmClientCard()?.clear(lineId);
+        this.clearClientAmountInput(lineId);
         this.loadTmHistory();
         this.tmPickerReload.update(n => n + 1);
         this.dataChanged.emit();
@@ -1665,8 +1854,40 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       { key: 'statut',           label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'invoices',         label: t('AFFAIRES.WIP.COL_INVOICE'), type: 'custom', sortable: true,
         sortAccessor: row => (row['_invoices'] as { label: string }[])[0]?.label ?? null },
+      // Actions de la ligne regroupées dans un menu (⋮), comme dans tous les WIP.
+      { key: 'actions',          label: '', type: 'custom', width: WIP_MENU_COL_WIDTH },
     ];
   });
+
+  /** Menu (⋮) d'une déclaration AV : Modifier, Supprimer, Valider le montant client —
+   *  seules les actions possibles pour la ligne. */
+  avRowMenu(row: TableRow): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    const taux = row['_source'] as WipTauxDto;
+    const line = row['_line'] as LineDetailDto | null;
+    const items: ActionMenuItem[] = [];
+    if (this.isTauxEditable(taux.statut)) {
+      items.push({ id: 'edit', icon: 'edit', label: t('AFFAIRES.WIP.EDIT') });
+      items.push({ id: 'delete', icon: 'delete', label: t('AFFAIRES.WIP.DELETE'), variant: 'danger' });
+    }
+    if (line?.statut === 'EN_ATTENTE_CLIENT') {
+      // Champ vide = le montant calculé est accepté (voir confirmAvClientAmount) ; seul un
+      // montant hors bornes ou un envoi en cours bloque.
+      const input = this.getAvClientAmountInput(line.id);
+      items.push({ id: 'validateClient', icon: 'check_circle', label: t('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
+                   disabled: (input !== null && (input < 0 || input > line.montantHt))
+                     || this.submittingAvClientLine() === line.id });
+    }
+    return items;
+  }
+
+  onAvRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const taux = row['_source'] as WipTauxDto;
+    const line = row['_line'] as LineDetailDto | null;
+    if (item.id === 'edit') this.startEditTaux(taux);
+    if (item.id === 'delete') this.deleteTaux(taux.id);
+    if (item.id === 'validateClient' && line) this.confirmAvClientAmount(line);
+  }
 
   /** `cumul` is a pure display aid — the running sum of `tauxSaisi` down the table in its
    * existing period-ascending order (the backend already returns tauxHistory() sorted by
@@ -1823,45 +2044,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     hoverable:  false,
     emptyMessage: this.translate.instant('AFFAIRES.WIP.NO_HISTORY'),
     ...tableTools(this.translate),
-    actions: [
-      {
-        id:      'edit',
-        icon:    'edit',
-        tooltip: this.translate.instant('AFFAIRES.WIP.EDIT'),
-        onClick: (row: TableRow) => this.startEditTaux(row['_source'] as WipTauxDto),
-        hidden:  (row: TableRow) => !this.isTauxEditable((row['_source'] as WipTauxDto).statut),
-      },
-      {
-        id:      'delete',
-        icon:    'delete',
-        tooltip: this.translate.instant('AFFAIRES.WIP.DELETE'),
-        variant: 'danger',
-        onClick: (row: TableRow) => this.deleteTaux((row['_source'] as WipTauxDto).id),
-        hidden:  (row: TableRow) => !this.isTauxEditable((row['_source'] as WipTauxDto).statut),
-      },
-      {
-        id:      'validateClient',
-        icon:    'check_circle',
-        tooltip: this.translate.instant('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
-        onClick: (row: TableRow) => {
-          const line = row['_line'] as LineDetailDto | null;
-          if (line) this.confirmAvClientAmount(line);
-        },
-        hidden: (row: TableRow) => (row['_line'] as LineDetailDto | null)?.statut !== 'EN_ATTENTE_CLIENT',
-        // A null input is now a valid "accept the calculated amount" choice (see
-        // confirmAvClientAmount()'s fallback), so this only disables for an out-of-bounds
-        // typed value or while this row's own confirm request is in flight — mirroring the
-        // removed <daf-button>'s disabled condition, minus the now-invalid "null blocks
-        // submit" half of it. TableAction has no per-row loading state, so this doubles as
-        // the closest available substitute for the removed button's `loading` indicator.
-        disabled: (row: TableRow) => {
-          const line = row['_line'] as LineDetailDto | null;
-          if (!line) return false;
-          const input = this.getAvClientAmountInput(line.id);
-          return (input !== null && (input < 0 || input > line.montantHt)) || this.submittingAvClientLine() === line.id;
-        },
-      },
-    ],
+    // Actions de ligne : menu ⋮ de la colonne « actions » (avRowMenu), plus de boutons ici.
   }));
 
   private isTauxEditable(statut: WipTauxStatut): boolean {
@@ -1879,12 +2062,13 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * collaborateur, « Détails » chaque saisie d'heures, « Heures par semaine » une colonne par
    * semaine ISO — recalculés côté serveur sur la même période que le preview affiché (le
    * changement de dates recharge le preview, donc tmDateFrom/To sont bien les siennes). */
-  exportWipExcel(): void {
-    if (!this.tmPreview()?.hours.length || this.exporting()) return;
+  /** `ids` : entrées cochées dans la fenêtre « Choisir les heures » (sélection en cours). */
+  exportWipExcel(ids: number[] = this.tmSelection()): void {
+    if (!ids.length || this.exporting()) return;
     const affaireRef = this.affaire.reference ?? String(this.affaire.id);
     const dateFrom = this.tmDateFrom(), dateTo = this.tmDateTo();
     this.runExport('tm',
-      this.svc.exportTm(this.affaire.id, this.tmBody(dateFrom, dateTo), this.exportLang()),
+      this.svc.exportTm(this.affaire.id, { dateFrom, dateTo, recordIds: ids }, this.exportLang()),
       `WIP_${affaireRef}_${dateFrom}_${dateTo}.xlsx`);
   }
 
@@ -1986,7 +2170,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.cancelLineError.set(null);
     this.svc.cancelLine(this.affaire.id, billingLineId).subscribe({
       next: () => {
-        this.tmClientCard()?.clear(billingLineId);
+        this.clearClientAmountInput(billingLineId);
         this.loadTmHistory();
         this.loadTmPreview();
         this.tmPickerReload.update(n => n + 1); // les heures de la ligne redeviennent disponibles
@@ -2008,15 +2192,26 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
           ?? `${src(row).periodYear}-${String(src(row).periodMonth).padStart(2, '0')}` },
       { key: 'montant', label: t('AFFAIRES.WIP.COL_AMOUNT'), sortable: true,
         sortAccessor: row => src(row).montantHt },
+      // Montant confirmé par le client : saisi dans la cellule tant que la ligne l'attend.
+      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), type: 'custom', sortable: true,
+        sortAccessor: row => (src(row) as LineDetailDto & { clientApprovedAmount?: number | null }).clientApprovedAmount ?? null },
       { key: 'statut',  label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
+      { key: 'actions', label: '', type: 'custom', width: WIP_MENU_COL_WIDTH },
     ];
   });
 
+  /** Popup « Afficher tout » : lecture seule — montant client en texte, pas de menu. */
+  readonly tmHistoryPopupColumns = computed<TableColumn[]>(() => this.tmHistoryColumns()
+    .filter(c => c.key !== 'actions')
+    .map(c => c.key === 'mtClient' ? { ...c, type: undefined } : c));
+
   private toHistoryRow(l: LineDetailDto): TableRow {
+    const approved = (l as LineDetailDto & { clientApprovedAmount?: number | null }).clientApprovedAmount;
     return {
       id:      l.id,
       period:  (l.periodDateFrom && l.periodDateTo) ? this.formatWipPeriod(l.periodDateFrom, l.periodDateTo) : `${l.periodMonth}/${l.periodYear}`,
       montant: this.currency.transform(l.montantHt, l.devise || this.affaire.devise, periodFxAt(l)),
+      mtClient: approved != null ? this.currency.transform(approved, l.devise || this.affaire.devise, periodFxAt(l)) : '—',
       statut:  { label: enumLabel(this.translate, 'BILLING_LINE_STATUT', l.statut),
                  options: { variant: BILLING_LINE_STATUT_BADGE[l.statut] ?? 'neutral', dot: true } } satisfies BadgeCell,
       _source: l,
@@ -2052,17 +2247,31 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     hoverable:  false,
     emptyMessage: this.translate.instant('AFFAIRES.WIP.NO_HISTORY'),
     ...tableTools(this.translate),
-    actions: [
-      {
-        id:      'cancel',
-        icon:    'cancel',
-        tooltip: this.translate.instant('AFFAIRES.WIP.CANCEL'),
-        variant: 'danger',
-        onClick: (row: TableRow) => this.cancelLine((row['_source'] as LineDetailDto).id),
-        hidden:  (row: TableRow) => !this.isTmLineCancellable((row['_source'] as LineDetailDto).statut),
-      },
-    ],
+    // Actions de ligne : menu ⋮ de la colonne « actions » (tmRowMenu).
   }));
+
+  /** Menu (⋮) d'une ligne WIP régie : Valider le montant client (si elle l'attend), Annuler. */
+  tmRowMenu(row: TableRow): ActionMenuItem[] {
+    const t = (k: string) => this.translate.instant(k);
+    const line = row['_source'] as LineDetailDto;
+    const items: ActionMenuItem[] = [];
+    if (line.statut === 'EN_ATTENTE_CLIENT') {
+      // Champ vide = le montant calculé est accepté ; pas de plafond, seul un négatif bloque.
+      const input = this.getClientAmountInput(line.id);
+      items.push({ id: 'validateClient', icon: 'check_circle', label: t('AFFAIRES.WIP.VALIDATE_CLIENT_AMOUNT'),
+                   disabled: (input !== null && input < 0) || this.submittingClientLine() !== null });
+    }
+    if (this.isTmLineCancellable(line.statut)) {
+      items.push({ id: 'cancel', icon: 'cancel', label: t('AFFAIRES.WIP.CANCEL'), variant: 'danger' });
+    }
+    return items;
+  }
+
+  onTmRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const line = row['_source'] as LineDetailDto;
+    if (item.id === 'validateClient') this.confirmClientAmount(line);
+    if (item.id === 'cancel') this.cancelLine(line.id);
+  }
 
   // ── Popup "Afficher tout" — recherche + filtre Statut sur l'historique complet ──────
   readonly historyFilterFields = computed<FilterField[]>(() => {
@@ -2423,9 +2632,11 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.livrableClientAmountInputs.set(map);
   }
 
+  /** Champ « Mt client » du batch vide = le montant calculé est accepté (comme en AV et en
+   *  régie) ; un montant saisi reste borné à ce montant (plafond des livrables conservé). */
   confirmLivrableClientAmount(batch: LivrableBatchDto): void {
-    const amount = this.getLivrableClientAmountInput(batch.batchId);
-    if (amount === null || amount < 0 || amount > batch.combinedMontant
+    const amount = this.getLivrableClientAmountInput(batch.batchId) ?? batch.combinedMontant;
+    if (amount < 0 || amount > batch.combinedMontant
       || this.submittingLivrableClientBatch() !== null) return;
     this.submittingLivrableClientBatch.set(batch.batchId);
     this.livrableClientAmountError.set(null);

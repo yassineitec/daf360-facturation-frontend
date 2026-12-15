@@ -31,8 +31,13 @@ export interface WipTmHourDto {
   wbsName: string | null;
   document: string | null;
   hoursValidated: number;
+  /** Coût interne de l'employé (coût RH × heures). */
   costAmount: number;
+  /** Montant facturé : heures × taux horaire appliqué. */
   rateAmount: number;
+  /** Taux saisi sur la ressource de l'affaire / le collaborateur du TS, et son unité. */
+  rateType?: 'DAILY' | 'HOURLY' | string | null;
+  rate?: number | null;
 }
 
 export interface WipTmPreviewDto {
