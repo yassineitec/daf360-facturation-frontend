@@ -1,21 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ButtonComponent, DataTableComponent, SearchToolbarComponent, TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
+import {
+  ButtonComponent, DataTableComponent, FilterField, FilterResult, SearchToolbarComponent, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 import { WipTmHourDto } from './wip.model';
 import { isoWeek } from '../../../shared/iso-week';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
-import { rateLabel } from './wip-tm-detail-table.component';
+import { filterNumber, filterText, rateLabel } from './wip-tm-detail-table.component';
 /**
  * Drill-down for one collaborator out of a WIP T&M preview — the "most important
  * information" summary strip (hours, cost, average rate, days worked) plus the full
  * Date -> Discipline -> WBS -> Document breakdown that used to be crammed into the
  * top-level table for every collaborator at once.
  */
+function isoDay(d: Date): string {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 @Component({
   selector: 'app-wip-tm-collaborator-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
-  imports: [DataTableComponent, ButtonComponent, SearchToolbarComponent, TranslatePipe],
+  imports: [DataTableComponent, ButtonComponent, SearchToolbarComponent, TranslatePipe, ExcelExportButtonComponent],
   host: { class: 'block' },
   templateUrl: './wip-tm-collaborator-detail.component.html',
 })
@@ -26,7 +33,10 @@ export class WipTmCollaboratorDetailComponent {
    * duplicate the same aggregation/filtering logic the summary table already did. */
   hours  = input.required<WipTmHourDto[]>();
   userId = input.required<number>();
+  exportLoading = input(false);
   back   = output<void>();
+  /** Export Excel des heures du calcul (même classeur que la fenêtre des heures). */
+  exportClick = output<void>();
 
   protected readonly rowsForUser = computed(() => this.hours().filter(h => h.userId === this.userId()));
 
@@ -92,9 +102,48 @@ export class WipTmCollaboratorDetailComponent {
       })),
   );
 
-  /** Recherche de la barre au-dessus du tableau, filtrée côté client. */
-  protected readonly search = signal('');
-  protected readonly filteredRows = computed(() => searchTableRows(this.rows(), this.columns(), this.search()));
+  /** Recherche + un filtre par colonne, côté client. */
+  protected readonly search  = signal('');
+  protected readonly filters = signal<FilterResult>({});
+
+  protected readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const rows = this.rows();
+    const select = (name: string, label: string): FilterField => ({
+      name, label, type: 'select',
+      options: [...new Set(rows.map(r => String(r[name] ?? '—')))].sort((a, b) => a.localeCompare(b))
+        .map(v => ({ value: v, label: v })),
+    });
+    return [
+      { name: 'date', label: t('AFFAIRES.WIP.COL_DATE'), type: 'daterange' },
+      select('week', t('AFFAIRES.WIP.COL_WEEK')),
+      select('discipline', t('AFFAIRES.WIP.COL_DISCIPLINE')),
+      select('wbs', t('AFFAIRES.WIP.COL_WBS')),
+      select('document', t('AFFAIRES.WIP.COL_DOCUMENT')),
+      { name: 'hoursMin', label: t('AFFAIRES.WIP.PICK.FILTER_HOURS_MIN'), type: 'text' },
+      { name: 'hoursMax', label: t('AFFAIRES.WIP.PICK.FILTER_HOURS_MAX'), type: 'text' },
+    ];
+  });
+
+  protected readonly filteredRows = computed(() => {
+    const f = this.filters();
+    const range = Array.isArray(f['date']) && f['date'].length === 2 && f['date'][0] instanceof Date
+      ? [isoDay(f['date'][0] as Date), isoDay(f['date'][1] as Date)] : null;
+    const hMin = filterNumber(f, 'hoursMin'), hMax = filterNumber(f, 'hoursMax');
+    const rows = this.rows().filter(r => {
+      const h = r['_source'] as WipTmHourDto;
+      for (const k of ['week', 'discipline', 'wbs', 'document']) {
+        const v = filterText(f, k);
+        if (v && String(r[k] ?? '—') !== v) return false;
+      }
+      if (range && (h.workDate.slice(0, 10) < range[0] || h.workDate.slice(0, 10) > range[1])) return false;
+      if (hMin != null && h.hoursValidated < hMin) return false;
+      if (hMax != null && h.hoursValidated > hMax) return false;
+      return true;
+    });
+    return searchTableRows(rows, this.columns(), this.search());
+  });
 
   protected readonly config = computed<TableConfig>(() => ({
     showHeader: false,

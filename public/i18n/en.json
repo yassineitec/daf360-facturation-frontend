@@ -5112,6 +5112,7 @@
       "HISTORY_PER_PAGE": "per page",
       "HISTORY_SUMMARY": "Showing {start} to {end} of {total} items",
       "TAUX_HISTORY_TITLE": "Progress history",
+      "MENU_HELP": "Help",
       "DECLARATION_PERIOD": "Declaration period",
       "COMMENT_OPTIONAL": "Comment (optional)",
       "COMMENT_PLACEHOLDER": "Add a comment…",

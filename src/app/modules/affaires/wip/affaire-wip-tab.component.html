@@ -51,7 +51,7 @@
            (`clickableSteps: false` dans avStepperConfig) : ce rail reflète juste l'état
            réel (tauxHistory() + le formulaire), il n'y a pas de contenu par étape vers
            lequel naviguer, donc pas de (stepClick) non plus. -->
-      <daf-stepper orientation="horizontal" class="block mb-6"
+      <daf-stepper orientation="horizontal" class="wip-stepper-compact block mb-4"
         [steps]="avStepperSteps()" [currentStep]="avStepIndex()" [config]="avStepperConfig()" />
 
       <!-- Formulaire de saisie, dans son propre cadre : mode % / Montant, puis sur une ligne
@@ -103,8 +103,8 @@
           <div class="flex flex-col gap-1.5">
             <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.LAST_VALIDATED' | translate }}</span>
             <div class="wip-cumul-tile">
-              <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
-              <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">
+              <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">check_circle</span>
+              <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">
                 {{ avInputMode() === 'POURCENTAGE' ? lastValidatedTaux() + ' %' : lastValidatedAmountHint() }}
               </span>
             </div>
@@ -124,10 +124,10 @@
             (checkedChange)="avManualVerified.set($event)" />
           <div class="flex items-center gap-2">
             @if (editingTauxId() !== null) {
-              <daf-button [options]="{ variant: 'ghost', size: 'md', label: ('AFFAIRES.WIP.CANCEL_EDIT' | translate) }"
+              <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('AFFAIRES.WIP.CANCEL_EDIT' | translate) }"
                 (onClick)="cancelEditTaux()" />
             }
-            <daf-button [options]="{ variant: 'primary', size: 'md', iconStart: 'send', iconEnd: 'chevron_right',
+            <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', iconEnd: 'chevron_right',
                                       label: (editingTauxId() !== null ? 'AFFAIRES.WIP.UPDATE_PROGRESS' : 'AFFAIRES.WIP.SUBMIT_PROGRESS') | translate,
                                       loading: submittingTaux(), disabled: !canSubmitTaux() || !avManualVerified() || submittingTaux() }"
               (onClick)="submitTaux()" />
@@ -259,16 +259,6 @@
 
     <div style="position:relative">
 
-      <button type="button" #regieHelpBtn
-        class="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-4 h-4 rounded-full
-               text-outline hover:text-tertiary focus:text-tertiary focus:outline-none
-               focus-visible:ring-2 focus-visible:ring-tertiary/40 transition-colors cursor-help"
-        [attr.aria-label]="'AFFAIRES.WIP.HELP_ARIA' | translate"
-        (mouseenter)="regieHelpOpen.set(true)" (mouseleave)="regieHelpOpen.set(false)"
-        (focus)="regieHelpOpen.set(true)" (blur)="regieHelpOpen.set(false)">
-        <span class="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">info</span>
-      </button>
-      <daf-help-popover [anchor]="regieHelpBtn" [text]="tmHelpText()" placement="bottom" align="end" [open]="regieHelpOpen()" />
 
       <!-- `block` AVANT la marge, et ce n'est pas décoratif : `daf-stepper` ne pose pas
            `host: { class: 'block' }` (contrairement à `daf-select`), donc l'élément
@@ -280,7 +270,7 @@
            conteneurs flex, qui « blockifient » leurs éléments d'office.
            Le vrai correctif est côté lib (ajouter l'hôte `block` au stepper) — à faire au
            prochain incrément de version, après quoi ce `block` deviendra redondant. -->
-      <daf-stepper orientation="horizontal" class="block mb-6"
+      <daf-stepper orientation="horizontal" class="wip-stepper-compact block mb-4"
         [steps]="wipStepperSteps()" [currentStep]="wipStep() - 1" [config]="wipStepperConfig()" />
 
       <!-- Même formulaire que la saisie Forfait : Période (1er champ) · Heures à facturer
@@ -309,16 +299,16 @@
           <div class="flex flex-col gap-1.5">
             <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.PICK.TILE_HOURS' | translate }}</span>
             <div class="wip-cumul-tile wip-cumul-tile--neutral">
-              <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">schedule</span>
-              <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">{{ tmHoursTileText() }}</span>
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">schedule</span>
+              <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">{{ tmHoursTileText() }}</span>
             </div>
           </div>
 
           <div class="flex flex-col gap-1.5">
             <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</span>
             <div class="wip-cumul-tile">
-              <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
-              <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">
+              <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">check_circle</span>
+              <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">
                 @if (loadingTm()) {
                   …
                 } @else {
@@ -344,14 +334,19 @@
           <daf-checkbox [checked]="wipManualVerified()"
             [options]="{ label: ('AFFAIRES.WIP.MANUAL_VERIFY_LABEL' | translate) }"
             (checkedChange)="onManualVerifiedChange($event)" />
-          <div class="flex items-center gap-2">
-            <daf-button [options]="{ variant: 'ghost', size: 'md', iconStart: 'visibility', label: ('AFFAIRES.WIP.DETAILS' | translate),
-                                      disabled: !tmPreview()?.hours?.length }"
-              (onClick)="toggleTmDetails()" />
-            <daf-button [options]="{ variant: 'primary', size: 'md', iconStart: 'send', iconEnd: 'chevron_right',
-                                      label: ('AFFAIRES.WIP.PICK.VALIDATE' | translate), loading: validatingTm(),
+          <!-- Même bouton que « Soumettre l'avancement » du Forfait ; Détails et Aide dans le
+               menu (⋮) juste à côté, comme les actions des lignes de tableau. -->
+          <div class="flex items-center gap-1">
+            <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', iconEnd: 'chevron_right',
+                                      label: ('AFFAIRES.WIP.SUBMIT_PROGRESS' | translate), loading: validatingTm(),
                                       disabled: !tmPreview()?.hours?.length || !wipManualVerified() || loadingTm() }"
               (onClick)="validateTm()" />
+            <div #regieMenuAnchor class="inline-flex" (mouseleave)="regieHelpOpen.set(false)">
+              <daf-action-menu [items]="regieMenu()"
+                [config]="{ label: ('AFFAIRES.WIP.ACTIONS' | translate) }"
+                (itemClick)="onRegieMenu($event)" />
+            </div>
+            <daf-help-popover [anchor]="regieMenuAnchor" [text]="tmHelpText()" placement="top" align="end" [open]="regieHelpOpen()" />
           </div>
         </div>
 
@@ -429,9 +424,11 @@
         <div class="daf-modal-fill">
             @if (selectedCollaboratorUserId() === null) {
               <app-wip-tm-detail-table class="daf-modal-grow" [hours]="tmPreview()!.hours"
+                [exportLoading]="exporting() === 'tm'" (exportClick)="exportWipExcel()"
                 (collaboratorSelected)="selectedCollaboratorUserId.set($event)" />
             } @else {
               <app-wip-tm-collaborator-detail class="daf-modal-grow" [hours]="tmPreview()!.hours" [userId]="selectedCollaboratorUserId()!"
+                [exportLoading]="exporting() === 'tm'" (exportClick)="exportWipExcel()"
                 (back)="selectedCollaboratorUserId.set(null)" />
             }
           </div>

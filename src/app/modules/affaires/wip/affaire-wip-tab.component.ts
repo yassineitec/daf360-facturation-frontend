@@ -156,11 +156,53 @@ type WipFilterValues = Record<string, string | Date[] | null>;
     /* Formulaire de saisie Forfait (même règles dans affaire-ts-wip-tab.component.scss) :
        sans cadre interne, une ligne Période · Avancement · Cumul validé · Commentaire,
        tous à la même hauteur (44 px = h-11 des champs de la lib). */
+    /* Cadre du formulaire de saisie (Forfait et Régie), remis à la demande du 2026-12-15. */
+    .wip-entry-form {
+      padding: 1rem;
+      border: 1px solid var(--color-outline-variant, #c5c6cd);
+      border-radius: 0.75rem;
+      background: var(--color-surface, #fff);
+    }
+
+    /* Rail d'étapes compact des cartes de saisie WIP : cercles 24 px, titres 10 px. La lib
+       dessine des cercles w-8 h-8 (32 px) et une ligne top-3.5 h-1 centrée sur 16 px. */
+    ::ng-deep .wip-stepper-compact .w-8.h-8 {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    ::ng-deep .wip-stepper-compact .w-8.h-8 .material-symbols-outlined {
+      font-size: 14px;
+    }
+    ::ng-deep .wip-stepper-compact .w-8.h-8 .text-xs {
+      font-size: 10px;
+    }
+    ::ng-deep .wip-stepper-compact .top-3\\.5 {
+      top: 0.625rem;
+    }
+    ::ng-deep .wip-stepper-compact .text-\\[11px\\] {
+      font-size: 10px;
+    }
+
+    /* Version compacte (2026-12-15) : champs à 36 px, texte à 13 px. */
     ::ng-deep .wip-entry-grid button[data-trigger],
     ::ng-deep .wip-entry-grid input,
     ::ng-deep .wip-entry-grid textarea {
-      height: 2.75rem;
-      min-height: 2.75rem;
+      height: 2.25rem;
+      min-height: 2.25rem;
+      font-size: 13px;
+    }
+    ::ng-deep .wip-entry-grid textarea {
+      padding-top: 0.45rem;
+      padding-bottom: 0.45rem;
+    }
+    ::ng-deep .wip-entry-form daf-checkbox label,
+    ::ng-deep .wip-entry-form daf-checkbox span {
+      font-size: 12px;
+    }
+    ::ng-deep .wip-entry-form .wip-mode-tabs button {
+      font-size: 12px;
+      padding-top: 0.3rem;
+      padding-bottom: 0.3rem;
     }
     ::ng-deep .wip-entry-grid textarea {
       resize: none;
@@ -181,9 +223,9 @@ type WipFilterValues = Record<string, string | Date[] | null>;
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      min-width: 9rem;
-      height: 2.75rem;
-      padding: 0 1rem;
+      min-width: 8rem;
+      height: 2.25rem;
+      padding: 0 0.75rem;
       border-radius: 0.75rem;
       background: rgb(0 107 88 / 0.08);
     }
@@ -1510,6 +1552,21 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   readonly tmCollaboratorsFn = (from: string, to: string) => this.svc.tmCollaborators(this.affaire.id, from, to);
   readonly tmEntriesFn = (userId: number, from: string, to: string) =>
     this.svc.tmEntries(this.affaire.id, userId, from, to);
+
+  /** Menu (⋮) à côté de « Soumettre l'avancement » : Détails du calcul, Aide. */
+  readonly regieMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'details', icon: 'visibility', label: t('AFFAIRES.WIP.DETAILS'), disabled: !this.tmPreview()?.hours?.length },
+      { id: 'help',    icon: 'help',       label: t('AFFAIRES.WIP.MENU_HELP') },
+    ];
+  });
+
+  onRegieMenu(item: ActionMenuItem): void {
+    if (item.id === 'details') this.toggleTmDetails();
+    if (item.id === 'help') this.regieHelpOpen.update(v => !v);
+  }
 
   /** Fenêtre « Choisir les heures » ouverte. */
   tmHoursOpen = signal(false);

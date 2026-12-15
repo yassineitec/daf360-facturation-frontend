@@ -63,18 +63,8 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
                      icon: 'edit_calendar', variant: 'outlined', radius: 'lg' }"
         [(open)]="open">
         <div class="relative">
-          <button type="button" #helpBtn
-            class="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-4 h-4 rounded-full
-                   text-outline hover:text-tertiary focus:text-tertiary focus:outline-none
-                   focus-visible:ring-2 focus-visible:ring-tertiary/40 transition-colors cursor-help"
-            [attr.aria-label]="'AFFAIRES.WIP.HELP_ARIA' | translate"
-            (mouseenter)="helpOpen.set(true)" (mouseleave)="helpOpen.set(false)"
-            (focus)="helpOpen.set(true)" (blur)="helpOpen.set(false)">
-            <span class="material-symbols-outlined text-[14px] leading-none" aria-hidden="true">info</span>
-          </button>
-          <daf-help-popover [anchor]="helpBtn" [text]="helpText()" placement="bottom" align="end" [open]="helpOpen()" />
 
-          <daf-stepper orientation="horizontal" class="block mb-6"
+          <daf-stepper orientation="horizontal" class="wip-stepper-compact block mb-4"
             [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
 
           <!-- Même formulaire que la Régie de l'affaire : Période (1er champ, bornée aux dates
@@ -102,16 +92,16 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
               <div class="flex flex-col gap-1.5">
                 <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.PICK.TILE_HOURS' | translate }}</span>
                 <div class="wip-cumul-tile wip-cumul-tile--neutral">
-                  <span class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">schedule</span>
-                  <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">{{ hoursText(totals()?.hours ?? 0) }}</span>
+                  <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">schedule</span>
+                  <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">{{ hoursText(totals()?.hours ?? 0) }}</span>
                 </div>
               </div>
 
               <div class="flex flex-col gap-1.5">
                 <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.CALCULATED' | translate }}</span>
                 <div class="wip-cumul-tile">
-                  <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
-                  <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">
+                  <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">check_circle</span>
+                  <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">
                     @if (loadingPreview()) {
                       …
                     } @else {
@@ -144,14 +134,19 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
               <daf-checkbox [checked]="manualVerified()"
                 [options]="{ label: ('AFFAIRES.WIP.MANUAL_VERIFY_LABEL' | translate) }"
                 (checkedChange)="manualVerified.set($event)" />
-              <div class="flex items-center gap-2">
-                <daf-button [options]="{ variant: 'ghost', size: 'md', iconStart: 'visibility', label: ('AFFAIRES.WIP.DETAILS' | translate),
-                                          disabled: !preview()?.hours?.length }"
-                  (onClick)="showDetails.set(true)" />
-                <daf-button [options]="{ variant: 'primary', size: 'md', iconStart: 'send', iconEnd: 'chevron_right',
-                                          label: ('AFFAIRES.WIP.PICK.VALIDATE' | translate), loading: validating(),
+              <!-- Même bouton que « Soumettre l'avancement » du Forfait ; Détails et Aide dans le
+                   menu (⋮) juste à côté, comme les actions des lignes de tableau. -->
+              <div class="flex items-center gap-1">
+                <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', iconEnd: 'chevron_right',
+                                          label: ('AFFAIRES.WIP.SUBMIT_PROGRESS' | translate), loading: validating(),
                                           disabled: !canValidate() || loadingPreview() }"
                   (onClick)="validate()" />
+                <div #menuAnchor class="inline-flex" (mouseleave)="helpOpen.set(false)">
+                  <daf-action-menu [items]="cardMenu()"
+                    [config]="{ label: ('AFFAIRES.WIP.ACTIONS' | translate) }"
+                    (itemClick)="onCardMenu($event)" />
+                </div>
+                <daf-help-popover [anchor]="menuAnchor" [text]="helpText()" placement="top" align="end" [open]="helpOpen()" />
               </div>
             </div>
 
@@ -254,9 +249,11 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
           <div class="daf-modal-fill">
             @if (detailUserId() === null) {
               <app-wip-tm-detail-table class="daf-modal-grow" [hours]="preview()!.hours"
+                [exportLoading]="exporting()" (exportClick)="exportExcel()"
                 (collaboratorSelected)="detailUserId.set($event)" />
             } @else {
               <app-wip-tm-collaborator-detail class="daf-modal-grow" [hours]="preview()!.hours" [userId]="detailUserId()!"
+                [exportLoading]="exporting()" (exportClick)="exportExcel()"
                 (back)="detailUserId.set(null)" />
             }
           </div>
@@ -316,6 +313,21 @@ export class TsRegieWipPanelComponent implements OnChanges {
     this.selection.set([]);
     this.manualVerified.set(false);
     this.loadPreview();
+  }
+
+  /** Menu (⋮) à côté de « Soumettre l'avancement » : Détails du calcul, Aide. */
+  readonly cardMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'details', icon: 'visibility', label: t('AFFAIRES.WIP.DETAILS'), disabled: !this.preview()?.hours?.length },
+      { id: 'help',    icon: 'help',       label: t('AFFAIRES.WIP.MENU_HELP') },
+    ];
+  });
+
+  onCardMenu(item: ActionMenuItem): void {
+    if (item.id === 'details') this.showDetails.set(true);
+    if (item.id === 'help') this.helpOpen.update(v => !v);
   }
 
   // ── Choix des heures (fenêtre app-wip-hours-picker-modal) ────────────────

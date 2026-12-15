@@ -74,7 +74,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
         <!-- Variante 'default' (fond + ombre légère) et non 'outlined' : sans la bordure
              qui dessinait un cadre noir autour du panneau du TS. -->
         <daf-card [options]="{ variant: 'default', radius: 'lg' }">
-          <div class="flex flex-col gap-4 p-4">
+          <div class="flex flex-col gap-3 p-3">
             <!-- ── Sélecteur de TS ─────────────────────────────────────────── -->
             <!-- En tête de la carte, le titre du TS en cours : un clic dessus ouvre, AU-DESSUS
                  du titre, la liste des TS (références seules) avec une recherche par
@@ -108,7 +108,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
 
             @if (isRegie(ts)) {
               <!-- Régie : enveloppe du TS, montant facturé (et sa part), reste, heures en WIP. -->
-              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="ts-kpi-compact grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 <daf-metric-card
                   [label]="'AFFAIRES.WIP.TS_REGIE.KPI_BUDGET' | translate"
                   [value]="ts.montantEstime | displayCurrency : ts.devise : (ts.fxMonth ?? undefined)"
@@ -135,7 +135,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                  composant et même palette icône/couleur que la rangée KPI de la fiche affaire
                  (kpiTiles de affaire-detail). Classes de couleur en littéraux complets, pour
                  le scan Tailwind. Une colonne sur mobile, trois dès 640px. -->
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="ts-kpi-compact grid grid-cols-1 gap-2 sm:grid-cols-3">
               <daf-metric-card
                 [label]="'AFFAIRES.WIP.TS_COL_MONTANT' | translate"
                 [value]="ts.montantEstime | displayCurrency : ts.devise : (ts.fxMonth ?? undefined)"
@@ -183,7 +183,7 @@ type TsFilterValues = Record<string, string | Date[] | null>;
               <daf-help-popover [anchor]="tsHelpBtn" [text]="'AFFAIRES.WIP.TS_FORFAIT_EXPLAIN' | translate"
                 placement="bottom" align="end" [open]="helpOpen()" />
 
-              <daf-stepper orientation="horizontal" class="block mb-2"
+              <daf-stepper orientation="horizontal" class="wip-stepper-compact block mb-4"
                 [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
 
               <!-- Même formulaire que la saisie Forfait de l'affaire (affaire-wip-tab) : cadre
@@ -215,8 +215,8 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                   <div class="flex flex-col gap-1.5">
                     <span class="text-[10px] font-semibold uppercase tracking-wider text-outline">{{ 'AFFAIRES.WIP.LAST_VALIDATED' | translate }}</span>
                     <div class="wip-cumul-tile">
-                      <span class="material-symbols-outlined text-[20px] text-success" aria-hidden="true">check_circle</span>
-                      <span class="text-[16px] font-bold text-on-surface whitespace-nowrap">{{ cumulValidatedText() }}</span>
+                      <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">check_circle</span>
+                      <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">{{ cumulValidatedText() }}</span>
                     </div>
                   </div>
 
@@ -231,10 +231,10 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                     (checkedChange)="manualVerified.set($event)" />
                   <div class="flex items-center gap-2">
                     @if (editingTauxId()) {
-                      <daf-button [options]="{ variant: 'ghost', size: 'md', label: ('AFFAIRES.WIP.CANCEL_EDIT' | translate) }"
+                      <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('AFFAIRES.WIP.CANCEL_EDIT' | translate) }"
                         (onClick)="cancelEdit()" />
                     }
-                    <daf-button [options]="{ variant: 'primary', size: 'md', iconStart: 'send', iconEnd: 'chevron_right',
+                    <daf-button [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', iconEnd: 'chevron_right',
                                               label: (editingTauxId() ? 'AFFAIRES.WIP.UPDATE_PROGRESS' : 'AFFAIRES.WIP.SUBMIT_PROGRESS') | translate,
                                               loading: submittingTaux(), disabled: !canSubmitTaux() || !manualVerified() || submittingTaux() }"
                       (onClick)="submitTaux()" />

@@ -5112,6 +5112,7 @@
       "HISTORY_PER_PAGE": "par page",
       "HISTORY_SUMMARY": "Affichage de {start} à {end} sur {total} éléments",
       "TAUX_HISTORY_TITLE": "Historique des avancements",
+      "MENU_HELP": "Aide",
       "DECLARATION_PERIOD": "Période de déclaration",
       "COMMENT_OPTIONAL": "Commentaire (optionnel)",
       "COMMENT_PLACEHOLDER": "Ajouter un commentaire…",
