@@ -15,7 +15,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type {
   AvatarData, BadgeCell, BadgeOptions, BarChartBar, BarChartLegendItem, BarChartOptions,
-  BarChartSegmentVariant, BreadcrumbItem,
+  BreadcrumbItem,
   DrawerConfig,
   MetricCardOptions, MetricDelta,
   FilterField, FilterOption, FilterResult, PageHeaderBadge, RadioOption,
@@ -64,6 +64,8 @@ import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { ExcelExportButtonComponent } from '../../shared/excel-export-button.component';
 /** A read-only label/value pair. `label` is always a translation key. */
 interface DetailField { label: string; value: string; }
+/** Fil d'Ariane cliquable sans lien : la page gère le clic (onBreadcrumb). */
+interface NavCrumb extends BreadcrumbItem { nav?: 'overview' | 'tab'; }
 
 /**
  * Un responsable de l'affaire tel que la fiche l'affiche : UNE ENTRÉE PAR PERSONNE,
@@ -137,8 +139,8 @@ function toIsoDay(d: Date): string {
 /** Période des graphiques sans filtre : l'année civile en cours (demande du 2026-10-27). */
 const DEFAULT_CHART_PERIOD = 'YTD';
 
-/** Les diapositives du carrousel, dans l'ordre de lecture : facturé, déclaré, encaissé. */
-const CHART_SLIDES = ['INVOICED', 'WIP', 'PAYMENTS'] as const;
+/** Les diapositives du carrousel, dans l'ordre du chemin de l'argent : déclaré, facturé, encaissé. */
+const CHART_SLIDES = ['WIP', 'INVOICED', 'PAYMENTS'] as const;
 type ChartSlideId = typeof CHART_SLIDES[number];
 /** Ce qui s'affiche : une diapositive seule, ou plusieurs combinées (Ctrl + clic). */
 type ChartViewId = ChartSlideId | 'COMPARE';
@@ -146,12 +148,12 @@ type ChartViewId = ChartSlideId | 'COMPARE';
 /** Ordre des barres d'un graphique combiné : le chemin de l'argent — déclaré, facturé, encaissé. */
 const COMBINE_ORDER: readonly ChartSlideId[] = ['WIP', 'INVOICED', 'PAYMENTS'];
 /**
- * Couleurs du graphique combiné : WIP en orange (`pending`, l'orange de la palette des
- * graphiques), facturé dans la couleur de sa propre diapositive (`success`), encaissé en
- * teal foncé pour rester distinct du facturé.
+ * Couleurs du chemin de l'argent (2026-12-15), les mêmes dans les trois graphiques : WIP en
+ * bleu (`pending`), facturé en orange (`warning`), encaissé en vert (`success`) ; parts TS en
+ * bleu foncé (`refused`) et orange foncé (`tertiary`). Teintes redéfinies dans `.chart-plot`.
  */
 const COMBINE_VARIANT: Record<ChartSlideId, NonNullable<BarChartOptions['variant']>> = {
-  WIP: 'pending', INVOICED: 'success', PAYMENTS: 'teal',
+  WIP: 'pending', INVOICED: 'warning', PAYMENTS: 'success',
 };
 
 function isSlide(v: string | null | undefined): v is ChartSlideId {
@@ -183,6 +185,12 @@ interface ChartSlideView {
   note:       string | null;
   bars:       ChartBar[];
   options:    BarChartOptions;
+  /** Largeur d'une colonne (barre + libellé), d'après le texte le plus long — voir chartColWidth. */
+  colWidth:   string;
+  /** Largeur maximale d'une colonne : plus grande quand il y a peu de périodes. */
+  colMax:     string;
+  /** Écart entre les barres : large avec peu de périodes, réduit quand il y en a beaucoup. */
+  colGap:     string;
 }
 
 /** 'yyyy-MM' → premier / dernier jour du mois, en dates locales (le daterange du panneau). */
@@ -198,17 +206,6 @@ function monthEnd(ym: string): Date {
 
 /** Ordre d'empilement, du bas vers le haut : le facturé porte la barre, le refusé la coiffe. */
 const WIP_STATUS_ORDER: readonly ChartWipStatus[] = ['INVOICED', 'PENDING', 'REJECTED'];
-
-/**
- * Les couleurs de statut réservées aux graphiques (`--color-chart-*` de la lib, comme
- * « Factures par statut » de sa démo) : plus douces que `warning` / `danger`, et un
- * recolorage des graphiques ne déplace ni badge ni erreur de formulaire.
- */
-const WIP_STATUS_VARIANT: Record<ChartWipStatus, BarChartSegmentVariant> = {
-  INVOICED: 'success',
-  PENDING:  'pending',
-  REJECTED: 'refused',
-};
 
 /** Une barre qui garde la clé de sa période, pour retrouver la période au clic. */
 type ChartBar = BarChartBar & { key: string };
@@ -502,6 +499,37 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
     /* padding-top : la pastille de la plus haute barre s'affiche au-dessus d'elle ; sans
        cette marge elle était coupée par le bord de la carte. */
     .chart-plot { width: 100%; padding-top: 2.5rem; }
+    /* Couleurs des graphiques (demande du 2026-12-15) : WIP bleu, facturation orange, paiement
+       vert, en teintes pleines pastel (celles de la lib : vert #6CC3AB, orange #F5A962) et un bleu du
+       même ton ; les parts TS dans une teinte plus soutenue. La lib peint ses barres et sa légende avec ces variables
+       (bg-chart-pending = var(--color-chart-pending)…) : on ne les redéfinit qu'ici, le reste de
+       l'application garde les siennes. Variantes choisies pour que le montant s'écrive en foncé
+       (INSIDE_TEXT de la lib : text-on-surface), lisible sur ces teintes claires.
+         pending  → WIP (#7AAEEA)          refused → TS WIP (#4A86D4)
+         warning  → Facturé WIP (#F5A962)  tertiary → Facturé TS WIP (#E08A3C)
+         success  → Encaissé (#6CC3AB) */
+    .chart-plot {
+      --color-chart-pending: #7AAEEA;
+      --color-chart-refused: #4A86D4;
+      --color-warning:       #F5A962;
+      --color-tertiary:      #E08A3C;
+      --color-chart-success: #6CC3AB;
+    }
+    /* Largeur de colonne plafonnée (demande du 2026-12-15) : avec peu de périodes, chaque
+       barre prenait toute la largeur et devenait énorme. Chaque colonne (barre + son libellé
+       d'axe) vaut au plus sa taille d'une vue sur 12 mois, et les colonnes restent serrées
+       avec l'écart d'origine de la lib (gap-2) ; avec beaucoup de périodes elles rétrécissent
+       comme avant. Avec peu de périodes, elles s'élargissent jusqu'à --chart-col-max
+       (chartColMax). La lib n'a pas d'option de largeur, d'où ::ng-deep. */
+    /* Écart entre les barres et entre leurs libellés d'axe, réglé par --chart-gap (chartColGap). */
+    .chart-plot ::ng-deep div[role="img"],
+    .chart-plot ::ng-deep div[role="img"] + div[aria-hidden="true"] { column-gap: var(--chart-gap, 0.5rem); }
+    .chart-plot ::ng-deep .group\\/bar.flex-1,
+    .chart-plot ::ng-deep div[role="img"] + div[aria-hidden="true"] > span {
+      flex: 1 1 var(--chart-col-w, 5rem); max-width: var(--chart-col-max, var(--chart-col-w, 5rem));
+    }
+    /* Libellé de l'axe sur deux lignes : le mois, puis l'année (voir bucketShortLabel). */
+    .chart-plot ::ng-deep div[role="img"] + div[aria-hidden="true"] > span { white-space: pre-line; line-height: 1.3; }
 
     /* Tableau sous le graphique (.chart-table) : pas de hauteur max ni de défilement propre : la pagination borne déjà le tableau, et
        un second défilement doublait celui de daf-data-table. */
@@ -850,6 +878,8 @@ export class AffaireDetailComponent implements OnInit {
   private readonly tsDeleteTpl    = viewChild.required<TemplateRef<unknown>>('tsDeleteTpl');
   private readonly tsHistoryTpl   = viewChild.required<TemplateRef<unknown>>('tsHistoryTpl');
   private readonly tsViewTpl      = viewChild.required<TemplateRef<unknown>>('tsViewTpl');
+  /** Onglet Sous-traitance (présent seulement quand il est actif) : son lot ouvert va au fil d'Ariane. */
+  private readonly ostTab         = viewChild(AffaireOstComponent);
   /** Le formulaire de frais remboursable : la modale délègue Confirmer / Annuler à ses méthodes. */
   private readonly expenseForm    = viewChild<ExpenseFormComponent>('expenseForm');
   private readonly paymentModal   = viewChild<PaymentModalComponent>('paymentModal');
@@ -1051,32 +1081,49 @@ export class AffaireDetailComponent implements OnInit {
    * c'est aussi la convention du reste de la page (`['../../invoicing']`, etc.).
    * Le dernier fil n'est jamais un lien côté lib, il n'y a rien à traiter pour lui.
    */
-  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+  readonly breadcrumbs = computed<NavCrumb[]>(() => {
     this.translate.currentLang();
-    const current = { label: this.affaire()?.reference ?? '' };
+    // Fil d'Ariane qui suit les onglets (demande du 2026-12-15) : Affaires › référence ›
+    // onglet choisi › lot de sous-traitance ouvert. Les fils intermédiaires ramènent à la
+    // vue d'ensemble, à l'onglet, sans lien : c'est onBreadcrumb qui agit.
+    const ref = this.affaire()?.reference ?? '';
+    const tab = this.activeTab();
+    const current: NavCrumb[] = [{ label: ref }];
+    if (tab !== 'overview') {
+      current[0].nav = 'overview';
+      const tabLabel = this.tabs().find(t => t.id === tab)?.label ?? tab;
+      const ost = tab === 'sous-traitance' ? this.ostTab()?.selected() : null;
+      current.push(ost ? { label: tabLabel, nav: 'tab' } : { label: tabLabel });
+      if (ost) current.push({ label: ost.ordre.referenceOst });
+    }
 
     // Arrivée depuis une facture (`goToAffaire` / sous-titre de la fiche facture) : le fil
     // part de cette facture, et y ramène sur l'onglet qu'on avait quitté.
     const from = this.fromParams();
     const fromInvoice = from.get('fromInvoice');
     if (fromInvoice) {
-      const tab = from.get('fromTab');
       return [
         { label: this.translate.instant('INVOICING.DETAIL.BACK'), link: ['../../invoicing'] },
         {
           label: from.get('fromInvoiceNo') ?? this.translate.instant('INVOICING.DETAIL.DRAFT_TITLE'),
           link: ['../../invoicing', fromInvoice],
-          queryParams: tab ? { tab } : undefined,
+          queryParams: from.get('fromTab') ? { tab: from.get('fromTab') } : undefined,
         },
-        current,
+        ...current,
       ];
     }
 
     return [
       { label: this.translate.instant('AFFAIRES.DETAIL.BACK_TO_LIST'), link: ['..'] },
-      current,
+      ...current,
     ];
   });
+
+  /** Clic sur un fil intermédiaire sans lien : vue d'ensemble, ou retour à la liste de l'onglet. */
+  onBreadcrumb(crumb: NavCrumb): void {
+    if (crumb.nav === 'overview') this.activeTab.set('overview');
+    else if (crumb.nav === 'tab') this.ostTab()?.selected.set(null);
+  }
 
   private readonly fromParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -2069,19 +2116,33 @@ export class AffaireDetailComponent implements OnInit {
     const c = this.charts();
     if (!c) return [];
     const cumul = this.chartView() === 'CUMUL';
+    const zero: ChartWipAmounts = { pending: 0, invoiced: 0, rejected: 0 };
     const run = { ...c.openingWip, invoicedTtc: c.openingInvoiced, payments: c.openingPayments };
+    const runTs = { ...(c.openingTsWip ?? zero) };
+    let runTsInvoiced = c.openingTsInvoiced ?? 0;
+    let runTsPayments = c.openingTsPayments ?? 0;
     return c.buckets.map(b => {
-      if (!cumul) return { bucket: b, invoiced: b.invoiced, wip: b.wip, payments: b.payments };
+      const ts = b.tsWip ?? zero;
+      if (!cumul) return { bucket: b, invoiced: b.invoiced, tsInvoiced: b.tsInvoiced ?? 0, wip: b.wip, tsWip: ts,
+                           payments: b.payments, tsPayments: b.tsPayments ?? 0 };
+      runTsInvoiced   += b.tsInvoiced ?? 0;
+      runTsPayments   += b.tsPayments ?? 0;
       run.invoicedTtc += b.invoiced;
       run.pending     += b.wip.pending;
       run.invoiced    += b.wip.invoiced;
       run.rejected    += b.wip.rejected;
       run.payments    += b.payments;
+      runTs.pending   += ts.pending;
+      runTs.invoiced  += ts.invoiced;
+      runTs.rejected  += ts.rejected;
       return {
         bucket:   b,
         invoiced: run.invoicedTtc,
+        tsInvoiced: runTsInvoiced,
         wip:      { pending: run.pending, invoiced: run.invoiced, rejected: run.rejected },
+        tsWip:    { ...runTs },
         payments: run.payments,
+        tsPayments: runTsPayments,
       };
     });
   });
@@ -2107,22 +2168,21 @@ export class AffaireDetailComponent implements OnInit {
    */
   private readonly invoicedBars = computed<ChartBar[]>(() => {
     this.translate.currentLang();
-    const cumul   = this.chartView() === 'CUMUL';
-    return this.chartSeries().map(({ bucket, invoiced }) => {
+    return this.chartSeries().map(({ bucket, invoiced, tsInvoiced }) => {
+      // Facturé du WIP de l'affaire (orange) + facturé des TS (orange foncé), empilés.
+      const affInvoiced = invoiced - tsInvoiced;
       const lines = [
         this.bucketLongLabel(bucket),
-        `${this.translate.instant(cumul ? 'AFFAIRES.DETAIL.CHARTS.INVOICED_CUMUL' : 'AFFAIRES.DETAIL.CHARTS.INVOICED')} : ${this.money(invoiced, undefined, bucket.end)}`,
+        `${this.translate.instant('AFFAIRES.DETAIL.CHARTS.INV_AFFAIRE')} : ${this.money(affInvoiced, undefined, bucket.end)}`,
+        `${this.translate.instant('AFFAIRES.DETAIL.CHARTS.INV_TS')} : ${this.money(tsInvoiced, undefined, bucket.end)}`,
       ];
-      if (bucket.invoiceCount === 1) {
-        const inv = this.invoices().find(i => inDayRange(i.dateEmission, [localDay(bucket.start), localDay(bucket.end)]));
-        if (inv) lines.push(`${inv.invoiceNumber ?? '—'} · ${this.formatDateShort(inv.dateEmission)}`);
-      } else if (bucket.invoiceCount > 1) {
-        lines.push(this.translate.instant('AFFAIRES.DETAIL.CHARTS.INVOICE_COUNT', { count: bucket.invoiceCount }));
-      }
+      // Pastille : seulement les deux parts (demande du 2026-12-15) ; total, numéro et nombre
+      // de factures restent dans le tableau sous le graphique.
       return {
         // Pas de `highlight` sur le mois en cours : dès qu'une barre en porte un, la lib
         // peint toutes les AUTRES en gris — un mois à 119 k passait pour une barre vide.
         label: this.bucketShortLabel(bucket), value: invoiced, tooltipLines: lines,
+        segments: [{ value: affInvoiced, variant: 'warning' as const }, { value: tsInvoiced, variant: 'tertiary' as const }],
         key: bucket.key,
       };
     });
@@ -2130,24 +2190,23 @@ export class AffaireDetailComponent implements OnInit {
 
   private readonly wipBars = computed<ChartBar[]>(() => {
     this.translate.currentLang();
-    const statuses = this.chartStatuses();
-    const current  = this.currentBucketKey();
-    return this.chartSeries().map(({ bucket, wip }) => {
+    const t = (k: string) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k);
+    return this.chartSeries().map(({ bucket, wip, tsWip }) => {
       const value = this.wipOf(wip);
-      const lines = [this.bucketLongLabel(bucket)];
-      for (const s of WIP_STATUS_ORDER) {
-        if (statuses.includes(s)) lines.push(`${this.wipStatusLabel(s)} : ${this.money(wipAmount(wip, s), undefined, bucket.end)}`);
-      }
-      if (statuses.length > 1) {
-        lines.push(`${this.translate.instant('AFFAIRES.DETAIL.CHARTS.TOTAL')} : ${this.money(value, undefined, bucket.end)}`);
-      }
+      // WIP de l'affaire (bleu) + WIP des TS (bleu foncé), empilés ; statuts cochés dans les deux.
+      const tsValue  = this.wipOf(tsWip);
+      const affValue = value - tsValue;
+      // Pastille : seulement les deux parts du WIP (demande du 2026-12-15) — le détail par
+      // statut reste dans le tableau sous le graphique.
+      const lines = [this.bucketLongLabel(bucket),
+        `${t('WIP_AFFAIRE')} : ${this.money(affValue, undefined, bucket.end)}`,
+        `${t('WIP_TS')} : ${this.money(tsValue, undefined, bucket.end)}`];
       return {
         label:        this.bucketShortLabel(bucket),
         value,
         tooltipLines: lines,
-        highlight:    bucket.key === current,
-        segments:     WIP_STATUS_ORDER.filter(s => statuses.includes(s))
-          .map(s => ({ value: wipAmount(wip, s), variant: WIP_STATUS_VARIANT[s] })),
+        segments:     [{ value: affValue, variant: 'pending' as const }, { value: tsValue, variant: 'refused' as const }],
+        // Pas de `highlight` (la lib peindrait les autres barres en gris), comme la facturation.
         key:          bucket.key,
       };
     });
@@ -2155,15 +2214,12 @@ export class AffaireDetailComponent implements OnInit {
 
   private readonly paymentBars = computed<ChartBar[]>(() => {
     this.translate.currentLang();
-    const cumul = this.chartView() === 'CUMUL';
     return this.chartSeries().map(({ bucket, payments }) => {
+      // Une seule barre verte (demande du 2026-12-15) ; pastille : le mois et l'encaissé.
       const lines = [
         this.bucketLongLabel(bucket),
-        `${this.translate.instant(cumul ? 'AFFAIRES.DETAIL.CHARTS.COLLECTED_CUMUL' : 'AFFAIRES.DETAIL.CHARTS.COLLECTED')} : ${this.money(payments, undefined, bucket.end)}`,
+        `${this.translate.instant('AFFAIRES.DETAIL.CHARTS.COLLECTED')} : ${this.money(payments, undefined, bucket.end)}`,
       ];
-      if (bucket.paymentCount > 0) {
-        lines.push(this.translate.instant('AFFAIRES.DETAIL.CHARTS.PAYMENT_COUNT', { count: bucket.paymentCount }));
-      }
       return { label: this.bucketShortLabel(bucket), value: payments, tooltipLines: lines, key: bucket.key };
     });
   });
@@ -2277,17 +2333,23 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   /**
-   * Étiquette de chaque barre : le montant compact (« 190 k »), comme l'axe — le montant
-   * exact reste dans la pastille et le tableau. Rien sur une barre à zéro. Graphique combiné
+   * Étiquette de chaque barre : le montant complet avec sa devise (« 190 000 € ») ; l'axe,
+   * lui, reste compact (« 190 k »). Rien sur une barre à zéro. Graphique combiné
    * (2 ou 3 séries côte à côte) : chaque série écrit son propre montant dans sa colonne
    * (`dataLabel` d'entrée de groupe, lib ≥ 5.15, texte vertical) — la `value` de la barre
    * n'est que la plus haute, l'écrire seule induirait en erreur. Chaîne vide = pas d'étiquette.
    */
   private withDataLabels(bars: ChartBar[]): ChartBar[] {
-    const label = (v: number) => v > 0 ? this.compactAmount(v) : '';
+    // Montant complet avec sa devise (« 8 000 € », demande du 2026-12-15) plutôt que « 8 k » :
+    // même conversion que la pastille (taux du mois de fin de la période), décimales nulles
+    // retirées pour tenir dans la barre (« 8 000,00 € » → « 8 000 € »).
+    const ends = new Map((this.charts()?.buckets ?? []).map(bk => [bk.key, bk.end]));
+    const label = (v: number, key: string) => v > 0
+      ? this.money(v, undefined, ends.get(key)).replace(/,0+(?=\D*$)/, '')
+      : '';
     return bars.map(b => (b.group?.length ?? 0) > 1
-      ? { ...b, dataLabel: '', group: b.group!.map(g => ({ ...g, dataLabel: label(g.value) })) }
-      : { ...b, dataLabel: label(b.value) });
+      ? { ...b, dataLabel: '', group: b.group!.map(g => ({ ...g, dataLabel: label(g.value, b.key) })) }
+      : { ...b, dataLabel: label(b.value, b.key) });
   }
 
   // ── Les trois diapositives ────────────────────────────────────────────────
@@ -2296,7 +2358,42 @@ export class AffaireDetailComponent implements OnInit {
    * Tout ce qu'une diapositive affiche, prêt à rendre : le gabarit n'a qu'une boucle, et
    * les trois graphiques ne peuvent pas diverger de forme (en-tête, total, axe, légende).
    */
-  readonly chartSlides = computed<ChartSlideView[]>(() => {
+  readonly chartSlides = computed<ChartSlideView[]>(() =>
+    this.buildChartSlides().map(s => ({ ...s, colWidth: this.chartColWidth(s.bars), colMax: this.chartColMax(s.bars), colGap: this.chartColGap(s.bars) })));
+
+  /**
+   * Largeur des colonnes adaptée au contenu (demande du 2026-12-15) : assez large pour le
+   * montant le plus long écrit dans une barre (« 1 250 000 € ») et pour le libellé du mois,
+   * jamais moins de 5rem. Graphique combiné : une colonne étroite par série (textes verticaux).
+   * Appliquée par la variable CSS --chart-col-w (voir .chart-plot dans les styles).
+   */
+  private chartColWidth(bars: ChartBar[]): string {
+    const series = Math.max(1, ...bars.map(b => b.group?.length ?? 1));
+    if (series > 1) return `${Math.max(5, series * 2.25)}rem`;
+    const longest = Math.max(0, ...bars.map(b => Math.max((b.dataLabel ?? '').length,
+      ...b.label.split('\n').map(l => l.length))));
+    return `max(5rem, calc(${longest}ch + 1.5rem))`;
+  }
+
+  /**
+   * Peu de périodes → barres plus larges (demande du 2026-12-15) : les colonnes s'étirent
+   * pour occuper la place libre, jusqu'à ce plafond ; à partir de 9 périodes elles gardent
+   * leur largeur de contenu (chartColWidth).
+   */
+  private chartColMax(bars: ChartBar[]): string {
+    const n = bars.length;
+    const cap = n <= 2 ? 16 : n <= 4 ? 12 : n <= 6 ? 9 : n <= 8 ? 7 : 0;
+    return cap ? `max(var(--chart-col-w, 5rem), ${cap}rem)` : 'var(--chart-col-w, 5rem)';
+  }
+
+  /** Écart entre les barres (demande du 2026-12-15) : 3rem pour 1-2 périodes, puis de moins en
+   *  moins jusqu'à l'écart d'origine de la lib (0,5rem) à partir de 13 périodes. */
+  private chartColGap(bars: ChartBar[]): string {
+    const n = bars.length;
+    return n <= 2 ? '3rem' : n <= 4 ? '2rem' : n <= 6 ? '1.5rem' : n <= 8 ? '1rem' : n <= 12 ? '0.75rem' : '0.5rem';
+  }
+
+  private buildChartSlides(): Omit<ChartSlideView, 'colWidth' | 'colMax' | 'colGap'>[] {
     this.translate.currentLang();
     const c = this.charts();
     const t = (k: string, p?: object) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k, p);
@@ -2330,8 +2427,10 @@ export class AffaireDetailComponent implements OnInit {
     const buckets = c?.buckets.length ?? 0;
     const stats = (total: number, objective: number, objectiveLabel: string) => {
       const s: ChartSlideView['stats'] = [];
-      if (!cumul && buckets) s.push({ label: t('AVG_' + this.chartGranularity()), value: this.money(total / buckets) });
-      if (objective > 0) s.push({ label: objectiveLabel, value: `${Math.round(total / objective * 100)} %` });
+      // « Moyenne / période » puis « Objectif atteint » / « Budget consommé » retirés (demandes du
+      // 2026-12-15). Pour remettre l'objectif :
+      // if (objective > 0) s.push({ label: objectiveLabel, value: `${Math.round(total / objective * 100)} %` });
+      void total; void objective; void objectiveLabel;
       return s;
     };
     const invoicedObjective = cumul ? this.chartBudgetTarget() : this.invoicedPeriodTarget() * buckets;
@@ -2343,8 +2442,8 @@ export class AffaireDetailComponent implements OnInit {
         stats: stats(invoicedTotal, invoicedObjective, objectiveLabel),
         note: null,
         bars: this.withDataLabels(this.invoicedBars()),
-        options: this.chartOptions(invoicedTitle, invoicedTotal, 'success',
-          [{ label: t(cumul ? 'INVOICED_CUMUL' : 'INVOICED'), variant: 'success' }],
+        options: this.chartOptions(invoicedTitle, invoicedTotal, 'warning',
+          [{ label: t('INV_AFFAIRE'), variant: 'warning' }, { label: t('INV_TS'), variant: 'tertiary' }],
           invoicedTarget, invoicedTargetLabel),
       },
       {
@@ -2352,9 +2451,10 @@ export class AffaireDetailComponent implements OnInit {
         stats: stats(wipTotal, 0, ''),
         note: this.chartWipModeOnlyTs() ? t('WIP_TS_ONLY') : null,
         bars: this.withDataLabels(this.wipBars()),
-        options: this.chartOptions(wipTitle, wipTotal, 'tertiary',
-          WIP_STATUS_ORDER.filter(s => this.chartStatuses().includes(s))
-            .map(s => ({ label: this.wipStatusLabel(s), variant: WIP_STATUS_VARIANT[s] })),
+        options: this.chartOptions(wipTitle, wipTotal, 'pending',
+          this.chartIncludeTs()
+            ? [{ label: t('WIP_AFFAIRE'), variant: 'pending' }, { label: t('WIP_TS'), variant: 'refused' }]
+            : [{ label: t('WIP_AFFAIRE'), variant: 'pending' }],
           budget, this.chartBudgetLabel()),
       },
       {
@@ -2368,18 +2468,20 @@ export class AffaireDetailComponent implements OnInit {
       },
       {
         id: 'COMPARE', title: cmpTitle,
-        stats: sel.includes('INVOICED') && sel.includes('PAYMENTS') && invoicedTotal > 0
-          ? [{ label: t('CMP_STAT_COLLECTED'), value: `${Math.round(paymentsTotal / invoicedTotal * 100)} %` }]
-          : [],
-        // HT contre TTC : seulement quand le WIP est combiné à une série TTC.
-        note: sel.includes('WIP') && sel.length > 1 ? t('CMP_UNITS_NOTE') : null,
+        // « Encaissé / facturé » retiré (demande du 2026-12-15). Pour le remettre :
+        // sel.includes('INVOICED') && sel.includes('PAYMENTS') && invoicedTotal > 0
+        //   ? [{ label: t('CMP_STAT_COLLECTED'), value: `${Math.round(paymentsTotal / invoicedTotal * 100)} %` }] : []
+        stats: [],
+        // Note « WIP en HT ; facturé et encaissé en TTC » retirée (demande du 2026-12-15) ;
+        // pour la remettre : sel.includes('WIP') && sel.length > 1 ? t('CMP_UNITS_NOTE') : null
+        note: null,
         bars: this.withDataLabels(this.compareBars()),
         options: this.chartOptions(cmpTitle, cmpAriaTotal, 'tertiary',
           sel.map(id => ({ label: this.combineLabel(id), variant: COMBINE_VARIANT[id] })),
           budget, this.chartBudgetLabel()),
       },
     ];
-  });
+  }
 
   // ── Tableau sous le graphique ─────────────────────────────────────────────
 
@@ -2429,6 +2531,11 @@ export class AffaireDetailComponent implements OnInit {
     const columns: TableColumn[] = [{ key: 'period', label: t('TABLE_PERIOD'), sortable: true, sortAccessor: raw('period') }];
     for (const id of sel) {
       if (id === 'WIP') {
+        // Les deux parts du graphique (WIP de l'affaire, WIP des TS), puis le détail par statut.
+        if (!combined) {
+          columns.push(amount('wipAff', t('WIP_AFFAIRE')));
+          columns.push(amount('wipTs', t('WIP_TS')));
+        }
         if (statuses.length > 1) {
           statuses.forEach(st => columns.push(amount('wip_' + st, this.wipStatusLabel(st))));
           columns.push(amount('wip', combined ? this.combineLabel('WIP') : t('TOTAL')));
@@ -2437,6 +2544,10 @@ export class AffaireDetailComponent implements OnInit {
             : statuses.length ? this.wipStatusLabel(statuses[0]) : t('TOTAL')));
         }
       } else if (id === 'INVOICED') {
+        if (!combined) {
+          columns.push(amount('invAff', t('INV_AFFAIRE')));
+          columns.push(amount('invTs', t('INV_TS')));
+        }
         columns.push(amount('invoiced', combined ? this.combineLabel('INVOICED') : t(cumul ? 'INVOICED_CUMUL' : 'INVOICED')));
         if (!combined) columns.push(count('invoiceCount', countLabel('TABLE_INVOICE_COUNT')));
       } else {
@@ -2452,8 +2563,9 @@ export class AffaireDetailComponent implements OnInit {
     // absent (ligne Total) = mois en cours.
     const rowOf = (id: string, index: number, period: string, invoiced: number, wip: ChartWipAmounts,
                    payments: number, invoiceCount: number, paymentCount: number, rowTarget: number,
-                   at?: string): TableRow => {
+                   tsWip: ChartWipAmounts, tsInvoiced: number, at?: string): TableRow => {
       const wipTotal = this.wipOf(wip);
+      const wipTs    = this.wipOf(tsWip);
       const row: TableRow = {
         id, period,
         wip:      this.money(wipTotal, undefined, at),
@@ -2465,6 +2577,10 @@ export class AffaireDetailComponent implements OnInit {
         _period: index, _wip: wipTotal, _invoiced: invoiced, _invoiceCount: invoiceCount,
         _payments: payments, _paymentCount: paymentCount, _rate: ratio(payments, invoiced),
         _target: rowTarget, _reached: ratio(invoiced, rowTarget),
+        wipAff: this.money(wipTotal - wipTs, undefined, at), _wipAff: wipTotal - wipTs,
+        wipTs:  this.money(wipTs, undefined, at),            _wipTs:  wipTs,
+        invAff: this.money(invoiced - tsInvoiced, undefined, at), _invAff: invoiced - tsInvoiced,
+        invTs:  this.money(tsInvoiced, undefined, at),            _invTs:  tsInvoiced,
       };
       statuses.forEach(st => {
         row['wip_' + st]  = this.money(wipAmount(wip, st), undefined, at);
@@ -2473,9 +2589,9 @@ export class AffaireDetailComponent implements OnInit {
       return row;
     };
 
-    const rows = series.map(({ bucket, invoiced, wip, payments }, i) => rowOf(
+    const rows = series.map(({ bucket, invoiced, wip, payments, tsWip, tsInvoiced }, i) => rowOf(
       bucket.key, i, this.bucketLongLabel(bucket), invoiced, wip, payments,
-      bucket.invoiceCount, bucket.paymentCount, target, bucket.end));
+      bucket.invoiceCount, bucket.paymentCount, target, tsWip, tsInvoiced, bucket.end));
     let total: TableRow | null = null;
 
     if (!cumul && series.length > 1) {
@@ -2485,8 +2601,14 @@ export class AffaireDetailComponent implements OnInit {
         invoiced: sum(x => x.wip.invoiced),
         rejected: sum(x => x.wip.rejected),
       };
+      const tsWipSum: ChartWipAmounts = {
+        pending:  sum(x => x.tsWip.pending),
+        invoiced: sum(x => x.tsWip.invoiced),
+        rejected: sum(x => x.tsWip.rejected),
+      };
       total = rowOf('__total__', series.length, t('TOTAL'), sum(x => x.invoiced), wipSum, sum(x => x.payments),
-        sum(x => x.bucket.invoiceCount), sum(x => x.bucket.paymentCount), target * series.length);
+        sum(x => x.bucket.invoiceCount), sum(x => x.bucket.paymentCount), target * series.length,
+        tsWipSum, sum(x => x.tsInvoiced));
     }
     return { columns, rows, total, target: target > 0 ? target : null, targetLabel };
   });
@@ -2645,10 +2767,9 @@ export class AffaireDetailComponent implements OnInit {
     if (rest.startsWith('Q')) {
       return this.translate.instant('AFFAIRES.DETAIL.CHARTS.QUARTER_SHORT', { q: rest.slice(1), yy });
     }
+    // Le mois, et l'année sur la ligne du dessous (les libellés de l'axe sont en pre-line).
     const month = this.translate.instant('COMMON.MONTHS_SHORT.M' + Number(rest));
-    const c = this.charts();
-    const multiYear = !!c && c.from.slice(0, 4) !== c.to.slice(0, 4);
-    return multiYear ? `${month} ${yy}` : month;
+    return `${month}\n${y}`;
   }
 
   /** En tête de pastille : « mars 2026 », « T1 2026 », « 2026 ». */

@@ -1833,7 +1833,15 @@
     "SUBCONTRACTING": {
       "PAGE": "Subcontracting",
       "INTRO_TITLE": "Subcontracting",
-      "INTRO_TEXT": "Three levels: the subcontractor directory, the subcontracting orders (ST orders) placed on a project, and a project’s margin analysis. The guide opens each tab and gives yours back at the end.",
+      "INTRO_TEXT": "The directory of external providers: subcontracting indicators, search, filters and a record for each subcontractor. This guide walks you through the page.",
+      "NEW_TITLE": "New subcontractor",
+      "NEW_TEXT": "Opens the subcontractor creation wizard (identity, contact details, contacts). The name must be unique within the entity. The button only shows with the right to manage subcontracting.",
+      "KPIS_TITLE": "The indicators",
+      "KPIS_TEXT": "Totals of committed subcontracts (active, suspended or closed) for the checked countries: budget, validated, paid, left to invoice and left to pay, in the display currency. “≈” means a monthly rate is not confirmed yet.",
+      "TOOLBAR_TITLE": "Search and filter",
+      "TOOLBAR_TEXT": "Search covers name, contact, city, email, phone, tax ID and country. “Filters” combines status (active / inactive), country, creation date and records without a tax ID. The icons on the right switch between cards and table; the Excel export uses the filtered list.",
+      "LIST_TITLE": "The list",
+      "LIST_TEXT": "Each subcontractor shows its email, phone, tax ID, country and city. A click opens its record, with its orders, “Edit” and “Deactivate”. When you come back, your search, filters, view and rows per page are kept.",
       "TABS_TITLE": "The tabs",
       "TABS_TEXT": "Subcontractors, ST Orders and Cost analysis. A sentence under the tabs recalls what each holds. The open tab is kept in the address (?tab=…).",
       "ST_TITLE": "Subcontractors",
@@ -3616,10 +3624,10 @@
         "SLIDE_POSITION": "Chart {{index}} of {{count}}: {{title}}",
         "PREV": "Previous chart",
         "NEXT": "Next chart",
-        "HELP_INVOICED": "Sum of the gross amounts (incl. tax) of issued invoices, on their issue date, whatever their status — the original invoicing chart. In per-period view, the dashed line is the forecast budget spread linearly over the project duration, per month, quarter or year: it is not an entered target. In cumulative view, it is the budget (plus integrated VOs when included).",
-        "HELP_WIP": "The WIP declared in the WIP and VO WIP tabs, stacked by status: invoiced (approved by finance), pending (client or finance, including the client balance not yet carried over) and rejected / cancelled. A declaration counts in the month its period ends. Over the whole project, VOs included and every status ticked, the bars add up to the WIP tile. Billing modes other than Fixed price, Time & materials and Deliverables only declare VO WIP.",
+        "HELP_INVOICED": "Issued invoices, on their issue date, whatever their status, in two stacked parts: invoiced from the project's WIP (orange) and invoiced from VOs (dark orange). In per-period view, the dashed line is the forecast budget spread linearly over the project duration, per month, quarter or year: it is not an entered target. In cumulative view, it is the budget (plus integrated VOs when included).",
+        "HELP_WIP": "The WIP declared in the WIP and VO WIP tabs, in two stacked parts: the project's WIP (blue) and the VOs' WIP (dark blue), over the statuses ticked in the filters. A declaration counts in the month its period ends. Over the whole project, VOs included and every status ticked, the bars add up to the WIP tile. The table under the chart also breaks it down by status.",
         "HELP_PAYMENTS": "Payments received on the project's invoices, on their payment date. Over the whole project, they add up to the collected amount of the « Project health » gauge. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
-        "HELP_COMPARE": "The series picked with Ctrl + click, side by side per period, in the order money flows: declared WIP (net of tax, ticked statuses), invoiced (incl. tax, issued invoices on their issue date) and collected (incl. tax, payments on their payment date). Bars are grouped, not stacked: WIP is net of tax and the other two include tax, so they cannot be subtracted from one another. When invoiced and collected are shown together, the rate compares collected to invoiced, both incl. tax. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
+        "HELP_COMPARE": "The series picked with Ctrl + click, side by side per period, in the order money flows: declared WIP (ticked statuses), invoiced (issued invoices on their issue date) and collected (payments on their payment date). Bars are grouped, not stacked. When invoiced and collected are shown together, the rate compares collected to invoiced. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
         "FILTERS_TITLE": "Filter the charts",
         "CLEAR_ALL": "Clear all",
         "REMOVE_FILTER": "Remove filter",
@@ -3681,13 +3689,19 @@
         "TABLE_PAYMENT_COUNT_PERIOD": "Payments in the period",
         "TOTAL_RANGE": "Period total",
         "TOTAL_END": "Cumulative at period end",
-        "INVOICED": "Invoiced (incl. tax)",
-        "INVOICED_CUMUL": "Invoiced to date (incl. tax)",
+        "INVOICED": "Invoiced",
+        "INVOICED_CUMUL": "Invoiced to date",
         "INVOICE_COUNT": "{{count}} invoice(s)",
         "COLLECTED": "Collected",
         "COLLECTED_CUMUL": "Collected to date",
-        "WIP_HT": "WIP (net)",
-        "COLLECTED_TTC": "Collected (incl. tax)",
+        "WIP_HT": "WIP",
+        "WIP_AFFAIRE": "WIP",
+        "WIP_TS": "VO WIP",
+        "INV_AFFAIRE": "Invoiced WIP",
+        "INV_TS": "Invoiced VO WIP",
+        "PAY_AFFAIRE": "Collected WIP",
+        "PAY_TS": "Collected VO WIP",
+        "COLLECTED_TTC": "Collected",
         "CMP_COLLECTED_RATE": "{{pct}} % of invoiced",
         "CMP_STAT_COLLECTED": "Collected / invoiced",
         "CMP_UNITS_NOTE": "WIP net of tax; invoiced and collected incl. tax.",
@@ -5766,6 +5780,7 @@
       "TAB_HINT_REQUESTS": "Cost invoices, hiring requests, advances and salary revisions awaiting your decision.",
       "TAB_HINT_MISSIONS": "Mission orders costed by HR, awaiting the finance decision.",
       "TAB_HINT_ADVANCES": "Salary advances in your scope: decision, signature and repayment.",
+      "TAB_HINT_SUBCONTRACTING": "Monthly statements submitted by subcontractors, awaiting validation.",
       "SUBTITLE": "Consolidated workflow for financial validations.",
       "SEARCH_PLACEHOLDER": "ID, title, or amount...",
       "FILTERS": "Filters",
@@ -7836,6 +7851,60 @@
       "ERROR_LOAD": "Unable to load subcontractors.",
       "ERROR_SAVE": "Error while saving.",
       "ERROR_DELETE": "Error while deleting.",
+      "DETAIL": {
+        "BACK_TO_LIST": "Subcontractors",
+        "NOT_FOUND": "Subcontractor not found or outside your scope.",
+        "AFFAIRES_BADGE": "{{n}} project(s)",
+        "TABS_ARIA": "Subcontractor record sections",
+        "TABS": {
+          "OVERVIEW": "Overview",
+          "CONTACT": "Contacts",
+          "TRACE": "Tracking"
+        },
+        "ACTIONS": {
+          "TITLE": "Actions",
+          "EDIT": "Edit subcontractor",
+          "EDIT_CONTACTS": "Edit contacts",
+          "READ_ONLY": "Read only: you are not allowed to edit subcontractors."
+        },
+        "SHOW_AFFAIRE": "Show project",
+        "NO_ORDERS": "No committed subcontract (active, suspended or closed) for this subcontractor.",
+        "SEARCH_PH": "Search a project, a subcontract, a status…",
+        "NO_MATCH": "No subcontract matches the search.",
+        "CONTACTS_TITLE": "Contacts",
+        "PRIMARY": "Primary",
+        "NO_CONTACTS": "No contact recorded.",
+        "TRACE": {
+          "CREATED_AT": "Created on",
+          "STATUS": "Status",
+          "AFFAIRES": "Projects",
+          "ORDRES": "Committed subcontracts",
+          "CONTACTS": "Contacts"
+        }
+      },
+      "WIZARD": {
+        "TITLE": "New subcontractor",
+        "TITLE_EDIT": "Edit subcontractor",
+        "SUBTITLE": "Fill in the external provider's record",
+        "BREADCRUMB_LIST": "Subcontractors",
+        "BREADCRUMB_NEW": "New",
+        "BREADCRUMB_EDIT": "Edit",
+        "BREADCRUMB_ARIA": "Breadcrumb",
+        "STEPS": [
+          "Identity",
+          "Contact details",
+          "Contacts"
+        ],
+        "STEP_COUNTER": "Step {{current}} of {{total}}",
+        "NEXT": "Next",
+        "PREV": "Previous",
+        "CANCEL": "Cancel",
+        "CREATE": "Create subcontractor",
+        "SAVE": "Save",
+        "PROGRESS": "Progress",
+        "LOAD_ERROR": "Unable to load this subcontractor.",
+        "NO_ENTITY": "No entity: select a country in the bar before creating a subcontractor."
+      },
       "MODAL": {
         "EDIT_TITLE": "Edit subcontractor",
         "NEW_TITLE": "New subcontractor",
@@ -7870,6 +7939,9 @@
       "VIEW_GRID": "Grid view",
       "VIEW_LIST": "List view",
       "FILTER_ALL": "All",
+      "FILTERS": "Filters",
+      "FILTER_APPLY": "Apply",
+      "SEE_FILE": "View record",
       "FILTER_TITLE": "Filter subcontractors",
       "FILTER_RESET": "Reset",
       "KPI": {
@@ -7915,6 +7987,14 @@
       "SYNTHESE": "Committed subcontractors (active, suspended or closed subcontracts): budget in force, validated, paid and remaining amounts, per subcontractor then per project. Amounts in the display currency, at the monthly P&L rate."
     },
     "WF": {
+      "MENU": "Lot actions",
+      "BACK_TO_LIST": "Subcontracts",
+      "SUMMARY": {
+        "RETENU": "Retained amount",
+        "DEMANDE": "Requested (subcontractor)",
+        "ECART": "Negotiated difference"
+      },
+      "NO_CONTACT": "No contact",
       "TAB_TITLE": "Subcontracting",
       "NEW": "New subcontract",
       "KPI": {
@@ -8130,7 +8210,63 @@
       "NEW_LOCKED": "Subcontracts are created on a running project: validate the project to add one.",
       "EMPTY_FILTER": "No subcontract matches the search.",
       "FORM_EDIT": "Edit subcontract",
-      "AFFAIRE_PERIOD": "Project period: {{from}} to {{to}}"
+      "AFFAIRE_PERIOD": "Project period: {{from}} to {{to}}",
+      "FRISE": {
+        "LABEL": "Subcontract progress",
+        "NEGOCIATION": "Negotiation",
+        "CONTRAT": "Contract",
+        "EXECUTION": "Execution",
+        "CLOTURE": "Closing",
+        "DONE": "Done",
+        "SCOPE": "Scope"
+      },
+      "META": {
+        "CONTACT": "Contact",
+        "CHANGE": "Change contact",
+        "DAYS": "{{n}} d",
+        "ELAPSED": "{{n}}% of time elapsed",
+        "ADD_CONTACT": "Add a contact"
+      },
+      "OST_KPI": {
+        "DEMANDE": "Asked (subcontractor)",
+        "DEMANDE_HELP": "Latest amount asked by the subcontractor.",
+        "ARX": "ARX proposal",
+        "ARX_HELP": "Latest amount proposed by ARX (offer or counter-proposal).",
+        "ECART": "Gap",
+        "ECART_HELP": "Gap between ARX's proposal and the subcontractor's request.",
+        "TOUR": "Round",
+        "TOUR_HELP": "Current negotiation round, or the last one.",
+        "TOUR_OPEN": "in progress",
+        "TOUR_CLOSED": "closed",
+        "TOURS": "Negotiation rounds",
+        "TOURS_HELP": "Number of rounds before the agreement.",
+        "RETENU": "Agreed amount",
+        "RETENU_HELP": "Amount agreed at the end of the negotiation (subcontract budget).",
+        "DEMANDE_INIT": "Initial request",
+        "DEMANDE_INIT_HELP": "First amount asked by the subcontractor.",
+        "ECART_NEGO": "Negotiated gap",
+        "ECART_NEGO_HELP": "Gap between the agreed amount and the subcontractor's initial request.",
+        "REALISE": "Actual",
+        "REALISE_HELP": "Costs recorded on the subcontract.",
+        "RESTE": "Remaining",
+        "RESTE_HELP": "Agreed amount minus actual.",
+        "CONSO": "Consumption",
+        "CONSO_HELP": "Share of the agreed amount already consumed."
+      },
+      "LAYOUT": {
+        "PROGRESSION": "Progress",
+        "STEP": "Stage",
+        "DETAILS": "Lot details",
+        "DUREE": "Duration",
+        "SCOPE": "Lot scope",
+        "CONTRAT_SUB": "The signed contract is required to activate the subcontract.",
+        "CIRCUIT_SUB": "Each approver accepts or rejects, in the workflow order.",
+        "CONTRAT_DONE": "Signed contract attached to the subcontract.",
+        "CONTRAT_WAIT": "The contract is attached once the final approval is complete.",
+        "CONTRAT_HELP": "Attach the signed contract (PDF, Word or image, 10 MB max) with a description. The subcontract becomes active as soon as the contract is attached.",
+        "CLOTURE_SUB": "The subcontract is closed: budget and progress statements are read-only.",
+        "EXEC_TABS": "Subcontract follow-up"
+      }
     },
     "APPROVALS": {
       "TITLE": "Subcontracts to approve",
@@ -8145,9 +8281,23 @@
         "STEP": "Step",
         "SUBMITTED": "Submitted on"
       },
+      "SUBTITLE": "Subcontract approval circuits awaiting your decision: proposals, initial and final approvals, amendments.",
+      "KPI_TOTAL": "To approve",
+      "KPI_AVENANTS": "Amendments",
+      "TAB_ALL": "All",
+      "SEARCH_PH": "Search a project, subcontractor, subcontract…",
+      "FILTER_TITLE": "Filter approvals",
+      "EMPTY_FILTERED": "No approval matches the search or filters.",
       "OPEN": "Open in project"
     },
     "MATRIX": {
+      "NEW_TITLE": "New tier",
+      "EDIT_TITLE": "Edit tier",
+      "EMPTY": "No tier: no subcontract in this country can be submitted for approval.",
+      "INACTIVE": "Inactive",
+      "ROLES_EMPTY": "No role: add at least one approver.",
+      "ERROR_ROLES": "Add at least one role to the tier.",
+      "SECTION_ROLES": "Approvers, in order",
       "A11Y": {
         "EDIT": "Edit tier",
         "DELETE": "Delete tier",
@@ -8171,6 +8321,8 @@
       "DELETE_CONFIRM": "Delete this tier?"
     },
     "BUDGET": {
+      "PAID_OF": "{{paid}} paid out of {{budget}}",
+      "INITIAL_WAS": "Initial budget: {{amount}}",
       "TITLE": "Budget",
       "EN_VIGUEUR": "Budget in force",
       "INITIAL": "Initial budget",
@@ -8199,7 +8351,34 @@
       "HINT": "A line already used by a progress claim keeps its rate: deactivate it, then create a new one.",
       "DELETE_CONFIRM": "Permanently delete this rate line?"
     },
+    "SIT_QUEUE": {
+      "KPI_COUNT": "Statements to validate",
+      "KPI_OST": "Subcontracts involved",
+      "KPI_ST": "Subcontractors",
+      "SEARCH_PH": "Search a project, subcontract, subcontractor, month…",
+      "FILTER_TITLE": "Filter statements",
+      "EMPTY": "No statement awaiting validation.",
+      "EMPTY_FILTERED": "No statement matches the search.",
+      "SUBMITTED_AMOUNT": "Amount submitted by the subcontractor: {{amount}}",
+      "REMAINING": "Already validated: {{validated}} — remaining budget after this validation: {{remaining}}",
+      "VALIDATE_NOT_ACTIVE": "Validate (subcontract not active)",
+      "MENU": "Actions",
+      "MODAL_VALIDATE": "Validate the statement",
+      "MODAL_REFUSE": "Reject the statement",
+      "COL": {
+        "AFFAIRE": "Project",
+        "OST": "Subcontract",
+        "ST": "Subcontractor",
+        "MOIS": "Month",
+        "PCT": "Progress",
+        "MONTANT": "Submitted amount",
+        "SUBMITTED": "Submitted on"
+      }
+    },
     "SIT": {
+      "TOTAL": "Total",
+      "PAY_FUTURE": "The payment date cannot be later than today.",
+      "MONTH_PH": "Choose a month",
       "TITLE": "Progress claims",
       "NEW": "New progress claim",
       "READ_ONLY": "Subcontract not active: claims are read-only (invoice and payment remain possible).",
@@ -8232,6 +8411,7 @@
       "EMPTY": "No progress claim.",
       "COL": {
         "MOIS": "Month",
+        "PCT": "Monthly progress",
         "INITIAL": "Initial amount",
         "MODE": "Validation",
         "VALIDE": "Validated amount",
@@ -8292,6 +8472,24 @@
         "DELETE": "Delete"
       }
     },
+    "KPI": {
+      "ENGAGED": "Committed subcontractors",
+      "ENGAGED_DELTA": "{{n}} committed subcontract(s)",
+      "INACTIVE": "{{n}} disabled",
+      "ENGAGED_HELP": "Subcontractors with at least one active, suspended or closed subcontract in the selected countries.",
+      "BUDGET": "Budget in force",
+      "BUDGET_HELP": "Sum of the committed subcontracts' budgets, at the P&L month-end rate of the current month.",
+      "VALIDE": "Validated",
+      "VALIDE_DELTA": "{{pct}} of budget",
+      "VALIDE_HELP": "Validated amounts of claims (validated, awaiting payment or paid), at the average rate of each claim's month.",
+      "PAYE": "Paid",
+      "PAYE_DELTA": "{{pct}} of validated",
+      "PAYE_HELP": "Amounts of paid claims, at the average rate of each claim's month.",
+      "RESTE_FACTURER": "Remaining to claim",
+      "RESTE_FACTURER_HELP": "Budget in force minus validated: what subcontractors can still claim.",
+      "RESTE_PAYER": "Remaining to pay",
+      "RESTE_PAYER_HELP": "Validated minus paid: validated claims not yet settled."
+    },
     "SYN": {
       "EMPTY": "No committed subcontractor in this scope.",
       "LOADING": "Loading…",
@@ -8327,6 +8525,91 @@
       "EN_VALIDATION_HINT": "Proposal of {{amount}} under approval: ARX responds through its approvers.",
       "REJECT_HINT": "Rejecting the subcontractor's proposal means making a counter-offer: enter ARX's new amount.",
       "EMPTY": "No negotiation round.",
+      "DANGER_HINT": "This action permanently refuses the subcontract: it will move to Refused.",
+      "HIST": {
+        "SEARCH": "Search the negotiation…",
+        "EMPTY": "No negotiation event.",
+        "CATEGORIES": {
+          "PROPOSITION": "Proposal",
+          "VALIDATION": "Approval",
+          "REPONSE": "Answer",
+          "DECISION": "Decision"
+        },
+        "EVENTS": {
+          "OFFRE_SOUS_TRAITANT": "Subcontractor request",
+          "OFFRE_ARX": "ARX offer",
+          "STEP_APPROUVE": "Proposal approved",
+          "STEP_REFUSE": "Proposal rejected",
+          "STEP_ANNULE": "Approval step cancelled",
+          "REPONSE_ACCEPTE": "Offer accepted",
+          "REPONSE_REFUSE": "Offer refused",
+          "REPONSE_CONTRE_PROPOSE": "Counter-offer",
+          "DECISION_ACCEPTE": "Counter-offer accepted",
+          "DECISION_REFUSE": "Final refusal",
+          "DECISION_RELANCE": "Round relaunched",
+          "RELANCE_SOUS_TRAITANT": "Relaunched by the subcontractor",
+          "RELANCE_ARX": "Relaunched by ARX",
+          "RETENU": "Agreed amount"
+        },
+        "FIELDS": {
+          "montant": "Amount",
+          "dateOffre": "Proposal date",
+          "canal": "Channel",
+          "role": "Role",
+          "etape": "Step",
+          "partie": "Party",
+          "contreMontant": "Counter-offer",
+          "ecart": "Gap",
+          "dateReponse": "Answer date",
+          "montantRetenu": "Agreed amount"
+        }
+      },
+      "HISTORY": "Negotiation history",
+      "TOUR_N": "Round {{n}}",
+      "NEXT": {
+        "TITLE": "To do now",
+        "DECIDE": "Proposal of {{amount}} to approve — step {{order}} · {{role}}",
+        "EN_VALIDATION": "Proposal of {{amount}} under approval",
+        "WAITING_ROLE": "waiting for: {{role}}",
+        "ATTENTE_ST": "Waiting for the subcontractor's answer to the counter-offer of {{amount}}",
+        "ARX_SANS_REPONSE": "Waiting for the subcontractor's answer to ARX's offer of {{amount}}",
+        "ST_ANSWER": "Subcontractor's answer:",
+        "HELP_ARIA": "Explanation",
+        "MORE": "Other answers",
+        "HELP": {
+          "EN_VALIDATION": "The subcontractor's proposal goes through the approval workflow. Each approver accepts it, or rejects it with an ARX counter-proposal.",
+          "ATTENTE_ST": "An approver made a counter-proposal. Record the subcontractor's answer: they accept (the amount is agreed), make a new request (new round) or refuse for good (the subcontract is refused).",
+          "ARX_SANS_REPONSE": "ARX made a proposal. Record the subcontractor's answer: they accept (the amount is agreed) or refuse.",
+          "DECIDE": "You are the expected approver. Approving moves the proposal to the next step; rejecting opens an ARX counter-proposal.",
+          "WAITING": "Enter the amount asked by the subcontractor to open the first negotiation round."
+        },
+        "SUB": {
+          "ATTENTE_ST": "Record the subcontractor's answer to move on to the contract step.",
+          "ARX_SANS_REPONSE": "Record the subcontractor's answer to move on to the contract step.",
+          "EN_VALIDATION": "The subcontractor's proposal is being approved.",
+          "DECIDE": "Your decision is expected on the subcontractor's proposal.",
+          "WAITING": "Enter the subcontractor's request to open the negotiation.",
+          "EMPTY": "The negotiation has not started yet."
+        }
+      },
+      "EV": {
+        "OFFRE": {
+          "SOUS_TRAITANT": "Subcontractor asks {{amount}}",
+          "ARX": "ARX offers {{amount}}"
+        },
+        "REPONSE": {
+          "ACCEPTE": "{{partie}} accepts",
+          "REFUSE": "{{partie}} refuses",
+          "CONTRE_PROPOSE": "{{partie}} counter-offers {{amount}}"
+        },
+        "STEP": {
+          "APPROUVE": "{{role}} approves",
+          "REFUSE": "{{role}} rejects",
+          "EN_ATTENTE": "Awaiting approval: {{role}}",
+          "ANNULE": "{{role}}: step cancelled"
+        },
+        "WAITING_ST": "Subcontractor's answer expected"
+      },
       "RETENU": "Agreed amount",
       "CONFIRM": "Confirm",
       "DATE_HINT": "Today at the latest.",
@@ -8400,7 +8683,13 @@
           "SOUS_TRAITANT": "Subcontractor refuses definitively",
           "ARX": "Refuse definitively"
         },
-        "RELAUNCH_ST": "Subcontractor counter-offers (new request)"
+        "RELAUNCH_ST": "Subcontractor counter-offers (new request)",
+        "SHORT": {
+          "ACCEPT": "Accepts {{amount}}",
+          "ACCEPT_PLAIN": "Accept",
+          "RELAUNCH": "New request",
+          "REFUSE_FINAL": "Final refusal"
+        }
       },
       "DIALOG": {
         "first-request": "Subcontractor's request (round {{n}}): it goes to the approvers",
@@ -8419,6 +8708,10 @@
         "AMOUNT": "Enter a positive amount.",
         "DATE": "The date is required.",
         "DATE_FUTURE": "The date cannot be in the future."
+      },
+      "RECAP": {
+        "DONE": "Negotiation completed in {{n}} round(s), agreed amount {{amount}}.",
+        "NO_DEAL": "Negotiation closed without agreement after {{n}} round(s)."
       }
     }
   },

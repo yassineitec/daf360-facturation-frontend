@@ -1,18 +1,22 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ButtonComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import {
+  ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, SectionCardComponent,
+  ModalButton, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
+import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { ModalButtonsMemo } from '../../../shared/modal-buttons';
 import { fmtAmt, OSTDto, OstDetailDto, SaveStTarifLigneRequest, StTarifLigneDto } from '../subcontracting.model';
 
 /** Paramétrage d'une sous-traitance en régie (positions) ou au livrable (livrables) [D10]. */
 @Component({
   selector: 'app-ost-tarifs-section',
-  imports: [FormsModule, TranslatePipe, ButtonComponent, StatusBadgeComponent, TableActionComponent],
+  imports: [TranslatePipe, ButtonComponent, StatusBadgeComponent, SectionCardComponent, FormFieldComponent,
+            FieldMessageComponent, DataTableComponent, DafCellDirective, DafModalComponent],
   templateUrl: './ost-tarifs-section.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
@@ -32,14 +36,82 @@ export class OstTarifsSectionComponent {
   readonly editing = signal<number | 'new' | null>(null);
   /** Ligne éditée déjà utilisée par une situation : tarif et unité figés (libellé seul modifiable). */
   readonly editingUsed = signal(false);
-  /** Ligne inutilisée dont la suppression attend confirmation (dialogue en ligne). */
+  /** Ligne inutilisée dont la suppression attend confirmation (pop-up). */
   readonly confirmDelete = signal<StTarifLigneDto | null>(null);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+
+  // Pieds des pop-ups (lib) : Annuler, puis l'action principale.
+  private readonly formButtonsMemo = new ModalButtonsMemo();
+  private readonly deleteButtonsMemo = new ModalButtonsMemo();
+  formButtons(): ModalButton[] {
+    const t = (k: string) => this.translate.instant(k);
+    return this.formButtonsMemo.of([
+      { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.editing.set(null) },
+      { label: t('SUBCONTRACTING.WF.ACTION.SAVE'), variant: 'primary', icon: 'check',
+        disabled: this.busy() || !this.form.libelle.trim(), action: () => this.save() },
+    ]);
+  }
+  deleteButtons(): ModalButton[] {
+    const t = (k: string) => this.translate.instant(k);
+    return this.deleteButtonsMemo.of([
+      { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.confirmDelete.set(null) },
+      { label: t('SUBCONTRACTING.WF.ACTION.CONFIRM'), variant: 'primary', icon: 'delete',
+        disabled: this.busy(), action: () => this.confirmRemove() },
+    ]);
+  }
   readonly editable = computed(() => this.canManage() && !['CLOTUREE', 'REFUSEE'].includes(this.ordre().statut));
   readonly isLivrable = computed(() => this.ordre().typeContrat === 'LIVRABLE');
   /** Valeur initiale statique : `empty()` lit l'entrée `ordre`, indisponible à la construction. */
   form: SaveStTarifLigneRequest = { libelle: '', unite: null, tarif: 0, quantitePrevue: null, ordreAffichage: null, isActive: true };
+
+  readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant('SUBCONTRACTING.TARIF.' + k);
+    return [
+      { key: 'libelle', label: t('LIBELLE'), type: 'custom', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).libelle },
+      ...(this.isLivrable() ? [] : [{ key: 'unite', label: t('UNITE'), type: 'text' } as TableColumn]),
+      { key: 'tarif', label: t('TARIF'), type: 'text', align: 'right', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).tarif },
+      ...(this.isLivrable() ? [{ key: 'qte', label: t('QTE_PREVUE'), type: 'text', align: 'right' } as TableColumn] : []),
+    ];
+  });
+
+  readonly rows = computed<TableRow[]>(() => {
+    const dev = this.ordre().devise;
+    return this.lignes().map(l => ({
+      id: l.id, libelle: l.libelle, unite: l.unite ?? '—', tarif: fmtAmt(l.tarif, dev),
+      qte: l.quantitePrevue == null ? '—' : String(l.quantitePrevue), _raw: l,
+    }));
+  });
+
+  /** Actions de ligne de la lib : modifier ; supprimer (inutilisée) ou désactiver (utilisée) ; réactiver. */
+  readonly actions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const l = (r: TableRow) => r['_raw'] as StTarifLigneDto;
+    const off = () => !this.editable();
+    return [
+      { id: 'edit-tarif', icon: 'stylus', tooltip: t('SUBCONTRACTING.TARIF.EDIT'), onClick: r => this.openEdit(l(r)), hidden: off },
+      { id: 'deactivate-tarif', icon: 'block', variant: 'danger', tooltip: t('SUBCONTRACTING.TARIF.DEACTIVATE'),
+        onClick: r => this.remove(l(r)), hidden: r => off() || !l(r).isActive || !l(r).used, disabled: () => this.busy() },
+      { id: 'delete-tarif', icon: 'delete', variant: 'danger', tooltip: t('SUBCONTRACTING.WF.ACTION.DELETE'),
+        onClick: r => this.remove(l(r)), hidden: r => off() || !l(r).isActive || l(r).used, disabled: () => this.busy() },
+      { id: 'reactivate-tarif', icon: 'restart_alt', tooltip: t('SUBCONTRACTING.TARIF.REACTIVATE'),
+        onClick: r => this.reactivate(l(r)), hidden: r => off() || l(r).isActive, disabled: () => this.busy() },
+    ];
+  });
+
+  readonly tableConfig = computed<TableConfig>(() => ({
+    showHeader: false,
+    hoverable: true,
+    rowId: r => r['id'] as number,
+    emptyMessage: this.translate.instant('SUBCONTRACTING.TARIF.EMPTY'),
+    actions: this.actions(),
+  }));
+
+  readonly str = (v: unknown) => (v == null ? '' : String(v));
+  readonly num = (v: unknown) => (v == null || v === '' ? 0 : Number(v));
+  readonly numOrNull = (v: unknown) => (v == null || v === '' ? null : Number(v));
 
   private readonly reload = effect(() => {
     const id = this.ordre().id;

@@ -131,7 +131,8 @@
             [subtitle]="headerSubtitle()"
             [badges]="headerBadges()"
             [breadcrumbs]="breadcrumbs()"
-            [breadcrumbLabel]="'AFFAIRES.DETAIL.BREADCRUMB_ARIA' | translate" />
+            [breadcrumbLabel]="'AFFAIRES.DETAIL.BREADCRUMB_ARIA' | translate"
+            (breadcrumbNavigate)="onBreadcrumb($event)" />
           </div>
 
           <!-- ══════════════════════════════════════════════════════════════════
@@ -592,7 +593,7 @@
                           }
 
                           <!-- Pleine largeur de la carte, quel que soit le nombre de barres. -->
-                          <div class="chart-plot" [class.chart-plot--loading]="chartsLoading()">
+                          <div class="chart-plot" [class.chart-plot--loading]="chartsLoading()" [style.--chart-col-w]="slide.colWidth" [style.--chart-col-max]="slide.colMax" [style.--chart-gap]="slide.colGap">
                             <daf-bar-chart [bars]="slide.bars" [options]="slide.options"
                                            (barClick)="onChartBarClick(slide.id, $event)" />
                           </div>
@@ -745,7 +746,7 @@
           @if (activeTab() === 'sous-traitance') {
             <app-affaire-ost [affaireId]="aff.id" [paysId]="aff.paysId"
                              [devise]="affaireDevise()"
-                             [affaireStatut]="aff.statut"
+                             [affaireStatut]="aff.statut" [affaireRef]="aff.reference ?? null"
                              [affaireDateDebut]="aff.dateDebut ?? null" [affaireDateFin]="aff.dateFin ?? null" />
           }
 

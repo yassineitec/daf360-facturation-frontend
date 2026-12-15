@@ -1,44 +1,54 @@
-<daf-page [loading]="firstLoad()" [kpis]="0" [loadingLabel]="'SUBCONTRACTING.TITLE' | translate">
+<daf-page [loading]="firstLoad()" [kpis]="6" [loadingLabel]="'SUBCONTRACTING.TITLE' | translate">
 
   <daf-page-header
     [title]="'SUBCONTRACTING.TITLE' | translate"
     [subtitle]="'SUBCONTRACTING.SUBTITLE' | translate">
     <!-- Plus de sélecteur « Entité » : c'est le drapeau de la navbar (sinon le pays de
          l'utilisateur) qui fixe l'entité des onglets — voir `selectedPaysId`. -->
+    <!-- Même emplacement que « Nouvelle affaire » (/finance/affaires) : actions de l'en-tête. -->
+    <daf-button pageActions data-guide="sc-new" *appHasPermission="'FACT_MANAGE_ST'"
+      [options]="{ variant: 'teal', label: 'SUBCONTRACTING.ST.NEW' | translate, iconStart: 'add' }"
+      (onClick)="openNewSousTraitant()" />
   </daf-page-header>
 
-  <!-- daf-tabs is strip-only — the consumer renders the panel, which is what keeps the
-       per-tab work in this page. Active tab lives in ?tab= (§10f). -->
+  <!-- Cartes KPI : totaux des sous-traitants engagés (même calcul que l'onglet Synthèse),
+       dans la devise d'affichage, pour les drapeaux cochés. -->
+  <section data-guide="sc-kpis" class="grid grid-cols-6 gap-2 sm:gap-6">
+    @for (k of kpis(); track k.label) {
+      <daf-metric-card [label]="k.label" [value]="k.value" [delta]="k.delta" [options]="k.options" />
+    }
+  </section>
+
+  <!-- Barre d'onglets masquée pour le moment (2026-12-14) : un seul onglet (Sous-traitants).
+       Pour la réafficher, décommenter ce bloc, remettre role/id/aria-labelledby sur le
+       panneau ci-dessous et TabsComponent dans les imports du composant.
   <daf-tabs #tabsRef data-guide="sc-tabs"
     [tabs]="tabs()"
     [(active)]="activeTab"
     idPrefix="sc" />
-
-  <div role="tabpanel" data-guide="sc-panel"
+  <div role="tabpanel"
        [id]="tabsRef.panelId(activeTab())"
        [attr.aria-labelledby]="tabsRef.tabId(activeTab())"
        class="flex flex-col gap-8">
+  -->
+  <!-- Plus de panneau : l'onglet (display: contents) pose barre, liste et pagination
+       directement dans le rythme de daf-page, comme /finance/clients. -->
 
-    <!-- One line per tab saying what it holds and what scopes it. The three tabs are
-         three different levels (vendor directory → order on a project → margin on a
-         project) and nothing on screen used to say so. -->
-    <p class="flex items-start gap-2 rounded-xl bg-surface-container-low px-4 py-3
-              text-body-sm text-on-surface-variant">
-      <span class="material-symbols-outlined text-[18px] text-outline">info</span>
-      {{ tabIntro() }}
-    </p>
-
+    <!-- Masqués pour le moment (2026-12-14) : seuls les Sous-traitants sont affichés.
+         Pour réafficher les autres onglets, décommenter ici, dans TAB_IDS, `tabs` et les
+         imports du composant.
     @switch (activeTab()) {
       @case ('synthese') { <app-st-synthese-tab [listPays]="listPays()" /> }
-      @case ('st')     { <app-sous-traitants-tab [paysId]="selectedPaysId()" [listPays]="listPays()" /> }
+      @case ('st')     { <app-sous-traitants-tab [listPays]="listPays()" /> }
       @case ('ordres') { <app-ordres-st-tab      [paysId]="selectedPaysId()" /> }
       @default         { <app-couts-analyse-tab /> }
     }
-  </div>
+    -->
+    <app-sous-traitants-tab [listPays]="listPays()" />
 
 </daf-page>
 
 <!-- Guide de la page, lancé par « Aide & guides » ou la bulle « Première visite ? ». Une étape
-     par onglet : le guide ouvre l'onglet expliqué, puis rend celui de l'utilisateur en se fermant. -->
+     par zone de la page, comme le guide de /finance/clients. -->
 <app-page-guide storageKey="subcontracting" [steps]="guideSteps"
                 (tabChange)="onGuideTab($event)" (closed)="onGuideClosed()" />

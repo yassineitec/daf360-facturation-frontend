@@ -1,24 +1,35 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CountryPickerService } from '../../core/country-picker.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  PageComponent, PageHeaderComponent, TabItem, TabsComponent, tabParam,
+  ButtonComponent, MetricCardComponent, MetricCardOptions, MetricDelta, PageComponent, PageHeaderComponent, TabItem, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
 import { catchError, of } from 'rxjs';
 import { ClientService } from '../clients/client.service';
 import { SousTraitantsTabComponent } from './tabs/sous-traitants-tab.component';
-import { OrdresStTabComponent } from './tabs/ordres-st-tab.component';
-import { CoutsAnalyseTabComponent } from './tabs/couts-analyse-tab.component';
-import { StSyntheseTabComponent } from './tabs/st-synthese-tab.component';
+// Onglets masqués pour le moment (voir TAB_IDS) :
+// import { OrdresStTabComponent } from './tabs/ordres-st-tab.component';
+// import { CoutsAnalyseTabComponent } from './tabs/couts-analyse-tab.component';
+// import { StSyntheseTabComponent } from './tabs/st-synthese-tab.component';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../core/header-pays.service';
 import { CurrencyRateService } from '../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
+import { CurrencyDisplayService } from '../../core/currency-display.service';
+import { ActivatedRoute, Router } from '@angular/router';
+import { PermissionDirective } from '../../shared/permission.directive';
+import { StExecutionService } from './st-execution.service';
+import { fmtAmt, StSyntheseDto } from './subcontracting.model';
+
+/** Une carte KPI au-dessus des onglets. */
+interface StKpi { label: string; value: string; delta: MetricDelta | null; options: MetricCardOptions; }
 
 type TabId = 'synthese' | 'st' | 'ordres' | 'analyse';
-const TAB_IDS: TabId[] = ['synthese', 'st', 'ordres', 'analyse'];
+/** Masqués pour le moment (2026-12-14) : seuls les Sous-traitants sont affichés.
+ *  Liste complète : ['synthese', 'st', 'ordres', 'analyse'] (défaut 'synthese'). */
+const TAB_IDS: TabId[] = ['st' /* , 'synthese', 'ordres', 'analyse' */];
 
 /** Guide de la page — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
 const step = (key: string, icon: string, target?: string, tab?: TabId): GuideStep => ({
@@ -26,20 +37,28 @@ const step = (key: string, icon: string, target?: string, tab?: TabId): GuideSte
 });
 const GUIDE_STEPS: GuideStep[] = [
   step('INTRO',    'handshake'),
-  step('TABS',     'tab',        'sc-tabs',  'st'),
-  step('ST',       'groups',     'sc-panel', 'st'),
+  // Barre d'onglets masquée pour le moment :
+  // step('TABS',     'tab',        'sc-tabs',  'st'),
+  // Même parcours que /finance/clients : nouveau, KPI, recherche, liste.
+  step('NEW',      'person_add', 'sc-new'),
+  step('KPIS',     'monitoring', 'sc-kpis'),
+  step('TOOLBAR',  'search',     'sc-toolbar'),
+  step('LIST',     'groups',     'sc-list'),
   // Plus d'étape « ENTITY » : le sélecteur d'entité est remplacé par le drapeau de la navbar.
-  step('ORDERS',   'assignment', 'sc-panel', 'ordres'),
-  step('COSTS',    'payments',   'sc-panel', 'ordres'),
-  step('ANALYSIS', 'bar_chart',  'sc-panel', 'analyse'),
+  // Étapes des onglets masqués pour le moment :
+  // step('ORDERS',   'assignment', 'sc-panel', 'ordres'),
+  // step('COSTS',    'payments',   'sc-panel', 'ordres'),
+  // step('ANALYSIS', 'bar_chart',  'sc-panel', 'analyse'),
   step('END',      'help'),
 ];
 
 @Component({
   selector: 'app-subcontracting',
   imports: [
-    TranslatePipe, PageComponent, PageHeaderComponent, TabsComponent,
-    StSyntheseTabComponent, SousTraitantsTabComponent, OrdresStTabComponent, CoutsAnalyseTabComponent, PageGuideComponent,
+    TranslatePipe, PageComponent, PageHeaderComponent, MetricCardComponent, // TabsComponent : barre d'onglets masquée
+    ButtonComponent, PermissionDirective,
+    SousTraitantsTabComponent, PageGuideComponent,
+    // Onglets masqués pour le moment : StSyntheseTabComponent, OrdresStTabComponent, CoutsAnalyseTabComponent,
   ],
   host: { class: 'block' },
   // Conversion du P&L pour les trois onglets : chaque coût au taux moyen de son mois, les totaux
@@ -57,7 +76,7 @@ export class SubcontractingComponent {
   private readonly translate  = inject(TranslateService);
 
   /** Adossé au paramètre d'URL : voir tabParam. Survit au rechargement et au précédent. */
-  activeTab      = tabParam<TabId>(TAB_IDS, 'synthese');
+  activeTab      = tabParam<TabId>(TAB_IDS, 'st' /* défaut d'origine : 'synthese' */);
 
   /**
    * Le pays de l'utilisateur côté FINANCE (`/ref/me`) — et non celui du jeton, qui est un id
@@ -109,26 +128,72 @@ export class SubcontractingComponent {
     this.tabBeforeGuide = null;
   }
 
+  private readonly router = inject(Router);
+  private readonly route  = inject(ActivatedRoute);
+
+  /** « Nouveau sous-traitant » : assistant subcontracting/new, dans l'entité de la page. */
+  openNewSousTraitant(): void {
+    const paysId = this.selectedPaysId();
+    this.router.navigate(['new'], { relativeTo: this.route, queryParams: paysId != null ? { paysId } : {} });
+  }
+
+  // ── Cartes KPI : totaux de la synthèse (sous-traitants engagés), quel que soit l'onglet ──
+  private readonly exec = inject(StExecutionService);
+  private readonly displayCurrency = inject(CurrencyDisplayService);
+  private readonly kpiData = signal<StSyntheseDto | null>(null);
+  /** Réponses périmées ignorées (drapeaux / devise changés pendant un chargement). */
+  private kpiSeq = 0;
+
+  /** Rechargées quand les drapeaux ou la devise d'affichage changent. */
+  private readonly kpiReload = effect(() => {
+    const pays = this.listPays();
+    const cur = this.displayCurrency.selectedCurrency();
+    untracked(() => {
+      const seq = ++this.kpiSeq;
+      this.exec.synthese(pays, cur).subscribe({
+        next: d => { if (seq === this.kpiSeq) this.kpiData.set(d); },
+        error: () => { if (seq === this.kpiSeq) this.kpiData.set(null); },
+      });
+    });
+  });
+
+  readonly kpis = computed<StKpi[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string, p?: object) => this.translate.instant(`SUBCONTRACTING.KPI.${key}`, p);
+    const d = this.kpiData();
+    const cur = d?.currency ?? this.displayCurrency.selectedCurrency() ?? 'EUR';
+    const tot = d?.total;
+    const amt = (v: number | undefined) => (d ? (d.fxApproximate ? '≈ ' : '') + fmtAmt(v ?? 0, cur) : '—');
+    return [
+      { label: t('ENGAGED'), value: d ? String(d.sousTraitants.length) : '—',
+        delta: null,
+        options: { icon: 'groups', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('ENGAGED_HELP'), countUp: true } },
+      { label: t('BUDGET'), value: amt(tot?.budget), delta: null,
+        options: { icon: 'account_balance_wallet', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('BUDGET_HELP'), countUp: true } },
+      { label: t('VALIDE'), value: amt(tot?.valide),
+        delta: null,
+        options: { icon: 'task_alt', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-primary', help: t('VALIDE_HELP'), countUp: true } },
+      { label: t('PAYE'), value: amt(tot?.paye),
+        delta: null,
+        options: { icon: 'payments', iconColor: 'text-secondary', iconBg: 'bg-secondary/10', valueColor: 'text-secondary', help: t('PAYE_HELP'), countUp: true } },
+      { label: t('RESTE_FACTURER'), value: amt(tot?.resteAFacturer), delta: null,
+        options: { icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10', help: t('RESTE_FACTURER_HELP'), countUp: true } },
+      { label: t('RESTE_PAYER'), value: amt(tot?.resteAPayer), delta: null,
+        options: { icon: 'schedule', iconColor: 'text-error', iconBg: 'bg-error/10', help: t('RESTE_PAYER_HELP'), countUp: true } },
+    ];
+  });
+
   readonly tabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
     return [
-      { id: 'synthese', label: t('SUBCONTRACTING.TABS.SYNTHESIS'),      icon: 'summarize'   },
+      // Masqués pour le moment (voir TAB_IDS) :
+      // { id: 'synthese', label: t('SUBCONTRACTING.TABS.SYNTHESIS'),      icon: 'summarize'   },
       { id: 'st',      label: t('SUBCONTRACTING.TABS.SUBCONTRACTORS'), icon: 'groups'      },
-      { id: 'ordres',  label: t('SUBCONTRACTING.TABS.ORDERS'),         icon: 'assignment'  },
-      { id: 'analyse', label: t('SUBCONTRACTING.TABS.COST_ANALYSIS'),  icon: 'bar_chart'   },
+      // { id: 'ordres',  label: t('SUBCONTRACTING.TABS.ORDERS'),         icon: 'assignment'  },
+      // { id: 'analyse', label: t('SUBCONTRACTING.TABS.COST_ANALYSIS'),  icon: 'bar_chart'   },
     ];
   });
 
-  /**
-   * One explanatory line per tab. The three tabs are three *levels* — the vendor
-   * directory, an order placed on one affaire, and the margin of one affaire — and the
-   * page said nothing about that, so landing on tab 2 or 3 showed a bare search box
-   * with no indication of what to search for or why.
-   */
-  readonly tabIntro = computed(() => {
-    this.translate.currentLang();
-    return this.translate.instant(`SUBCONTRACTING.INTRO.${this.activeTab().toUpperCase()}`);
-  });
 
 }

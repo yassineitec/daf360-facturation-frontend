@@ -112,3 +112,21 @@ export const AVENANT_BADGE_VARIANT: Record<string, BadgeVariant> = {
   APPROUVE: 'success',
   REFUSE: 'danger',
 };
+
+/**
+ * Période d'une sous-traitance. Du 1er au dernier jour d'un même mois → « décembre 2026 » ;
+ * de mois entiers à mois entiers → « novembre 2026 → décembre 2026 » ; sinon les dates
+ * (`fmtDay`, format propre à chaque écran) séparées par une flèche.
+ */
+export function ostPeriodText(debut: string | null | undefined, fin: string | null | undefined,
+                              lang: string | null | undefined, fmtDay: (iso: string) => string): string {
+  if (!debut || !fin) return `${debut ? fmtDay(debut) : '—'} → ${fin ? fmtDay(fin) : '—'}`;
+  const [y1, m1, d1] = debut.slice(0, 10).split('-').map(Number);
+  const [y2, m2, d2] = fin.slice(0, 10).split('-').map(Number);
+  // Dernier jour du mois de fin : jour 0 du mois suivant (mois JS de 0 à 11).
+  const lastDay = new Date(y2, m2, 0).getDate();
+  if (d1 !== 1 || d2 !== lastDay || debut.slice(0, 7) > fin.slice(0, 7)) return `${fmtDay(debut)} → ${fmtDay(fin)}`;
+  const month = new Intl.DateTimeFormat(lang || 'fr', { month: 'long', year: 'numeric' });
+  const first = month.format(new Date(y1, m1 - 1, 15));
+  return y1 === y2 && m1 === m2 ? first : `${first} → ${month.format(new Date(y2, m2 - 1, 15))}`;
+}

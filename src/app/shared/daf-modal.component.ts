@@ -1,7 +1,7 @@
 import {
   Component, DestroyRef, TemplateRef, effect, inject, input, output, untracked, viewChild,
 } from '@angular/core';
-import { ModalConfig, ModalRef, ModalService } from '@khalilrebhiitec/daf360';
+import { ModalButton, ModalConfig, ModalRef, ModalService } from '@khalilrebhiitec/daf360';
 
 /**
  * Pop-up faite main → daf modal (ModalService), redimensionnable et agrandissable, sans
@@ -15,6 +15,10 @@ import { ModalConfig, ModalRef, ModalService } from '@khalilrebhiitec/daf360';
  *   }
  *
  * ✕, clic sur le fond et sortie de la page ferment la modale ; `(closed)` prévient l'appelant.
+ *
+ * `[buttons]` : boutons du pied de la modale de la lib (Annuler en secondaire, action en
+ * primaire, alignés à droite). Lus à chaque rendu : `disabled` suit l'état de l'appelant
+ * (champ obligatoire vide, enregistrement en cours…).
  */
 @Component({
   selector: 'app-daf-modal',
@@ -70,6 +74,7 @@ export class DafModalComponent {
    */
   width    = input('min(1200px, 80vw)');
   height   = input('75vh');
+  buttons  = input<ModalButton[]>([]);
 
   closed = output<void>();
 
@@ -100,6 +105,7 @@ export class DafModalComponent {
     const config: ModalConfig = {
       get title()    { return self.title(); },
       get subtitle() { return self.subtitle() || undefined; },
+      get buttons()  { return self.buttons(); },
       icon:        this.icon(),
       body:        tpl,
       width:       this.width(),

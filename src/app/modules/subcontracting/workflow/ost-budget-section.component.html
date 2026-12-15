@@ -1,75 +1,78 @@
-<div data-section="budget"
-     class="flex flex-col gap-4 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4">
-  <h4 class="flex items-center gap-2 text-body-md font-bold text-on-surface">
-    <span class="material-symbols-outlined text-[20px] text-outline">account_balance_wallet</span>
-    {{ 'SUBCONTRACTING.BUDGET.TITLE' | translate }}
-  </h4>
+<!-- Budget : carte de section de la bibliothèque. Au lieu de 8 tuiles de même poids, le budget en
+     gros, puis le flux en barres (déclaré → validé → payé, en % du budget) et les deux restes. -->
+<daf-section-card data-section="budget" [title]="'SUBCONTRACTING.BUDGET.TITLE' | translate" [options]="{ padding: 'md' }">
+  <div class="flex flex-col gap-4">
 
-  @if (failed()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ 'ERRORS.SERVER' | translate }}
-    </div>
-  }
-
-  @if (budget(); as b) {
-    <!-- Tuiles : libellé en petites capitales, montant en gras ; l'avancement porte sa barre. -->
-    <dl class="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.EN_VIGUEUR' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface" data-kpi="budget">{{ fmtAmt(b.budgetEnVigueur, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.INITIAL' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.budgetInitial, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.FACTURE' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.montantFacture, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.VALIDE' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface" data-kpi="valide">{{ fmtAmt(b.montantValide, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.PAYE' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.montantPaye, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.RESTE_FACTURER' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.resteAFacturer, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.RESTE_PAYER' | translate }}</dt>
-        <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.resteAPayer, b.devise) }}</dd>
-      </div>
-      <div class="flex flex-col gap-1 rounded-xl bg-surface-container-low px-4 py-3">
-        <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.AVANCEMENT' | translate }}</dt>
-        <dd class="flex flex-col gap-1.5">
-          <span class="text-body-md font-bold tabular-nums text-on-surface" data-kpi="avancement">{{ fmtPct(b.pctAvancement) }}</span>
-          <daf-progress-bar
-            [value]="b.pctAvancement ?? 0"
-            [options]="{ variant: 'teal', size: 'xs', showLabel: false, showPercent: false }" />
-        </dd>
-      </div>
-    </dl>
-
-    @if (b.historique.length > 1) {
-      <div class="flex flex-col gap-2">
-        <h5 class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.HISTORY' | translate }}</h5>
-        <ol class="flex flex-col" data-budget-history>
-          @for (h of b.historique; track $index) {
-            <li class="flex flex-wrap items-baseline gap-x-2 border-t border-outline-variant/30 py-2 text-body-sm text-on-surface first:border-t-0">
-              <span class="font-semibold">
-                {{ h.numero == null ? ('SUBCONTRACTING.BUDGET.INITIAL_LINE' | translate) : ('SUBCONTRACTING.AV.NUMERO' | translate: { n: h.numero }) }}
-              </span>
-              <span class="tabular-nums">— {{ fmtAmt(h.montant, b.devise) }}</span>
-              @if (h.date) { <span class="text-on-surface-variant"> · {{ h.date | date: 'dd/MM/yyyy' }}</span> }
-              @if (h.motif) { <span class="italic text-on-surface-variant"> · {{ h.motif }}</span> }
-            </li>
-          }
-        </ol>
+    @if (failed()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-[18px]">error</span>
+        {{ 'ERRORS.SERVER' | translate }}
       </div>
     }
-  }
-</div>
+
+    @if (budget(); as b) {
+      <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div class="flex flex-col gap-0.5">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.EN_VIGUEUR' | translate }}</span>
+          <span class="text-headline-sm font-extrabold tabular-nums text-on-surface" data-kpi="budget">{{ fmtAmt(b.budgetEnVigueur, b.devise) }}</span>
+          <!-- Budget initial : seulement s'il a été modifié par un avenant. -->
+          @if (b.budgetInitial !== b.budgetEnVigueur) {
+            <span class="text-body-sm text-on-surface-variant">
+              {{ 'SUBCONTRACTING.BUDGET.INITIAL_WAS' | translate: { amount: fmtAmt(b.budgetInitial, b.devise) } }}
+            </span>
+          }
+        </div>
+        <span class="text-body-sm font-semibold text-on-surface-variant" data-kpi="avancement">
+          {{ 'SUBCONTRACTING.BUDGET.PAID_OF' | translate: { paid: fmtAmt(b.montantPaye, b.devise), budget: fmtAmt(b.budgetEnVigueur, b.devise) } }}
+        </span>
+      </div>
+
+      <!-- Flux des montants, chacun en % du budget en vigueur. -->
+      <div class="flex flex-col gap-3">
+        <daf-progress-bar data-kpi="facture"
+          [label]="('SUBCONTRACTING.BUDGET.FACTURE' | translate) + ' · ' + fmtAmt(b.montantFacture, b.devise)"
+          [value]="pctOf(b.montantFacture, b.budgetEnVigueur)"
+          [options]="{ variant: 'secondary', size: 'sm', showLabel: true, showPercent: true }" />
+        <daf-progress-bar data-kpi="valide"
+          [label]="('SUBCONTRACTING.BUDGET.VALIDE' | translate) + ' · ' + fmtAmt(b.montantValide, b.devise)"
+          [value]="b.pctAvancement ?? 0"
+          [options]="{ variant: 'tertiary', size: 'sm', showLabel: true, showPercent: true }" />
+        <daf-progress-bar data-kpi="paye"
+          [label]="('SUBCONTRACTING.BUDGET.PAYE' | translate) + ' · ' + fmtAmt(b.montantPaye, b.devise)"
+          [value]="pctOf(b.montantPaye, b.budgetEnVigueur)"
+          [options]="{ variant: 'teal', size: 'sm', showLabel: true, showPercent: true }" />
+      </div>
+
+      <dl class="grid grid-cols-2 gap-3 border-t border-outline-variant/30 pt-3">
+        <div class="flex flex-col gap-0.5">
+          <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.RESTE_FACTURER' | translate }}</dt>
+          <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.resteAFacturer, b.devise) }}</dd>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.RESTE_PAYER' | translate }}</dt>
+          <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.resteAPayer, b.devise) }}</dd>
+        </div>
+      </dl>
+
+      @if (b.historique.length > 1) {
+        <div class="flex flex-col gap-2">
+          <h5 class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.HISTORY' | translate }}</h5>
+          <ol class="flex flex-col" data-budget-history>
+            @for (h of b.historique; track $index) {
+              <li class="flex flex-wrap items-baseline gap-x-2 border-t border-outline-variant/30 py-2 text-body-sm text-on-surface first:border-t-0">
+                <span class="font-semibold">
+                  {{ h.numero == null ? ('SUBCONTRACTING.BUDGET.INITIAL_LINE' | translate) : ('SUBCONTRACTING.AV.NUMERO' | translate: { n: h.numero }) }}
+                </span>
+                <span class="tabular-nums">— {{ fmtAmt(h.montant, b.devise) }}</span>
+                @if (h.date) { <span class="text-on-surface-variant"> · {{ h.date | date: 'dd/MM/yyyy' }}</span> }
+                @if (h.motif) { <span class="italic text-on-surface-variant"> · {{ h.motif }}</span> }
+              </li>
+            }
+          </ol>
+        </div>
+      }
+    } @else if (!failed()) {
+      <daf-skeleton variant="block" radius="lg" width="100%" height="120px" />
+    }
+  </div>
+</daf-section-card>

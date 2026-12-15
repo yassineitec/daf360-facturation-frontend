@@ -37,11 +37,15 @@ describe('OstTarifsSectionComponent', () => {
     f.detectChanges();
     return { f, el: f.nativeElement as HTMLElement };
   }
-  const row = (el: HTMLElement, id: number) => el.querySelector(`[data-tarif-id="${id}"]`) as HTMLElement;
 
   it('ligne inutilisée : suppression après confirmation en ligne', () => {
     const { f, el } = render();
-    (row(el, 1).querySelector('[data-action="delete-tarif"]') as HTMLButtonElement).click();
+    // Actions de ligne de daf-data-table : visibles selon l'état de la ligne.
+    const acts = f.componentInstance.actions();
+    const rowOf = (id: number) => f.componentInstance.rows().find(r => r['id'] === id)!;
+    expect(acts.find(a => a.id === 'delete-tarif')!.hidden!(rowOf(1))).toBe(false);
+    expect(acts.find(a => a.id === 'deactivate-tarif')!.hidden!(rowOf(1))).toBe(true);
+    f.componentInstance.remove(ligne(1, false));
     f.detectChanges();
     http.expectNone(`${base}/ordres-st/7/tarifs/1`);
     (el.querySelector('[data-action="confirm-delete-tarif"] button') as HTMLButtonElement).click();
@@ -50,15 +54,18 @@ describe('OstTarifsSectionComponent', () => {
 
   it('ligne utilisée : désactivation directe ; en édition, tarif et unité figés', async () => {
     const { f, el } = render();
-    (row(el, 2).querySelector('[data-action="delete-tarif"]') as HTMLButtonElement).click();
+    const rowOf = (id: number) => f.componentInstance.rows().find(r => r['id'] === id)!;
+    expect(f.componentInstance.actions().find(a => a.id === 'deactivate-tarif')!.hidden!(rowOf(2))).toBe(false);
+    f.componentInstance.remove(ligne(2, true));
     expect(http.expectOne(`${base}/ordres-st/7/tarifs/2`).request.method).toBe('DELETE');
 
     f.componentInstance.openEdit(ligne(2, true));
     f.detectChanges();
     await f.whenStable();
     f.detectChanges();
-    expect((el.querySelector('input[name="tTarif"]') as HTMLInputElement).disabled).toBe(true);
-    expect((el.querySelector('input[name="tUnite"]') as HTMLInputElement).disabled).toBe(true);
-    expect((el.querySelector('input[name="tLibelle"]') as HTMLInputElement).disabled).toBe(false);
+    const input = (field: string) => el.querySelector(`[data-field="${field}"] input`) as HTMLInputElement;
+    expect(input('tTarif').disabled).toBe(true);
+    expect(input('tUnite').disabled).toBe(true);
+    expect(input('tLibelle').disabled).toBe(false);
   });
 });

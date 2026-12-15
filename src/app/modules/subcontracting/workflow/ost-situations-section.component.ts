@@ -1,22 +1,24 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
+import { Component, TemplateRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent, StatusBadgeComponent, UploadedFile,
+  ActionMenuComponent, ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent, ModalRef, ModalService,
+  SectionCardComponent, SelectComponent, SelectOption, StatusBadgeComponent,
+  ModalButton, MultiDatePickerComponent, TableAction, TableColumn, TableConfig, TableRow, UploadedFile,
 } from '@khalilrebhiitec/daf360';
-import { TableActionComponent } from '../../../shared/table-action.component';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
 import { SITUATION_BADGE_VARIANT } from '../subcontracting-display';
+import { ModalButtonsMemo } from '../../../shared/modal-buttons';
+import { IsoDateCache, isoOf } from '../../../shared/iso-date';
 import {
   fmtAmt, fmtPct, forfaitAmount, linesAmount, monthToPeriode, periodeToMonth,
   OSTDto, OstDetailDto, SaveStSituationRequest, StSituationDto, StSituationVersionDto, StTarifLigneDto,
 } from '../subcontracting.model';
 
-type SitAction = 'validate' | 'refuse' | 'invoice' | 'pay' | 'delete' | 'versions';
+type SitAction = 'invoice' | 'pay' | 'delete' | 'versions';
 type SitDialog = null
   | { kind: 'form'; situation: StSituationDto | null }
   | { kind: SitAction; situation: StSituationDto };
@@ -24,14 +26,16 @@ type SitDialog = null
 interface LineInput { tarifLigneId: number; libelle: string; unite: string | null; tarif: number; quantite: number | null; }
 
 /** Situations de facturation d'une sous-traitance engagée : saisie (forfait : % du mois ; régie /
- *  livrable : quantités par ligne), soumission, validation par montant ou %, refus et correction,
- *  facture, paiement, versions. Saisie et validation : sous-traitance ACTIVE seulement [D5]. */
+ *  livrable : quantités par ligne), soumission, correction après refus, facture, paiement, versions.
+ *  Saisie : sous-traitance ACTIVE seulement [D5]. La validation et le refus d'une situation soumise
+ *  se font uniquement dans « Validation des dépenses › Sous-traitance » (/finance/cost/approval
+ *  ?tab=subcontracting, SituationApprovalQueueComponent). */
 @Component({
   selector: 'app-ost-situations-section',
-  imports: [FormsModule, DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent,
-            FormFieldComponent, TableActionComponent],
+  imports: [DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, FormFieldComponent,
+            SectionCardComponent, SelectComponent, DataTableComponent, DafCellDirective, MultiDatePickerComponent,
+            ActionMenuComponent],
   templateUrl: './ost-situations-section.component.html',
-  styleUrls: ['../st-buttons.scss'],
 })
 export class OstSituationsSectionComponent {
   readonly ordre = input.required<OSTDto>();
@@ -42,6 +46,63 @@ export class OstSituationsSectionComponent {
   private readonly exec = inject(StExecutionService);
   private readonly wf = inject(StWorkflowService);
   private readonly translate = inject(TranslateService);
+  private readonly modal = inject(ModalService);
+  private readonly dlgTpl = viewChild<TemplateRef<unknown>>('dlgTpl');
+  private modalRef: ModalRef | null = null;
+
+  /** Dialogues de ligne (facture, paiement, supprimer, versions) dans la pop-up
+   *  de la lib : ouverte quand dialog() en porte un, fermée quand il retombe à null. La croix de la
+   *  pop-up remet dialog() à null (ModalRef n'a pas d'événement de fermeture : on enrobe sa
+   *  fonction de destruction). */
+  private readonly modalSync = effect(() => {
+    const d = this.dialog();
+    const tpl = this.dlgTpl();
+    untracked(() => {
+      const prev = this.modalRef;
+      this.modalRef = null;
+      prev?.close();
+      if (!d || d.kind === 'form' || !tpl) return;
+      const key = { pay: 'PAY', delete: 'DELETE', versions: 'VERSIONS',
+        invoice: d.situation.statut === 'EN_ATTENTE_PAIEMENT' ? 'REPLACE_INVOICE' : 'INVOICE' }[d.kind];
+      // Getter : le pied relit les boutons à chaque rendu (disabled suit la saisie et busy()).
+      const self = this;
+      const ref = this.modal.open({
+        title: this.translate.instant('SUBCONTRACTING.SIT.ACTION.' + key),
+        subtitle: d.situation.periode.slice(5, 7) + '/' + d.situation.periode.slice(0, 4),
+        body: tpl, size: 'md', closeOnBackdrop: false,
+        get buttons() { return self.dlgButtons(); },
+      });
+      const r = ref as unknown as { _destroyFn: (() => void) | null };
+      const destroy = r._destroyFn;
+      r._destroyFn = () => {
+        destroy?.();
+        if (this.modalRef === ref) { this.modalRef = null; this.dialog.set(null); }
+      };
+      this.modalRef = ref;
+    });
+  });
+
+  /** Pied de la pop-up (lib) : Fermer pour les versions ; sinon Annuler, puis Confirmer. */
+  private readonly dlgButtonsMemo = new ModalButtonsMemo();
+  dlgButtons(): ModalButton[] {
+    const d = this.dialog();
+    const t = (k: string) => this.translate.instant(k);
+    if (!d || d.kind === 'form') return this.dlgButtonsMemo.of([]);
+    if (d.kind === 'versions') {
+      return this.dlgButtonsMemo.of([
+        { label: t('SUBCONTRACTING.SIT.CLOSE'), variant: 'secondary', action: () => this.dialog.set(null) },
+      ]);
+    }
+    return this.dlgButtonsMemo.of([
+      { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.dialog.set(null) },
+      { label: t('SUBCONTRACTING.WF.ACTION.CONFIRM'), variant: 'primary', icon: 'check',
+        disabled: this.busy() || !this.canConfirm(), action: () => this.confirm() },
+    ]);
+  }
+
+  /** Dates (facture, paiement) pour le calendrier de la lib (même objet pour la même date). */
+  readonly dates = new IsoDateCache();
+  readonly isoOf = isoOf;
 
   readonly badge = SITUATION_BADGE_VARIANT;
   readonly fmtAmt = fmtAmt;
@@ -67,13 +128,154 @@ export class OstSituationsSectionComponent {
   // formulaire de situation
   month = '';
   pct: number | null = null;
+  /** Forfait : montant d'avancement du mois, lié au % (budget × %). L'un ou l'autre se saisit. */
+  amt: number | null = null;
+  /** Forfait : saisie directement dans le tableau (2026-12-15) — ligne nouvelle (situation null)
+   *  ou ligne existante en édition. Régie / livrable gardent le formulaire (quantités par ligne). */
+  readonly inline = signal<{ situation: StSituationDto | null } | null>(null);
   lines: LineInput[] = [];
   // dialogues
-  validation: { mode: 'MONTANT' | 'POURCENTAGE'; montant: number | null; pourcentage: number | null } =
-    { mode: 'MONTANT', montant: null, pourcentage: null };
-  motif = '';
   invoice: { numero: string; date: string; montant: number | null } = { numero: '', date: this.today, montant: null };
   payment = { date: this.today, reference: '' };
+
+  /** Champ numérique de la lib : vide → null. */
+  optNum(v: unknown): number | null { return v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null); }
+
+  /** Mois proposés : ceux de la période de la sous-traitance (sinon 12 mois autour d'aujourd'hui),
+   *  plus le mois de la situation éditée s'il en sort. Libellé « mai 2026 » dans la langue courante. */
+  readonly monthOptions = computed<SelectOption[]>(() => {
+    const lang = this.translate.currentLang() || 'fr';
+    const o = this.ordre();
+    const ym = (d: string) => d.slice(0, 7);
+    const today = this.today.slice(0, 7);
+    let from = o.dateDebut ? ym(o.dateDebut) : null;
+    let to = o.dateFin ? ym(o.dateFin) : null;
+    if (!from || !to || from > to) {
+      const d = new Date(); d.setMonth(d.getMonth() - 11);
+      from = d.toISOString().slice(0, 7); to = today;
+    }
+    const months: string[] = [];
+    for (let [y, m] = from.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= to && months.length < 120; m === 12 ? (y++, m = 1) : m++) {
+      months.push(`${y}-${String(m).padStart(2, '0')}`);
+    }
+    const fmt = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' });
+    return months.reverse().map(v => ({ value: v, label: fmt.format(new Date(v + '-15')) }));
+  });
+
+  readonly columns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { key: 'mois',    label: t('SUBCONTRACTING.SIT.COL.MOIS'), type: 'custom', sortable: true, sortAccessor: r => (r['_raw'] as StSituationDto | null)?.periode ?? '9999' },
+      ...(this.byLines() ? [] : [{ key: 'pct', label: t('SUBCONTRACTING.SIT.COL.PCT'), type: 'custom', align: 'right', sortable: true,
+        sortAccessor: (r: TableRow) => (r['_raw'] as StSituationDto | null)?.pctAvancement ?? 0 } as TableColumn]),
+      { key: 'initial', label: t('SUBCONTRACTING.SIT.COL.INITIAL'), type: 'custom', align: 'right', sortable: true,
+        sortAccessor: r => (r['_raw'] as StSituationDto | null)?.montantInitial ?? 0 },
+      { key: 'mode',    label: t('SUBCONTRACTING.SIT.COL.MODE'), type: 'text', sortable: true },
+      { key: 'valide',  label: t('SUBCONTRACTING.SIT.COL.VALIDE'), type: 'text', align: 'right', sortable: true,
+        sortAccessor: r => (r['_raw'] as StSituationDto).montantValide ?? 0 },
+      { key: 'statut',  label: t('SUBCONTRACTING.SIT.COL.STATUT'), type: 'custom', sortable: true,
+        sortAccessor: r => (r['_raw'] as StSituationDto).statut },
+      // Actions : menu « ⋮ » (ou ✓ / ✕ sur la ligne en saisie).
+      { key: '_menu', label: '', type: 'custom', align: 'right', width: '5.5rem' },
+    ];
+  });
+
+  readonly rows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    const dev = this.ordre().devise;
+    const inl = this.inline();
+    const draft: TableRow[] = inl && !inl.situation
+      ? [{ id: -1, mois: '', pct: '', initial: '', mode: '—', valide: '—', statut: '', _raw: null, _edit: true }] : [];
+    return [...draft, ...this.situations().map(s => ({
+      id: s.id,
+      _edit: !!inl?.situation && inl.situation.id === s.id,
+      mois: s.periode.slice(5, 7) + '/' + s.periode.slice(0, 4)
+        + (this.byLines() && s.pctAvancement != null ? ' · ' + fmtPct(s.pctAvancement, 2) : ''),
+      pct: s.pctAvancement != null ? fmtPct(s.pctAvancement, 2) : '—',
+      initial: fmtAmt(s.montantInitial, dev),
+      mode: (s.modeValidation ? this.translate.instant('SUBCONTRACTING.SIT.MODE.' + s.modeValidation) : '—')
+        + (s.pctValide != null ? ` (${fmtPct(s.pctValide, 2)})` : ''),
+      valide: fmtAmt(s.montantValide, dev),
+      statut: s.statut,
+      _raw: s,
+    }))];
+  });
+
+  /** Actions de ligne de la lib, chacune visible selon le statut de la situation et les droits. */
+  readonly actions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant('SUBCONTRACTING.SIT.ACTION.' + k);
+    const sit = (r: TableRow) => r['_raw'] as StSituationDto;
+    const st = (r: TableRow, ...xs: string[]) => xs.includes(sit(r).statut);
+    const manage = () => this.manage(), can = () => this.canManage();
+    const ed = (r: TableRow) => !!r['_edit'];
+    // Ligne en saisie dans le tableau : seulement Enregistrer / Annuler.
+    const inlineActions: TableAction[] = [
+      { id: 'save-inline', icon: 'check', tooltip: this.translate.instant('SUBCONTRACTING.WF.ACTION.SAVE'),
+        onClick: () => this.saveInline(), hidden: r => !ed(r),
+        disabled: () => this.busy() || !this.month || this.pct == null },
+      { id: 'cancel-inline', icon: 'close', tooltip: this.translate.instant('SUBCONTRACTING.WF.ACTION.CANCEL'),
+        onClick: () => this.inline.set(null), hidden: r => !ed(r) },
+    ];
+    const rowActions: TableAction[] = [
+      { id: 'edit-situation', icon: 'stylus', tooltip: t('EDIT'), onClick: r => this.openForm(sit(r)),
+        hidden: r => !manage() || !st(r, 'BROUILLON', 'REFUSEE') },
+      { id: 'submit-situation', icon: 'send', tooltip: t('SUBMIT'), onClick: r => this.submit(sit(r)),
+        hidden: r => !manage() || !st(r, 'BROUILLON'), disabled: () => this.busy() },
+      { id: 'correct-situation', icon: 'edit_note', tooltip: t('CORRECT'), onClick: r => this.correct(sit(r)),
+        hidden: r => !manage() || !st(r, 'REFUSEE'), disabled: () => this.busy() },
+      { id: 'invoice-situation', icon: 'receipt_long', tooltip: t('INVOICE'), onClick: r => this.open('invoice', sit(r)),
+        hidden: r => !can() || !st(r, 'VALIDEE') },
+      { id: 'replace-invoice-situation', icon: 'upload_file', tooltip: t('REPLACE_INVOICE'), onClick: r => this.open('invoice', sit(r)),
+        hidden: r => !can() || !st(r, 'EN_ATTENTE_PAIEMENT') },
+      { id: 'pay-situation', icon: 'payments', tooltip: t('PAY'), onClick: r => this.open('pay', sit(r)),
+        hidden: r => !can() || !st(r, 'EN_ATTENTE_PAIEMENT') },
+      { id: 'download-invoice', icon: 'download', tooltip: t('DOWNLOAD'), onClick: r => this.download(sit(r)),
+        hidden: r => !sit(r).factureFileName },
+      { id: 'versions-situation', icon: 'history', tooltip: t('VERSIONS'), onClick: r => this.open('versions', sit(r)),
+        hidden: r => !sit(r).versions.length },
+      { id: 'delete-situation', icon: 'delete', variant: 'danger', tooltip: t('DELETE'), onClick: r => this.open('delete', sit(r)),
+        hidden: r => !manage() || !st(r, 'BROUILLON', 'REFUSEE') },
+    ];
+    return [...inlineActions, ...rowActions.map(a => ({ ...a, hidden: (r: TableRow) => ed(r) || !r['_raw'] || !!a.hidden?.(r) }))];
+  });
+
+  /** Menu « ⋮ » de chaque ligne (daf-action-menu) : les actions visibles de actions(), hors
+   *  Enregistrer / Annuler de la saisie en ligne. Calculé une fois par ligne : même tableau
+   *  d'entrées d'un rendu à l'autre tant que rien ne change. */
+  readonly rowMenus = computed(() => {
+    const defs = this.actions().filter(a => !a.id.endsWith('-inline'));
+    return new Map(this.rows().map(r => [r['id'] as number, defs
+      .filter(a => !a.hidden?.(r))
+      .map(a => ({ id: a.id, icon: a.icon, label: a.tooltip ?? a.id, variant: a.variant,
+                   disabled: !!a.disabled?.(r) }) satisfies ActionMenuItem)]));
+  });
+
+  onRowMenu(item: ActionMenuItem, row: TableRow): void {
+    this.actions().find(a => a.id === item.id)?.onClick(row);
+  }
+
+  readonly tableConfig = computed<TableConfig>(() => ({
+    showHeader: false,
+    hoverable: true,
+    rowId: r => r['id'] as number,
+    emptyMessage: this.translate.instant('SUBCONTRACTING.SIT.EMPTY'),
+  }));
+
+  /** Ligne de total : montant initial (situations soumises ou au-delà), validé, payé. */
+  readonly totals = computed(() => {
+    const l = this.situations();
+    const sum = (xs: StSituationDto[], f: (s: StSituationDto) => number | null) => xs.reduce((a, s) => a + (Number(f(s)) || 0), 0);
+    return {
+      initial: sum(l.filter(s => s.statut !== 'BROUILLON'), s => s.montantInitial),
+      valide: sum(l.filter(s => ['VALIDEE', 'EN_ATTENTE_PAIEMENT', 'PAYEE'].includes(s.statut)), s => s.montantValide),
+      paye: sum(l.filter(s => s.statut === 'PAYEE'), s => s.montantValide),
+    };
+  });
+
+  /** Date de paiement postérieure à aujourd'hui (refusée par le serveur). */
+  payDateInFuture(): boolean { return !!this.payment.date && this.payment.date > this.today; }
 
   /** Rechargé à chaque nouvelle version du détail. */
   private readonly reload = effect(() => {
@@ -86,16 +288,16 @@ export class OstSituationsSectionComponent {
     return this.byLines() ? linesAmount(this.lines) : forfaitAmount(this.ordre().montantBudget, this.pct);
   }
 
-  validationPreview(): number {
-    return this.validation.mode === 'POURCENTAGE'
-      ? forfaitAmount(this.ordre().montantBudget, this.validation.pourcentage)
-      : Number(this.validation.montant) || 0;
-  }
-
   openForm(s: StSituationDto | null): void {
     this.error.set(null);
     this.month = s ? periodeToMonth(s.periode) : this.today.slice(0, 7);
     this.pct = s?.pctAvancement ?? null;
+    if (!this.byLines()) {
+      this.amt = this.pct == null ? null : forfaitAmount(this.ordre().montantBudget, this.pct);
+      this.dialog.set(null);
+      this.inline.set({ situation: s });
+      return;
+    }
     const qty = new Map((s?.lignes ?? []).map(l => [l.tarifLigneId, l.quantite]));
     this.lines = this.tarifs().filter(t => t.isActive).map(t => ({
       tarifLigneId: t.id, libelle: t.libelle, unite: t.unite, tarif: t.tarif, quantite: qty.get(t.id) ?? null,
@@ -105,14 +307,32 @@ export class OstSituationsSectionComponent {
 
   open(kind: SitAction, s: StSituationDto): void {
     this.error.set(null);
-    this.motif = '';
-    if (kind === 'validate') this.validation = { mode: 'MONTANT', montant: s.montantInitial, pourcentage: null };
     if (kind === 'invoice') {
       this.invoice = { numero: s.factureNumero ?? '', date: s.factureDate ?? this.today, montant: s.factureMontant };
       this.invoiceFiles.set([]);
     }
     if (kind === 'pay') this.payment = { date: this.today, reference: '' };
     this.dialog.set({ kind, situation: s });
+  }
+
+  /** Saisie du % : le montant suit (budget × %). */
+  onPct(v: unknown): void {
+    this.pct = this.optNum(v);
+    this.amt = this.pct == null ? null : forfaitAmount(this.ordre().montantBudget, this.pct);
+  }
+
+  /** Saisie du montant : le % suit (montant ÷ budget, 4 décimales comme en base). */
+  onAmt(v: unknown): void {
+    this.amt = this.optNum(v);
+    const b = Number(this.ordre().montantBudget) || 0;
+    this.pct = this.amt == null || !b ? null : Math.round(this.amt / b * 1e6) / 1e4;
+  }
+
+  saveInline(): void {
+    const inl = this.inline();
+    if (!inl || !this.month || this.pct == null) return;
+    const req: SaveStSituationRequest = { periode: monthToPeriode(this.month), pctAvancement: Number(this.pct) };
+    this.run(inl.situation ? this.exec.updateSituation(inl.situation.id, req) : this.exec.createSituation(this.ordre().id, req));
   }
 
   saveForm(): void {
@@ -129,6 +349,7 @@ export class OstSituationsSectionComponent {
   /** Bouton « Confirmer » : la facture exige un fichier valide, un numéro et une date. */
   canConfirm(): boolean {
     const d = this.dialog();
+    if (d?.kind === 'pay') return !!this.payment.date && !this.payDateInFuture();
     if (d?.kind !== 'invoice') return true;
     return !!this.invoiceFiles().find(x => !x.error)?.file && !!this.invoice.numero.trim() && !!this.invoice.date;
   }
@@ -141,16 +362,6 @@ export class OstSituationsSectionComponent {
     if (!d || d.kind === 'form' || d.kind === 'versions') return;
     const s = d.situation;
     switch (d.kind) {
-      case 'validate':
-        return this.run(this.exec.validateSituation(s.id, this.validation.mode === 'POURCENTAGE'
-          ? { mode: 'POURCENTAGE', pourcentage: Number(this.validation.pourcentage) }
-          : { mode: 'MONTANT', montant: Number(this.validation.montant) }));
-      case 'refuse':
-        if (!this.motif.trim()) {
-          this.error.set(this.translate.instant('SUBCONTRACTING.WF.ERR.RG_ST_SITUATION_MOTIF'));
-          return;
-        }
-        return this.run(this.exec.refuseSituation(s.id, this.motif.trim()));
       case 'invoice': {
         const f = this.invoiceFiles().find(x => !x.error)?.file;
         if (!f || !this.invoice.numero.trim() || !this.invoice.date) return;
@@ -193,7 +404,7 @@ export class OstSituationsSectionComponent {
     this.busy.set(true);
     this.error.set(null);
     obs.subscribe({
-      next: () => { this.busy.set(false); this.dialog.set(null); this.refresh(); },
+      next: () => { this.busy.set(false); this.dialog.set(null); this.inline.set(null); this.refresh(); },
       error: e => { this.busy.set(false); this.error.set(stErrorText(this.translate, e)); },
     });
   }

@@ -1,66 +1,161 @@
-<daf-page>
+<!-- « Sous-traitances à valider » — même gabarit que la validation de facturation
+     (/finance/billing/approval) : en-tête, KPI, onglets soulignés, bandeau blanc de
+     recherche, daf-data-table, pagination. -->
+<daf-page [loading]="false" [kpis]="5" [loadingLabel]="'SUBCONTRACTING.APPROVALS.TITLE' | translate">
 
-  <daf-page-header [title]="'SUBCONTRACTING.APPROVALS.TITLE' | translate" />
+  <daf-page-header
+    [title]="'SUBCONTRACTING.APPROVALS.TITLE' | translate"
+    [subtitle]="'SUBCONTRACTING.APPROVALS.SUBTITLE' | translate" />
 
-  @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
+  <!-- Total de la file, puis une carte par phase (mêmes compteurs que les onglets). -->
+  <section class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4">
+    @for (k of kpis(); track k.label) {
+      <daf-metric-card [label]="k.label" [value]="k.value" [options]="k.options" />
+    }
+  </section>
+
+  <div class="flex flex-col gap-6">
+
+    @if (error()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-[18px]">error</span>
+        {{ error() }}
+      </div>
+    }
+
+    <daf-tabs #phaseTabsRef
+      [tabs]="tabItems()"
+      [active]="activeTab()"
+      (activeChange)="onTabChange($event)"
+      variant="underline"
+      idPrefix="st-approvals"
+      [tabsLabel]="'SUBCONTRACTING.APPROVALS.TITLE' | translate" />
+
+    <!-- Bandeau blanc : recherche + filtres + outils du tableau (réinitialiser, colonnes). -->
+    <div class="flex flex-wrap items-center gap-3 rounded-xl bg-white p-3">
+      <daf-search-toolbar class="min-w-0 flex-1" [card]="false"
+        [placeholder]="'SUBCONTRACTING.APPROVALS.SEARCH_PH' | translate"
+        [value]="search()" (valueChange)="onSearch($event)"
+        [filterFields]="filterFields()" [filterConfig]="filterConfig()"
+        (filterApply)="onFilterApply($event)"
+        [table]="mainTable() ?? null" />
     </div>
-  }
 
-  <!-- Motif du refus : panneau au-dessus du tableau plutôt qu'un champ glissé dans la cellule
-       d'actions (trop étroite) ; il nomme la sous-traitance refusée. -->
-  @if (rejectingRow(); as r) {
-    <section class="flex flex-col gap-3 rounded-xl bg-danger/10 p-4">
-      <p class="flex items-center gap-2 text-body-sm font-semibold text-on-surface">
-        <span class="material-symbols-outlined text-[18px] text-danger">block</span>
-        {{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }} — {{ r.affaireReference }} · {{ r.referenceOst }} — {{ r.titre }}
-      </p>
-      @if (r.phase === 'NEGOCIATION') {
-        <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.REJECT_HINT' | translate }}</p>
-      }
-      <div class="flex flex-wrap items-end gap-2">
-        @if (r.phase === 'NEGOCIATION') {
-          <div data-field="new-amount" class="w-56">
-            <daf-form-field [value]="newAmount" (valueChange)="newAmount = asNum($event)"
-              [options]="{ type: 'number', required: true, suffixText: r.devise, label: ('SUBCONTRACTING.NEGO.FIELD.NEW_AMOUNT' | translate) }" />
+    <div role="tabpanel"
+         [id]="phaseTabsRef.panelId(activeTab())"
+         [attr.aria-labelledby]="phaseTabsRef.tabId(activeTab())"
+         class="flex flex-col gap-3">
+
+      <!-- Motif du refus : panneau au-dessus du tableau plutôt qu'un champ glissé dans la cellule
+           d'actions (trop étroite) ; il nomme la sous-traitance refusée. -->
+      @if (rejectingRow(); as r) {
+        <section class="flex flex-col gap-3 rounded-xl bg-danger/10 p-4">
+          <p class="flex items-center gap-2 text-body-sm font-semibold text-on-surface">
+            <span class="material-symbols-outlined text-[18px] text-danger">block</span>
+            {{ 'SUBCONTRACTING.WF.ACTION.REJECT' | translate }} — {{ r.affaireReference }} · {{ r.referenceOst }} — {{ r.titre }}
+          </p>
+          @if (r.phase === 'NEGOCIATION') {
+            <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.REJECT_HINT' | translate }}</p>
+          }
+          <div class="flex flex-wrap items-end gap-2">
+            @if (r.phase === 'NEGOCIATION') {
+              <div data-field="new-amount" class="w-56">
+                <daf-form-field [value]="newAmount" (valueChange)="newAmount = asNum($event)"
+                  [options]="{ type: 'number', required: true, suffixText: r.devise, label: ('SUBCONTRACTING.NEGO.FIELD.NEW_AMOUNT' | translate) }" />
+              </div>
+            }
+            <daf-form-field class="min-w-64 flex-1"
+              [value]="reason"
+              (valueChange)="reason = $any($event) ?? ''"
+              [options]="{ type: 'text', required: r.phase !== 'NEGOCIATION',
+                           label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate),
+                           placeholder: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
+            <daf-button data-action="confirm-reject"
+              [options]="{ variant: 'danger', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate,
+                           disabled: busy(), loading: busy() }"
+              (onClick)="confirmReject(r)" />
+            <daf-button
+              [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
+              (onClick)="rejecting.set(null)" />
           </div>
+        </section>
+      }
+
+      @if (!loading() && rows().length === 0) {
+        <div class="flex flex-col items-center gap-2 py-16 text-body-md text-on-surface-variant">
+          <span class="material-symbols-outlined text-[32px]">check_circle</span>
+          <p>{{ 'SUBCONTRACTING.APPROVALS.EMPTY' | translate }}</p>
+        </div>
+      } @else {
+        <daf-data-table
+          [columns]="columns()"
+          [rows]="tableRows()"
+          [config]="config()"
+          (rowClick)="open(raw($any($event)))">
+
+          <ng-template dafCell="affaire" let-row>
+            <a [routerLink]="paths.affaire(raw(row).affaireId)" [queryParams]="{ tab: 'sous-traitance' }"
+               class="cell-link" (click)="$event.stopPropagation()">
+              {{ raw(row).affaireReference }}
+            </a>
+          </ng-template>
+
+          <ng-template dafCell="ost" let-row>
+            <span class="cell-mono">{{ raw(row).referenceOst }}</span>
+            @if (raw(row).titre) {
+              <span class="cell-sub">{{ raw(row).titre }}</span>
+            }
+          </ng-template>
+
+          <ng-template dafCell="phase" let-row>
+            <span data-col="phase" class="cell-mode">{{ row['phase'] }}</span>
+          </ng-template>
+
+          <!-- Devise d'affichage, au taux moyen du mois de soumission ; montant d'origine dessous. -->
+          <ng-template dafCell="montant" let-row>
+            <span class="cell-bold cell-nowrap">{{ raw(row).montant | displayCurrency : raw(row).devise : raw(row).submittedAt }}</span>
+            @if (row['origin']) {
+              <span class="cell-sub">{{ row['origin'] }}</span>
+            }
+          </ng-template>
+
+          <ng-template dafCell="step" let-row>
+            <span class="action-chip">{{ row['step'] }}</span>
+          </ng-template>
+
+          <ng-template dafCell="submitted" let-row>
+            <span class="cell-muted cell-nowrap">{{ row['submitted'] }}</span>
+          </ng-template>
+
+          <ng-template dafCell="_actions" let-row>
+            <div class="flex items-center justify-end gap-2" (click)="$event.stopPropagation()">
+              <fact-table-action icon="task_alt" [disabled]="busy()"
+                [tooltip]="'SUBCONTRACTING.WF.ACTION.APPROVE' | translate" (action)="approve(raw(row))" />
+              <fact-table-action data-action="reject" icon="block" variant="danger" [disabled]="busy()"
+                [tooltip]="'SUBCONTRACTING.WF.ACTION.REJECT' | translate" (action)="startReject(raw(row))" />
+              <fact-table-action icon="open_in_new"
+                [tooltip]="'SUBCONTRACTING.APPROVALS.OPEN' | translate" (action)="open(raw(row))" />
+            </div>
+          </ng-template>
+
+        </daf-data-table>
+
+        @if (filtered().length > 0) {
+          <daf-pagination
+            [currentPage]="page()"
+            [totalPages]="totalPages()"
+            [totalElements]="filtered().length"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="[10, 20, 50, 100]"
+            [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+            [summaryLabel]="'COMMON.PAGINATION.SUMMARY' | translate"
+            [firstPageLabel]="'COMMON.PAGINATION.FIRST' | translate"
+            [lastPageLabel]="'COMMON.PAGINATION.LAST' | translate"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="pageSize.set($event); page.set(0)" />
         }
-        <daf-form-field class="min-w-64 flex-1"
-          [value]="reason"
-          (valueChange)="reason = $any($event) ?? ''"
-          [options]="{ type: 'text', required: r.phase !== 'NEGOCIATION',
-                       label: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate),
-                       placeholder: ('SUBCONTRACTING.WF.PROMPT.REJECT_REASON' | translate) }" />
-        <daf-button data-action="confirm-reject"
-          [options]="{ variant: 'danger', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CONFIRM' | translate,
-                       disabled: busy(), loading: busy() }"
-          (onClick)="confirmReject(r)" />
-        <daf-button
-          [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
-          (onClick)="rejecting.set(null)" />
-      </div>
-    </section>
-  }
-
-  <daf-data-table [columns]="columns()" [rows]="tableRows()" [config]="config()">
-
-    <ng-template dafCell="phase" let-row>
-      <span data-col="phase" class="text-body-sm font-semibold text-on-surface">{{ row['phase'] }}</span>
-    </ng-template>
-
-    <ng-template dafCell="_actions" let-row>
-      <div class="flex items-center justify-end gap-2">
-        <fact-table-action icon="task_alt" [disabled]="busy()"
-          [tooltip]="'SUBCONTRACTING.WF.ACTION.APPROVE' | translate" (action)="approve(raw(row))" />
-        <fact-table-action data-action="reject" icon="block" variant="danger" [disabled]="busy()"
-          [tooltip]="'SUBCONTRACTING.WF.ACTION.REJECT' | translate" (action)="startReject(raw(row))" />
-        <fact-table-action icon="open_in_new"
-          [tooltip]="'SUBCONTRACTING.APPROVALS.OPEN' | translate" (action)="open(raw(row))" />
-      </div>
-    </ng-template>
-
-  </daf-data-table>
+      }
+    </div>
+  </div>
 
 </daf-page>

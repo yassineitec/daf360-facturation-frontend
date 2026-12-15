@@ -1,177 +1,56 @@
-<!-- The tab owns no page chrome — daf-page supplies the rhythm, so this is a plain
-     flex column at the same 32px gap. -->
-<div class="flex flex-col gap-8">
+<!-- Pas de conteneur : l'hôte est en `display: contents`, donc la barre, la liste et la
+     pagination prennent directement le rythme de daf-page, comme sur /finance/clients. -->
 
-  <!-- KPIs — computed from the full list, which the endpoint returns in one call -->
-  <section class="grid grid-cols-4 gap-2 sm:gap-6">
-    <daf-metric-card
-      [label]="'SUBCONTRACTING.ST.KPI.TOTAL' | translate"
-      [value]="statsTotal()"
-      [options]="kpiTotal" />
-    <daf-metric-card
-      [label]="'SUBCONTRACTING.ST.KPI.ACTIVE' | translate"
-      [value]="statsActive()"
-      [options]="kpiActive" />
-    <daf-metric-card
-      [label]="'SUBCONTRACTING.ST.KPI.INACTIVE' | translate"
-      [value]="statsInactive()"
-      [options]="kpiInactive" />
-    <daf-metric-card
-      [label]="'SUBCONTRACTING.ST.KPI.COUNTRIES' | translate"
-      [value]="statsCountries()"
-      [options]="kpiCountries" />
-  </section>
+<!-- Search + filters + view toggle. Search and filter are client-side projections:
+     GET /sous-traitants?paysId= returns the whole list in one call. -->
+<daf-search-toolbar data-guide="sc-toolbar"
+  [placeholder]="'SUBCONTRACTING.ST.SEARCH_PH' | translate"
+  [value]="searchText()"
+  [debounce]="200"
+  (valueChange)="onSearch($event)"
+  [filterFields]="filterFields()"
+  [filterConfig]="filterConfig()"
+  (filterApply)="applyFilters($event)"
+  [views]="viewOptions()"
+  [view]="viewMode()"
+  (viewChange)="viewMode.set($any($event))"
+  [table]="tableSection()?.table() ?? null">
+  <app-excel-export-button [title]="'SUBCONTRACTING.ST.EXPORT_EXCEL' | translate"
+    [disabled]="!visibleList().length"
+    [loading]="exporting()"
+    (pressed)="exportExcel()" />
+</daf-search-toolbar>
 
-  <!-- Search + status filter + view toggle. Search and filter are client-side
-       projections: GET /sous-traitants?paysId= returns the whole list in one call,
-       exactly like /rh/candidates' board. -->
-  <daf-search-toolbar
-    [placeholder]="'SUBCONTRACTING.ST.SEARCH_PH' | translate"
-    [value]="searchText()"
-    [debounce]="200"
-    (valueChange)="searchText.set($event)"
-    [filterFields]="filterFields()"
-    [filterConfig]="filterConfig()"
-    (filterApply)="applyFilters($event)"
-    [views]="viewOptions()"
-    [view]="viewMode()"
-    (viewChange)="viewMode.set($any($event))"
-    [table]="tableSection()?.table() ?? null">
-    <app-excel-export-button [title]="'SUBCONTRACTING.ST.EXPORT_EXCEL' | translate"
-      [disabled]="paysId() == null || !visibleList().length"
-      [loading]="exporting()"
-      (pressed)="exportExcel()" />
-    <daf-button
-      *appHasPermission="'FACT_MANAGE_ST'"
-      [options]="{ variant: 'teal', label: 'SUBCONTRACTING.ST.NEW' | translate, iconStart: 'add' }"
-      (onClick)="openCreate()" />
-  </daf-search-toolbar>
+<!-- `daf-field-message` : la ligne de message de la lib, la même sur toutes les pages. -->
+@if (error(); as err) {
+  <daf-field-message [error]="err" />
+}
 
-  @if (error()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-      <span class="material-symbols-outlined text-[18px]">error</span>
-      {{ error() }}
-    </div>
-  }
+@if (viewMode() === 'grid') {
+  <app-st-cards-section data-guide="sc-list"
+    [list]="pagedList()"
+    [loading]="loading()"
+    [skeletonCount]="pageSize()"
+    [emptyMessage]="'SUBCONTRACTING.ST.EMPTY' | translate"
+    (open)="openDetail($event)" />
+} @else {
+  <app-st-table-section data-guide="sc-list"
+    [list]="pagedList()"
+    [loading]="loading()"
+    [emptyMessage]="'SUBCONTRACTING.ST.EMPTY' | translate"
+    (open)="openDetail($event)" />
+}
 
-  @if (paysId() == null) {
-    <div class="flex flex-col items-center gap-2 rounded-xl border border-dashed
-                border-outline-variant/50 px-6 py-14 text-center text-on-surface-variant">
-      <span class="material-symbols-outlined text-[40px] text-outline-variant">public_off</span>
-      <p class="text-body-md">{{ 'SUBCONTRACTING.ST.SELECT_ENTITY' | translate }}</p>
-    </div>
-  } @else if (viewMode() === 'grid') {
-    <app-st-cards-section
-      [list]="visibleList()"
-      [loading]="loading()"
-      [canManage]="canManage()"
-      [emptyMessage]="'SUBCONTRACTING.ST.EMPTY' | translate"
-      (edit)="openEdit($event)"
-      (deactivate)="confirmDelete($event)" />
-  } @else {
-    <app-st-table-section
-      [list]="visibleList()"
-      [loading]="loading()"
-      [canManage]="canManage()"
-      [emptyMessage]="'SUBCONTRACTING.ST.EMPTY' | translate"
-      (edit)="openEdit($event)"
-      (deactivate)="confirmDelete($event)" />
-  }
-
-</div>
-
-<!-- Modal bodies. The lib has no <daf-modal> element — ModalService projects these
-     TemplateRefs into its own host, which is already outside every card (§10e). -->
-<ng-template #formTpl>
-  <div class="flex flex-col gap-4">
-    @if (formError()) {
-      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-        <span class="material-symbols-outlined text-[18px]">error</span>
-        {{ formError() }}
-      </div>
-    }
-
-    <daf-form-field
-      [value]="form.name"
-      (valueChange)="form.name = asStr($event)"
-      [options]="{ type: 'text', required: true, maxLength: 200,
-        label: ('SUBCONTRACTING.ST.MODAL.NAME' | translate),
-        placeholder: ('SUBCONTRACTING.ST.MODAL.NAME_PLACEHOLDER' | translate) }" />
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <daf-form-field
-        [value]="form.contactEmail"
-        (valueChange)="form.contactEmail = asStr($event)"
-        [options]="{ type: 'email',
-          label: ('SUBCONTRACTING.ST.MODAL.EMAIL' | translate),
-          placeholder: ('SUBCONTRACTING.ST.MODAL.EMAIL_PLACEHOLDER' | translate) }" />
-      <daf-form-field
-        [value]="form.contactPhone"
-        (valueChange)="form.contactPhone = asStr($event)"
-        [options]="{ type: 'text',
-          label: ('SUBCONTRACTING.ST.MODAL.PHONE' | translate),
-          placeholder: ('SUBCONTRACTING.ST.MODAL.PHONE_PLACEHOLDER' | translate) }" />
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <daf-form-field
-        [value]="form.taxId"
-        (valueChange)="form.taxId = asStr($event)"
-        [options]="{ type: 'text',
-          label: ('SUBCONTRACTING.ST.MODAL.TAX_ID' | translate),
-          placeholder: ('SUBCONTRACTING.ST.MODAL.TAX_ID_PLACEHOLDER' | translate) }" />
-      <!-- Pays depuis pays_ref (V151), comme le pays d'adresse du client : liste de
-           194 pays avec recherche (libellé + code ISO). -->
-      <daf-select
-        [options]="formCountryOptions()"
-        [config]="countrySelectConfig()"
-        [selected]="countryId() ? [countryId()] : []"
-        (selectedChange)="countryId.set($event[0] ?? '')" />
-    </div>
-
-    <daf-form-field
-      [value]="form.address"
-      (valueChange)="form.address = asStr($event)"
-      [options]="{ type: 'text', maxLength: 300,
-        label: ('SUBCONTRACTING.ST.ADDRESS' | translate) }" />
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <daf-form-field
-        [value]="form.postalCode"
-        (valueChange)="form.postalCode = asStr($event)"
-        [options]="{ type: 'text', maxLength: 20,
-          label: ('SUBCONTRACTING.ST.POSTAL_CODE' | translate) }" />
-      <daf-form-field
-        [value]="form.city"
-        (valueChange)="form.city = asStr($event)"
-        [options]="{ type: 'text', maxLength: 100,
-          label: ('SUBCONTRACTING.ST.CITY' | translate) }" />
-    </div>
-
-    <!-- Les personnes à contacter (V151) : le même éditeur que les contacts client.
-         Elles partent avec la fiche à la création, contact par contact en modification. -->
-    @if (contactsLoading()) {
-      <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.ST.LOADING' | translate }}</p>
-    } @else {
-      <app-contact-editor
-        keyPrefix="SUBCONTRACTING.ST.CONTACTS"
-        [contacts]="contacts()"
-        [touched]="formTouched()"
-        (contactsChange)="contacts.set($event)" />
-    }
-    @if (contactsError()) {
-      <daf-field-message [error]="contactsError()" />
-    }
-  </div>
-</ng-template>
-
-<ng-template #deleteTpl>
-  <p class="text-body-md text-on-surface">
-    {{ 'SUBCONTRACTING.ST.DELETE.CONFIRM_PREFIX' | translate }}
-    <strong>{{ deleteTarget()?.name }}</strong>
-    {{ 'SUBCONTRACTING.ST.DELETE.CONFIRM_SUFFIX' | translate }}
-  </p>
-  <p class="mt-2 text-body-sm text-on-surface-variant">
-    {{ 'SUBCONTRACTING.ST.DELETE.HINT' | translate }}
-  </p>
-</ng-template>
+<!-- Pagination locale : la liste arrive entière, l'écran n'en montre qu'une page. -->
+<daf-pagination
+  [currentPage]="page()"
+  [totalPages]="totalPages()"
+  [totalElements]="visibleList().length"
+  [pageSize]="pageSize()"
+  [pageSizeOptions]="[10, 20, 50, 100]"
+  [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+  [summaryLabel]="'COMMON.PAGINATION.SUMMARY' | translate"
+  [firstPageLabel]="'COMMON.PAGINATION.FIRST' | translate"
+  [lastPageLabel]="'COMMON.PAGINATION.LAST' | translate"
+  (pageChange)="goToPage($event)"
+  (pageSizeChange)="onPageSize($event)" />

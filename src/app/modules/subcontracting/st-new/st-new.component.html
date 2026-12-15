@@ -1,0 +1,136 @@
+<!-- Assistant « Nouveau sous-traitant » — même squelette que « Nouveau client » (clients/new).
+     Sert aussi la modification (subcontracting/:id/edit). -->
+<daf-page [loading]="isLoading()" [kpis]="0" [breadcrumbs]="true">
+
+  <daf-page-header
+    [title]="pageTitle()"
+    [subtitle]="pageSubtitle()"
+    [badges]="headerBadges()"
+    [breadcrumbs]="breadcrumbs()"
+    [breadcrumbLabel]="'SUBCONTRACTING.ST.WIZARD.BREADCRUMB_ARIA' | translate"
+    (breadcrumbNavigate)="onCrumb($event)" />
+
+  <div style="display:flex; flex-direction:column; gap:1rem">
+    <div class="form-card">
+
+      <div class="card-head">
+        <div class="card-head__icon">
+          <span class="material-symbols-outlined">{{ steps()[currentStep() - 1].icon }}</span>
+        </div>
+        <div>
+          <h2 class="card-head__title">{{ steps()[currentStep() - 1].title }}</h2>
+          <p class="card-head__sub">
+            {{ 'SUBCONTRACTING.ST.WIZARD.STEP_COUNTER' | translate:{ current: currentStep(), total: steps().length } }}
+          </p>
+        </div>
+      </div>
+
+      <div class="step-body">
+        @if (saveError()) {
+          <daf-field-message [error]="saveError()!" />
+        }
+
+        @switch (currentStep()) {
+          @case (1) {
+            <div class="flex flex-col gap-4">
+              <daf-form-field
+                [value]="name()"
+                (valueChange)="name.set(asStr($event))"
+                [options]="{ type: 'text', required: true, maxLength: 200,
+                  label: ('SUBCONTRACTING.ST.MODAL.NAME' | translate),
+                  placeholder: ('SUBCONTRACTING.ST.MODAL.NAME_PLACEHOLDER' | translate) }" />
+              <daf-form-field
+                [value]="taxId()"
+                (valueChange)="taxId.set(asStr($event))"
+                [options]="{ type: 'text', maxLength: 100,
+                  label: ('SUBCONTRACTING.ST.MODAL.TAX_ID' | translate),
+                  placeholder: ('SUBCONTRACTING.ST.MODAL.TAX_ID_PLACEHOLDER' | translate) }" />
+            </div>
+          }
+          @case (2) {
+            <div class="flex flex-col gap-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <daf-form-field
+                  [value]="contactEmail()"
+                  (valueChange)="contactEmail.set(asStr($event))"
+                  [options]="{ type: 'email',
+                    label: ('SUBCONTRACTING.ST.MODAL.EMAIL' | translate),
+                    placeholder: ('SUBCONTRACTING.ST.MODAL.EMAIL_PLACEHOLDER' | translate) }" />
+                <daf-form-field
+                  [value]="contactPhone()"
+                  (valueChange)="contactPhone.set(asStr($event))"
+                  [options]="{ type: 'text',
+                    label: ('SUBCONTRACTING.ST.MODAL.PHONE' | translate),
+                    placeholder: ('SUBCONTRACTING.ST.MODAL.PHONE_PLACEHOLDER' | translate) }" />
+              </div>
+              <daf-select
+                [options]="countryOptions()"
+                [config]="countrySelectConfig()"
+                [selected]="countryId() ? [countryId()] : []"
+                (selectedChange)="countryId.set($event[0] ?? '')" />
+              <daf-form-field
+                [value]="address()"
+                (valueChange)="address.set(asStr($event))"
+                [options]="{ type: 'text', maxLength: 300, label: ('SUBCONTRACTING.ST.ADDRESS' | translate) }" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <daf-form-field
+                  [value]="postalCode()"
+                  (valueChange)="postalCode.set(asStr($event))"
+                  [options]="{ type: 'text', maxLength: 20, label: ('SUBCONTRACTING.ST.POSTAL_CODE' | translate) }" />
+                <daf-form-field
+                  [value]="city()"
+                  (valueChange)="city.set(asStr($event))"
+                  [options]="{ type: 'text', maxLength: 100, label: ('SUBCONTRACTING.ST.CITY' | translate) }" />
+              </div>
+            </div>
+          }
+          @default {
+            <app-contact-editor
+              keyPrefix="SUBCONTRACTING.ST.CONTACTS"
+              [contacts]="contacts()"
+              [touched]="touched()"
+              (contactsChange)="contacts.set($event)" />
+          }
+        }
+      </div>
+
+      @if (loadError()) {
+        <div class="step-message"><daf-field-message [error]="loadError()!" /></div>
+      } @else if (touched() && stepError()) {
+        <div class="step-message"><daf-field-message [hint]="stepError()!" /></div>
+      }
+    </div>
+  </div>
+
+  <daf-card class="action-bar" [options]="{ variant: 'floating', radius: 'lg', padding: 'sm' }">
+    <div class="action-bar__inner">
+      <div class="action-bar__side">
+        @if (currentStep() > 1) {
+          <button type="button" class="footer-action" (click)="goPrev()">
+            <span class="material-symbols-outlined">arrow_back</span>
+            {{ 'SUBCONTRACTING.ST.WIZARD.PREV' | translate }}
+          </button>
+        } @else {
+          <button type="button" class="footer-action" (click)="goBack()">
+            <span class="material-symbols-outlined">close</span>
+            {{ 'SUBCONTRACTING.ST.WIZARD.CANCEL' | translate }}
+          </button>
+        }
+      </div>
+
+      <div class="action-bar__rail">
+        <daf-stepper
+          orientation="horizontal"
+          [steps]="stepperSteps()"
+          [currentStep]="currentStep() - 1"
+          [config]="stepperConfig()"
+          (stepClick)="onStepClick($event)" />
+      </div>
+
+      <div class="action-bar__side action-bar__side--end">
+        <daf-button [options]="nextButtonOptions()" (onClick)="goNext()" />
+      </div>
+    </div>
+  </daf-card>
+
+</daf-page>

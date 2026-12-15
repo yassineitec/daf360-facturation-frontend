@@ -1,17 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
-import {
-  EntityCardAction, EntityCardComponent, EntityCardOptions, SkeletonComponent,
-} from '@khalilrebhiitec/daf360';
+import { EntityCardComponent, EntityCardOptions, SkeletonComponent } from '@khalilrebhiitec/daf360';
 import { SousTraitantDto } from '../subcontracting.model';
-import { initials } from '../subcontracting-display';
 
 /**
  * Card view of the Sous-traitants tab — one `daf-entity-card` per subcontractor.
  *
- * Stateless: list in, `(edit)` / `(deactivate)` out. The tab owns the requests and the
- * modals. `canManage` gates the two actions the same way the table section does, so the
- * two views can never disagree about what a user may do.
+ * Stateless: list in, `(open)` out — comme les cartes clients : pas d'actions sur la carte,
+ * Modifier et Désactiver sont sur la fiche (subcontracting/:id).
  */
 @Component({
   selector: 'app-st-cards-section',
@@ -31,7 +27,8 @@ import { initials } from '../subcontracting-display';
         @for (card of cards(); track card.id) {
           <daf-entity-card
             [options]="card.options"
-            (actionClick)="onAction(card.raw, $event.id)" />
+            (cardClick)="open.emit(card.raw)"
+            (viewClick)="open.emit(card.raw)" />
         } @empty {
           <div class="col-span-full flex flex-col items-center gap-2 rounded-xl
                       border border-dashed border-outline-variant/50 px-6 py-14
@@ -51,11 +48,10 @@ export class StCardsSectionComponent {
   list          = input.required<SousTraitantDto[]>();
   loading       = input(false);
   emptyMessage  = input('');
-  canManage     = input(false);
   skeletonCount = input(6);
 
-  readonly edit       = output<SousTraitantDto>();
-  readonly deactivate = output<SousTraitantDto>();
+  /** Clic sur la carte ou sur « Voir la fiche » : fiche sous-traitant (subcontracting/:id). */
+  readonly open = output<SousTraitantDto>();
 
   protected readonly skeletonSlots = computed(() =>
     Array.from({ length: Math.max(1, this.skeletonCount()) }, (_, i) => i),
@@ -70,10 +66,8 @@ export class StCardsSectionComponent {
       raw: st,
       options: {
         variant: 'glass',
-        // Not clickable: a subcontractor has no detail page — the card's actions are
-        // the only thing to do with it, so a whole-card click would go nowhere.
-        clickable: false,
-        image: { initials: initials(st.name) },
+        // Cliquable : ouvre la fiche sous-traitant, comme une carte client.
+        clickable: true,
         metadata: {
           title:       st.name,
           subtitle:    st.country ?? '—',
@@ -82,31 +76,14 @@ export class StCardsSectionComponent {
         },
         metricsColumns: 2,
         metrics: [
-          { label: t('SUBCONTRACTING.ST.TABLE.EMAIL'),  value: st.contactEmail ?? '—' },
-          { label: t('SUBCONTRACTING.ST.TABLE.PHONE'),  value: st.contactPhone ?? '—' },
-          { label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'), value: st.taxId ?? '—' },
+          { label: t('SUBCONTRACTING.ST.TABLE.EMAIL'),   value: st.contactEmail ?? '—' },
+          { label: t('SUBCONTRACTING.ST.TABLE.PHONE'),   value: st.contactPhone ?? '—' },
+          { label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'),  value: st.taxId ?? '—' },
           { label: t('SUBCONTRACTING.ST.TABLE.COUNTRY'), value: st.country ?? '—' },
-          { label: t('SUBCONTRACTING.ST.CITY'), value: st.city ?? '—' },
+          { label: t('SUBCONTRACTING.ST.CITY'),          value: st.city ?? '—' },
         ],
-        actions: this.actionsFor(st, t),
+        viewLabel: t('SUBCONTRACTING.ST.SEE_FILE'),
       } satisfies EntityCardOptions,
     }));
   });
-
-  private actionsFor(st: SousTraitantDto, t: (key: string) => string): EntityCardAction[] {
-    if (!this.canManage()) return [];
-    const actions: EntityCardAction[] = [
-      { id: 'edit', icon: 'stylus', tooltip: t('SUBCONTRACTING.ST.EDIT') },
-    ];
-    // Deactivation is only meaningful on an active subcontractor.
-    if (st.isActive) {
-      actions.push({ id: 'deactivate', icon: 'delete', tooltip: t('SUBCONTRACTING.ST.DEACTIVATE'), variant: 'danger' });
-    }
-    return actions;
-  }
-
-  protected onAction(st: SousTraitantDto, id: string): void {
-    if (id === 'edit')       this.edit.emit(st);
-    if (id === 'deactivate') this.deactivate.emit(st);
-  }
 }

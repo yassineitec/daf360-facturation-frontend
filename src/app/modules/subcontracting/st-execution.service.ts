@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   PayStSituationRequest, SaveStAvenantRequest, SaveStSituationRequest, SaveStTarifLigneRequest, StAvenantDto,
-  StBudgetDto, StSituationDto, StSyntheseDetailDto, StSyntheseDto, StTarifLigneDto, ValidateStSituationRequest,
+  StBudgetDto, StPendingSituationDto, StSituationDto, StSyntheseDetailDto, StSyntheseDto, StTarifLigneDto,
+  ValidateStSituationRequest,
 } from './subcontracting.model';
 
 /** Exécution d'une sous-traitance (chantier 2) — paramétrage, situations, facture, paiement,
@@ -30,6 +31,10 @@ export class StExecutionService {
   }
 
   // ── Situations ───────────────────────────────────────────────────────────
+  /** Situations soumises de toutes les sous-traitances du périmètre (FACT_MANAGE_ST). */
+  pendingSituations(): Observable<StPendingSituationDto[]> {
+    return this.http.get<StPendingSituationDto[]>(`${this.base}/situations-st/a-valider`);
+  }
   situations(ordreId: number): Observable<StSituationDto[]> {
     return this.http.get<StSituationDto[]>(`${this.base}/ordres-st/${ordreId}/situations`);
   }

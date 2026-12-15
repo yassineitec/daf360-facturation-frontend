@@ -2,19 +2,24 @@ import { Component, ElementRef, computed, effect, inject, input, signal, untrack
 import { DatePipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent, DrawerConfig,
-  FormFieldComponent, MetricCardComponent, MetricCardOptions, SearchToolbarComponent, SelectComponent, SelectOption,
-  SkeletonComponent, TableColumn, TableConfig, TableRow,
+  AvatarCell, BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
+  FormFieldComponent, SearchToolbarFilterConfig, MetricCardComponent, MetricCardOptions, SearchToolbarComponent, SelectComponent, SelectOption,
+  ModalButton, MultiDatePickerComponent, SkeletonComponent, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { ModalButtonsMemo } from '../../../shared/modal-buttons';
+import { IsoDateCache, isoOf } from '../../../shared/iso-date';
 import { tableTools } from '../../../shared/table-tools';
 import { PermissionDirective } from '../../../shared/permission.directive';
+import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { ExportService } from '../../../core/export.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
 import { StWorkflowService } from '../../subcontracting/st-workflow.service';
 import { StContactService } from '../../subcontracting/st-contact.service';
-import { OST_BADGE_VARIANT, initials, ostBudgetText, ostRealizedText, ostStatutKey } from '../../subcontracting/subcontracting-display';
+import { OST_BADGE_VARIANT, initials, ostBudgetText, ostPeriodText, ostRealizedText, ostStatutKey } from '../../subcontracting/subcontracting-display';
 import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
   fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StContactDto, StTypeContrat,
@@ -26,9 +31,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  *  et panneau de détail (circuit, négociation, contrat, actions). */
 @Component({
   selector: 'app-affaire-ost',
-  imports: [DatePipe, TranslatePipe, ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent,
+  imports: [DatePipe, TranslatePipe, ButtonComponent, DafCellDirective, DataTableComponent,
             FormFieldComponent, MetricCardComponent, SearchToolbarComponent, SelectComponent, SkeletonComponent,
-            PermissionDirective, DisplayCurrencyPipe, OstDetailPanelComponent],
+            PermissionDirective, DisplayCurrencyPipe, OstDetailPanelComponent, DafModalComponent,
+            ExcelExportButtonComponent, MultiDatePickerComponent],
   templateUrl: './affaire-ost.component.html',
   providers: [DisplayCurrencyPipe],
 })
@@ -37,6 +43,8 @@ export class AffaireOstComponent {
   paysId           = input.required<number>();
   devise           = input<string>(inject(CurrencyContextService).defaultCurrency() ?? 'EUR');
   affaireStatut    = input<string>('');
+  /** Référence de l'affaire, pour le nom du fichier Excel (comme les autres onglets). */
+  affaireRef       = input<string | null>(null);
   affaireDateDebut = input<string | null>(null);
   affaireDateFin   = input<string | null>(null);
 
@@ -46,6 +54,7 @@ export class AffaireOstComponent {
   private readonly displayCurrency = inject(CurrencyDisplayService);
   private readonly currencyPipe = inject(DisplayCurrencyPipe);
   private readonly translate = inject(TranslateService);
+  private readonly exportSvc = inject(ExportService);
 
   readonly String = String;
   readonly badge = OST_BADGE_VARIANT;
@@ -69,12 +78,91 @@ export class AffaireOstComponent {
   readonly kpiRealise: MetricCardOptions = { icon: 'payments', iconColor: 'text-teal', iconBg: 'bg-teal/10' };
   readonly kpiPart   : MetricCardOptions = { icon: 'pie_chart', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10' };
 
+  // ── Filtres (panneau « Filtres » de la barre, comme les onglets Factures / Paiements) ──
+  readonly fStatuts = signal<string[]>([]);
+  readonly fSts     = signal<string[]>([]);
+  readonly fType    = signal('');
+  readonly fPeriod  = signal<Date[] | null>(null);
+  readonly exporting = signal(false);
+
+  /** Recherche ou filtre actif : sert au message de tableau vide. */
+  readonly anyFilter = computed(() => !!this.filter().trim() || !!this.fStatuts().length || !!this.fSts().length
+    || !!this.fType() || !!this.fPeriod());
+
   readonly visibleOrdres = computed(() => {
     const q = this.filter().trim().toLowerCase();
-    if (!q) return this.ordres();
-    return this.ordres().filter(o => [o.referenceOst, o.titre, o.sousTraitantName, o.contactName]
-      .some(v => (v ?? '').toLowerCase().includes(q)));
+    const statuts = this.fStatuts(), sts = this.fSts(), type = this.fType(), period = this.fPeriod();
+    // Période : on garde les sous-traitances dont les dates chevauchent l'intervalle choisi.
+    const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const from = period?.[0] ? day(period[0]) : null;
+    const to   = period?.[1] ? day(period[1]) : from;
+    return this.ordres().filter(o =>
+      (!q || [o.referenceOst, o.titre, o.sousTraitantName, o.contactName].some(v => (v ?? '').toLowerCase().includes(q)))
+      && (!statuts.length || statuts.includes(o.statut))
+      && (!sts.length || sts.includes(String(o.sousTraitantId)))
+      && (!type || o.typeContrat === type)
+      && (!from || ((o.dateFin ?? o.dateDebut ?? '') >= from && (o.dateDebut ?? o.dateFin ?? '') <= (to ?? from))));
   });
+
+  readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const uniq = <T>(xs: T[]) => [...new Set(xs)];
+    const stNames = new Map(this.ordres().map(o => [String(o.sousTraitantId), o.sousTraitantName]));
+    return [{
+      name: 'statut', label: t('SUBCONTRACTING.WF.COL.STATUT'), type: 'multiselect',
+      options: uniq(this.ordres().map(o => o.statut)).map(v => ({ value: v, label: t(ostStatutKey(v)) })),
+    }, {
+      name: 'st', label: t('SUBCONTRACTING.WF.COL.ST'), type: 'multiselect',
+      options: [...stNames].map(([value, label]) => ({ value, label }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    }, {
+      name: 'type', label: t('SUBCONTRACTING.WF.COL.TYPE'), type: 'select',
+      options: uniq(this.ordres().map(o => o.typeContrat).filter((v): v is StTypeContrat => !!v))
+        .map(v => ({ value: v, label: t('SUBCONTRACTING.WF.TYPE.' + v) })),
+    }, {
+      name: 'period', label: t('SUBCONTRACTING.WF.COL.DATES'), type: 'daterange',
+    }];
+  });
+
+  /** Mêmes libellés que les autres onglets ; initialValues : le panneau est recréé à chaque
+   *  retour sur l'onglet et ne doit pas paraître vide alors qu'un filtre reste appliqué. */
+  readonly filterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      title:        t('AFFAIRES.DETAIL.TOOLBAR.FILTERS'),
+      applyLabel:   t('AFFAIRES.DETAIL.TOOLBAR.APPLY'),
+      cancelLabel:  t('AFFAIRES.DETAIL.MODAL.CANCEL'),
+      resetLabel:   t('AFFAIRES.DETAIL.TOOLBAR.RESET'),
+      triggerLabel: t('AFFAIRES.DETAIL.TOOLBAR.FILTERS'),
+      initialValues: {
+        statut: this.fStatuts(),
+        st:     this.fSts(),
+        type:   this.fType() ? [this.fType()] : [],
+        period: this.fPeriod(),
+      },
+    };
+  });
+
+  onFilterApply(r: FilterResult): void {
+    const list = (k: string) => { const v = r[k]; return Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []; };
+    this.fStatuts.set(list('statut'));
+    this.fSts.set(list('st'));
+    this.fType.set(list('type')[0] ?? '');
+    const p = r['period'];
+    this.fPeriod.set(Array.isArray(p) && p.length ? p as Date[] : null);
+  }
+
+  onFilterReset(): void {
+    this.fStatuts.set([]); this.fSts.set([]); this.fType.set(''); this.fPeriod.set(null);
+  }
+
+  /** Excel généré par le serveur (AffaireExportController) : lignes affichées, dans l'ordre. */
+  exportExcel(): void {
+    this.exportSvc.download(this.exportSvc.affaireSousTraitances(this.affaireId(), this.visibleOrdres().map(o => o.id)),
+      `Sous-traitance_${this.affaireRef() ?? this.affaireId()}.xlsx`, this.exporting);
+  }
 
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
@@ -89,7 +177,9 @@ export class AffaireOstComponent {
       { key: 'realise',   label: t('SUBCONTRACTING.WF.COL.REALISE'), type: 'text', align: 'right', sortable: true,
         sortAccessor: r => (r['_raw'] as OSTDto).montantRealise ?? 0 },
       { key: 'statut',    label: t('SUBCONTRACTING.WF.COL.STATUT'), type: 'badge', sortable: true },
-      { key: 'step',      label: t('SUBCONTRACTING.WF.COL.STEP'), type: 'custom' },
+      // Triable comme les autres colonnes : la lib affiche en majuscules les en-têtes non triables.
+      { key: 'step',      label: t('SUBCONTRACTING.WF.COL.STEP'), type: 'custom', sortable: true,
+        sortAccessor: r => String(r['step'] ?? '') },
     ];
   });
 
@@ -103,7 +193,7 @@ export class AffaireOstComponent {
       // Colonne étroite (fiche affaire à deux colonnes) : titre et type en sous-titre, montant proposé dans le détail.
       st: { name: o.sousTraitantName, initials: initials(o.sousTraitantName),
             subtitle: [o.titre, o.typeContrat ? t('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) : null].filter(Boolean).join(' · ') || undefined } satisfies AvatarCell,
-      period: `${d(o.dateDebut)} → ${d(o.dateFin)}`,
+      period: ostPeriodText(o.dateDebut, o.dateFin, this.translate.currentLang(), d),
       retenu: this.ostBudget(o),
       realise: this.ostRealized(o),
       statut: { label: t(ostStatutKey(o.statut)),
@@ -126,7 +216,7 @@ export class AffaireOstComponent {
     hoverable: true,
     loading: this.loading(),
     skeletonRows: 4,
-    emptyMessage: this.translate.instant(this.filter() ? 'SUBCONTRACTING.WF.EMPTY_FILTER' : 'SUBCONTRACTING.WF.EMPTY'),
+    emptyMessage: this.translate.instant(this.anyFilter() ? 'SUBCONTRACTING.WF.EMPTY_FILTER' : 'SUBCONTRACTING.WF.EMPTY'),
     ...tableTools(this.translate),
   }));
 
@@ -135,16 +225,6 @@ export class AffaireOstComponent {
     return this.types.map(v => ({ value: v, label: this.translate.instant('SUBCONTRACTING.WF.TYPE.' + v) }));
   });
 
-  readonly drawerConfig = computed<DrawerConfig>(() => {
-    this.translate.currentLang();
-    return {
-      title: this.translate.instant(this.editingId() ? 'SUBCONTRACTING.WF.FORM_EDIT' : 'SUBCONTRACTING.WF.NEW'),
-      icon: this.editingId() ? 'edit_note' : 'handshake',
-      width: '560px',
-      showToggle: false,
-      closeLabel: this.translate.instant('SUBCONTRACTING.WF.ACTION.CANCEL'),
-    };
-  });
 
   asStr(v: unknown): string { return v == null ? '' : String(v); }
   /** Montant facultatif : champ vide → null. */
@@ -161,7 +241,7 @@ export class AffaireOstComponent {
 
   onRowClick(row: TableRow): void { this.select(row['_raw'] as OSTDto); }
 
-  // formulaire création / modification (brouillon)
+  // formulaire création / modification (brouillon), dans une daf modal
   readonly formOpen = signal(false);
   readonly editingId = signal<number | null>(null);
   readonly stList = signal<SousTraitantDto[]>([]);
@@ -170,6 +250,20 @@ export class AffaireOstComponent {
   form: SaveSousTraitanceRequest = this.emptyForm();
   readonly formError = signal<string | null>(null);
   readonly saving = signal(false);
+  /** Dates du formulaire pour le calendrier de la lib (même objet pour la même date). */
+  readonly dates = new IsoDateCache();
+  readonly isoOf = isoOf;
+
+  /** Pied de la modale (lib) : Annuler, puis Enregistrer / Créer et lancer la négociation. */
+  private readonly formButtonsMemo = new ModalButtonsMemo();
+  formButtons(): ModalButton[] {
+    const t = (k: string) => this.translate.instant(k);
+    return this.formButtonsMemo.of([
+      { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.formOpen.set(false) },
+      { label: t(this.editingId() ? 'SUBCONTRACTING.WF.ACTION.SAVE' : 'SUBCONTRACTING.NEGO.CREATE_AND_START'),
+        variant: 'primary', icon: 'save', disabled: !this.formValid(), action: () => this.save() },
+    ]);
+  }
 
   // ── Contact du sous-traitant (V151), comme le contact client de l'assistant d'affaire ──
   /** Contacts actifs du sous-traitant choisi. */
