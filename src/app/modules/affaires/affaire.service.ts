@@ -39,6 +39,8 @@ export class AffaireService {
     if (filter.clientType)    params = params.set('clientType',    filter.clientType);
     if (filter.dateDebutFrom) params = params.set('dateDebutFrom', filter.dateDebutFrom);
     if (filter.dateDebutTo)   params = params.set('dateDebutTo',   filter.dateDebutTo);
+    if (filter.wipFrom)       params = params.set('wipFrom',       filter.wipFrom);
+    if (filter.wipTo)         params = params.set('wipTo',         filter.wipTo);
     if (filter.sort)          params = params.set('sort',          filter.sort);
 
     return this.http.get<PageResponse<AffaireListItem>>(`${this.base}/affaires`, { params });
@@ -59,6 +61,8 @@ export class AffaireService {
     if (filter.clientType)    params = params.set('clientType',    filter.clientType);
     if (filter.dateDebutFrom) params = params.set('dateDebutFrom', filter.dateDebutFrom);
     if (filter.dateDebutTo)   params = params.set('dateDebutTo',   filter.dateDebutTo);
+    if (filter.wipFrom)       params = params.set('wipFrom',       filter.wipFrom);
+    if (filter.wipTo)         params = params.set('wipTo',         filter.wipTo);
 
     return this.http.get<AffairesSummary>(`${this.base}/affaires/summary`, { params });
   }

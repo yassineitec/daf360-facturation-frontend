@@ -593,7 +593,7 @@
                           }
 
                           <!-- Pleine largeur de la carte, quel que soit le nombre de barres. -->
-                          <div class="chart-plot" [class.chart-plot--loading]="chartsLoading()" [style.--chart-col-w]="slide.colWidth" [style.--chart-col-max]="slide.colMax" [style.--chart-gap]="slide.colGap">
+                          <div class="chart-plot" [class.chart-plot--loading]="chartsLoading()" [style.--chart-col-w]="slide.colWidth" [style.--chart-col-max]="slide.colMax" [style.--chart-gap]="slide.colGap" [appChartYears]="chartBarYears()" [appChartValues]="slide.valueLabels">
                             <daf-bar-chart [bars]="slide.bars" [options]="slide.options"
                                            (barClick)="onChartBarClick(slide.id, $event)" />
                           </div>

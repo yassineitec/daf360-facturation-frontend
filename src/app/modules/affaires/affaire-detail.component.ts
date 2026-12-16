@@ -43,6 +43,8 @@ import { AffaireWipTabComponent } from './wip/affaire-wip-tab.component';
 import { AffaireRessourcesTabComponent } from './ressources/affaire-ressources-tab.component';
 import { AffaireDepenseTabComponent } from './depense/affaire-depense-tab.component';
 import { AffaireOstComponent } from './ost/affaire-ost.component';
+import { ChartYearsDirective } from './chart-years.directive';
+import { ChartValueLabel, ChartValuesDirective } from './chart-values.directive';
 import { ExpenseFormComponent } from './billing/modes/expense-form.component';
 import { PaymentModalComponent } from '../invoicing/payment-modal.component';
 import type { InvoiceListItem } from '../invoicing/invoice.model';
@@ -194,7 +196,13 @@ interface ChartSlideView {
   colMax:     string;
   /** Écart entre les barres : large avec peu de périodes, réduit quand il y en a beaucoup. */
   colGap:     string;
+  /** Combiné : montants dessinés par la page (ChartValuesDirective), couleur de leur barre ; null ailleurs. */
+  valueLabels: ChartValueLabel[][] | null;
 }
+
+/** Couleur du texte des montants du combiné : la teinte de chaque barre, un peu plus soutenue
+ *  pour rester lisible sur le blanc (barres : #8CC0EB, #F5A962, #6CC3AB). */
+const VALUE_TEXT_COLOR: Record<string, string> = { pending: '#3B82C4', refused: '#2F5FA8', warning: '#D97A1E', tertiary: '#A85A12', success: '#2E9C7E' };
 
 /** 'yyyy-MM' → premier / dernier jour du mois, en dates locales (le daterange du panneau). */
 function monthStart(ym: string): Date {
@@ -321,7 +329,7 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
     DrawerComponent, RadioGroupComponent, FormFieldComponent,
     BarChartComponent, AvatarComponent, FilterComponent, FilterChipsComponent, SkeletonComponent,
     HelpPopoverComponent, PageGuideComponent,
-    PaginationComponent, TsRowMenuComponent, AffaireTsWipTabComponent, AffaireWipTabComponent, AffaireRessourcesTabComponent, AffaireDepenseTabComponent, AffaireOstComponent,
+    PaginationComponent, TsRowMenuComponent, AffaireTsWipTabComponent, AffaireWipTabComponent, AffaireRessourcesTabComponent, AffaireDepenseTabComponent, AffaireOstComponent, ChartYearsDirective, ChartValuesDirective,
     // La fiche utilise les deux morceaux séparément : le formulaire dans la modale
     // « Frais remboursables », l'historique dans l'onglet « Frais ».
     ExpenseFormComponent, ExpenseHistoryComponent, PaymentModalComponent,
@@ -506,7 +514,8 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
        2026-10-27 : l'ancien plafond par nombre de barres laissait la carte à moitié vide). */
     /* padding-top : la pastille de la plus haute barre s'affiche au-dessus d'elle ; sans
        cette marge elle était coupée par le bord de la carte. */
-    .chart-plot { width: 100%; padding-top: 2.5rem; }
+    /* 3rem au-dessus : place pour 3 montants empilés au-dessus de la plus haute barre (ChartValuesDirective). */
+    .chart-plot { width: 100%; padding-top: 3rem; }
     /* Couleurs des graphiques (demande du 2026-12-15) : WIP bleu, facturation orange, paiement
        vert, en teintes pleines pastel (celles de la lib : vert #6CC3AB, orange #F5A962) et un bleu du
        même ton ; les parts TS dans une teinte plus soutenue. La lib peint ses barres et sa légende avec ces variables
@@ -2389,7 +2398,8 @@ export class AffaireDetailComponent implements OnInit {
       yAxis:        { ticks: 4, format: v => this.compactAmount(v) },
       // Montant écrit dans chaque barre, sans survol. Le texte est le `dataLabel` posé par
       // withDataLabels() ; une barre trop basse ou groupée le reçoit au-dessus (repli de la lib).
-      showValues:    true,
+      // Montants écrits par ChartValuesDirective au-dessus des barres (demande du 2026-12-16).
+      showValues:    false,
       valuePosition: 'inside',
       target:       withLine ? target : undefined,
       targetLabel:  withLine ? `${targetLabel} : ${this.money(target)}` : undefined,
@@ -2426,7 +2436,25 @@ export class AffaireDetailComponent implements OnInit {
    * les trois graphiques ne peuvent pas diverger de forme (en-tête, total, axe, légende).
    */
   readonly chartSlides = computed<ChartSlideView[]>(() =>
-    this.buildChartSlides().map(s => ({ ...s, colWidth: this.chartColWidth(s.bars), colMax: this.chartColMax(s.bars), colGap: this.chartColGap(s.bars) })));
+    this.buildChartSlides().map(s => ({ ...s, colWidth: this.chartColWidth(s.bars), colMax: this.chartColMax(s.bars), colGap: this.chartColGap(s.bars),
+      valueLabels: s.id === 'COMPARE'
+        ? s.bars.map(b => (b.group ?? []).map(g => ({ text: g.dataLabel ?? '', color: VALUE_TEXT_COLOR[g.variant] ?? 'inherit', value: g.value })))
+        : this.singleValueLabels(s.bars, s.options.variant) })));
+
+  /**
+   * Vues WIP / Facturation / Paiements : un montant par segment non nul (WIP et TS WIP,
+   * Facturé WIP et Facturé TS WIP), sinon le montant de la barre, dans la couleur du segment,
+   * écrits en entier au-dessus de la barre par ChartValuesDirective (demande du 2026-12-16).
+   */
+  private singleValueLabels(bars: ChartBar[], slideVariant?: string): ChartValueLabel[][] {
+    const ends = new Map((this.charts()?.buckets ?? []).map(bk => [bk.key, bk.end]));
+    const fmt = (v: number, key: string) => this.money(v, undefined, ends.get(key)).replace(/,0+(?=\D*$)/, '');
+    return bars.map(b => {
+      const segs = (b.segments ?? []).filter(sg => sg.value > 0);
+      if (segs.length) return segs.map(sg => ({ text: fmt(sg.value, b.key), color: VALUE_TEXT_COLOR[sg.variant ?? ''] ?? 'inherit', value: sg.value }));
+      return b.value > 0 ? [{ text: fmt(b.value, b.key), color: VALUE_TEXT_COLOR[slideVariant ?? ''] ?? 'inherit', value: b.value }] : [];
+    });
+  }
 
   /**
    * Largeur des colonnes adaptée au contenu (demande du 2026-12-15) : assez large pour le
@@ -2464,7 +2492,7 @@ export class AffaireDetailComponent implements OnInit {
     return n <= 2 ? '3rem' : n <= 4 ? '2rem' : n <= 6 ? '1.5rem' : n <= 8 ? '1rem' : n <= 12 ? '0.75rem' : '0.5rem';
   }
 
-  private buildChartSlides(): Omit<ChartSlideView, 'colWidth' | 'colMax' | 'colGap'>[] {
+  private buildChartSlides(): Omit<ChartSlideView, 'colWidth' | 'colMax' | 'colGap' | 'valueLabels'>[] {
     this.translate.currentLang();
     const c = this.charts();
     const t = (k: string, p?: object) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k, p);
@@ -2547,9 +2575,10 @@ export class AffaireDetailComponent implements OnInit {
         // pour la remettre : sel.includes('WIP') && sel.length > 1 ? t('CMP_UNITS_NOTE') : null
         note: null,
         bars: this.withDataLabels(this.compareBars()),
-        options: this.chartOptions(cmpTitle, cmpAriaTotal, 'tertiary',
+        // Montants écrits par ChartValuesDirective (couleur de la barre, empilés s'ils se chevauchent).
+        options: { ...this.chartOptions(cmpTitle, cmpAriaTotal, 'tertiary',
           sel.map(id => ({ label: this.combineLabel(id), variant: COMBINE_VARIANT[id] })),
-          budget, this.chartBudgetLabel()),
+          budget, this.chartBudgetLabel()), showValues: false },
       },
     ];
   }
@@ -2837,10 +2866,17 @@ export class AffaireDetailComponent implements OnInit {
     if (rest.startsWith('Q')) {
       return this.translate.instant('AFFAIRES.DETAIL.CHARTS.QUARTER_SHORT', { q: rest.slice(1), yy });
     }
-    // Le mois, et l'année sur la ligne du dessous (les libellés de l'axe sont en pre-line).
+    // Le mois, et l'année sur la ligne du dessous (les libellés de l'axe sont en pre-line) —
+    // laissée vide (espace insécable) : ChartYearsDirective y écrit l'année une fois, au centre
+    // de ses mois (demande du 2026-12-16).
     const month = this.translate.instant('COMMON.MONTHS_SHORT.M' + Number(rest));
-    return `${month}\n${y}`;
+    return `${month}\n\u00a0`;
   }
+
+  /** Année de chaque barre pour ChartYearsDirective (mois seulement : trimestres et années la portent). */
+  readonly chartBarYears = computed<(string | null)[]>(() =>
+    (this.charts()?.buckets ?? []).map(b => /^\d{4}-\d{2}$/.test(b.key) ? b.key.slice(0, 4) : null));
+
 
   /** En tête de pastille : « mars 2026 », « T1 2026 », « 2026 ». */
   private bucketLongLabel(b: AffaireChartBucket): string {

@@ -103,6 +103,7 @@ export class AffairesListComponent implements OnInit {
       billingMode:   this.filterBillingMode(),
       clientType:    this.filterClientType(),
       dateDebut:     this.filterDateDebut(),
+      wipPeriode:    this.filterWipPeriode(),
       sort:          this.sort(),
       sortParam:     this.sortParam(),
       page:          this.currentPage(),
@@ -178,6 +179,12 @@ export class AffairesListComponent implements OnInit {
   filterClientType    = signal('');
   /** Période de début de l'affaire (`dateDebutFrom`/`dateDebutTo`, bornes incluses) — null = toutes. */
   filterDateDebut     = signal<Date[] | null>(null);
+  /**
+   * Période WIP (`wipFrom`/`wipTo`) : affaires qui ont au moins une saisie WIP (avancement
+   * forfait ou TS, ligne de WIP livrable / régie / TS) sur ces dates — ex. novembre = toutes
+   * les affaires avec un WIP de novembre. null = sans filtre.
+   */
+  filterWipPeriode    = signal<Date[] | null>(null);
   viewMode     = signal<ViewMode>('grid');
   /**
    * Tri serveur choisi dans l'en-tête du tableau : `sort` tel qu'affiché (graine de la
@@ -276,7 +283,8 @@ export class AffairesListComponent implements OnInit {
   readonly hasActiveFilter = computed(() =>
     !!this.searchText().trim() || !!this.filterStatut() || this.filterClientId() !== null
     || this.filterPaysId() !== null || this.filterResponsableId() !== null
-    || !!this.filterBillingMode() || !!this.filterClientType() || !!this.filterDateDebut()?.length);
+    || !!this.filterBillingMode() || !!this.filterClientType() || !!this.filterDateDebut()?.length
+    || !!this.filterWipPeriode()?.length);
 
   /**
    * Même légende sur les quatre tuiles. Elle dit sur quoi porte le chiffre — tout le
@@ -308,6 +316,12 @@ export class AffairesListComponent implements OnInit {
         type: 'select',
         placeholder: t('AFFAIRES.LIST.FILTER_ALL'),
         options: Object.keys(STATUT_LABELS).map(k => ({ value: k, label: t(STATUT_LABELS[k]) })),
+      },
+      // Juste sous le statut, comme la période du panneau des lignes de coûts.
+      {
+        name: 'wipPeriode',
+        label: t('AFFAIRES.LIST.FILTER_WIP_PERIODE'),
+        type: 'daterange',
       },
       {
         name: 'client',
@@ -343,12 +357,13 @@ export class AffairesListComponent implements OnInit {
         placeholder: t('AFFAIRES.LIST.FILTER_ALL'),
         options: BILLING_MODES.map(m => ({ value: m.code, label: enumLabel(this.translate, 'BILLING_MODE', m.code) })),
       },
+      { name: 'showDeleted', label: t('AFFAIRES.LIST.FILTER_SHOW_DELETED'), type: 'checkbox' },
+      // Date de début de l'affaire : en bas de la liste.
       {
         name: 'dateDebut',
         label: t('AFFAIRES.LIST.FILTER_DATE_DEBUT'),
         type: 'daterange',
       },
-      { name: 'showDeleted', label: t('AFFAIRES.LIST.FILTER_SHOW_DELETED'), type: 'checkbox' },
     ];
   });
 
@@ -373,6 +388,7 @@ export class AffairesListComponent implements OnInit {
         billingMode: this.filterBillingMode() ? [this.filterBillingMode()] : [],
         clientType:  this.filterClientType() ? [this.filterClientType()] : [],
         dateDebut:   this.filterDateDebut(),
+        wipPeriode:  this.filterWipPeriode(),
         showDeleted: this.showDeleted(),
       },
     };
@@ -468,6 +484,7 @@ export class AffairesListComponent implements OnInit {
     this.filterBillingMode.set(s.billingMode);
     this.filterClientType.set(s.clientType ?? '');
     this.filterDateDebut.set(s.dateDebut);
+    this.filterWipPeriode.set(s.wipPeriode ?? null);
     this.sort.set(s.sort);
     this.sortParam.set(s.sortParam);
     this.currentPage.set(s.page);
@@ -478,6 +495,7 @@ export class AffairesListComponent implements OnInit {
   /** Le jeu décrit par les filtres courants, sans la pagination. */
   private currentFilter(): AffaireFilter {
     const range = this.filterDateDebut();
+    const wip = this.filterWipPeriode();
     return {
       search:   this.searchText().trim() || null,
       statut:   this.filterStatut()      || null,
@@ -489,6 +507,8 @@ export class AffairesListComponent implements OnInit {
       // Un seul jour choisi = une période d'un jour.
       dateDebutFrom: range?.length ? toIsoDay(range[0]) : null,
       dateDebutTo:   range?.length ? toIsoDay(range[range.length - 1]) : null,
+      wipFrom:       wip?.length ? toIsoDay(wip[0]) : null,
+      wipTo:         wip?.length ? toIsoDay(wip[wip.length - 1]) : null,
     };
   }
 
@@ -557,6 +577,9 @@ export class AffairesListComponent implements OnInit {
 
     const dateDebut = result['dateDebut'];
     this.filterDateDebut.set(Array.isArray(dateDebut) && dateDebut.length ? dateDebut as Date[] : null);
+
+    const wipPeriode = result['wipPeriode'];
+    this.filterWipPeriode.set(Array.isArray(wipPeriode) && wipPeriode.length ? wipPeriode as Date[] : null);
 
     this.showDeleted.set(result['showDeleted'] === true);
     this.loadDeleted();
@@ -720,6 +743,8 @@ export class AffairesListComponent implements OnInit {
         clientType:    f.clientType ?? null,
         dateDebutFrom: f.dateDebutFrom ?? null,
         dateDebutTo:   f.dateDebutTo ?? null,
+        wipFrom:       f.wipFrom ?? null,
+        wipTo:         f.wipTo ?? null,
         sort:          this.sortParam() ?? null,
       }),
       `Affaires_${toIsoDay(new Date())}.xlsx`, this.exporting);

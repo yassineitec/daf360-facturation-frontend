@@ -530,6 +530,9 @@ export interface AffaireFilter {
   /** Date de début de l'affaire, bornes incluses, jours ISO `yyyy-MM-dd`. */
   dateDebutFrom?: string | null;
   dateDebutTo?:   string | null;
+  /** Période WIP : affaires ayant au moins une saisie WIP sur ces dates (bornes incluses). */
+  wipFrom?:       string | null;
+  wipTo?:         string | null;
   /**
    * Tri serveur, `champ,asc|desc` (champ de l'entité `Affaire`) — lu par le `Pageable`
    * de `GET /affaires`. Absent = l'ordre du serveur. Sans effet sur `/affaires/summary`.

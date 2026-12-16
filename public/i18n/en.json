@@ -3409,6 +3409,7 @@
       "COUNTRIES_SELECTED": "{{n}} countries",
       "FILTER_ALL_MANAGERS": "All managers",
       "FILTER_DATE_DEBUT": "Start date",
+      "FILTER_WIP_PERIODE": "WIP period (start date - end date)",
       "FILTER_SHOW_DELETED": "Show deleted projects",
       "DELETED_TITLE": "Deleted projects",
       "DELETED_EMPTY": "No deleted project in this scope.",

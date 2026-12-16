@@ -14,6 +14,8 @@ export interface AffairesListState {
   /** Type de client (THIRD_PARTY | INTER_COMPANY) — '' = tous. Absent d'un état sauvé avant. */
   clientType?:   string;
   dateDebut:     Date[] | null;
+  /** Période WIP choisie dans le panneau. Absente d'un état sauvé avant. */
+  wipPeriode?:   Date[] | null;
   sort:          AffaireSort | null;
   sortParam:     string | null;
   page:          number;

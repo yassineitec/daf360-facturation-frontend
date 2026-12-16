@@ -3409,6 +3409,7 @@
       "COUNTRIES_SELECTED": "{{n}} pays",
       "FILTER_ALL_MANAGERS": "Tous les managers",
       "FILTER_DATE_DEBUT": "Date de début",
+      "FILTER_WIP_PERIODE": "Période WIP (date début - date fin)",
       "FILTER_SHOW_DELETED": "Afficher les affaires supprimées",
       "DELETED_TITLE": "Affaires supprimées",
       "DELETED_EMPTY": "Aucune affaire supprimée dans ce périmètre.",
