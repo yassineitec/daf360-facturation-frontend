@@ -82,7 +82,11 @@ describe('OstSituationsSectionComponent', () => {
       sit(1, 'BROUILLON', { montantInitial: 100 }),
       sit(2, 'VALIDEE', { montantInitial: 400, montantValide: 380 }),
       sit(3, 'PAYEE', { montantInitial: 500, montantValide: 500 })]);
-    expect(f.componentInstance.totals()).toEqual({ initial: 900, valide: 880, paye: 500 });
+    // Textes formatés dans la devise d'affichage (chaque situation au taux de son mois).
+    const t = f.componentInstance.totals();
+    expect(t.initial.replace(/\s/g, '')).toContain('900');
+    expect(t.valide.replace(/\s/g, '')).toContain('880');
+    expect(t.paye.replace(/\s/g, '')).toContain('500');
     expect(!!el.querySelector('[data-totals]')).toBe(true);
   });
 

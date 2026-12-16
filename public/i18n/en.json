@@ -5115,7 +5115,7 @@
     },
     "WIP": {
       "KPI_TS": "VO budget",
-      "KPI_TS_HELP": "Sum of the estimated amounts of all variation orders (VO) of the project, whatever their status.",
+      "KPI_TS_HELP": "Sum of the estimated amounts of the project's variation orders (VO) with the status « Integrated into budget ».",
       "TS_ELIGIBLE_TITLE": "VOs ready to bill",
       "TS_ELIGIBLE_EMPTY": "No integrated VO available for billing.",
       "TS_ACTIVE_TITLE": "Submissions in progress",

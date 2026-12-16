@@ -2,13 +2,16 @@ import { Component, effect, inject, input, signal, untracked } from '@angular/co
 import { DatePipe } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ProgressBarComponent, SectionCardComponent, SkeletonComponent } from '@khalilrebhiitec/daf360';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { StExecutionService } from '../st-execution.service';
-import { fmtAmt, fmtPct, OSTDto, StBudgetDto } from '../subcontracting.model';
+import { fmtPct, OSTDto, StBudgetDto } from '../subcontracting.model';
 
-/** Indicateurs budgétaires (section 7) et historique des budgets d'une sous-traitance engagée. */
+/** Indicateurs budgétaires (section 7) et historique des budgets d'une sous-traitance engagée.
+ *  Montants dans la devise d'affichage au taux de fin du mois en cours (des soldes, comme le budget
+ *  de la liste des OST et le P&L). */
 @Component({
   selector: 'app-ost-budget-section',
-  imports: [DatePipe, TranslatePipe, ProgressBarComponent, SectionCardComponent, SkeletonComponent],
+  imports: [DatePipe, TranslatePipe, DisplayCurrencyPipe, ProgressBarComponent, SectionCardComponent, SkeletonComponent],
   templateUrl: './ost-budget-section.component.html',
 })
 export class OstBudgetSectionComponent {
@@ -18,7 +21,6 @@ export class OstBudgetSectionComponent {
 
   readonly budget = signal<StBudgetDto | null>(null);
   readonly failed = signal(false);
-  readonly fmtAmt = fmtAmt;
   readonly fmtPct = fmtPct;
 
   /** Part d'un montant dans le budget, en % (barres du flux). */

@@ -102,9 +102,9 @@
               <td class="px-3 py-2 font-semibold">{{ a.numero }}</td>
               <td class="px-3 py-2">{{ a.dateAvenant | date: 'dd/MM/yyyy' }}</td>
               <td class="px-3 py-2 whitespace-nowrap text-right tabular-nums">
-                <span class="text-on-surface-variant">{{ fmtAmt(a.ancienMontant, o.devise) }}</span>
+                <span class="text-on-surface-variant">{{ a.ancienMontant | displayCurrency : o.devise : 'stock' }}</span>
                 <span class="mx-1 text-outline">→</span>
-                <span class="font-semibold">{{ fmtAmt(a.nouveauMontant, o.devise) }}</span>
+                <span class="font-semibold">{{ a.nouveauMontant | displayCurrency : o.devise : 'stock' }}</span>
               </td>
               <td class="px-3 py-2 text-on-surface-variant">{{ a.motif }}</td>
               <td class="px-3 py-2">

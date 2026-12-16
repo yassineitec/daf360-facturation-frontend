@@ -64,6 +64,11 @@ export class AffaireOstComponent {
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
   readonly selected = signal<OstDetailDto | null>(null);
+  /** La sous-traitance ouverte telle que la liste l'a reçue (montants convertis par le serveur). */
+  readonly selectedListRow = computed(() => {
+    const d = this.selected();
+    return d ? this.ordres().find(o => o.id === d.ordre.id) ?? null : null;
+  });
   /** Filtre local (référence, titre, sous-traitant, contact). */
   readonly filter = signal('');
   readonly table = viewChild(DataTableComponent);

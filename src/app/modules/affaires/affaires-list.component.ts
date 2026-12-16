@@ -319,8 +319,8 @@ export class AffairesListComponent implements OnInit {
       },
       // Juste sous le statut, comme la période du panneau des lignes de coûts.
       {
-        name: 'wipPeriode',
-        label: t('AFFAIRES.LIST.FILTER_WIP_PERIODE'),
+        name: 'dateDebut',
+        label: t('AFFAIRES.LIST.FILTER_DATE_DEBUT'),
         type: 'daterange',
       },
       {
@@ -358,10 +358,10 @@ export class AffairesListComponent implements OnInit {
         options: BILLING_MODES.map(m => ({ value: m.code, label: enumLabel(this.translate, 'BILLING_MODE', m.code) })),
       },
       { name: 'showDeleted', label: t('AFFAIRES.LIST.FILTER_SHOW_DELETED'), type: 'checkbox' },
-      // Date de début de l'affaire : en bas de la liste.
+      // Période WIP : en bas de la liste.
       {
-        name: 'dateDebut',
-        label: t('AFFAIRES.LIST.FILTER_DATE_DEBUT'),
+        name: 'wipPeriode',
+        label: t('AFFAIRES.LIST.FILTER_WIP_PERIODE'),
         type: 'daterange',
       },
     ];

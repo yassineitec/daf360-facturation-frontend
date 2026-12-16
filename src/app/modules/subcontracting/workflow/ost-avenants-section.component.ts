@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonComponent, FormFieldComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TableActionComponent } from '../../../shared/table-action.component';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
@@ -16,7 +17,7 @@ type AvDialog = null | { kind: 'form'; avenant: StAvenantDto | null } | { kind: 
  *  (phase AVENANT, affiché dans la section Circuit du panneau) [D2]. */
 @Component({
   selector: 'app-ost-avenants-section',
-  imports: [DatePipe, TranslatePipe, StatusBadgeComponent, ButtonComponent, FormFieldComponent, TableActionComponent],
+  imports: [DatePipe, TranslatePipe, DisplayCurrencyPipe, StatusBadgeComponent, ButtonComponent, FormFieldComponent, TableActionComponent],
   templateUrl: './ost-avenants-section.component.html',
 })
 export class OstAvenantsSectionComponent {

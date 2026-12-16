@@ -14,31 +14,31 @@
       <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div class="flex flex-col gap-0.5">
           <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.EN_VIGUEUR' | translate }}</span>
-          <span class="text-headline-sm font-extrabold tabular-nums text-on-surface" data-kpi="budget">{{ fmtAmt(b.budgetEnVigueur, b.devise) }}</span>
+          <span class="text-headline-sm font-extrabold tabular-nums text-on-surface" data-kpi="budget">{{ (b.budgetEnVigueur | displayCurrency : b.devise : 'stock') }}</span>
           <!-- Budget initial : seulement s'il a été modifié par un avenant. -->
           @if (b.budgetInitial !== b.budgetEnVigueur) {
             <span class="text-body-sm text-on-surface-variant">
-              {{ 'SUBCONTRACTING.BUDGET.INITIAL_WAS' | translate: { amount: fmtAmt(b.budgetInitial, b.devise) } }}
+              {{ 'SUBCONTRACTING.BUDGET.INITIAL_WAS' | translate: { amount: (b.budgetInitial | displayCurrency : b.devise : 'stock') } }}
             </span>
           }
         </div>
         <span class="text-body-sm font-semibold text-on-surface-variant" data-kpi="avancement">
-          {{ 'SUBCONTRACTING.BUDGET.PAID_OF' | translate: { paid: fmtAmt(b.montantPaye, b.devise), budget: fmtAmt(b.budgetEnVigueur, b.devise) } }}
+          {{ 'SUBCONTRACTING.BUDGET.PAID_OF' | translate: { paid: (b.montantPaye | displayCurrency : b.devise : 'stock'), budget: (b.budgetEnVigueur | displayCurrency : b.devise : 'stock') } }}
         </span>
       </div>
 
       <!-- Flux des montants, chacun en % du budget en vigueur. -->
       <div class="flex flex-col gap-3">
         <daf-progress-bar data-kpi="facture"
-          [label]="('SUBCONTRACTING.BUDGET.FACTURE' | translate) + ' · ' + fmtAmt(b.montantFacture, b.devise)"
+          [label]="('SUBCONTRACTING.BUDGET.FACTURE' | translate) + ' · ' + (b.montantFacture | displayCurrency : b.devise : 'stock')"
           [value]="pctOf(b.montantFacture, b.budgetEnVigueur)"
           [options]="{ variant: 'secondary', size: 'sm', showLabel: true, showPercent: true }" />
         <daf-progress-bar data-kpi="valide"
-          [label]="('SUBCONTRACTING.BUDGET.VALIDE' | translate) + ' · ' + fmtAmt(b.montantValide, b.devise)"
+          [label]="('SUBCONTRACTING.BUDGET.VALIDE' | translate) + ' · ' + (b.montantValide | displayCurrency : b.devise : 'stock')"
           [value]="b.pctAvancement ?? 0"
           [options]="{ variant: 'tertiary', size: 'sm', showLabel: true, showPercent: true }" />
         <daf-progress-bar data-kpi="paye"
-          [label]="('SUBCONTRACTING.BUDGET.PAYE' | translate) + ' · ' + fmtAmt(b.montantPaye, b.devise)"
+          [label]="('SUBCONTRACTING.BUDGET.PAYE' | translate) + ' · ' + (b.montantPaye | displayCurrency : b.devise : 'stock')"
           [value]="pctOf(b.montantPaye, b.budgetEnVigueur)"
           [options]="{ variant: 'teal', size: 'sm', showLabel: true, showPercent: true }" />
       </div>
@@ -46,11 +46,11 @@
       <dl class="grid grid-cols-2 gap-3 border-t border-outline-variant/30 pt-3">
         <div class="flex flex-col gap-0.5">
           <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.RESTE_FACTURER' | translate }}</dt>
-          <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.resteAFacturer, b.devise) }}</dd>
+          <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ (b.resteAFacturer | displayCurrency : b.devise : 'stock') }}</dd>
         </div>
         <div class="flex flex-col gap-0.5">
           <dt class="text-label-caps text-outline">{{ 'SUBCONTRACTING.BUDGET.RESTE_PAYER' | translate }}</dt>
-          <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ fmtAmt(b.resteAPayer, b.devise) }}</dd>
+          <dd class="text-body-md font-bold tabular-nums text-on-surface">{{ (b.resteAPayer | displayCurrency : b.devise : 'stock') }}</dd>
         </div>
       </dl>
 
@@ -63,7 +63,7 @@
                 <span class="font-semibold">
                   {{ h.numero == null ? ('SUBCONTRACTING.BUDGET.INITIAL_LINE' | translate) : ('SUBCONTRACTING.AV.NUMERO' | translate: { n: h.numero }) }}
                 </span>
-                <span class="tabular-nums">— {{ fmtAmt(h.montant, b.devise) }}</span>
+                <span class="tabular-nums">— {{ (h.montant | displayCurrency : b.devise : 'stock') }}</span>
                 @if (h.date) { <span class="text-on-surface-variant"> · {{ h.date | date: 'dd/MM/yyyy' }}</span> }
                 @if (h.motif) { <span class="italic text-on-surface-variant"> · {{ h.motif }}</span> }
               </li>

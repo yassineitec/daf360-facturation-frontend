@@ -8,6 +8,7 @@ import {
 import { ModalButtonsMemo } from '../../../shared/modal-buttons';
 import { IsoDateCache, isoOf } from '../../../shared/iso-date';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { HistoryEntry, HistoryExportRow, HistoryTableComponent } from '../../../shared/history/history-table.component';
 import { ExportService } from '../../../core/export.service';
 import { StWorkflowService } from '../st-workflow.service';
@@ -37,7 +38,7 @@ export interface StepDecision { kind: 'approve' | 'reject'; stepId: number; devi
  *  Confirmation en ligne (pas de confirm() natif : bloqué dans l'iframe MFE). */
 @Component({
   selector: 'app-ost-negociation-section',
-  imports: [TranslatePipe, ButtonComponent, SectionCardComponent, FormFieldComponent, SelectComponent, DrawerComponent, DafModalComponent, HistoryTableComponent,
+  imports: [TranslatePipe, DisplayCurrencyPipe, ButtonComponent, SectionCardComponent, FormFieldComponent, SelectComponent, DrawerComponent, DafModalComponent, HistoryTableComponent,
             MultiDatePickerComponent],
   templateUrl: './ost-negociation-section.component.html',
 })

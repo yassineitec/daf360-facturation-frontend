@@ -8,7 +8,7 @@
   @if (showCard() && !showNext() && !negotiating() && !noHistory()) {
     <!-- Négociation terminée (étape passée, cliquée dans la frise) : récapitulatif et historique. -->
     <daf-section-card data-nego-recap [title]="'SUBCONTRACTING.WF.SECTION.NEGO' | translate"
-      [hint]="(recap().kept != null ? 'SUBCONTRACTING.NEGO.RECAP.DONE' : 'SUBCONTRACTING.NEGO.RECAP.NO_DEAL') | translate: { n: recap().n, amount: fmtAmt(recap().kept ?? 0, devise()) }"
+      [hint]="(recap().kept != null ? 'SUBCONTRACTING.NEGO.RECAP.DONE' : 'SUBCONTRACTING.NEGO.RECAP.NO_DEAL') | translate: { n: recap().n, amount: ((recap().kept ?? 0) | displayCurrency : devise() : 'stock') }"
       [options]="{ padding: 'md' }">
       <div class="flex justify-end">
         <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'history', label: ('SUBCONTRACTING.NEGO.HISTORY' | translate) }"
@@ -32,18 +32,18 @@
           </span>
           <span class="min-w-0 flex-1 text-body-sm text-on-surface">
             @if (pending) {
-              {{ 'SUBCONTRACTING.NEGO.NEXT.DECIDE' | translate: { amount: fmtAmt(pending.circuit.montant, pending.circuit.devise), order: pending.step.stepOrder, role: pending.step.roleCode } }}
+              {{ 'SUBCONTRACTING.NEGO.NEXT.DECIDE' | translate: { amount: (pending.circuit.montant | displayCurrency : pending.circuit.devise : 'stock'), order: pending.step.stepOrder, role: pending.step.roleCode } }}
             } @else if (cur) {
               @switch (st) {
                 @case ('EN_VALIDATION') {
-                  {{ 'SUBCONTRACTING.NEGO.NEXT.EN_VALIDATION' | translate: { amount: fmtAmt(cur.offreMontant, devise()) } }}
+                  {{ 'SUBCONTRACTING.NEGO.NEXT.EN_VALIDATION' | translate: { amount: (cur.offreMontant | displayCurrency : devise() : 'stock') } }}
                   @if (waitingStep(); as w) { <span class="text-on-surface-variant">· {{ 'SUBCONTRACTING.NEGO.NEXT.WAITING_ROLE' | translate: { role: w.roleCode } }}</span> }
                 }
                 @case ('ATTENTE_ST') {
-                  {{ 'SUBCONTRACTING.NEGO.NEXT.ATTENTE_ST' | translate: { amount: fmtAmt(cur.contreMontant, devise()) } }}
+                  {{ 'SUBCONTRACTING.NEGO.NEXT.ATTENTE_ST' | translate: { amount: (cur.contreMontant | displayCurrency : devise() : 'stock') } }}
                 }
                 @case ('ARX_SANS_REPONSE') {
-                  {{ 'SUBCONTRACTING.NEGO.NEXT.ARX_SANS_REPONSE' | translate: { amount: fmtAmt(cur.offreMontant, devise()) } }}
+                  {{ 'SUBCONTRACTING.NEGO.NEXT.ARX_SANS_REPONSE' | translate: { amount: (cur.offreMontant | displayCurrency : devise() : 'stock') } }}
                 }
               }
             } @else if (negotiating()) {
@@ -83,7 +83,7 @@
                   <daf-button data-action="counter-accept"
                     [options]="{ variant: 'teal', size: 'sm', iconStart: 'check', disabled: busy(),
                                  label: ('SUBCONTRACTING.NEGO.ACTION.SHORT.ACCEPT_PLAIN' | translate),
-                                 title: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_ACCEPT' | translate: { amount: fmtAmt(cur.contreMontant ?? 0, devise()) }) }"
+                                 title: ('SUBCONTRACTING.NEGO.ACTION.COUNTER_ACCEPT' | translate: { amount: ((cur.contreMontant ?? 0) | displayCurrency : devise() : 'stock') }) }"
                     (onClick)="open('counter-accept')" />
                 }
               } @else {
@@ -95,7 +95,7 @@
                 <daf-button data-action="resp-accept"
                   [options]="{ variant: 'teal', size: 'sm', iconStart: 'check', disabled: busy(),
                                label: ('SUBCONTRACTING.NEGO.ACTION.SHORT.ACCEPT_PLAIN' | translate),
-                               title: ('SUBCONTRACTING.NEGO.ACTION.SHORT.ACCEPT' | translate: { amount: fmtAmt(cur.offreMontant, devise()) }) }"
+                               title: ('SUBCONTRACTING.NEGO.ACTION.SHORT.ACCEPT' | translate: { amount: (cur.offreMontant | displayCurrency : devise() : 'stock') }) }"
                   (onClick)="open('resp-accept')" />
               }
             </div>

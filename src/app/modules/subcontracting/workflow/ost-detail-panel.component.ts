@@ -16,7 +16,10 @@ import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { OstSituationsSectionComponent } from './ost-situations-section.component';
 import { OstNegociationSectionComponent, StepDecision } from './ost-negociation-section.component';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
-import { fmtAmt, fmtPct, OstDetailDto, StCircuitDto, StContactDto } from '../subcontracting.model';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { fmtPct, OSTDto, OstDetailDto, StCircuitDto, StContactDto } from '../subcontracting.model';
 
 type Dialog = null
   | { kind: 'approve'; stepId: number }
@@ -32,7 +35,8 @@ type Dialog = null
   imports: [ActionMenuComponent, ProgressBarComponent, DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
             FormFieldComponent, SelectComponent, AvatarComponent, SectionCardComponent, MetricCardComponent, TabsComponent,
             OstTarifsSectionComponent, OstSituationsSectionComponent,
-            OstNegociationSectionComponent, DafModalComponent],
+            OstNegociationSectionComponent, DafModalComponent, DisplayCurrencyPipe],
+  providers: [DisplayCurrencyPipe],
   templateUrl: './ost-detail-panel.component.html',
   // Cartes KPI un peu plus petites (2026-12-15) : la lib n'a pas d'option de taille.
   styles: [`
@@ -43,6 +47,9 @@ type Dialog = null
 })
 export class OstDetailPanelComponent {
   readonly detail = input.required<OstDetailDto>();
+  /** La même sous-traitance dans la liste de l'onglet : réalisé déjà converti par le serveur, coût
+   *  par coût au taux moyen de son mois (absent hors de l'onglet affaire). */
+  readonly listOrdre = input<OSTDto | null>(null);
   /** Le détail a changé côté serveur (nouvelle version à afficher et liste à recharger) ; null = supprimée. */
   readonly changed = output<OstDetailDto | null>();
   readonly editRequested = output<OstDetailDto>();
@@ -53,6 +60,10 @@ export class OstDetailPanelComponent {
   private readonly contactSvc = inject(StContactService);
   private readonly userStore = inject(UserStore);
   private readonly translate = inject(TranslateService);
+  // Taux mensuels de la fiche affaire (MonthlyCurrencyRateService), comme la liste des OST.
+  private readonly currency = inject(DisplayCurrencyPipe);
+  private readonly rates = inject(CurrencyRateService);
+  private readonly display = inject(CurrencyDisplayService);
 
   readonly badge = OST_BADGE_VARIANT;
   readonly String = String;
@@ -77,7 +88,6 @@ export class OstDetailPanelComponent {
       case 'delete': return t('SUBCONTRACTING.WF.ACTION.DELETE');
     }
   }
-  readonly fmtAmt = fmtAmt;
 
   /** Écart entre le montant demandé par le sous-traitant et le montant retenu (négociation). */
   readonly negotiatedGap = computed(() => {
@@ -166,7 +176,20 @@ export class OstDetailPanelComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant('SUBCONTRACTING.WF.OST_KPI.' + k);
     const { ordre: o, tours } = this.detail();
-    const amt = (v: number | null | undefined) => (v == null ? '—' : fmtAmt(v, o.devise));
+    // Devise d'affichage : montants négociés et budget = soldes, au taux de fin du mois en cours
+    // (comme la colonne « Retenu » de la liste) ; réalisé = celui de la liste (coût par coût au
+    // taux de son mois), sinon converti au taux moyen du mois en cours.
+    const target = this.display.selectedCurrency();
+    const amt = (v: number | null | undefined) => (v == null ? '—' : this.currency.transform(v, o.devise, 'stock'));
+    const row = this.listOrdre();
+    const fromList = row?.id === o.id && row.montantRealiseAffaireCcy != null
+      && (row.convertedCurrency ?? '').toUpperCase() === target.toUpperCase();
+    const realise = fromList ? row!.montantRealiseAffaireCcy! : this.rates.convert(o.montantRealise, o.devise, target);
+    const realiseApprox = fromList ? !!row!.fxApproximate
+      : o.devise.toUpperCase() !== target.toUpperCase() && (this.rates.needsFallbackRate(o.devise) || this.rates.needsFallbackRate(target));
+    const budgetApprox = o.devise.toUpperCase() !== target.toUpperCase()
+      && (this.rates.needsFallbackRate(o.devise, 'stock') || this.rates.needsFallbackRate(target, 'stock'));
+    const inTarget = (v: number, approx: boolean) => this.currency.transform(v, target, undefined, approx);
     const gap = (to: number | null, from: number | null) => {
       if (to == null || !from) return '—';
       const pct = (to - from) * 100 / from;
@@ -196,11 +219,11 @@ export class OstDetailPanelComponent {
         kpi('TOURS', String(tours.length), 'forum', 'secondary'),
       ];
     }
-    const reste = o.montantBudget - o.montantRealise;
+    const reste = this.rates.convert(o.montantBudget, o.devise, target, 'stock') - realise;
     return [
       kpi('RETENU', amt(o.montantBudget), 'task_alt', 'teal', { valueColor: 'text-teal' }),
-      kpi('REALISE', amt(o.montantRealise), 'receipt_long', 'secondary'),
-      kpi('RESTE', amt(reste), 'pending_actions', reste < 0 ? 'error' : 'warning', reste < 0 ? { valueColor: 'text-error' } : {}),
+      kpi('REALISE', inTarget(realise, realiseApprox), 'receipt_long', 'secondary'),
+      kpi('RESTE', inTarget(reste, realiseApprox || budgetApprox), 'pending_actions', reste < 0 ? 'error' : 'warning', reste < 0 ? { valueColor: 'text-error' } : {}),
       kpi('CONSO', o.montantBudget ? fmtPct(o.montantRealise * 100 / o.montantBudget) : '—', 'donut_large', 'primary'),
     ];
   });
