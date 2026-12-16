@@ -1,5 +1,5 @@
 import { DestroyRef } from '@angular/core';
-import { map } from 'rxjs';
+import { forkJoin, map, switchMap } from 'rxjs';
 import { CountryPickerService } from '../../../core/country-picker.service';
 import { rememberPageState } from '../../../core/page-state';
 import {
@@ -18,6 +18,7 @@ import {
 import {
   MissionApprovalService, MissionDto, MissionExpenseLineDto, MissionScope,
 } from './mission-approval.service';
+import { ExportService } from '../../../core/export.service';
 import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
 import {
   MissionApprovalItem, expenseCategoryKey, formatMoney, localeOf, missionAmountLabel,
@@ -51,6 +52,7 @@ interface DetailRow {
  * card/table sections, a `ModalService` decision modal) so the two finance approval queues
  * read as one screen with two feeds rather than two unrelated pages.
  */
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 
@@ -71,7 +73,7 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-mission-approval-queue',
   standalone: true,
   imports: [
-    TranslatePipe, MetricCardComponent,
+    ExcelExportButtonComponent, TranslatePipe, MetricCardComponent,
     SearchToolbarComponent, FormFieldComponent, SectionCardComponent,
     MissionApprovalCardsSectionComponent, MissionApprovalTableSectionComponent,
     PageGuideComponent,
@@ -97,6 +99,49 @@ export class MissionApprovalQueueComponent implements OnInit {
   private readonly svc = inject(MissionApprovalService);
   private readonly modal = inject(ModalService);
   private readonly translate = inject(TranslateService);
+
+  private readonly exportSvc = inject(ExportService);
+
+  /** Export Excel en cours : état de chargement du bouton, ignore un double clic. */
+  readonly exporting = signal(false);
+
+  /**
+   * Export généré par le backend facturation (MissionExportController) : les missions
+   * AFFICHÉES (recherche + filtres), dans l'ordre de l'écran. La file ne porte pas les lignes
+   * de frais : on charge le détail de chacune (GET /{id}) en parallèle, puis on envoie le tout
+   * tel que reçu de rh-service (la facturation ne peut pas le relire).
+   */
+  exportExcel(): void {
+    const items = this.visibleItems();
+    if (!items.length || this.exporting()) return;
+    const day = (iso: string | null | undefined) => iso ? iso.slice(0, 10) : null;
+    const request = forkJoin(items.map(i => this.svc.detail(i.id))).pipe(
+      switchMap(details => this.exportSvc.missions(details.map(m => ({
+        id: m.id,
+        employeeName: m.employeeName,
+        employeePaysName: m.employeePaysName,
+        scope: m.scope,
+        destinationLabel: missionDestination(m),
+        title: m.title,
+        startDate: day(m.startDate),
+        endDate: day(m.endDate),
+        durationDays: m.durationDays,
+        expenseTotal: m.expenseTotal,
+        expenseCurrency: m.expenseCurrency,
+        expenseSubmittedByName: m.expenseSubmittedByName,
+        expenseSubmittedAt: m.expenseSubmittedAt,
+        expenseStatus: m.expenseStatus,
+        lines: (m.expenseLines ?? []).map(l => ({
+          category: l.category,
+          description: l.description,
+          expenseDate: day(l.expenseDate),
+          amount: l.amount,
+          comment: l.comment,
+          hasAttachment: l.hasAttachment,
+        })),
+      })))));
+    this.exportSvc.download(request, `Ordres_de_mission_${toIsoDay(new Date())}.xlsx`, this.exporting);
+  }
 
   private readonly decisionTpl = viewChild.required<TemplateRef<unknown>>('decisionTpl');
   private readonly detailTpl = viewChild.required<TemplateRef<unknown>>('detailTpl');
