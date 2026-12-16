@@ -113,7 +113,7 @@
           <daf-select class="flex-1"
             [options]="roleOptions()"
             [selected]="roleToAdd() ? [roleToAdd()] : []"
-            (selectedChange)="roleToAdd.set($event[0] ?? '')"
+            (selectedChange)="roleToAdd.set($event[0] || '')"
             [ariaLabel]="'SUBCONTRACTING.MATRIX.ADD_ROLE' | translate"
             [config]="{ fullWidth: true, searchable: true, placeholder: ('SUBCONTRACTING.MATRIX.ADD_ROLE' | translate) }" />
           <daf-button

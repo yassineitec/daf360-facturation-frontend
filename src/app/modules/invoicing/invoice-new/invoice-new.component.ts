@@ -17,6 +17,7 @@ import { StepLinesComponent,  StepLinesValue  } from './steps/step-lines.compone
 import { StepConditionsComponent, StepConditionsValue } from './steps/step-conditions.component';
 import { StepRecapComponent } from './steps/step-recap.component';
 import { InvoiceService } from '../invoice.service';
+import { InvoicePdfPreviewModalComponent } from '../invoice-detail/invoice-pdf-preview-modal.component';
 import { BillingService } from '../../affaires/billing/billing.service';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -55,7 +56,7 @@ const STEP_ICONS = ['folder_open', 'receipt', 'calendar_month', 'summarize'] as 
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, StepperComponent, ButtonComponent,
     StepAffaireComponent, StepLinesComponent, StepConditionsComponent, StepRecapComponent,
-    PageGuideComponent,
+    PageGuideComponent, InvoicePdfPreviewModalComponent,
   ],
   templateUrl: './invoice-new.component.html',
   styleUrl:    './invoice-new.component.scss',
@@ -440,6 +441,26 @@ export class InvoiceNewComponent implements OnInit {
   }
 
   saveDraft(): void { this.stepRecapRef()?.saveDraft(); }
+
+  // ── « Voir la facture » ─────────────────────────────────────────────────
+  readonly pdfPreviewRef = viewChild(InvoicePdfPreviewModalComponent);
+
+  /**
+   * Au récapitulatif d'un brouillon existant, avant enregistrement : le même PDF que
+   * « Prévisualiser la facture » de la fiche, mais avec les valeurs de l'assistant (le
+   * serveur les simule sans rien enregistrer). Pas en création (aucune facture à
+   * simuler), pas en amendement (l'amendement d'une facture émise n'est pas simulable),
+   * pas après l'enregistrement (le récapitulatif propose alors son propre export), et
+   * seulement pour les modes qui ont un PDF (mêmes modes que la fiche).
+   */
+  readonly canPreviewPdf = computed(() =>
+    this.step() === 4 && this.editInvoiceId() !== null && !this.amendMode()
+    && !this.alreadySaved() && (this.stepRecapRef()?.usesAvancementColumns() ?? false));
+
+  previewPdf(): void {
+    const req = this.stepRecapRef()?.buildRequest();
+    if (req) this.pdfPreviewRef()?.open(req);
+  }
 
   onAffaireDone(v: StepAffaireValue): void {
     const aff = this.stepAffaireRef()?.selectedAffaire();

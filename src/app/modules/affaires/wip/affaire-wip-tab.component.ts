@@ -41,7 +41,6 @@ import { RegieSelectionBody } from './regie-timesheet.model';
 import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE, LIVRABLE_BATCH_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from './wip-tm-collaborator-detail.component';
-import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Valeurs d'un panneau Filtres, à plat : select → code (`''` = tous), plage de dates →
  *  `Date[] | null`, champ texte → texte saisi. Forme gardée par les tableaux de l'onglet WIP. */
@@ -50,7 +49,7 @@ type WipFilterValues = Record<string, string | Date[] | null>;
 @Component({
   selector: 'app-affaire-wip-tab',
   standalone: true,
-  imports: [ExcelExportButtonComponent, DatePipe,
+  imports: [DatePipe,
     WipHoursPickerModalComponent, ActionMenuComponent, WipHistoryModalComponent, WipHistoryCardComponent,
     TranslatePipe, ButtonComponent, CardComponent, HelpPopoverComponent, FormFieldComponent, MultiDatePickerComponent, StepperComponent,
     DataTableComponent, DafCellDirective, DisplayCurrencyPipe, WipTmDetailTableComponent, WipTmCollaboratorDetailComponent,

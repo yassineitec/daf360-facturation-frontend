@@ -7,6 +7,7 @@ import { Subscription } from 'rxjs';
 import { ButtonComponent, ModalRef, ModalService } from '@khalilrebhiitec/daf360';
 
 import { InvoiceService } from '../invoice.service';
+import type { UpdateDraftRequest } from '../invoice.model';
 
 /**
  * « Prévisualiser la facture » — le PDF de la facture (même rendu que « Exporter en PDF »,
@@ -17,7 +18,9 @@ import { InvoiceService } from '../invoice.service';
  * application/pdf pour que le navigateur l'affiche au lieu de proposer un téléchargement.
  * Il est généré à chaque ouverture : l'aperçu reflète toujours les lignes actuelles.
  *
- * Monté une fois dans la page, ouvert avec `open()`.
+ * Monté une fois dans la page, ouvert avec `open()`. L'assistant de modification d'un
+ * brouillon l'ouvre avec `open(draft)` : le PDF reflète alors ses valeurs non enregistrées
+ * (POST /pdf-preview, rien n'est enregistré côté serveur).
  */
 @Component({
   selector: 'app-invoice-pdf-preview-modal',
@@ -85,6 +88,8 @@ export class InvoicePdfPreviewModalComponent {
 
   private modalRef: ModalRef | null = null;
   private sub?: Subscription;
+  /** Valeurs de l'assistant à prévisualiser ; null = la facture telle qu'enregistrée. */
+  private draft: UpdateDraftRequest | null = null;
   private readonly lang = signal<'fr' | 'en'>('fr');
 
   protected readonly loading   = signal(false);
@@ -110,8 +115,9 @@ export class InvoicePdfPreviewModalComponent {
     inject(DestroyRef).onDestroy(() => { this.modalRef?.close(); this.release(); });
   }
 
-  open(): void {
+  open(draft: UpdateDraftRequest | null = null): void {
     if (this.modalRef) return;
+    this.draft = draft;
     this.lang.set((this.translate.currentLang() ?? 'fr').toLowerCase() === 'en' ? 'en' : 'fr');
     this.modalRef = this.modal.open({
       title: this.translate.instant('INVOICING.DETAIL.PREVIEW.TITLE'),
@@ -148,7 +154,10 @@ export class InvoicePdfPreviewModalComponent {
     this.release();
     this.error.set(null);
     this.loading.set(true);
-    this.sub = this.svc.exportPdfPreview(this.invoiceId(), this.lang()).subscribe({
+    const pdf$ = this.draft
+      ? this.svc.previewDraftPdf(this.invoiceId(), this.draft, this.lang())
+      : this.svc.exportPdfPreview(this.invoiceId(), this.lang());
+    this.sub = pdf$.subscribe({
       next: blob => {
         this.objectUrl.set(URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })));
         this.loading.set(false);

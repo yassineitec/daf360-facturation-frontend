@@ -148,6 +148,13 @@ export class InvoiceService {
     return this.http.get(`${this.base}/invoices/${id}/pdf-preview`, { params, responseType: 'blob' });
   }
 
+  /** Même PDF que exportPdfPreview, avec les valeurs NON ENREGISTRÉES de l'assistant de
+   * modification d'un brouillon (même corps que updateDraft) — rien n'est enregistré. */
+  previewDraftPdf(id: number, dto: UpdateDraftRequest, lang?: string): Observable<Blob> {
+    const params = lang ? new HttpParams().set('lang', lang) : undefined;
+    return this.http.post(`${this.base}/invoices/${id}/pdf-preview`, dto, { params, responseType: 'blob' });
+  }
+
   /** WIP non facturé (période déjà clôturée) proposé au picker de la facture manuelle.
    * `billingMode` est un override optionnel : omis, le serveur déduit le mode de l'affaire
    * elle-même (FORFAIT/REGIE/LIVRABLE) comme avant ; passé explicitement (ex. "TS"), il

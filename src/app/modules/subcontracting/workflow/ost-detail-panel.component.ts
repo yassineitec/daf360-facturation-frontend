@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuComponent, ActionMenuItem, ProgressBarComponent, BadgeVariant, ButtonComponent, CardComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent,
-  AvatarComponent, MetricCardComponent, MetricCardOptions, MetricDelta, SectionCardComponent, SectionTitleComponent, SelectComponent, SelectOption, StatusBadgeComponent,
+  AvatarComponent, MetricCardComponent, MetricCardOptions, MetricDelta, SectionCardComponent, SelectComponent, SelectOption, StatusBadgeComponent,
   ModalButton, StepperConfig, StepperStep, TabItem, TabsComponent, UploadedFile,
 } from '@khalilrebhiitec/daf360';
 import { ModalButtonsMemo } from '../../../shared/modal-buttons';
@@ -30,7 +30,7 @@ type Dialog = null
 @Component({
   selector: 'app-ost-detail-panel',
   imports: [ActionMenuComponent, ProgressBarComponent, DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
-            FormFieldComponent, SelectComponent, AvatarComponent, SectionCardComponent, SectionTitleComponent, MetricCardComponent, TabsComponent,
+            FormFieldComponent, SelectComponent, AvatarComponent, SectionCardComponent, MetricCardComponent, TabsComponent,
             OstTarifsSectionComponent, OstSituationsSectionComponent,
             OstNegociationSectionComponent, DafModalComponent],
   templateUrl: './ost-detail-panel.component.html',
