@@ -12,6 +12,10 @@ import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
 import { SITUATION_BADGE_VARIANT } from '../subcontracting-display';
 import { ModalButtonsMemo } from '../../../shared/modal-buttons';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
+import { DatedAmount, sumInCurrency } from '../../../shared/display-sum';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { IsoDateCache, isoOf } from '../../../shared/iso-date';
 import {
   fmtAmt, fmtPct, forfaitAmount, linesAmount, monthToPeriode, periodeToMonth,
@@ -34,7 +38,8 @@ interface LineInput { tarifLigneId: number; libelle: string; unite: string | nul
   selector: 'app-ost-situations-section',
   imports: [DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, FormFieldComponent,
             SectionCardComponent, SelectComponent, DataTableComponent, DafCellDirective, MultiDatePickerComponent,
-            ActionMenuComponent],
+            ActionMenuComponent, DisplayCurrencyPipe],
+  providers: [DisplayCurrencyPipe],
   templateUrl: './ost-situations-section.component.html',
 })
 export class OstSituationsSectionComponent {
@@ -47,6 +52,11 @@ export class OstSituationsSectionComponent {
   private readonly wf = inject(StWorkflowService);
   private readonly translate = inject(TranslateService);
   private readonly modal = inject(ModalService);
+  // Taux mensuels de la fiche affaire (MonthlyCurrencyRateService) : chaque situation au taux
+  // moyen de son mois, comme le P&L.
+  private readonly currency = inject(DisplayCurrencyPipe);
+  private readonly rates = inject(CurrencyRateService);
+  private readonly display = inject(CurrencyDisplayService);
   private readonly dlgTpl = viewChild<TemplateRef<unknown>>('dlgTpl');
   private modalRef: ModalRef | null = null;
 
@@ -193,10 +203,10 @@ export class OstSituationsSectionComponent {
       mois: s.periode.slice(5, 7) + '/' + s.periode.slice(0, 4)
         + (this.byLines() && s.pctAvancement != null ? ' · ' + fmtPct(s.pctAvancement, 2) : ''),
       pct: s.pctAvancement != null ? fmtPct(s.pctAvancement, 2) : '—',
-      initial: fmtAmt(s.montantInitial, dev),
+      initial: this.currency.transform(s.montantInitial, dev, s.periode),
       mode: (s.modeValidation ? this.translate.instant('SUBCONTRACTING.SIT.MODE.' + s.modeValidation) : '—')
         + (s.pctValide != null ? ` (${fmtPct(s.pctValide, 2)})` : ''),
-      valide: fmtAmt(s.montantValide, dev),
+      valide: this.currency.transform(s.montantValide, dev, s.periode),
       statut: s.statut,
       _raw: s,
     }))];
@@ -263,14 +273,21 @@ export class OstSituationsSectionComponent {
     emptyMessage: this.translate.instant('SUBCONTRACTING.SIT.EMPTY'),
   }));
 
-  /** Ligne de total : montant initial (situations soumises ou au-delà), validé, payé. */
+  /** Ligne de total : montant initial (situations soumises ou au-delà), validé, payé — dans la
+   *  devise d'affichage, chaque situation convertie au taux moyen de son mois (le payé, au mois du
+   *  paiement) avant d'être additionnée, comme le P&L. Textes déjà formatés. */
   readonly totals = computed(() => {
     const l = this.situations();
-    const sum = (xs: StSituationDto[], f: (s: StSituationDto) => number | null) => xs.reduce((a, s) => a + (Number(f(s)) || 0), 0);
+    const dev = this.ordre().devise;
+    const target = this.display.selectedCurrency();
+    const sum = (xs: StSituationDto[], f: (s: StSituationDto) => number | null, at: (s: StSituationDto) => string) => {
+      const r = sumInCurrency(this.rates, target, xs.map(s => ({ amount: Number(f(s)) || 0, currency: dev, at: at(s) }) satisfies DatedAmount));
+      return this.currency.transform(r.amount, target, undefined, r.approximate);
+    };
     return {
-      initial: sum(l.filter(s => s.statut !== 'BROUILLON'), s => s.montantInitial),
-      valide: sum(l.filter(s => ['VALIDEE', 'EN_ATTENTE_PAIEMENT', 'PAYEE'].includes(s.statut)), s => s.montantValide),
-      paye: sum(l.filter(s => s.statut === 'PAYEE'), s => s.montantValide),
+      initial: sum(l.filter(s => s.statut !== 'BROUILLON'), s => s.montantInitial, s => s.periode),
+      valide: sum(l.filter(s => ['VALIDEE', 'EN_ATTENTE_PAIEMENT', 'PAYEE'].includes(s.statut)), s => s.montantValide, s => s.periode),
+      paye: sum(l.filter(s => s.statut === 'PAYEE'), s => s.montantValide, s => s.datePaiement ?? s.periode),
     };
   });
 

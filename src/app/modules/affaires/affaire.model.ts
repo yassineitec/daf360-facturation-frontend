@@ -196,13 +196,13 @@ export interface AffaireListItem {
   montantFacture?:    number | null;
   /** Liste : WIP déclaré + WIP TS déclaré — la même valeur que `AffaireKpisDto.wip`. */
   wip?:               number | null;
-  /** Liste uniquement : tuile Backlog de la fiche (budget + tous les TS − totalFacture). */
+  /** Liste uniquement : tuile Backlog de la fiche (budget + TS intégrés − totalFacture). */
   backlog?:           number | null;
   /** Liste uniquement : tuile « Total facturé » de la fiche (factures non PAID). */
   totalFacture?:      number | null;
   /** Liste uniquement : tuile « Encaissé » de la fiche (factures PAID). */
   totalEncaisse?:     number | null;
-  /** Liste uniquement : tuile « Budget TS » de la fiche (tous les TS, tous statuts). */
+  /** Liste uniquement : tuile « Budget TS » de la fiche (TS au statut INTEGRE seuls, depuis le 2026-12-16). */
   totalTs?:           number | null;
   /** Liste uniquement : tuile « WIP restant » de la fiche (WIP non facturé). */
   wipRestant?:        number | null;
@@ -303,7 +303,7 @@ export interface AffaireKpisDto {
    *  avec `ca` (somme des règlements reçus), qui alimente la marge et la jauge « Santé du
    *  projet » : les deux divergent dès qu'une facture est partiellement réglée. */
   totalEncaisse:              number;
-  /** Somme des montants estimés de tous les TS de l'affaire, tous statuts confondus —
+  /** Somme des montants estimés des TS de l'affaire au statut INTEGRE (2026-12-16) —
    *  la tuile « TS ». */
   totalTs:                    number;
   /** Tuile « Revenue » : WIP en attente (ni validé, ni facturé, ni rejeté) des onglets WIP

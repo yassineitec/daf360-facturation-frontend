@@ -12,7 +12,7 @@
   @if (selected(); as d) {
     <div #detailAnchor class="flex scroll-mt-4 flex-col gap-4">
       <!-- Le retour « Sous-traitances » est dans la barre du haut du détail. -->
-      <app-ost-detail-panel [detail]="d" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)" (back)="selected.set(null)" />
+      <app-ost-detail-panel [detail]="d" [listOrdre]="selectedListRow()" (changed)="onPanelChanged($event)" (editRequested)="openEdit($event)" (back)="selected.set(null)" />
     </div>
   } @else {
 

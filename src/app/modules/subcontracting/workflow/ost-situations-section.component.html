@@ -102,15 +102,15 @@
         <span class="mr-auto font-bold text-on-surface">{{ 'SUBCONTRACTING.SIT.TOTAL' | translate }}</span>
         <div class="flex items-baseline gap-2">
           <span class="text-on-surface-variant">{{ 'SUBCONTRACTING.SIT.COL.INITIAL' | translate }}</span>
-          <span class="font-semibold tabular-nums text-on-surface">{{ fmtAmt(totals().initial, o.devise) }}</span>
+          <span class="font-semibold tabular-nums text-on-surface">{{ totals().initial }}</span>
         </div>
         <div class="flex items-baseline gap-2">
           <span class="text-on-surface-variant">{{ 'SUBCONTRACTING.SIT.COL.VALIDE' | translate }}</span>
-          <span class="font-bold tabular-nums text-on-surface">{{ fmtAmt(totals().valide, o.devise) }}</span>
+          <span class="font-bold tabular-nums text-on-surface">{{ totals().valide }}</span>
         </div>
         <div class="flex items-baseline gap-2">
           <span class="text-on-surface-variant">{{ 'SUBCONTRACTING.BUDGET.PAYE' | translate }}</span>
-          <span class="font-bold tabular-nums text-teal">{{ fmtAmt(totals().paye, o.devise) }}</span>
+          <span class="font-bold tabular-nums text-teal">{{ totals().paye }}</span>
         </div>
       </div>
     }
@@ -216,7 +216,7 @@
                 · {{ ('SUBCONTRACTING.SIT.EVENT.' + v.evenement) | translate }}
                 · <span class="text-on-surface-variant">{{ v.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
                 @if (v.createdByName) { · {{ v.createdByName }} }
-                · <span class="tabular-nums">{{ fmtAmt(versionAmount(v.snapshotJson), o.devise) }}</span>
+                · <span class="tabular-nums">{{ versionAmount(v.snapshotJson) | displayCurrency : o.devise : dlg.situation.periode }}</span>
                 @if (v.motif) { · <span class="italic text-on-surface-variant">« {{ v.motif }} »</span> }
               </li>
             } @empty {

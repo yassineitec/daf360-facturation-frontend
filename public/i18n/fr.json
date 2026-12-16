@@ -5118,7 +5118,7 @@
     },
     "WIP": {
       "KPI_TS": "Budget TS",
-      "KPI_TS_HELP": "Somme des montants estimés de tous les travaux supplémentaires (TS) de l'affaire, quel que soit leur statut.",
+      "KPI_TS_HELP": "Somme des montants estimés des travaux supplémentaires (TS) de l'affaire au statut « Intégré au budget ».",
       "TS_ELIGIBLE_TITLE": "TS prêts à facturer",
       "TS_ELIGIBLE_EMPTY": "Aucun TS intégré disponible pour facturation.",
       "TS_ACTIVE_TITLE": "Soumissions en cours",
