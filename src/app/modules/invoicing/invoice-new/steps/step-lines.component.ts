@@ -1536,6 +1536,9 @@ export class StepLinesComponent {
     amounts.forEach((amount, id) => {
       const dto = this.pendingCarryForwardList().find(p => p.id === id);
       const isTsRow = dto ? this.isTsCarryForwardRow(dto) : false;
+      // Retenue à la source (V164) : `amount` est repris sur le solde hors RAS (et part tel
+      // quel dans sourceCarryForwards) ; la ligne facture `amount × rasFacteur`.
+      const lineAmount = this.majorer(amount, dto);
       const canMerge = isTsRow === this.isTsCarryForward();
       const targetLine = canMerge
         ? (this.linesArray.controls.find(c => this.lineMatchesContract(c as FormGroup, dto!, isTsRow)) as FormGroup | undefined) ?? null
@@ -1547,7 +1550,7 @@ export class StepLinesComponent {
           { sourceBillingLineId: id, amount },
         ];
         targetLine.get('sourceCarryForwards')!.setValue(sources);
-        const combinedAmount = (targetLine.get('prixUnitaireHt')!.value ?? 0) + amount;
+        const combinedAmount = this.round3((targetLine.get('prixUnitaireHt')!.value ?? 0) + lineAmount);
         targetLine.get('prixUnitaireHt')!.setValue(combinedAmount);
         const budgetAffaire = targetLine.get('budgetAffaire')!.value;
         if (budgetAffaire != null && budgetAffaire > 0) {
@@ -1557,8 +1560,9 @@ export class StepLinesComponent {
       }
 
       const budgetAffaire = dto?.budgetAffaire ?? null;
+      // Montant de ligne et budget sont tous deux majorés sous RAS : le % reste celui hors RAS.
       const pctAFacturer = (budgetAffaire != null && budgetAffaire > 0)
-        ? amount * 100 / budgetAffaire
+        ? lineAmount * 100 / budgetAffaire
         : null;
       // Differentiated now that a TS row can be picked alongside the affaire's own mode in
       // the SAME selection (see pendingCarryForwardList) — the resulting lines need their own
@@ -1570,7 +1574,7 @@ export class StepLinesComponent {
       g.patchValue({
         description:          this.translate.instant(labelKey, { id }),
         quantite:             1,
-        prixUnitaireHt:       amount,
+        prixUnitaireHt:       lineAmount,
         tauxTva:              0,
         sourceCarryForwards:  [{ sourceBillingLineId: id, amount }],
         tsId:                 isTsRow ? (dto?.tsId ?? null) : null,
@@ -1584,6 +1588,22 @@ export class StepLinesComponent {
     this.linesVersion.update(v => v + 1);
     this.closeCarryForwardPicker();
     this.carryForwardAmounts.set(new Map());
+  }
+
+  /**
+   * Retenue à la source (V164) : montant repris hors RAS → montant de la ligne de facture.
+   * Le facteur vient du serveur (`rasFacteur`, 1 sans RAS) ; une source introuvable dans la
+   * liste prend celui de n'importe quel solde de la même affaire, sinon 1.
+   */
+  private majorer(amount: number, dto: PendingCarryForwardDto | undefined): number {
+    const factor = dto?.rasFacteur
+      ?? this.pendingCarryForwardList().find(p => p.rasFacteur != null)?.rasFacteur
+      ?? 1;
+    return this.round3(amount * factor);
+  }
+
+  private round3(v: number): number {
+    return Math.round(v * 1000) / 1000;
   }
 
   // ── Détail dépliable des soldes WIP fusionnés dans une ligne ──────────────────
@@ -1613,7 +1633,9 @@ export class StepLinesComponent {
     if (!removed) return;
     const remaining = current.filter(s => s.sourceBillingLineId !== sourceBillingLineId);
     g.get('sourceCarryForwards')!.setValue(remaining);
-    const newAmount = (g.get('prixUnitaireHt')!.value ?? 0) - removed.amount;
+    // La source est hors RAS, la ligne majorée (V164) : on retire la part majorée.
+    const source = this.pendingCarryForwardList().find(p => p.id === sourceBillingLineId);
+    const newAmount = this.round3((g.get('prixUnitaireHt')!.value ?? 0) - this.majorer(removed.amount, source));
     g.get('prixUnitaireHt')!.setValue(newAmount);
     const budgetAffaire = g.get('budgetAffaire')!.value;
     if (budgetAffaire != null && budgetAffaire > 0) {

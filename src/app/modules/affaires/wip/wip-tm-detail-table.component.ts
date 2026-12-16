@@ -1,8 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { DataTableComponent, SearchToolbarComponent, TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
+import {
+  DataTableComponent, FilterField, FilterResult, SearchToolbarComponent, TableColumn, TableConfig, TableRow,
+} from '@khalilrebhiitec/daf360';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 import { WipTmHourDto } from './wip.model';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
+
+/** Valeur texte d'un champ de filtre (un select peut renvoyer une liste d'une valeur). */
+export function filterText(f: FilterResult, key: string): string {
+  const v = f[key];
+  return String((Array.isArray(v) ? v[0] : v) ?? '').trim();
+}
+
+/** Nombre saisi dans un champ de filtre (virgule acceptée), null si vide ou invalide. */
+export function filterNumber(f: FilterResult, key: string): number | null {
+  const s = filterText(f, key).replace(',', '.');
+  const n = Number(s);
+  return s && Number.isFinite(n) ? n : null;
+}
+
+/** « 400,00 / jour » — taux saisi sur la ressource de l'affaire / le collaborateur du TS. */
+export function rateLabel(translate: TranslateService, rate: number | null | undefined, rateType: string | null | undefined): string {
+  if (rate == null) return '—';
+  const value = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(rate);
+  return translate.instant(rateType === 'HOURLY' ? 'AFFAIRES.WIP.RATE_PER_HOUR' : 'AFFAIRES.WIP.RATE_PER_DAY', { rate: value });
+}
 /**
  * WIP T&M preview, aggregated one row per collaborator — the flat Date -> Collaborateur ->
  * Discipline -> WBS -> Document list this used to render directly became unreadable on a
@@ -16,15 +39,21 @@ import { searchTableRows, tableTools } from '../../../shared/table-tools';
 @Component({
   selector: 'app-wip-tm-detail-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, SearchToolbarComponent, TranslatePipe],
+  imports: [DataTableComponent, SearchToolbarComponent, TranslatePipe, ExcelExportButtonComponent],
   host: { class: 'block' },
   template: `
-    <!-- Barre ajoutée pour porter [table] : réinitialiser + choix des colonnes à droite. -->
+    <!-- Recherche, filtres, export Excel (Résumé / Détails / Heures par semaine), puis
+         réinitialiser + choix des colonnes du tableau. -->
     <daf-search-toolbar [card]="false"
       [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
       [value]="search()" [debounce]="200"
       (valueChange)="search.set($event)"
-      [table]="detailTable" />
+      [filterFields]="filterFields()" [filterConfig]="{ initialValues: filters() }"
+      (filterApply)="filters.set($event)" (filterReset)="filters.set({})"
+      [table]="detailTable">
+      <app-excel-export-button [title]="'AFFAIRES.WIP.EXPORT_EXCEL' | translate"
+        [disabled]="!hours().length" [loading]="exportLoading()" (pressed)="exportClick.emit()" />
+    </daf-search-toolbar>
     <daf-data-table #detailTable [columns]="columns()" [rows]="filteredRows()" [config]="config()"
       (rowClick)="collaboratorSelected.emit($any($event)['userId'])" />
   `,
@@ -33,20 +62,31 @@ export class WipTmDetailTableComponent {
   private readonly translate = inject(TranslateService);
 
   hours = input.required<WipTmHourDto[]>();
+  exportLoading = input(false);
   collaboratorSelected = output<number>();
+  /** Export Excel des heures du calcul (même classeur que la fenêtre des heures). */
+  exportClick = output<void>();
 
   protected readonly aggregates = computed(() => {
-    const byUser = new Map<number, { userId: number; userFullName: string; totalHours: number; totalCost: number; days: Set<string> }>();
+    const byUser = new Map<number, {
+      userId: number; userFullName: string; totalHours: number; totalCost: number; totalAmount: number;
+      rate: number | null; rateType: string | null; days: Set<string>;
+    }>();
     for (const h of this.hours()) {
-      const entry = byUser.get(h.userId) ?? { userId: h.userId, userFullName: h.userFullName, totalHours: 0, totalCost: 0, days: new Set<string>() };
-      entry.totalHours += h.hoursValidated;
-      entry.totalCost  += h.costAmount;
+      const entry = byUser.get(h.userId) ?? {
+        userId: h.userId, userFullName: h.userFullName, totalHours: 0, totalCost: 0, totalAmount: 0,
+        rate: null, rateType: null, days: new Set<string>(),
+      };
+      entry.totalHours  += h.hoursValidated;
+      entry.totalCost   += h.costAmount;
+      entry.totalAmount += h.rateAmount ?? 0;
+      if (entry.rate == null && h.rate != null) { entry.rate = h.rate; entry.rateType = h.rateType ?? null; }
       entry.days.add(h.workDate);
       byUser.set(h.userId, entry);
     }
     return [...byUser.values()]
-      .map(e => ({ userId: e.userId, userFullName: e.userFullName, totalHours: e.totalHours, totalCost: e.totalCost, daysWorked: e.days.size }))
-      .sort((a, b) => b.totalCost - a.totalCost);
+      .map(e => ({ ...e, daysWorked: e.days.size }))
+      .sort((a, b) => b.totalAmount - a.totalAmount);
   });
 
   protected readonly columns = computed<TableColumn[]>(() => {
@@ -58,7 +98,12 @@ export class WipTmDetailTableComponent {
       { key: 'daysWorked', label: t('AFFAIRES.WIP.COL_DAYS'),         type: 'text', sortable: true },
       { key: 'hours',      label: t('AFFAIRES.WIP.COL_HOURS'),        type: 'text', sortable: true,
         sortAccessor: row => row['_hours'] as number },
-      { key: 'cost',       label: t('AFFAIRES.WIP.COL_COST'),         type: 'text', sortable: true,
+      // Taux saisi sur la ressource de l'affaire / le collaborateur du TS, et ce qu'il facture.
+      { key: 'rate',       label: t('AFFAIRES.WIP.COL_RATE'),         type: 'text', sortable: true,
+        sortAccessor: row => (row['_rate'] as number | null) ?? 0 },
+      { key: 'amount',     label: t('AFFAIRES.WIP.COL_BILLED_AMOUNT'), type: 'text', sortable: true,
+        sortAccessor: row => row['_amount'] as number },
+      { key: 'cost',       label: t('AFFAIRES.WIP.COL_INTERNAL_COST'), type: 'text', sortable: true,
         sortAccessor: row => row['_cost'] as number },
     ];
   });
@@ -70,15 +115,49 @@ export class WipTmDetailTableComponent {
       user:       a.userFullName,
       daysWorked: a.daysWorked,
       hours:      a.totalHours.toFixed(2),
+      rate:       rateLabel(this.translate, a.rate, a.rateType),
+      amount:     this.fmtAmt(a.totalAmount),
       cost:       this.fmtAmt(a.totalCost),
       _hours:     a.totalHours,
+      _rate:      a.rate,
+      _amount:    a.totalAmount,
       _cost:      a.totalCost,
     })),
   );
 
-  /** Recherche de la barre au-dessus du tableau, filtrée côté client. */
-  protected readonly search = signal('');
-  protected readonly filteredRows = computed(() => searchTableRows(this.rows(), this.columns(), this.search()));
+  /** Recherche + filtres de la barre au-dessus du tableau, côté client. */
+  protected readonly search  = signal('');
+  protected readonly filters = signal<FilterResult>({});
+
+  protected readonly filterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { name: 'user', label: t('AFFAIRES.WIP.COL_COLLABORATOR'), type: 'select',
+        options: this.aggregates().map(a => ({ value: a.userFullName, label: a.userFullName })) },
+      { name: 'hoursMin',  label: t('AFFAIRES.WIP.PICK.FILTER_HOURS_MIN'), type: 'text' },
+      { name: 'hoursMax',  label: t('AFFAIRES.WIP.PICK.FILTER_HOURS_MAX'), type: 'text' },
+      { name: 'amountMin', label: t('AFFAIRES.WIP.HISTORY_FILTER_AMOUNT_MIN'), type: 'text' },
+      { name: 'amountMax', label: t('AFFAIRES.WIP.HISTORY_FILTER_AMOUNT_MAX'), type: 'text' },
+    ];
+  });
+
+  protected readonly filteredRows = computed(() => {
+    const f = this.filters();
+    const user = filterText(f, 'user');
+    const hMin = filterNumber(f, 'hoursMin'), hMax = filterNumber(f, 'hoursMax');
+    const aMin = filterNumber(f, 'amountMin'), aMax = filterNumber(f, 'amountMax');
+    const rows = this.rows().filter(r => {
+      if (user && r['user'] !== user) return false;
+      const h = r['_hours'] as number, a = r['_amount'] as number;
+      if (hMin != null && h < hMin) return false;
+      if (hMax != null && h > hMax) return false;
+      if (aMin != null && a < aMin) return false;
+      if (aMax != null && a > aMax) return false;
+      return true;
+    });
+    return searchTableRows(rows, this.columns(), this.search());
+  });
 
   protected readonly config = computed<TableConfig>(() => ({
     showHeader: false,

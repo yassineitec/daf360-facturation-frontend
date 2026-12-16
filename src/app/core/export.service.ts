@@ -77,6 +77,8 @@ export class ExportService {
     from: string | null; to: string | null; granularity: string; includeTs: boolean;
     statuses: string[]; view: string; selection: string[]; cumul: boolean;
     target: number | null; targetLabel: string | null; keys: string[]; withTotal: boolean;
+    /** Objectif propre à chaque période (clé → montant) ; null = `target` sur chaque ligne. */
+    targets: Record<string, number> | null;
   }): Observable<Blob> {
     return this.post(`/affaires/${affaireId}/export/chart-table.xlsx`, body);
   }

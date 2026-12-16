@@ -334,7 +334,7 @@ export class SalaryAdvanceListComponent implements OnInit {
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     return this.visible().map(a => {
       const actions: EntityCardAction[] = [];
-      if (this.canAct(a)) actions.push({ id: 'decide', icon: 'gavel', tooltip: t('FACTURATION.ADVANCES.DECIDE') });
+      if (this.canAct(a)) actions.push({ id: 'decide', icon: 'fact_check', tooltip: t('FACTURATION.ADVANCES.DECIDE') });
       actions.push({ id: 'detail', icon: 'visibility', tooltip: t('FACTURATION.ADVANCES.DETAIL') });
       const done = a.status === 'REPAID' || a.status === 'REJECTED' || a.status === 'CANCELLED';
       return {

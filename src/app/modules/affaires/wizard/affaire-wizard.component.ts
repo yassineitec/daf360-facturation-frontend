@@ -364,6 +364,8 @@ export class AffaireWizardComponent implements OnInit {
         if (!d.billingMode)                                     missing.push(this.translate.instant('AFFAIRES.wizard.shell.val.billing_mode'));
         if (!d.budgetPrevisionnel || d.budgetPrevisionnel <= 0) missing.push(this.translate.instant('AFFAIRES.wizard.shell.val.budget'));
         if (!d.contractCurrency?.trim())                        missing.push(this.translate.instant('AFFAIRES.wizard.shell.val.currency'));
+        if (d.rasClient && !(d.rasTauxPct != null && d.rasTauxPct > 0 && d.rasTauxPct <= 100))
+                                                                missing.push(this.translate.instant('AFFAIRES.wizard.shell.val.ras_taux'));
         // Au moins un contact : l'activation le refuse de toute façon, mais le dire
         // dès l'étape 2 vaut mieux que de le découvrir cinq étapes plus loin.
         if (!d.contactIds.length)                               missing.push(this.translate.instant('AFFAIRES.wizard.shell.val.contact'));
@@ -432,7 +434,9 @@ export class AffaireWizardComponent implements OnInit {
         return !!(
           d.paysId && d.clientId && d.clientKycDone && d.intitule?.trim() &&
           d.billingMode && d.budgetPrevisionnel && d.budgetPrevisionnel > 0 &&
-          d.contractCurrency?.trim() && d.contactIds.length > 0
+          d.contractCurrency?.trim() && d.contactIds.length > 0 &&
+          // RG-01 : case RAS cochée → taux obligatoire (0 < taux ≤ 100).
+          (!d.rasClient || (d.rasTauxPct != null && d.rasTauxPct > 0 && d.rasTauxPct <= 100))
         );
 
       case 3: {
@@ -623,6 +627,9 @@ export class AffaireWizardComponent implements OnInit {
             billingPeriod:      d.billingPeriod,
             budgetPrevisionnel: d.budgetPrevisionnel ?? null,
             billingMode:        d.billingMode ?? null,
+            // Retenue à la source (V164) : toujours envoyée, décochée = taux effacé (RG-05).
+            rasClient:          !!d.rasClient,
+            rasTauxPct:         d.rasClient ? (d.rasTauxPct ?? null) : null,
             // Référence et pays n'étaient jamais renvoyés après la création : une
             // correction au retour sur l'étape 2 (ou en modification) se perdait sans
             // message. Le pays ne part qu'en création : en modification, il passe par la
@@ -680,6 +687,8 @@ export class AffaireWizardComponent implements OnInit {
       // DTO limitée à AV|JAL|TM|CP|RMB), d'où l'ancien détour par JAL.
       billingMode:           d.billingMode || null,
       budgetPrevisionnel:    d.budgetPrevisionnel   ?? null,
+      rasClient:             !!d.rasClient,
+      rasTauxPct:            d.rasClient ? (d.rasTauxPct ?? null) : null,
       contractCurrency:      d.contractCurrency     || 'EUR',
       billingPeriod:         d.billingPeriod        || 'MONTHLY',
       // Les contacts partent AVEC l'affaire, en UN appel : le destinataire des factures

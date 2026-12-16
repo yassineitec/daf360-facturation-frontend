@@ -91,6 +91,9 @@ export class AffaireWizardService {
     reference?: string | null;
     /** Accepté par le serveur seulement tant que l'affaire est un brouillon. */
     paysId?: number | null;
+    /** V164 — retenue à la source ; cochée → rasTauxPct obligatoire (RG-01). */
+    rasClient?: boolean | null;
+    rasTauxPct?: number | null;
   }): Observable<unknown> {
     return this.http.patch<unknown>(
       `${this.base}/${id}`,

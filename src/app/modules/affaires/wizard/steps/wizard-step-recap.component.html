@@ -56,6 +56,24 @@
         </div>
       }
 
+      <!-- Retenue à la source (V164) -->
+      <div class="recap-field">
+        <p class="recap-label">{{ 'AFFAIRES.wizard.recap.ras' | translate }}</p>
+        <p class="recap-value">
+          @if (draft.rasClient && draft.rasTauxPct) {
+            {{ 'AFFAIRES.wizard.recap.ras_yes' | translate: { taux: (draft.rasTauxPct | number:'1.0-2') } }}
+          } @else {
+            {{ 'AFFAIRES.wizard.recap.ras_no' | translate }}
+          }
+        </p>
+      </div>
+      @if (draft.rasClient && draft.rasTauxPct && draft.budgetPrevisionnel) {
+        <div class="recap-field">
+          <p class="recap-label">{{ 'AFFAIRES.wizard.info.ras_budget_label' | translate }}</p>
+          <p class="recap-value recap-value--teal">{{ draft.budgetPrevisionnel * (1 + draft.rasTauxPct / 100) | number:'1.3-3' }} {{ draft.contractCurrency }}</p>
+        </div>
+      }
+
       @if (draft.reference) {
         <div class="recap-field">
           <p class="recap-label">{{ 'AFFAIRES.wizard.recap.reference' | translate }}</p>
