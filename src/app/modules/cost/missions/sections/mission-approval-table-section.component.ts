@@ -7,14 +7,10 @@ import {
 import { TableActionComponent } from '../../../../shared/table-action.component';
 import { initials } from '../../cost-display';
 import {
-  MISSION_SCOPE_VARIANT, MISSION_URGENCY_VARIANT, MissionApprovalItem,
-  missionScopeKey, missionUrgencyKey,
+  MISSION_SCOPE_VARIANT, MissionApprovalItem, missionScopeKey,
 } from '../mission-approval-item';
 import { MissionDecisionKind } from './mission-approval-cards-section.component';
 import { tableTools } from '../../../../shared/table-tools';
-
-/** Tri de la colonne urgence : de la moins à la plus pressante. */
-const URGENCY_RANK: Record<string, number> = { normal: 0, soon: 1, urgent: 2 };
 
 /**
  * List view of `/finance/cost/missions` on the house table style (§6b), over the same
@@ -74,22 +70,20 @@ export class MissionApprovalTableSectionComponent {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
     // Tri local : la file des ordres de mission arrive entière, sans pagination. Période,
-    // montant et urgence se trient sur leur valeur, pas sur le libellé affiché.
+    // le montant se trie sur leur valeur, pas sur le libellé affiché.
     const item = (row: TableRow) => row['_item'] as MissionApprovalItem;
     return [
       { key: 'employee',    label: t('FACTURATION.MISSIONS.COL_EMPLOYEE'), type: 'avatar', sortable: true },
-      { key: 'scope',       label: t('FACTURATION.MISSIONS.SCOPE'), type: 'badge', sortable: true },
+      { key: 'pays',        label: t('FACTURATION.MISSIONS.COL_PAYS'), sortable: true },
       { key: 'destination', label: t('FACTURATION.MISSIONS.COL_DESTINATION'), sortable: true },
+      { key: 'scope',       label: t('FACTURATION.MISSIONS.SCOPE'), type: 'badge', sortable: true },
       { key: 'period',      label: t('FACTURATION.MISSIONS.COL_PERIOD'), sortable: true,
         sortAccessor: row => item(row).mission.startDate },
-      // Durée en jours, affichée sur les cartes.
-      { key: 'duration',    label: t('FACTURATION.MISSIONS.DURATION'), align: 'right', sortable: true,
-        sortAccessor: row => item(row).mission.durationDays ?? 0 },
-      { key: 'validatedBy', label: t('FACTURATION.MISSIONS.COL_HR'), sortable: true },
       { key: 'amount',      label: t('FACTURATION.MISSIONS.COL_TOTAL'), align: 'right', sortable: true,
         sortAccessor: row => item(row).amount },
-      { key: 'urgency',     label: t('FACTURATION.MISSIONS.COL_URGENCY'), type: 'badge', sortable: true,
-        sortAccessor: row => URGENCY_RANK[item(row).urgency] },
+      { key: 'currency',    label: t('FACTURATION.MISSIONS.COL_CURRENCY'), sortable: true },
+      { key: 'submittedBy', label: t('FACTURATION.MISSIONS.COL_SUBMITTED_BY'), sortable: true },
+      { key: 'status',      label: t('FACTURATION.MISSIONS.COL_STATUS'), type: 'badge' },
       // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
       // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
       { key: '_actions',    label: '', align: 'right', width: '9.5rem' }, // 3 boutons
@@ -108,18 +102,20 @@ export class MissionApprovalTableSectionComponent {
         initials: initials(item.employee),
         subtitle: item.title,
       },
+      pays: item.paysName,
+      destination: item.destination,
       scope: {
         label: t(missionScopeKey(item.scope)),
         options: { variant: MISSION_SCOPE_VARIANT[item.scope], size: 'sm' },
       } satisfies BadgeCell,
-      destination: item.destination,
       period: item.periodLabel,
-      duration: this.translate.instant('FACTURATION.MISSIONS.DAYS', { days: item.mission.durationDays }),
-      validatedBy: item.validatedBy,
-      amount: item.amountLabel,
-      urgency: {
-        label: t(missionUrgencyKey(item.urgency)),
-        options: { variant: MISSION_URGENCY_VARIANT[item.urgency], dot: true, size: 'sm' },
+      // Le montant seul ; la devise a sa propre colonne.
+      amount: item.amountLabel.replace(' ' + item.currency, ''),
+      currency: item.currency || '—',
+      submittedBy: item.submittedBy,
+      status: {
+        label: t('FACTURATION.MISSIONS.STATUS_PENDING_FINANCE'),
+        options: { variant: 'warning', dot: true, size: 'sm' },
       } satisfies BadgeCell,
       _item: item,
     }));

@@ -6,7 +6,7 @@ import {
 
 import { initials } from '../../cost-display';
 import {
-  MissionApprovalItem, missionUrgencyKey,
+  MissionApprovalItem,
 } from '../mission-approval-item';
 
 /** The three things finance can do with a mission. */
@@ -80,15 +80,13 @@ export class MissionApprovalCardsSectionComponent {
         clickable: false,
         image: {
           initials: initials(item.employee),
-          // Complete literal class (§3) — a mission leaving in three days is the urgent one.
-          badgeBg: item.urgency === 'urgent' ? 'bg-danger' : undefined,
         },
         metadata: {
           title: item.employee,
           // The subject leads: finance is deciding on a trip, not on a person.
           subtitle: `${item.title} · ${item.destination}`,
-          status: item.urgency === 'normal' ? 'active' : 'pending',
-          statusLabel: t(missionUrgencyKey(item.urgency)),
+          status: 'pending',
+          statusLabel: t('FACTURATION.MISSIONS.STATUS_PENDING_FINANCE'),
         },
         metricsColumns: 2,
         metrics: item.metrics,
