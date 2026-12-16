@@ -505,11 +505,11 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
        (bg-chart-pending = var(--color-chart-pending)…) : on ne les redéfinit qu'ici, le reste de
        l'application garde les siennes. Variantes choisies pour que le montant s'écrive en foncé
        (INSIDE_TEXT de la lib : text-on-surface), lisible sur ces teintes claires.
-         pending  → WIP (#7AAEEA)          refused → TS WIP (#4A86D4)
+         pending  → WIP (#8CC0EB)          refused → TS WIP (#4A86D4)
          warning  → Facturé WIP (#F5A962)  tertiary → Facturé TS WIP (#E08A3C)
          success  → Encaissé (#6CC3AB) */
     .chart-plot {
-      --color-chart-pending: #7AAEEA;
+      --color-chart-pending: #8CC0EB;
       --color-chart-refused: #4A86D4;
       --color-warning:       #F5A962;
       --color-tertiary:      #E08A3C;
@@ -521,6 +521,13 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
        avec l'écart d'origine de la lib (gap-2) ; avec beaucoup de périodes elles rétrécissent
        comme avant. Avec peu de périodes, elles s'élargissent jusqu'à --chart-col-max
        (chartColMax). La lib n'a pas d'option de largeur, d'où ::ng-deep. */
+    /* Montants des barres groupées (graphique combiné) écrits à l'horizontale (demande du
+       2026-12-15) : la lib les écrit de bas en haut ([writing-mode:vertical-rl] rotate-180). Sans la
+       rotation, l'écart se met sous le texte (au-dessus de la barre) ou au-dessus (dans la barre). */
+    .chart-plot ::ng-deep span[class*="vertical-rl"] {
+      writing-mode: horizontal-tb; rotate: none; padding: 0 0 0.25rem;
+    }
+    .chart-plot ::ng-deep span[class*="vertical-rl"][class*="translate-y-full"] { padding: 0.25rem 0 0; }
     /* Écart entre les barres et entre leurs libellés d'axe, réglé par --chart-gap (chartColGap). */
     .chart-plot ::ng-deep div[role="img"],
     .chart-plot ::ng-deep div[role="img"] + div[aria-hidden="true"] { column-gap: var(--chart-gap, 0.5rem); }
@@ -1792,7 +1799,9 @@ export class AffaireDetailComponent implements OnInit {
   readonly chartGranularity = signal<ChartGranularity>(asGranularity(this.chartQueryParams.get('cg')));
   readonly chartView        = signal<'PERIOD' | 'CUMUL'>(
     this.chartQueryParams.get('cv') === 'CUMUL' ? 'CUMUL' : 'PERIOD');
-  readonly chartStatuses    = signal<ChartWipStatus[]>(asStatuses(this.chartQueryParams.get('cs')));
+  // Filtre « Statuts du WIP » retiré (2026-12-15) : l'histogramme et son tableau ne montrent plus
+  // que WIP / TS WIP, tous statuts confondus. Un ancien lien avec ?cs= est ignoré.
+  readonly chartStatuses    = signal<ChartWipStatus[]>([...WIP_STATUS_ORDER]);
   readonly chartIncludeTs   = signal(this.chartQueryParams.get('cts') !== '0');
   /** Les séries affichées : une seule (diapositive classique) ou plusieurs (Ctrl + clic). */
   readonly chartSelection   = signal<ChartSlideId[]>(asSelection(this.chartQueryParams.get('cc')));
@@ -1917,8 +1926,6 @@ export class AffaireDetailComponent implements OnInit {
         options: [{ value: 'QUARTER', label: t('GRAN_QUARTER') }, { value: 'YEAR', label: t('GRAN_YEAR') }] },
       { name: 'view', label: t('VIEW'), type: 'select', placeholder: t('VIEW_PERIOD'),
         options: [{ value: 'CUMUL', label: t('VIEW_CUMUL') }] },
-      { name: 'statuses', label: t('WIP_STATUSES'), type: 'multiselect', placeholder: t('STATUS_ALL'),
-        options: WIP_STATUS_ORDER.map(s => ({ value: s, label: this.wipStatusLabel(s) })) },
       { name: 'excludeTs', label: t('EXCLUDE_TS'), type: 'checkbox' },
     ];
   });
@@ -2369,7 +2376,11 @@ export class AffaireDetailComponent implements OnInit {
    */
   private chartColWidth(bars: ChartBar[]): string {
     const series = Math.max(1, ...bars.map(b => b.group?.length ?? 1));
-    if (series > 1) return `${Math.max(5, series * 2.25)}rem`;
+    // Barres groupées : montants à l'horizontale, chaque série prend la largeur de son plus long montant.
+    if (series > 1) {
+      const longestItem = Math.max(0, ...bars.flatMap(b => (b.group ?? []).map(g => (g.dataLabel ?? '').length)));
+      return `max(${Math.max(5, series * 2.25)}rem, calc(${series} * (${longestItem}ch + 0.5rem)))`;
+    }
     const longest = Math.max(0, ...bars.map(b => Math.max((b.dataLabel ?? '').length,
       ...b.label.split('\n').map(l => l.length))));
     return `max(5rem, calc(${longest}ch + 1.5rem))`;
@@ -2529,41 +2540,31 @@ export class AffaireDetailComponent implements OnInit {
 
     // Période : triée dans l'ordre chronologique (index de la barre), pas alphabétique.
     const columns: TableColumn[] = [{ key: 'period', label: t('TABLE_PERIOD'), sortable: true, sortAccessor: raw('period') }];
+    // Tableau = colonnes des trois tableaux simples (demandes du 2026-12-15) : pour chaque série
+    // affichée, ses deux parts — WIP / TS WIP, Facturé WIP / Facturé TS WIP, Encaissé WIP /
+    // Encaissé TS WIP. Graphique combiné compris : il juxtapose les colonnes des séries choisies.
+    // Plus de détail par statut, de total par série, de nombre de factures / paiements, de taux
+    // encaissé / facturé ni d'objectif.
+    const PARTS: Record<ChartSlideId, [string, string, string, string]> = {
+      WIP:      ['wipAff', 'WIP_AFFAIRE', 'wipTs', 'WIP_TS'],
+      INVOICED: ['invAff', 'INV_AFFAIRE', 'invTs', 'INV_TS'],
+      PAYMENTS: ['payAff', 'PAY_AFFAIRE', 'payTs', 'PAY_TS'],
+    } as Record<ChartSlideId, [string, string, string, string]>;
+    // « Exclure les TS » ne retire que le WIP des TS (le serveur ignore ses lignes) : la colonne
+    // TS WIP, toujours à 0, disparaît ; les factures et paiements des TS restent comptés.
     for (const id of sel) {
-      if (id === 'WIP') {
-        // Les deux parts du graphique (WIP de l'affaire, WIP des TS), puis le détail par statut.
-        if (!combined) {
-          columns.push(amount('wipAff', t('WIP_AFFAIRE')));
-          columns.push(amount('wipTs', t('WIP_TS')));
-        }
-        if (statuses.length > 1) {
-          statuses.forEach(st => columns.push(amount('wip_' + st, this.wipStatusLabel(st))));
-          columns.push(amount('wip', combined ? this.combineLabel('WIP') : t('TOTAL')));
-        } else {
-          columns.push(amount('wip', combined ? this.combineLabel('WIP')
-            : statuses.length ? this.wipStatusLabel(statuses[0]) : t('TOTAL')));
-        }
-      } else if (id === 'INVOICED') {
-        if (!combined) {
-          columns.push(amount('invAff', t('INV_AFFAIRE')));
-          columns.push(amount('invTs', t('INV_TS')));
-        }
-        columns.push(amount('invoiced', combined ? this.combineLabel('INVOICED') : t(cumul ? 'INVOICED_CUMUL' : 'INVOICED')));
-        if (!combined) columns.push(count('invoiceCount', countLabel('TABLE_INVOICE_COUNT')));
-      } else {
-        columns.push(amount('payments', combined ? this.combineLabel('PAYMENTS') : t(cumul ? 'COLLECTED_CUMUL' : 'COLLECTED')));
-        if (!combined) columns.push(count('paymentCount', countLabel('TABLE_PAYMENT_COUNT')));
-      }
+      const p = PARTS[id];
+      if (!p) continue;
+      columns.push(amount(p[0], t(p[1])));
+      if (id !== 'WIP' || this.chartIncludeTs()) columns.push(amount(p[2], t(p[3])));
     }
-    if (withRate) columns.push(count('rate', t('CMP_STAT_COLLECTED')));
-    if (target > 0) columns.push(amount('target', targetLabel));
-    if (withReached) columns.push(count('reached', t(cumul ? 'STAT_BUDGET' : 'STAT_TARGET')));
+    void statuses; void withRate; void withReached; void count; void countLabel;
 
     // `at` : fin de la période de la ligne — chaque mois converti à son propre taux, comme le P&L ;
     // absent (ligne Total) = mois en cours.
     const rowOf = (id: string, index: number, period: string, invoiced: number, wip: ChartWipAmounts,
                    payments: number, invoiceCount: number, paymentCount: number, rowTarget: number,
-                   tsWip: ChartWipAmounts, tsInvoiced: number, at?: string): TableRow => {
+                   tsWip: ChartWipAmounts, tsInvoiced: number, tsPayments: number, at?: string): TableRow => {
       const wipTotal = this.wipOf(wip);
       const wipTs    = this.wipOf(tsWip);
       const row: TableRow = {
@@ -2581,6 +2582,8 @@ export class AffaireDetailComponent implements OnInit {
         wipTs:  this.money(wipTs, undefined, at),            _wipTs:  wipTs,
         invAff: this.money(invoiced - tsInvoiced, undefined, at), _invAff: invoiced - tsInvoiced,
         invTs:  this.money(tsInvoiced, undefined, at),            _invTs:  tsInvoiced,
+        payAff: this.money(payments - tsPayments, undefined, at), _payAff: payments - tsPayments,
+        payTs:  this.money(tsPayments, undefined, at),            _payTs:  tsPayments,
       };
       statuses.forEach(st => {
         row['wip_' + st]  = this.money(wipAmount(wip, st), undefined, at);
@@ -2589,9 +2592,9 @@ export class AffaireDetailComponent implements OnInit {
       return row;
     };
 
-    const rows = series.map(({ bucket, invoiced, wip, payments, tsWip, tsInvoiced }, i) => rowOf(
+    const rows = series.map(({ bucket, invoiced, wip, payments, tsWip, tsInvoiced, tsPayments }, i) => rowOf(
       bucket.key, i, this.bucketLongLabel(bucket), invoiced, wip, payments,
-      bucket.invoiceCount, bucket.paymentCount, target, tsWip, tsInvoiced, bucket.end));
+      bucket.invoiceCount, bucket.paymentCount, target, tsWip, tsInvoiced, tsPayments, bucket.end));
     let total: TableRow | null = null;
 
     if (!cumul && series.length > 1) {
@@ -2608,7 +2611,7 @@ export class AffaireDetailComponent implements OnInit {
       };
       total = rowOf('__total__', series.length, t('TOTAL'), sum(x => x.invoiced), wipSum, sum(x => x.payments),
         sum(x => x.bucket.invoiceCount), sum(x => x.bucket.paymentCount), target * series.length,
-        tsWipSum, sum(x => x.tsInvoiced));
+        tsWipSum, sum(x => x.tsInvoiced), sum(x => x.tsPayments));
     }
     return { columns, rows, total, target: target > 0 ? target : null, targetLabel };
   });
