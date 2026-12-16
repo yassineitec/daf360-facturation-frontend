@@ -15,13 +15,13 @@ import {
   ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 
-import { MissionApprovalService, MissionDto, MissionScope } from './mission-approval.service';
-import { ExportService } from '../../../core/export.service';
-import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
-import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
 import {
-  MissionApprovalItem, MissionUrgency, daysUntil, localeOf, missionAmountLabel,
-  missionDate, missionDestination, missionUrgency,
+  MissionApprovalService, MissionDto, MissionExpenseLineDto, MissionScope,
+} from './mission-approval.service';
+import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
+import {
+  MissionApprovalItem, expenseCategoryKey, formatMoney, localeOf, missionAmountLabel,
+  missionDate, missionDestination,
 } from './mission-approval-item';
 import {
   MissionApprovalCardsSectionComponent, MissionDecisionKind,
@@ -53,7 +53,6 @@ interface DetailRow {
  */
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
-import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — `target` = un `data-guide` du gabarit. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -71,7 +70,7 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-mission-approval-queue',
   standalone: true,
-  imports: [ExcelExportButtonComponent, 
+  imports: [
     TranslatePipe, MetricCardComponent,
     SearchToolbarComponent, FormFieldComponent, SectionCardComponent,
     MissionApprovalCardsSectionComponent, MissionApprovalTableSectionComponent,
@@ -98,55 +97,6 @@ export class MissionApprovalQueueComponent implements OnInit {
   private readonly svc = inject(MissionApprovalService);
   private readonly modal = inject(ModalService);
   private readonly translate = inject(TranslateService);
-  private readonly exportSvc = inject(ExportService);
-
-  /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
-  readonly exporting = signal(false);
-
-  /**
-   * Export généré par le backend facturation (MissionExportController) : les missions
-   * AFFICHÉES (recherche + filtres), dans l'ordre de l'écran. Elles viennent de rh-service,
-   * que la facturation ne peut pas relire : on les envoie telles que reçues (dates en jours ISO).
-   */
-  exportExcel(): void {
-    const items = this.visibleItems();
-    if (!items.length) return;
-    const day = (iso: string | null | undefined) => iso ? iso.slice(0, 10) : null;
-    const missions = items.map(({ mission: m }) => ({
-      id: m.id,
-      employeeName: m.employeeName,
-      employeeRoleName: m.employeeRoleName,
-      title: m.title,
-      startDate: day(m.startDate),
-      endDate: day(m.endDate),
-      durationDays: m.durationDays,
-      scope: m.scope,
-      city: m.city,
-      countryLabel: m.countryLabel,
-      hrValidatedByName: m.hrValidatedByName,
-      hrValidatedAt: day(m.hrValidatedAt),
-      hrNotes: m.hrNotes,
-      expenses: m.expenses ? {
-        currency: m.expenses.currency,
-        missionAllowance: m.expenses.missionAllowance,
-        lodgingCost: m.expenses.lodgingCost,
-        hotelName: m.expenses.hotelName,
-        nights: m.expenses.nights,
-        transportMode: m.expenses.transportMode,
-        transportCarrier: m.expenses.transportCarrier,
-        ticketCost: m.expenses.ticketCost,
-        visaFees: m.expenses.visaFees,
-        insuranceFees: m.expenses.insuranceFees,
-        otherFees: m.expenses.otherFees,
-        otherFeesLabel: m.expenses.otherFeesLabel,
-        advanceAmount: m.expenses.advanceAmount,
-        paymentMethod: m.expenses.paymentMethod,
-        totalEstimatedCost: m.expenses.totalEstimatedCost,
-      } : null,
-    }));
-    this.exportSvc.download(this.exportSvc.missions(missions),
-      `Ordres_de_mission_${toIsoDay(new Date())}.xlsx`, this.exporting);
-  }
 
   private readonly decisionTpl = viewChild.required<TemplateRef<unknown>>('decisionTpl');
   private readonly detailTpl = viewChild.required<TemplateRef<unknown>>('detailTpl');
@@ -162,7 +112,6 @@ export class MissionApprovalQueueComponent implements OnInit {
   readonly viewMode = signal<ViewMode>('grid');
   readonly searchTerm = signal('');
   readonly scopeFilter = signal<'' | MissionScope>('');
-  readonly urgencyFilter = signal<'' | MissionUrgency>('');
   /** Employee user id as a string ('' = everyone) — the panel's select value. */
   readonly employeeFilter = signal('');
   /** Destination country label ('' = any) — only foreign destinations carry one. */
@@ -173,7 +122,7 @@ export class MissionApprovalQueueComponent implements OnInit {
   /** Recherche, filtres et vue gardés en changeant de page Finance. */
   private readonly memory = rememberPageState('cost.missions-approval', {
     viewMode: this.viewMode, searchTerm: this.searchTerm, scopeFilter: this.scopeFilter,
-    urgencyFilter: this.urgencyFilter, employeeFilter: this.employeeFilter,
+    employeeFilter: this.employeeFilter,
     countryFilter: this.countryFilter, periodFilter: this.periodFilter,
   });
 
@@ -183,11 +132,16 @@ export class MissionApprovalQueueComponent implements OnInit {
   readonly comment = signal('');
   readonly modalError = signal<string | null>(null);
 
+  // ── Detail modal (loaded with GET /{id}: carries the expense lines) ──────
+  readonly detail = signal<MissionDto | null>(null);
+  readonly detailLoading = signal(false);
+  readonly detailError = signal<string | null>(null);
+
   /** Static options — no signal reads, so they never rebuild per change detection. */
   readonly kpiPending: MetricCardOptions =
     { icon: 'pending_actions', iconColor: 'text-primary', iconBg: 'bg-primary/10' };
-  readonly kpiUrgent: MetricCardOptions =
-    { icon: 'error', iconColor: 'text-danger', iconBg: 'bg-danger/10' };
+  readonly kpiNational: MetricCardOptions =
+    { icon: 'flag', iconColor: 'text-teal', iconBg: 'bg-teal/10' };
   readonly kpiInternational: MetricCardOptions =
     { icon: 'public', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' };
 
@@ -252,27 +206,26 @@ export class MissionApprovalQueueComponent implements OnInit {
     const loc = this.locale();
 
     return this.missions().map(m => {
-      const days = daysUntil(m.startDate);
       const amountLabel = missionAmountLabel(m, loc);
+      const periodLabel = `${missionDate(m.startDate, loc)} → ${missionDate(m.endDate, loc)}`;
       return {
         id: m.id,
         employee: m.employeeName ?? '—',
         title: m.title,
+        paysName: m.employeePaysName ?? '—',
         destination: missionDestination(m),
         scope: m.scope,
-        periodLabel: `${missionDate(m.startDate, loc)} → ${missionDate(m.endDate, loc)}`,
-        validatedBy: m.hrValidatedByName ?? '—',
+        periodLabel,
+        submittedBy: m.expenseSubmittedByName ?? '—',
         amountLabel,
-        amount: m.expenses?.totalEstimatedCost ?? 0,
-        urgency: missionUrgency(days),
+        amount: m.expenseTotal ?? 0,
+        currency: m.expenseCurrency ?? '',
         metrics: [
-          { label: t('FACTURATION.MISSIONS.COL_PERIOD'),
-            value: `${missionDate(m.startDate, loc)} → ${missionDate(m.endDate, loc)}` },
-          { label: t('FACTURATION.MISSIONS.DURATION'),
-            value: t('FACTURATION.MISSIONS.DAYS', { days: m.durationDays }) },
+          { label: t('FACTURATION.MISSIONS.COL_PAYS'), value: m.employeePaysName ?? '—' },
+          { label: t('FACTURATION.MISSIONS.SCOPE'), value: t(`FACTURATION.MISSIONS.SCOPE_${m.scope}`) },
+          { label: t('FACTURATION.MISSIONS.COL_PERIOD'), value: periodLabel },
           { label: t('FACTURATION.MISSIONS.COL_TOTAL'), value: amountLabel },
-          // Who to call when the sheet looks wrong — the point of showing it on the card.
-          { label: t('FACTURATION.MISSIONS.COL_HR'), value: m.hrValidatedByName ?? '—' },
+          { label: t('FACTURATION.MISSIONS.COL_SUBMITTED_BY'), value: m.expenseSubmittedByName ?? '—' },
         ],
         mission: m,
       };
@@ -282,7 +235,6 @@ export class MissionApprovalQueueComponent implements OnInit {
   readonly visibleItems = computed(() => {
     const term = this.searchTerm().trim().toLowerCase();
     const scope = this.scopeFilter();
-    const urgency = this.urgencyFilter();
     const employee = this.employeeFilter();
     const country = this.countryFilter();
     const period = this.periodFilter();
@@ -299,7 +251,6 @@ export class MissionApprovalQueueComponent implements OnInit {
         || (m.startDate.slice(0, 10) <= to && (m.endDate ?? m.startDate).slice(0, 10) >= from);
       return matchesTerm
         && (!scope || i.scope === scope)
-        && (!urgency || i.urgency === urgency)
         && (!employee || String(m.employeeUserId) === employee)
         && (!country || m.countryLabel === country)
         && matchesPeriod;
@@ -316,7 +267,7 @@ export class MissionApprovalQueueComponent implements OnInit {
 
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
-    const filtered = !!this.searchTerm().trim() || !!this.scopeFilter() || !!this.urgencyFilter()
+    const filtered = !!this.searchTerm().trim() || !!this.scopeFilter()
       || !!this.employeeFilter() || !!this.countryFilter() || !!this.periodFilter();
     return this.translate.instant(filtered
       ? 'FACTURATION.MISSIONS.EMPTY_FILTERED'
@@ -328,7 +279,7 @@ export class MissionApprovalQueueComponent implements OnInit {
     const all = this.items();
     return {
       pending: all.length,
-      urgent: all.filter(i => i.urgency === 'urgent').length,
+      national: all.filter(i => i.scope === 'NATIONAL').length,
       international: all.filter(i => i.scope === 'INTERNATIONAL').length,
     };
   });
@@ -337,16 +288,6 @@ export class MissionApprovalQueueComponent implements OnInit {
     this.items().length
       ? [{ label: String(this.items().length), variant: 'warning', pill: true }]
       : []);
-
-  readonly urgentDelta = computed<MetricDelta | null>(() => {
-    this.translate.currentLang();
-    const urgent = this.stats().urgent;
-    if (urgent === 0) return null;
-    return {
-      value: this.translate.instant('FACTURATION.MISSIONS.DELTA_URGENT', { count: urgent }),
-      direction: 'down',
-    };
-  });
 
   // ── Toolbar ──────────────────────────────────────────────────────────────
   readonly filterFields = computed<FilterField[]>(() => {
@@ -361,17 +302,6 @@ export class MissionApprovalQueueComponent implements OnInit {
         options: [
           { value: 'NATIONAL', label: t('FACTURATION.MISSIONS.SCOPE_NATIONAL') },
           { value: 'INTERNATIONAL', label: t('FACTURATION.MISSIONS.SCOPE_INTERNATIONAL') },
-        ],
-      },
-      {
-        name: 'urgency',
-        label: t('FACTURATION.MISSIONS.COL_URGENCY'),
-        type: 'select',
-        placeholder: t('FACTURATION.MISSIONS.FILTER_ALL'),
-        options: [
-          { value: 'urgent', label: t('FACTURATION.MISSIONS.URGENCY_URGENT') },
-          { value: 'soon', label: t('FACTURATION.MISSIONS.URGENCY_SOON') },
-          { value: 'normal', label: t('FACTURATION.MISSIONS.URGENCY_NORMAL') },
         ],
       },
       {
@@ -411,7 +341,6 @@ export class MissionApprovalQueueComponent implements OnInit {
       // A `select` needs the panel's internal shape — a string[], not a bare string (§10b).
       initialValues: {
         scope: this.scopeFilter() ? [this.scopeFilter()] : [],
-        urgency: this.urgencyFilter() ? [this.urgencyFilter()] : [],
         employee: this.employeeFilter() ? [this.employeeFilter()] : [],
         country: this.countryFilter() ? [this.countryFilter()] : [],
         period: this.periodFilter(),
@@ -435,10 +364,7 @@ export class MissionApprovalQueueComponent implements OnInit {
 
   applyFilters(result: FilterResult): void {
     const scope = typeof result['scope'] === 'string' ? result['scope'] : '';
-    const urgency = typeof result['urgency'] === 'string' ? result['urgency'] : '';
     this.scopeFilter.set(scope === 'NATIONAL' || scope === 'INTERNATIONAL' ? scope : '');
-    this.urgencyFilter.set(
-      urgency === 'urgent' || urgency === 'soon' || urgency === 'normal' ? urgency : '');
     this.employeeFilter.set(typeof result['employee'] === 'string' ? result['employee'] : '');
     this.countryFilter.set(typeof result['country'] === 'string' ? result['country'] : '');
     const period = result['period'];
@@ -457,6 +383,13 @@ export class MissionApprovalQueueComponent implements OnInit {
 
   private openDetail(item: MissionApprovalItem): void {
     this.selected.set(item);
+    this.detail.set(null);
+    this.detailError.set(null);
+    this.detailLoading.set(true);
+    this.svc.detail(item.id).subscribe({
+      next: m => { this.detail.set(m); this.detailLoading.set(false); },
+      error: err => { this.detailError.set(this.errorMessage(err)); this.detailLoading.set(false); },
+    });
     const t = (k: string) => this.translate.instant(k);
     this.modal.open({
       minWidth:    '360px',
@@ -468,7 +401,28 @@ export class MissionApprovalQueueComponent implements OnInit {
       icon: 'flight_takeoff',
       body: this.detailTpl(),
       size: 'lg',
-      buttons: [{ label: t('FACTURATION.MISSIONS.CLOSE'), variant: 'secondary', action: r => r.close() }],
+      buttons: [
+        { label: t('FACTURATION.MISSIONS.CLOSE'), variant: 'secondary', action: r => r.close() },
+        { label: t('FACTURATION.MISSIONS.REJECT'), variant: 'secondary',
+          action: r => { r.close(); this.openDecision(item, 'reject'); } },
+        { label: t('FACTURATION.MISSIONS.APPROVE'), variant: 'primary',
+          action: r => { r.close(); this.openDecision(item, 'approve'); } },
+      ],
+    });
+  }
+
+  /** Opens the proof through HttpClient (auth interceptor) as a blob URL in a new tab. */
+  openAttachment(line: MissionExpenseLineDto): void {
+    const item = this.selected();
+    if (!item) return;
+    this.detailError.set(null);
+    this.svc.attachment(item.id, line.id).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: err => this.detailError.set(this.errorMessage(err)),
     });
   }
 
@@ -554,41 +508,29 @@ export class MissionApprovalQueueComponent implements OnInit {
       { label: t('FACTURATION.MISSIONS.DURATION'), value: t('FACTURATION.MISSIONS.DAYS', { days: m.durationDays }) },
       { label: t('FACTURATION.MISSIONS.SCOPE'), value: t(`FACTURATION.MISSIONS.SCOPE_${m.scope}`) },
       { label: t('FACTURATION.MISSIONS.DESTINATION'), value: item.destination },
-      { label: t('FACTURATION.MISSIONS.ADDRESS'), value: m.address },
-      { label: t('FACTURATION.MISSIONS.RESPONSABLE'), value: m.responsableDisplayName },
+      { label: t('FACTURATION.MISSIONS.COL_PAYS'), value: m.employeePaysName },
       { label: t('FACTURATION.MISSIONS.PLANNED_BY'), value: m.createdByName },
-      { label: t('FACTURATION.MISSIONS.COL_HR'), value: m.hrValidatedByName },
+      { label: t('FACTURATION.MISSIONS.COL_SUBMITTED_BY'), value: m.expenseSubmittedByName },
     ]);
   });
 
-  readonly expenseRows = computed<DetailRow[]>(() => {
-    const e = this.selected()?.mission.expenses;
-    if (!e) return [];
-    const t = (k: string) => this.translate.instant(k);
-    const money = (v: number | null) => (v === null ? null : this.amount(v, e.currency));
-    return dropEmpty([
-      { label: t('FACTURATION.MISSIONS.ALLOWANCE'), value: money(e.missionAllowance) },
-      { label: t('FACTURATION.MISSIONS.LODGING'), value: money(e.lodgingCost) },
-      { label: t('FACTURATION.MISSIONS.HOTEL'), value: e.hotelName },
-      { label: t('FACTURATION.MISSIONS.RESERVATION'), value: e.reservationNumber },
-      { label: t('FACTURATION.MISSIONS.TICKET'), value: e.ticketReference },
-      { label: t('FACTURATION.MISSIONS.TICKET_COST'), value: money(e.ticketCost) },
-      { label: t('FACTURATION.MISSIONS.VISA'), value: money(e.visaFees) },
-      { label: t('FACTURATION.MISSIONS.INSURANCE'), value: money(e.insuranceFees) },
-      { label: t('FACTURATION.MISSIONS.OTHER'), value: money(e.otherFees) },
-      { label: t('FACTURATION.MISSIONS.ADVANCE'), value: money(e.advanceAmount) },
-      { label: t('FACTURATION.MISSIONS.CASH_PICKUP'), value: missionDate(e.cashPickupDate, this.locale()) },
-      { label: t('FACTURATION.MISSIONS.DOC_PICKUP'), value: missionDate(e.documentPickupDate, this.locale()) },
-    ]);
+  /** Expense lines of the loaded detail, with the category label and amount pre-formatted. */
+  readonly expenseLineRows = computed(() => {
+    this.translate.currentLang();
+    const m = this.detail();
+    const loc = this.locale();
+    return (m?.expenseLines ?? []).map(l => ({
+      line: l,
+      category: this.translate.instant(expenseCategoryKey(l.category)),
+      date: l.expenseDate ? missionDate(l.expenseDate, loc) : '—',
+      amount: formatMoney(l.amount, m?.expenseCurrency, loc),
+    }));
   });
 
-  private amount(value: number, currency: string | null): string {
-    const digits = currencyFractionDigits(currency);
-    const formatted = new Intl.NumberFormat(this.locale(), {
-      minimumFractionDigits: digits, maximumFractionDigits: digits,
-    }).format(value);
-    return currency ? `${formatted} ${currency}` : formatted;
-  }
+  readonly detailTotal = computed(() => {
+    const m = this.detail() ?? this.selected()?.mission;
+    return m ? missionAmountLabel(m, this.locale()) : '—';
+  });
 
   private errorMessage(err: unknown): string {
     const body = (err as { error?: { message?: string } } | null)?.error;

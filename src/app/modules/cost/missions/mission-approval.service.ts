@@ -13,49 +13,35 @@ import { environment } from '../../../../environments/environment';
  */
 
 export type MissionStatus =
-  | 'PENDING_HR' | 'REJECTED_HR' | 'PENDING_FINANCE'
-  | 'APPROVED' | 'REJECTED_FINANCE' | 'CANCELLED';
+  | 'PENDING_HR' | 'REJECTED_HR' | 'APPROVED' | 'POSTPONED' | 'CANCELLED' | string;
 
 export type MissionScope = 'NATIONAL' | 'INTERNATIONAL';
 
-/** Le sous-ensemble de la fiche de frais que cet écran affiche réellement. */
-export interface MissionExpenseDto {
-  currency: string | null;
-  missionAllowance: number | null;
-  lodgingCost: number | null;
-  hotelName: string | null;
-  nights: number | null;
-  reservationNumber: string | null;
-  transportMode: string | null;
-  transportCarrier: string | null;
-  ticketReference: string | null;
-  ticketCost: number | null;
-  outboundAt: string | null;
-  returnAt: string | null;
-  visaFees: number | null;
-  insuranceFees: number | null;
-  otherFees: number | null;
-  otherFeesLabel: string | null;
-  advanceAmount: number | null;
-  paymentMethod: string | null;
-  cashPickupDate: string | null;
-  documentPickupDate: string | null;
-  hrNotes: string | null;
-  totalEstimatedCost: number | null;
-  preparedBy: number | null;
-  preparedAt: string | null;
+export type MissionExpenseStatus =
+  | 'DRAFT' | 'PENDING_FINANCE' | 'FINANCE_VALIDATED' | string;
+
+export type MissionExpenseCategory = 'TRANSPORT' | 'LODGING' | 'MEALS' | 'PER_DIEM' | 'OTHER';
+
+/** Une ligne de frais — le chemin du fichier n'est jamais exposé, seulement `hasAttachment`. */
+export interface MissionExpenseLineDto {
+  id: number;
+  category: MissionExpenseCategory;
+  description: string | null;
+  amount: number;
+  expenseDate: string | null;
+  comment: string | null;
+  attachmentName: string | null;
+  hasAttachment: boolean;
 }
 
 export interface MissionDto {
   id: number;
   paysId: number | null;
+  employeePaysName: string | null;
   employeeUserId: number;
   employeeName: string | null;
   employeeRoleName: string | null;
-  createdBy: number;
   createdByName: string | null;
-  responsableUserId: number | null;
-  responsableDisplayName: string | null;
   title: string;
   details: string | null;
   startDate: string;
@@ -65,18 +51,21 @@ export interface MissionDto {
   destinationPaysId: number | null;
   countryLabel: string | null;
   city: string;
-  address: string | null;
+  destinationLabel: string | null;
   status: MissionStatus;
-  hrValidatedBy: number | null;
-  hrValidatedByName: string | null;
-  hrValidatedAt: string | null;
-  hrNotes: string | null;
-  financeDecidedBy: number | null;
+  expenseStatus: MissionExpenseStatus | null;
+  expenseCurrency: string | null;
+  expenseTotal: number | null;
+  expenseSubmittedBy: number | null;
+  expenseSubmittedByName: string | null;
+  expenseSubmittedAt: string | null;
+  lastFinanceRefusal: string | null;
   financeDecidedByName: string | null;
   financeDecidedAt: string | null;
   financeNotes: string | null;
   createdAt: string;
-  expenses: MissionExpenseDto | null;
+  /** Présent dans le détail (`GET /{id}`) ; la file `pending-finance` peut ne pas les porter. */
+  expenseLines?: MissionExpenseLineDto[] | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -84,7 +73,7 @@ export class MissionApprovalService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.hrApiUrl}/api/hr/missions`;
 
-  /** La file d'attente finance : les missions validées par RH et chiffrées. */
+  /** La file d'attente finance : les missions dont les frais sont soumis (PENDING_FINANCE). */
   /** `paysId` : ids RH des drapeaux (`179,64`) ; absent = tout le périmètre du rôle. */
   pending(paysId?: string | null): Observable<MissionDto[]> {
     return this.http.get<MissionDto[]>(`${this.base}/pending-finance`, {
@@ -92,11 +81,25 @@ export class MissionApprovalService {
     });
   }
 
+  /** Détail avec les lignes de frais (lisible par la finance tant que les frais sont à valider). */
+  detail(id: number): Observable<MissionDto> {
+    return this.http.get<MissionDto>(`${this.base}/${id}`);
+  }
+
+  /**
+   * Le justificatif d'une ligne, en blob : passer par HttpClient (et non un lien direct) pour
+   * que l'intercepteur d'auth ajoute le jeton.
+   */
+  attachment(id: number, lineId: number): Observable<Blob> {
+    return this.http.get(`${this.base}/${id}/expenses/lines/${lineId}/attachment`,
+      { responseType: 'blob' });
+  }
+
   approve(id: number, notes: string | null): Observable<MissionDto> {
     return this.http.post<MissionDto>(`${this.base}/${id}/finance-approve`, { notes });
   }
 
-  /** Le motif est **obligatoire** côté serveur — un refus sans motif repart en 400. */
+  /** Le motif est **obligatoire** (≤ 900 caractères) ; les frais repartent en brouillon chez RH. */
   reject(id: number, notes: string): Observable<MissionDto> {
     return this.http.post<MissionDto>(`${this.base}/${id}/finance-reject`, { notes });
   }
