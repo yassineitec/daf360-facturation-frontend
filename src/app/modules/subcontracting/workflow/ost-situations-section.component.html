@@ -39,7 +39,7 @@
         @if ($any(row)['_edit']) {
           <daf-select class="block min-w-44" data-field="month" [options]="monthOptions()" [selected]="month ? [month] : []"
                       [config]="{ fullWidth: true, placeholder: ('SUBCONTRACTING.SIT.MONTH_PH' | translate) }"
-                      (selectedChange)="month = $event[0] ?? ''" />
+                      (selectedChange)="month = $event[0] || ''" />
         } @else {
           {{ $any(row)['mois'] }}
         }
@@ -135,7 +135,7 @@
             <daf-select [options]="monthOptions()" [selected]="month ? [month] : []"
                         [config]="{ label: ('SUBCONTRACTING.SIT.PERIODE' | translate), required: true, fullWidth: true,
                                     placeholder: ('SUBCONTRACTING.SIT.MONTH_PH' | translate) }"
-                        (selectedChange)="month = $event[0] ?? ''" />
+                        (selectedChange)="month = $event[0] || ''" />
           </div>
           @if (byLines()) {
             @if (!lines.length) {

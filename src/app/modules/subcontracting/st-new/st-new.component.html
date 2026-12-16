@@ -67,7 +67,7 @@
                 [options]="countryOptions()"
                 [config]="countrySelectConfig()"
                 [selected]="countryId() ? [countryId()] : []"
-                (selectedChange)="countryId.set($event[0] ?? '')" />
+                (selectedChange)="countryId.set($event[0] || '')" />
               <daf-form-field
                 [value]="address()"
                 (valueChange)="address.set(asStr($event))"

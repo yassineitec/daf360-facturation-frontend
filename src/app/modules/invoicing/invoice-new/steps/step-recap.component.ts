@@ -444,7 +444,9 @@ export class StepRecapComponent {
     return CONDITIONS_PAIEMENT[code as keyof typeof CONDITIONS_PAIEMENT] ?? code;
   }
 
-  private buildRequest() {
+  /** Le corps envoyé à l'enregistrement — public pour « Voir la facture » de la barre
+   * d'actions, qui prévisualise exactement ce qui sera enregistré. */
+  buildRequest() {
     const a = this.affaireData(), l = this.linesData(), c = this.conditionsData();
     const cols = l.deductionColumns ?? [null, null, null];
     return {

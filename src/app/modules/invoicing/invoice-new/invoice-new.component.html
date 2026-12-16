@@ -115,6 +115,16 @@
            facture n'a pas encore ses lignes et il n'y a rien à enregistrer. En mode
            amendement (facture déjà émise), c'est le seul bouton de fin d'assistant —
            « Soumettre » n'a pas de sens sur une facture qui n'est plus un brouillon. -->
+      <!-- « Voir la facture » : le PDF tel qu'il sera enregistré, sans rien enregistrer —
+           même fenêtre que « Prévisualiser la facture » de la fiche (voir canPreviewPdf). -->
+      @if (canPreviewPdf()) {
+        <daf-button
+          [options]="{ variant: 'ghost', pill: true, iconStart: 'preview',
+                       label: 'INVOICING.NEW.VIEW_INVOICE' | translate,
+                       disabled: isSaving() }"
+          (onClick)="previewPdf()" />
+      }
+
       @if (step() === 4) {
         <daf-button
           [options]="{ variant: 'secondary', pill: true, iconStart: 'save',
@@ -129,6 +139,10 @@
     </div>
 
   </div>
+
+  @if (editInvoiceId(); as invId) {
+    <app-invoice-pdf-preview-modal style="display:contents" [invoiceId]="invId" />
+  }
 
 </daf-page>
 
