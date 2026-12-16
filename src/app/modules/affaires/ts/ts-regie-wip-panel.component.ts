@@ -76,8 +76,7 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
                 [value]="periodRange()"
                 (valueChange)="onPeriodRange($event)"
                 [config]="{ label: ('AFFAIRES.WIP.DECLARATION_PERIOD' | translate), required: true,
-                            selectionMode: 'range', fullWidth: true,
-                            minDate: minDate() ?? undefined, maxDate: maxDate() ?? undefined }" />
+                            selectionMode: 'range', fullWidth: true }" />
 
               <div class="wip-hours-field" role="button" tabindex="0"
                 [attr.aria-label]="'AFFAIRES.WIP.PICK.MODAL_TITLE' | translate"
@@ -291,8 +290,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
   // ── Période ──────────────────────────────────────────────────────────────
   dateFrom = signal<string | null>(null);
   dateTo   = signal<string | null>(null);
-  readonly minDate = computed(() => this.toDate(this.ts?.dateDebut ?? null));
-  readonly maxDate = computed(() => this.toDate(this.ts?.dateFin ?? null));
+  // Calendrier libre : toute date de tout mois est sélectionnable (aucune borne aux dates du TS).
 
   /** Valeur du sélecteur de période — même référence tant que la période ne change pas. */
   readonly periodRange = computed<Date[] | null>(() => {
