@@ -1,5 +1,5 @@
 import { DestroyRef } from '@angular/core';
-import { forkJoin, map, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, mergeMap, of, switchMap, toArray } from 'rxjs';
 import { CountryPickerService } from '../../../core/country-picker.service';
 import { rememberPageState } from '../../../core/page-state';
 import {
@@ -19,6 +19,9 @@ import {
   MissionApprovalService, MissionDto, MissionExpenseLineDto, MissionScope,
 } from './mission-approval.service';
 import { ExportService } from '../../../core/export.service';
+import { ToastService } from '../../../core/toast.service';
+import { UserStore } from '../../../core/user.store';
+import { readBlobError } from '../../../shared/blob-download';
 import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
 import {
   MissionApprovalItem, expenseCategoryKey, formatMoney, localeOf, missionAmountLabel,
@@ -101,6 +104,21 @@ export class MissionApprovalQueueComponent implements OnInit {
   private readonly translate = inject(TranslateService);
 
   private readonly exportSvc = inject(ExportService);
+  private readonly toast = inject(ToastService);
+  private readonly userStore = inject(UserStore);
+
+  /** The current user submitted these expenses: the backend refuses (four eyes), so say it up front. */
+  private isOwnSubmission(item: MissionApprovalItem): boolean {
+    const me = this.userStore.user()?.userId;
+    const by = item.mission.expenseSubmittedBy;
+    return me != null && by != null && me === by;
+  }
+
+  readonly ownSubmission = computed(() => {
+    const me = this.userStore.user()?.userId;
+    const by = (this.detail() ?? this.selected()?.mission)?.expenseSubmittedBy;
+    return me != null && by != null && me === by;
+  });
 
   /** Export Excel en cours : état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -115,31 +133,48 @@ export class MissionApprovalQueueComponent implements OnInit {
     const items = this.visibleItems();
     if (!items.length || this.exporting()) return;
     const day = (iso: string | null | undefined) => iso ? iso.slice(0, 10) : null;
-    const request = forkJoin(items.map(i => this.svc.detail(i.id))).pipe(
-      switchMap(details => this.exportSvc.missions(details.map(m => ({
-        id: m.id,
-        employeeName: m.employeeName,
-        employeePaysName: m.employeePaysName,
-        scope: m.scope,
-        destinationLabel: missionDestination(m),
-        title: m.title,
-        startDate: day(m.startDate),
-        endDate: day(m.endDate),
-        durationDays: m.durationDays,
-        expenseTotal: m.expenseTotal,
-        expenseCurrency: m.expenseCurrency,
-        expenseSubmittedByName: m.expenseSubmittedByName,
-        expenseSubmittedAt: m.expenseSubmittedAt,
-        expenseStatus: m.expenseStatus,
-        lines: (m.expenseLines ?? []).map(l => ({
-          category: l.category,
-          description: l.description,
-          expenseDate: day(l.expenseDate),
-          amount: l.amount,
-          comment: l.comment,
-          hasAttachment: l.hasAttachment,
-        })),
-      })))));
+    let skipped = 0;
+    // 4 detail calls at a time; `concurrent` order is not the screen order, so re-sort by index.
+    const request = of(...items.map((item, index) => ({ item, index }))).pipe(
+      mergeMap(({ item, index }) => this.svc.detail(item.id).pipe(
+        map(m => ({ index, m: m as MissionDto | null })),
+        catchError(() => of({ index, m: null as MissionDto | null })),
+      ), 4),
+      toArray(),
+      switchMap(results => {
+        const ordered = results.sort((x, y) => x.index - y.index).map(r => r.m);
+        skipped = ordered.filter(m => !m).length;
+        const details = ordered.filter((m): m is MissionDto => !!m);
+        if (!details.length) throw new Error('no mission detail');
+        if (skipped) {
+          this.toast.warning(this.translate.instant('FACTURATION.MISSIONS.EXPORT_SKIPPED', { count: skipped }));
+        }
+        return this.exportSvc.missions(details.map(m => ({
+          id: m.id,
+          employeeName: m.employeeName,
+          employeePaysName: m.employeePaysName,
+          scope: m.scope,
+          destinationLabel: missionDestination(m),
+          title: m.title,
+          startDate: day(m.startDate),
+          endDate: day(m.endDate),
+          durationDays: m.durationDays,
+          expenseTotal: m.expenseTotal,
+          expenseCurrency: m.expenseCurrency,
+          expenseSubmittedByName: m.expenseSubmittedByName,
+          expenseSubmittedAt: m.expenseSubmittedAt,
+          expenseStatus: m.expenseStatus,
+          lines: (m.expenseLines ?? []).map(l => ({
+            category: l.category,
+            description: l.description,
+            expenseDate: day(l.expenseDate),
+            amount: l.amount,
+            comment: l.comment,
+            hasAttachment: l.hasAttachment,
+          })),
+        })));
+      }),
+    );
     this.exportSvc.download(request, `Ordres_de_mission_${toIsoDay(new Date())}.xlsx`, this.exporting);
   }
 
@@ -436,6 +471,7 @@ export class MissionApprovalQueueComponent implements OnInit {
       error: err => { this.detailError.set(this.errorMessage(err)); this.detailLoading.set(false); },
     });
     const t = (k: string) => this.translate.instant(k);
+    const own = this.isOwnSubmission(item);
     this.modal.open({
       minWidth:    '360px',
       minHeight:   '260px',
@@ -448,26 +484,37 @@ export class MissionApprovalQueueComponent implements OnInit {
       size: 'lg',
       buttons: [
         { label: t('FACTURATION.MISSIONS.CLOSE'), variant: 'secondary', action: r => r.close() },
-        { label: t('FACTURATION.MISSIONS.REJECT'), variant: 'secondary',
+        { label: t('FACTURATION.MISSIONS.REJECT'), variant: 'secondary', disabled: own,
           action: r => { r.close(); this.openDecision(item, 'reject'); } },
-        { label: t('FACTURATION.MISSIONS.APPROVE'), variant: 'primary',
+        { label: t('FACTURATION.MISSIONS.APPROVE'), variant: 'primary', disabled: own,
           action: r => { r.close(); this.openDecision(item, 'approve'); } },
       ],
     });
   }
 
-  /** Opens the proof through HttpClient (auth interceptor) as a blob URL in a new tab. */
+  /**
+   * Opens the proof through HttpClient (auth interceptor) as a blob URL. The tab is opened
+   * synchronously on the click (an async window.open after the request is popup-blocked) and
+   * pointed at the blob once it arrives; it is closed if the download fails.
+   */
   openAttachment(line: MissionExpenseLineDto): void {
     const item = this.selected();
     if (!item) return;
     this.detailError.set(null);
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
     this.svc.attachment(item.id, line.id).subscribe({
       next: blob => {
         const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
+        if (tab) tab.location.href = url;
+        else window.open(url, '_blank');
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       },
-      error: err => this.detailError.set(this.errorMessage(err)),
+      error: err => {
+        tab?.close();
+        readBlobError(err, this.translate.instant('FACTURATION.MISSIONS.ERROR'))
+          .then(msg => this.detailError.set(msg));
+      },
     });
   }
 
@@ -490,7 +537,8 @@ export class MissionApprovalQueueComponent implements OnInit {
       closeOnBackdrop: false,
       buttons: [
         { label: t('FACTURATION.MISSIONS.MODAL_CANCEL'), variant: 'secondary', action: r => r.close() },
-        { label: t('FACTURATION.MISSIONS.MODAL_CONFIRM'), variant: 'primary', action: () => this.submit() },
+        { label: t('FACTURATION.MISSIONS.MODAL_CONFIRM'), variant: 'primary',
+          disabled: this.isOwnSubmission(item), action: () => this.submit() },
       ],
     });
   }
@@ -578,8 +626,9 @@ export class MissionApprovalQueueComponent implements OnInit {
   });
 
   private errorMessage(err: unknown): string {
-    const body = (err as { error?: { message?: string } } | null)?.error;
-    return body?.message || this.translate.instant('FACTURATION.MISSIONS.ERROR');
+    // rh-service answers with a ProblemDetail: the human text is `detail` (four-eyes 403 included).
+    const body = (err as { error?: { detail?: string; message?: string } } | null)?.error;
+    return body?.detail ?? body?.message ?? this.translate.instant('FACTURATION.MISSIONS.ERROR');
   }
 }
 

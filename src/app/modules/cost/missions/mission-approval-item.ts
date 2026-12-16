@@ -81,8 +81,11 @@ export function missionDestination(mission: MissionDto): string {
 
 export function missionDate(iso: string | null, locale = 'fr-FR'): string {
   if (!iso) return '—';
-  const d = new Date(iso);
-  return isNaN(d.getTime())
+  // A LocalDate ("2026-12-16") parsed with new Date() is UTC midnight and shifts a day back in
+  // negative-offset zones: build the local date from its parts instead.
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const date = y && m && d ? new Date(y, m - 1, d) : new Date(iso);
+  return isNaN(date.getTime())
     ? iso
-    : d.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+    : date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
 }

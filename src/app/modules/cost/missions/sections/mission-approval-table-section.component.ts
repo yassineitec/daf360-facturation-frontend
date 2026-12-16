@@ -70,7 +70,7 @@ export class MissionApprovalTableSectionComponent {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
     // Tri local : la file des ordres de mission arrive entière, sans pagination. Période,
-    // montant et urgence se trient sur leur valeur, pas sur le libellé affiché.
+    // le montant se trie sur leur valeur, pas sur le libellé affiché.
     const item = (row: TableRow) => row['_item'] as MissionApprovalItem;
     return [
       { key: 'employee',    label: t('FACTURATION.MISSIONS.COL_EMPLOYEE'), type: 'avatar', sortable: true },

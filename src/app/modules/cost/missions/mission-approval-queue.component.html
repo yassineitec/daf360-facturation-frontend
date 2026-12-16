@@ -3,12 +3,7 @@
      view toggle, one stateless section per view. Même rythme vertical que daf-page (32px). -->
 <div class="flex flex-col gap-8">
 
-  <!-- Actions de l'onglet affichées par la page dans son en-tête (vide : l'export est dans la toolbar).
-       Export : les missions affichées (recherche + filtres), dans l'ordre de l'écran. -->
-  <ng-template #pageActions>
-  </ng-template>
-
-  <section data-guide="missions-kpis" class="grid grid-cols-3 gap-2 sm:gap-6">
+<section data-guide="missions-kpis" class="grid grid-cols-3 gap-2 sm:gap-6">
     <daf-metric-card
       [label]="'FACTURATION.MISSIONS.KPI_PENDING' | translate"
       [value]="stats().pending"
@@ -25,7 +20,7 @@
   <!-- Onglets de « Validation des dépenses », projetés par approval-hub.component.ts. -->
   <ng-content select="[approvalTabs]" />
 
-  <!-- Search + a real filter panel (scope and urgency) + the view toggle. All three are
+  <!-- Search + a real filter panel (scope, employee, country, period) + the view toggle. All three are
        client-side projections: the queue arrives whole in one call. -->
   <daf-search-toolbar data-guide="missions-toolbar"
     [placeholder]="'FACTURATION.MISSIONS.SEARCH_PLACEHOLDER' | translate"
@@ -161,6 +156,19 @@
           </p>
         }
       </daf-section-card>
+
+      @if (detail()?.lastFinanceRefusal; as refusal) {
+        <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
+          <span class="material-symbols-outlined text-[18px]">history</span>
+          <span><strong>{{ 'FACTURATION.MISSIONS.LAST_REFUSAL' | translate }}</strong> {{ refusal }}</span>
+        </div>
+      }
+      @if (ownSubmission()) {
+        <div class="flex items-center gap-2 rounded-xl bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[18px]">lock</span>
+          {{ 'FACTURATION.MISSIONS.OWN_SUBMISSION' | translate }}
+        </div>
+      }
 
       <daf-section-card [title]="'FACTURATION.MISSIONS.EXPENSES' | translate">
         @if (detailError()) {
