@@ -12,13 +12,11 @@ import { environment } from '../../../../environments/environment';
  * synchronisation, et deux vérités possibles sur un même coût.
  */
 
-export type MissionStatus =
-  | 'PENDING_HR' | 'REJECTED_HR' | 'APPROVED' | 'POSTPONED' | 'CANCELLED' | string;
+export type MissionStatus = 'PENDING_VALIDATION' | 'VALIDATED' | 'REFUSED' | 'COMPLETED';
 
 export type MissionScope = 'NATIONAL' | 'INTERNATIONAL';
 
-export type MissionExpenseStatus =
-  | 'DRAFT' | 'PENDING_FINANCE' | 'FINANCE_VALIDATED' | string;
+export type MissionExpenseStatus = 'DRAFT' | 'PENDING_FINANCE' | 'FINANCE_VALIDATED';
 
 export type MissionExpenseCategory = 'TRANSPORT' | 'LODGING' | 'MEALS' | 'PER_DIEM' | 'OTHER';
 
