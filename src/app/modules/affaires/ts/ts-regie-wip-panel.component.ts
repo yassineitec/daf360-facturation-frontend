@@ -21,7 +21,7 @@ import {
 } from '../../../shared/table-tools';
 import { WipService } from '../wip/wip.service';
 import { WipHistoryModalComponent } from '../wip/wip-history-modal.component';
-import { WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
+import { MT_CLIENT_COL_WIDTH, WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
 import { EmailPreviewModalComponent } from '../wip/email-preview-modal.component';
 import { WipTmDetailTableComponent } from '../wip/wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from '../wip/wip-tm-collaborator-detail.component';
@@ -182,7 +182,7 @@ import { DafModalComponent } from '../../../shared/daf-modal.component';
                  calculé est accepté), sinon le montant confirmé. Validé par le menu d'actions. -->
             <ng-template dafCell="mtClient" let-row>
               @if ($any(row['_line']).statut === 'EN_ATTENTE_CLIENT') {
-                <div class="mt-client-field w-32">
+                <div class="mt-client-field w-full min-w-0">
                   <daf-form-field
                     [value]="clientInput($any(row['_line']).id)"
                     (valueChange)="setClientInput($any(row['_line']).id, $event)"
@@ -458,7 +458,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
       { key: 'heures',   label: t('AFFAIRES.WIP.COL_HOURS'), align: 'right', sortable: true, sortAccessor: r => line(r).hours },
       { key: 'montant',  label: t('AFFAIRES.WIP.TS_REGIE.COL_AMOUNT'), align: 'right', sortable: true, sortAccessor: r => line(r).montantHt },
       { key: 'cout',     label: t('AFFAIRES.WIP.COL_COST'), align: 'right', sortable: true, sortAccessor: r => line(r).wipAmount },
-      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), align: 'right', sortable: true,
+      { key: 'mtClient', label: t('AFFAIRES.WIP.COL_MT_CLIENT'), align: 'right', sortable: true, width: MT_CLIENT_COL_WIDTH,
         sortAccessor: r => line(r).clientApprovedAmount },
       { key: 'statut',   label: t('AFFAIRES.WIP.COL_STATUS'), type: 'badge', sortable: true },
       { key: 'invoice',  label: t('AFFAIRES.WIP.COL_INVOICE'), sortable: true },

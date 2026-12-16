@@ -172,6 +172,10 @@ export interface PendingCarryForwardDto {
   // plusieurs TS indépendants, ce champ permet de distinguer le solde de l'un de celui
   // d'un autre (voir lineMatchesContract dans step-lines.component.ts).
   tsId:               number | null;
+  // Retenue à la source (V164) : 1 + taux / 100 de l'affaire, 1 sans RAS. Le solde et le
+  // montant repris restent hors RAS ; la ligne de facture vaut montant repris × rasFacteur.
+  // `budgetAffaire` ci-dessus est déjà majoré par le serveur. Optionnel : ancien backend = 1.
+  rasFacteur?:        number | null;
 }
 
 // ── Request types ─────────────────────────────────────────────────────────────

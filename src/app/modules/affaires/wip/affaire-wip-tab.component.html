@@ -163,7 +163,7 @@
                  .ts), aligné à droite comme un montant de colonne, sans devise ; le montant
                  calculé en placeholder (champ vide = on l'accepte, voir confirmAvClientAmount) ;
                  message d'erreur de la lib si le montant saisi dépasse les bornes. -->
-            <div class="mt-client-field w-32">
+            <div class="mt-client-field w-full min-w-0">
               <daf-form-field
                 [value]="getAvClientAmountInput($any(row['_line']).id)"
                 (valueChange)="setAvClientAmountInput($any(row['_line']).id, parseNumberInput($event))"
@@ -386,7 +386,7 @@
                calculé est accepté), sinon le montant confirmé. Validé par le menu d'actions. -->
           <ng-template dafCell="mtClient" let-row>
             @if ($any(row['_source']).statut === 'EN_ATTENTE_CLIENT') {
-              <div class="mt-client-field w-32">
+              <div class="mt-client-field w-full min-w-0">
                 <daf-form-field
                   [value]="getClientAmountInput($any(row['_source']).id)"
                   (valueChange)="setClientAmountInput($any(row['_source']).id, parseNumberInput($event))"
@@ -592,7 +592,7 @@
           <daf-data-table [columns]="livrableBatchColumns()" [rows]="livrableBatchRows()" [config]="livrableBatchConfig()">
             <ng-template dafCell="mtClient" let-row>
               @if ($any(row['_batch']).statut === 'EN_ATTENTE_CLIENT') {
-                <div class="mt-client-field w-32">
+                <div class="mt-client-field w-full min-w-0">
                   <daf-form-field
                     [value]="getLivrableClientAmountInput($any(row['_batch']).batchId)"
                     (valueChange)="setLivrableClientAmountInput($any(row['_batch']).batchId, parseNumberInput($event))"

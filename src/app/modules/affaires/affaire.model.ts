@@ -216,6 +216,12 @@ export interface AffaireListItem {
   dateFin:            string | null;
   /** Type du client : INTER_COMPANY (entité du groupe) ou THIRD_PARTY (client externe). */
   clientType?:        'INTER_COMPANY' | 'THIRD_PARTY' | null;
+  /** V164 — retenue à la source prise en charge par le client. */
+  rasClient?:         boolean | null;
+  /** V164 — taux de majoration en %, null sans RAS. */
+  rasTauxPct?:        number | null;
+  /** V164 — budget initial × (1 + taux), null sans RAS : le montant du contrat en facturation. */
+  budgetMajore?:      number | null;
 }
 
 export interface AffaireDetail extends AffaireListItem {
@@ -245,6 +251,18 @@ export interface RafDetailsDto {
   rafDisponible:      number;
   rafPourcentage:     number;
   alerteActive:       boolean;
+  /** V164 — sous RAS : budget majoré (null sinon). `rafDisponible` est alors calculé sur le
+   *  budget et les TS majorés ; `budgetPrevisionnel` et `montantTsIntegres` restent hors RAS. */
+  budgetMajore?:      number | null;
+}
+
+/**
+ * Facteur de retenue à la source d'une affaire (V164) : 1 + taux / 100 quand le client la
+ * prend en charge, 1 sinon. Le budget initial reste la référence de l'avancement ; ce facteur
+ * ne sert qu'à comparer des montants hors RAS à des montants facturés (déjà majorés).
+ */
+export function rasFactor(a: { rasClient?: boolean | null; rasTauxPct?: number | null } | null | undefined): number {
+  return a?.rasClient && a.rasTauxPct != null && a.rasTauxPct > 0 ? 1 + a.rasTauxPct / 100 : 1;
 }
 
 /**
@@ -407,6 +425,9 @@ export interface UpdateAffaireRequest {
   erpReference?:       string | null;
   contractCurrency?:   string | null;
   billingPeriod?:      string | null;
+  /** V164 — null/absent = inchangée ; cochée → rasTauxPct obligatoire ; décochée → taux effacé. */
+  rasClient?:          boolean | null;
+  rasTauxPct?:         number | null;
 }
 
 export interface ChangerStatutRequest {

@@ -210,6 +210,30 @@ export class WizardStepInfoComponent implements OnInit {
     this.emit();
   }
 
+  // ── Retenue à la source (V164) ──────────────────────────────────
+
+  /** Décocher efface le taux (RG-05) : le budget redevient le budget initial (RG-06). */
+  onRasToggle(checked: boolean): void {
+    this.draft = { ...this.draft, rasClient: checked, rasTauxPct: checked ? this.draft.rasTauxPct : undefined };
+    this.emit();
+  }
+
+  onRasTauxChange(val: string | number | null): void {
+    const taux = val === null || val === '' ? undefined : Number(val);
+    this.draft = { ...this.draft, rasTauxPct: taux != null && !Number.isNaN(taux) ? taux : undefined };
+    this.emit();
+  }
+
+  /** RG-02 : budget majoré = budget initial × (1 + taux), affiché en lecture seule. */
+  budgetMajoreLabel(): string {
+    const budget = this.draft.budgetPrevisionnel;
+    const taux = this.draft.rasTauxPct;
+    if (budget == null || taux == null || taux <= 0) return this.translate.instant('AFFAIRES.wizard.shell.dash');
+    const majore = Math.round(budget * (1 + taux / 100) * 1000) / 1000;
+    return majore.toLocaleString('fr-FR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+      + (this.draft.contractCurrency ? ' ' + this.draft.contractCurrency : '');
+  }
+
   onCurrencyChange(val: string): void {
     this.draft = { ...this.draft, contractCurrency: val };
     this.emit();

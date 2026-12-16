@@ -29,7 +29,7 @@ import {
   AffaireDetail, RafDetailsDto, AffaireKpisDto, TsDto, TsHistoryEntry, TsRegieConsumption,
   AffaireInvoiceItem, AffairePaymentItem, PaysRefDto, paysLabel,
   AffaireChartBucket, AffaireChartsDto, AffaireChartsQuery, ChartGranularity, ChartWipAmounts, ChartWipStatus,
-  AFFAIRE_STATUTS, STATUT_LABELS,
+  AFFAIRE_STATUTS, STATUT_LABELS, rasFactor,
 } from './affaire.model';
 import { distinctResponsables } from './affaire-display';
 import { UserStore } from '../../core/user.store';
@@ -139,6 +139,9 @@ function toIsoDay(d: Date): string {
 /** Période des graphiques sans filtre : l'année civile en cours (demande du 2026-10-27). */
 const DEFAULT_CHART_PERIOD = 'YTD';
 
+/** Affaire commencée avant cette année : ouverte en entier par défaut si elle tient en N mois. */
+const DEFAULT_ALL_MAX_MONTHS = 24;
+
 /** Les diapositives du carrousel, dans l'ordre du chemin de l'argent : déclaré, facturé, encaissé. */
 const CHART_SLIDES = ['WIP', 'INVOICED', 'PAYMENTS'] as const;
 type ChartSlideId = typeof CHART_SLIDES[number];
@@ -216,6 +219,11 @@ function wipAmount(w: ChartWipAmounts, s: ChartWipStatus): number {
 
 function toYearMonth(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** 'yyyy-MM…' → mois absolu (année × 12 + mois - 1), lu dans le texte : pas de décalage UTC. */
+function monthIndex(iso: string): number {
+  return Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
 }
 
 /** 'yyyy-MM-dd' → minuit LOCAL ce jour-là (`new Date(iso)` serait minuit UTC). */
@@ -1374,6 +1382,18 @@ export class AffaireDetailComponent implements OnInit {
       { label: 'AFFAIRES.DETAIL.INFO.BUDGET', value: this.money(a.budgetPrevisionnel, undefined, 'stock') },
     ];
 
+    // Retenue à la source (V164) : toujours affichée (Oui / Non) ; sous RAS, le taux et le
+    // budget majoré — c'est lui le « montant du contrat » côté facturation.
+    rows.push({
+      label: 'AFFAIRES.DETAIL.INFO.RAS',
+      value: a.rasClient && a.rasTauxPct
+        ? this.translate.instant('AFFAIRES.DETAIL.INFO.RAS_YES', { taux: a.rasTauxPct })
+        : this.translate.instant('AFFAIRES.DETAIL.INFO.NO'),
+    });
+    if (a.rasClient && a.budgetMajore != null) {
+      rows.push({ label: 'AFFAIRES.DETAIL.INFO.BUDGET_MAJORE', value: this.money(a.budgetMajore, undefined, 'stock') });
+    }
+
     // Pas de « type d'engagement » : `typeAffaire` n'est jamais renseigné par l'assistant
     // (il retombe systématiquement sur FORFAIT côté service), la ligne affichait donc
     // toujours la même valeur juste à côté du mode de facturation, qui est la vraie
@@ -1657,7 +1677,15 @@ export class AffaireDetailComponent implements OnInit {
    * quand l'affaire porte des TS non encore facturés. C'est le prix de la règle : le RAF
    * raisonne sur l'enveloppe réellement facturable, les taux sur le budget initial.
    */
-  readonly budgetTotal = computed(() => this.budgetPrevisionnel());
+  readonly budgetTotal = computed(() => this.budgetPrevisionnel() * this.rasFactor());
+
+  /**
+   * Retenue à la source (V164) : 1 + taux / 100 quand le client la prend en charge, 1 sinon.
+   * Les factures sont majorées : tout montant hors RAS comparé au facturé (budget, TS) l'est
+   * aussi — `budgetTotal` est donc le budget MAJORÉ, « montant du contrat en facturation ».
+   * Les % d'avancement (onglet WIP) restent, eux, sur le budget initial.
+   */
+  readonly rasFactor = computed(() => rasFactor(this.affaire()));
 
   /**
    * Taux de facturation : ce qui est facturé sur **budget prévisionnel + TS** (règle du
@@ -1681,7 +1709,7 @@ export class AffaireDetailComponent implements OnInit {
 
   readonly tsIntegratedPct = computed(() => {
     const b = this.budgetTotal();
-    return b > 0 ? ((this.raf()?.montantTsIntegres ?? 0) / b) * 100 : 0;
+    return b > 0 ? ((this.raf()?.montantTsIntegres ?? 0) * this.rasFactor() / b) * 100 : 0;
   });
 
   readonly rafAvailablePct = computed(() => {
@@ -1709,7 +1737,8 @@ export class AffaireDetailComponent implements OnInit {
 
   /** L'enveloppe du bandeau « Budget dépassé » : budget prévisionnel + la tuile
    *  « Budget TS » (`totalTs`, tous les TS) — la même que le Backlog. */
-  readonly overrunEnvelope = computed(() => this.budgetTotal() + (this.kpis()?.totalTs ?? 0));
+  readonly overrunEnvelope = computed(() =>
+    this.budgetTotal() + (this.kpis()?.totalTs ?? 0) * this.rasFactor());
 
   /** Le montant du dépassement, positif : factures émises (HT) − enveloppe. 0 sans
    *  dépassement, et 0 tant que les KPIs ne sont pas chargés — sans `totalTs`,
@@ -1878,9 +1907,19 @@ export class AffaireDetailComponent implements OnInit {
         // montrer. On ouvre plutôt sa dernière année — la puce « Année N » dit pourquoi.
         if (this.chartsDefaultFallbackPending) {
           this.chartsDefaultFallbackPending = false;
+          const year = new Date().getFullYear();
           const lastYear = Number(c.dataTo.slice(0, 4));
-          if (!c.buckets.length && lastYear < new Date().getFullYear()) {
+          if (!c.buckets.length && lastYear < year) {
             this.chartPeriod.set(`Y${lastYear}`);
+            return;
+          }
+          // Affaire à cheval sur l'année précédente (déc. 2025 → sept. 2026) : l'année en
+          // cours en coupait les premiers mois, et le Total de l'objectif semblait ne pas
+          // retomber sur le budget. Si elle tient en 24 mois, on l'ouvre en entier — au-delà,
+          // trop de barres : on garde l'année en cours, la puce et le filtre restent là.
+          const months = monthIndex(c.dataTo) - monthIndex(c.dataFrom) + 1;
+          if (Number(c.dataFrom.slice(0, 4)) < year && months <= DEFAULT_ALL_MAX_MONTHS) {
+            this.chartPeriod.set('ALL');
             return;
           }
         }
@@ -2278,7 +2317,7 @@ export class AffaireDetailComponent implements OnInit {
 
   /** Vue cumulée : le budget, plus les TS intégrés s'ils sont comptés. */
   private readonly chartBudgetTarget = computed(() => {
-    const ts = this.chartIncludeTs() ? (this.raf()?.montantTsIntegres ?? 0) : 0;
+    const ts = this.chartIncludeTs() ? (this.raf()?.montantTsIntegres ?? 0) * this.rasFactor() : 0;
     return this.budgetTotal() + ts;
   });
 
@@ -2290,25 +2329,46 @@ export class AffaireDetailComponent implements OnInit {
   });
 
   /**
-   * L'objectif du graphique Facturation d'origine, en vue par période : le budget
-   * prévisionnel réparti linéairement sur la durée de l'affaire, rapporté à la période
-   * (mois, trimestre, année). Ce n'est pas un objectif saisi — l'aide le dit.
+   * Durée de l'affaire en mois absolus (année × 12 + mois), bornes incluses : ses dates de
+   * début et de fin, ou à défaut l'étendue servie par le serveur. null = rien à répartir.
    */
-  private readonly invoicedPeriodTarget = computed(() => {
-    const a = this.affaire();
-    const b = this.budgetTotal();
-    if (!a || b <= 0) return 0;
-    const months = this.affaireMonths(a.dateDebut, a.dateFin);
-    const perBucket = this.chartGranularity() === 'YEAR' ? 12 : this.chartGranularity() === 'QUARTER' ? 3 : 1;
-    return months > 0 ? (b / months) * perBucket : 0;
+  private readonly objectiveSpan = computed<{ first: number; last: number; months: number } | null>(() => {
+    const a = this.affaire(), c = this.charts();
+    const debut = a?.dateDebut || c?.dataFrom || null;
+    const fin   = a?.dateFin   || c?.dataTo   || null;
+    if (!debut || !fin) return null;
+    const d = monthIndex(debut), f = monthIndex(fin);
+    const first = Math.min(d, f), last = Math.max(d, f);
+    return { first, last, months: last - first + 1 };
   });
 
-  /** Nombre de mois couverts par l'affaire, borné à [1, 60] — comme l'objectif d'origine. */
-  private affaireMonths(debut: string | null, fin: string | null): number {
-    if (!debut || !fin) return 12;
-    const d = new Date(debut), f = new Date(fin);
-    const months = (f.getFullYear() - d.getFullYear()) * 12 + (f.getMonth() - d.getMonth()) + 1;
-    return Math.min(Math.max(months, 1), 60);
+  /**
+   * L'objectif du graphique Facturation d'origine, en vue par période : le budget majoré
+   * réparti linéairement sur la durée de l'affaire, rapporté à une période PLEINE (mois,
+   * trimestre, année) — c'est la ligne pointillée. Ce n'est pas un objectif saisi.
+   */
+  private readonly invoicedPeriodTarget = computed(() => {
+    const span = this.objectiveSpan();
+    const b = this.budgetTotal();
+    if (!span || b <= 0) return 0;
+    const perBucket = this.chartGranularity() === 'YEAR' ? 12 : this.chartGranularity() === 'QUARTER' ? 3 : 1;
+    return (b / span.months) * perBucket;
+  });
+
+  /**
+   * Objectif d'UNE période du tableau : la part du budget majoré qui tombe dans ses mois
+   * compris dans la durée de l'affaire. Un mois hors de l'affaire vaut 0, un trimestre à
+   * cheval n'en compte que les mois couverts : la somme des périodes ne dépasse jamais le
+   * budget majoré, et lui est égale quand la plage couvre toute l'affaire.
+   * (Avant : l'objectif plein était recopié sur chaque ligne affichée, et la durée bornée à
+   * 60 mois — un tableau plus large que l'affaire dépassait donc le budget.)
+   */
+  private bucketObjective(bucket: { start: string; end: string }): number {
+    const span = this.objectiveSpan();
+    const b = this.budgetTotal();
+    if (!span || b <= 0) return 0;
+    const covered = Math.min(span.last, monthIndex(bucket.end)) - Math.max(span.first, monthIndex(bucket.start)) + 1;
+    return covered > 0 ? b * covered / span.months : 0;
   }
 
   private chartOptions(ariaTitle: string, total: number, variant: NonNullable<BarChartOptions['variant']>,
@@ -2424,8 +2484,7 @@ export class AffaireDetailComponent implements OnInit {
     // et le nombre de factures y sont déjà ; restent la moyenne par période (vue par
     // période seulement : en cumul, la dernière barre EST le total) et l'objectif, comparé
     // au cumul des objectifs de la plage en vue par période, au budget en vue cumulée.
-    const buckets = c?.buckets.length ?? 0;
-    const stats = (total: number, objective: number, objectiveLabel: string) => {
+    const stats =(total: number, objective: number, objectiveLabel: string) => {
       const s: ChartSlideView['stats'] = [];
       // « Moyenne / période » puis « Objectif atteint » / « Budget consommé » retirés (demandes du
       // 2026-12-15). Pour remettre l'objectif :
@@ -2433,7 +2492,8 @@ export class AffaireDetailComponent implements OnInit {
       void total; void objective; void objectiveLabel;
       return s;
     };
-    const invoicedObjective = cumul ? this.chartBudgetTarget() : this.invoicedPeriodTarget() * buckets;
+    const invoicedObjective = cumul ? this.chartBudgetTarget()
+      : (c?.buckets ?? []).reduce((acc, b) => acc + this.bucketObjective(b), 0);
     const objectiveLabel = t(cumul ? 'STAT_BUDGET' : 'STAT_TARGET');
 
     return [
@@ -2501,7 +2561,8 @@ export class AffaireDetailComponent implements OnInit {
    * brute sous `_<clé>` : on trie des nombres, pas du texte formaté.
    */
   readonly chartTable = computed<{ columns: TableColumn[]; rows: TableRow[]; total: TableRow | null;
-                                    target: number | null; targetLabel: string }>(() => {
+                                    target: number | null; targetLabel: string;
+                                    targets: Record<string, number> | null }>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k);
     const view     = this.chartViewId();
@@ -2589,9 +2650,13 @@ export class AffaireDetailComponent implements OnInit {
       return row;
     };
 
+    // Facturation par période : chaque ligne porte SA part du budget (0 hors de l'affaire),
+    // pas l'objectif plein de la ligne pointillée — voir bucketObjective.
+    const perBucket = view === 'INVOICED' && !cumul && target > 0;
+    const targetOf = (bucket: { start: string; end: string }) => perBucket ? this.bucketObjective(bucket) : target;
     const rows = series.map(({ bucket, invoiced, wip, payments, tsWip, tsInvoiced }, i) => rowOf(
       bucket.key, i, this.bucketLongLabel(bucket), invoiced, wip, payments,
-      bucket.invoiceCount, bucket.paymentCount, target, tsWip, tsInvoiced, bucket.end));
+      bucket.invoiceCount, bucket.paymentCount, targetOf(bucket), tsWip, tsInvoiced, bucket.end));
     let total: TableRow | null = null;
 
     if (!cumul && series.length > 1) {
@@ -2607,10 +2672,11 @@ export class AffaireDetailComponent implements OnInit {
         rejected: sum(x => x.tsWip.rejected),
       };
       total = rowOf('__total__', series.length, t('TOTAL'), sum(x => x.invoiced), wipSum, sum(x => x.payments),
-        sum(x => x.bucket.invoiceCount), sum(x => x.bucket.paymentCount), target * series.length,
+        sum(x => x.bucket.invoiceCount), sum(x => x.bucket.paymentCount), sum(x => targetOf(x.bucket)),
         tsWipSum, sum(x => x.tsInvoiced));
     }
-    return { columns, rows, total, target: target > 0 ? target : null, targetLabel };
+    const targets = perBucket ? Object.fromEntries(series.map(x => [x.bucket.key, targetOf(x.bucket)])) : null;
+    return { columns, rows, total, target: target > 0 ? target : null, targetLabel, targets };
   });
 
   /** Recherche du tableau (barre d'outils au-dessus), comme les autres tableaux de la fiche. */
@@ -2692,7 +2758,8 @@ export class AffaireDetailComponent implements OnInit {
       cumul:       this.chartView() === 'CUMUL',
       target:      t.target,
       targetLabel: t.target ? t.targetLabel : null,
-      keys:        this.chartTableDataRows().map(r => String(r['id'])),
+      targets:     t.targets,
+      keys:       this.chartTableDataRows().map(r => String(r['id'])),
       withTotal:   this.chartTableShowsTotal(),
     }), `Tableau_graphique_${ref}.xlsx`, this.exporting);
   }
