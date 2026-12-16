@@ -131,7 +131,7 @@ export function isCombinedStepValue(v: StepAffaireValue | null | undefined): boo
         <div class="sel-kpis">
           <div class="kpi">
             <span class="kpi-label">{{ 'INVOICING.STEP_AFFAIRE.BUDGET' | translate }}</span>
-            <span class="kpi-val">{{ formatAmount(selectedAffaire()!.budgetPrevisionnel ?? 0, selectedAffaire()!.devise) }}</span>
+            <span class="kpi-val">{{ formatAmount(invoiceBudget(), selectedAffaire()!.devise) }}</span>
           </div>
           <div class="kpi">
             <span class="kpi-label">{{ 'INVOICING.STEP_AFFAIRE.RAF' | translate }}</span>
@@ -139,7 +139,7 @@ export function isCombinedStepValue(v: StepAffaireValue | null | undefined): boo
               <span class="kpi-val">…</span>
             } @else {
               <span class="kpi-val" [class.raf-warn]="rafWarning()" [class.raf-block]="rafBlocked()">
-                {{ rafDetails() ? formatAmount(rafDetails()!.rafDisponible, selectedAffaire()!.devise) : '—' }}
+                {{ invoiceRaf() != null ? formatAmount(invoiceRaf()!, selectedAffaire()!.devise) : '—' }}
               </span>
             }
           </div>
@@ -300,11 +300,28 @@ export class StepAffaireComponent implements OnInit {
     return isCombinedStepValue(iv) && count != null && count > 0 && count <= 1;
   });
 
+  /**
+   * Budget en montant de facture : le budget majoré sous RAS (V164), sinon le budget déclaré.
+   * Une facture est majorée : budget, RAF, alerte et blocage s'expriment ici dans la même
+   * unité que ce que RG12 contrôle à l'enregistrement.
+   */
+  readonly invoiceBudget = computed(() => {
+    const a = this.selectedAffaire();
+    if (!a) return 0;
+    return this.rafDetails()?.budgetMajore ?? a.budgetMajore ?? a.budgetPrevisionnel ?? 0;
+  });
+
+  /** RAF en montant de facture (celui de RG12) ; repli sur rafDisponible pour un ancien serveur. */
+  readonly invoiceRaf = computed<number | null>(() => {
+    const raf = this.rafDetails();
+    return raf ? (raf.rafFacturable ?? raf.rafDisponible) : null;
+  });
+
   readonly rafPct = computed(() => {
-    const raf    = this.rafDetails();
-    const budget = this.selectedAffaire()?.budgetPrevisionnel;
-    if (!raf || !budget || budget === 0) return 100;
-    return (raf.rafDisponible / budget) * 100;
+    const raf    = this.invoiceRaf();
+    const budget = this.invoiceBudget();
+    if (raf == null || !budget) return 100;
+    return (raf / budget) * 100;
   });
   readonly rafWarning = computed(() => this.rafPct() < 20 && this.rafPct() > 0);
   readonly tsSelectOptions = computed(() => [
@@ -322,9 +339,9 @@ export class StepAffaireComponent implements OnInit {
 
   readonly rafBlocked = computed(() => {
     if (this.rafLoading()) return false;
-    const raf = this.rafDetails();
-    if (!raf) return false;
-    return raf.rafDisponible <= 0;
+    const raf = this.invoiceRaf();
+    if (raf == null) return false;
+    return raf <= 0;
   });
 
   ngOnInit(): void {

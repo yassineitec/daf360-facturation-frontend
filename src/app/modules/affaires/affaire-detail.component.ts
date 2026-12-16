@@ -1398,17 +1398,8 @@ export class AffaireDetailComponent implements OnInit {
       { label: 'AFFAIRES.DETAIL.INFO.BUDGET', value: this.money(a.budgetPrevisionnel, undefined, 'stock') },
     ];
 
-    // Retenue à la source (V164) : toujours affichée (Oui / Non) ; sous RAS, le taux et le
-    // budget majoré — c'est lui le « montant du contrat » côté facturation.
-    rows.push({
-      label: 'AFFAIRES.DETAIL.INFO.RAS',
-      value: a.rasClient && a.rasTauxPct
-        ? this.translate.instant('AFFAIRES.DETAIL.INFO.RAS_YES', { taux: a.rasTauxPct })
-        : this.translate.instant('AFFAIRES.DETAIL.INFO.NO'),
-    });
-    if (a.rasClient && a.budgetMajore != null) {
-      rows.push({ label: 'AFFAIRES.DETAIL.INFO.BUDGET_MAJORE', value: this.money(a.budgetMajore, undefined, 'stock') });
-    }
+    // Retenue à la source (V164) : volontairement absente de la fiche (décision du
+    // 2026-12-16) — ni « RAS oui/non », ni budget majoré. Seules les factures la portent.
 
     // Pas de « type d'engagement » : `typeAffaire` n'est jamais renseigné par l'assistant
     // (il retombe systématiquement sur FORFAIT côté service), la ligne affichait donc
@@ -1514,7 +1505,7 @@ export class AffaireDetailComponent implements OnInit {
         // montant de la tuile (factures au statut Encaissé), pas sur les règlements reçus.
         deltaUnderLabel: true,
         delta: this.budgetTotal() > 0 && k
-          ? { value: `${Math.round((k.totalEncaisse / this.budgetTotal()) * 100)}%`, direction: 'neutral' as const }
+          ? { value: `${Math.round((this.invoicedBase(k.totalEncaisse) / this.budgetTotal()) * 100)}%`, direction: 'neutral' as const }
           : null,
         options: { icon: 'account_balance_wallet', iconColor: 'text-secondary', iconBg: 'bg-secondary/10',
                    valueColor: 'text-secondary',
@@ -1693,15 +1684,20 @@ export class AffaireDetailComponent implements OnInit {
    * quand l'affaire porte des TS non encore facturés. C'est le prix de la règle : le RAF
    * raisonne sur l'enveloppe réellement facturable, les taux sur le budget initial.
    */
-  readonly budgetTotal = computed(() => this.budgetPrevisionnel() * this.rasFactor());
+  readonly budgetTotal = computed(() => this.budgetPrevisionnel());
 
   /**
-   * Retenue à la source (V164) : 1 + taux / 100 quand le client la prend en charge, 1 sinon.
-   * Les factures sont majorées : tout montant hors RAS comparé au facturé (budget, TS) l'est
-   * aussi — `budgetTotal` est donc le budget MAJORÉ, « montant du contrat en facturation ».
-   * Les % d'avancement (onglet WIP) restent, eux, sur le budget initial.
+   * Retenue à la source (V164) — décision du 2026-12-16 : SEULES les factures sont majorées,
+   * tout le reste de la page se calcule sur le budget déclaré à la création. Ce facteur
+   * (1 + taux / 100, 1 sans RAS) ne sert qu'à ramener un montant de facture hors RAS avant
+   * de le rapporter au budget (`invoicedBase`) ; la page n'affiche ni la RAS ni le budget majoré.
    */
-  readonly rasFactor = computed(() => rasFactor(this.affaire()));
+  private readonly rasFactor = computed(() => rasFactor(this.affaire()));
+
+  /** Montant de factures (majoré sous RAS) → part hors RAS, comparable au budget déclaré. */
+  private invoicedBase(amount: number | null | undefined): number {
+    return (amount ?? 0) / this.rasFactor();
+  }
 
   /**
    * Taux de facturation : ce qui est facturé sur **budget prévisionnel + TS** (règle du
@@ -1720,12 +1716,12 @@ export class AffaireDetailComponent implements OnInit {
   readonly billingPct = computed(() => {
     if (!this.kpis()) return 0;
     const b = this.overrunEnvelope();
-    return b > 0 ? ((this.raf()?.totalFacturesEmises ?? 0) / b) * 100 : 0;
+    return b > 0 ? (this.invoicedBase(this.raf()?.totalFacturesEmises) / b) * 100 : 0;
   });
 
   readonly tsIntegratedPct = computed(() => {
     const b = this.budgetTotal();
-    return b > 0 ? ((this.raf()?.montantTsIntegres ?? 0) * this.rasFactor() / b) * 100 : 0;
+    return b > 0 ? ((this.raf()?.montantTsIntegres ?? 0) / b) * 100 : 0;
   });
 
   readonly rafAvailablePct = computed(() => {
@@ -1754,7 +1750,7 @@ export class AffaireDetailComponent implements OnInit {
   /** L'enveloppe du bandeau « Budget dépassé » : budget prévisionnel + la tuile
    *  « Budget TS » (`totalTs`, tous les TS) — la même que le Backlog. */
   readonly overrunEnvelope = computed(() =>
-    this.budgetTotal() + (this.kpis()?.totalTs ?? 0) * this.rasFactor());
+    this.budgetTotal() + (this.kpis()?.totalTs ?? 0));
 
   /** Le montant du dépassement, positif : factures émises (HT) − enveloppe. 0 sans
    *  dépassement, et 0 tant que les KPIs ne sont pas chargés — sans `totalTs`,
@@ -1762,7 +1758,7 @@ export class AffaireDetailComponent implements OnInit {
   readonly overrunAmount = computed(() => {
     const raf = this.raf();
     if (!raf || !this.kpis()) return 0;
-    return Math.max(0, (raf.totalFacturesEmises ?? 0) - this.overrunEnvelope());
+    return Math.max(0, this.invoicedBase(raf.totalFacturesEmises) - this.overrunEnvelope());
   });
 
   /**
@@ -2333,7 +2329,7 @@ export class AffaireDetailComponent implements OnInit {
 
   /** Vue cumulée : le budget, plus les TS intégrés s'ils sont comptés. */
   private readonly chartBudgetTarget = computed(() => {
-    const ts = this.chartIncludeTs() ? (this.raf()?.montantTsIntegres ?? 0) * this.rasFactor() : 0;
+    const ts = this.chartIncludeTs() ? (this.raf()?.montantTsIntegres ?? 0) : 0;
     return this.budgetTotal() + ts;
   });
 
@@ -2359,7 +2355,7 @@ export class AffaireDetailComponent implements OnInit {
   });
 
   /**
-   * L'objectif du graphique Facturation d'origine, en vue par période : le budget majoré
+   * L'objectif du graphique Facturation d'origine, en vue par période : le budget déclaré
    * réparti linéairement sur la durée de l'affaire, rapporté à une période PLEINE (mois,
    * trimestre, année) — c'est la ligne pointillée. Ce n'est pas un objectif saisi.
    */
@@ -2372,10 +2368,10 @@ export class AffaireDetailComponent implements OnInit {
   });
 
   /**
-   * Objectif d'UNE période du tableau : la part du budget majoré qui tombe dans ses mois
+   * Objectif d'UNE période du tableau : la part du budget déclaré qui tombe dans ses mois
    * compris dans la durée de l'affaire. Un mois hors de l'affaire vaut 0, un trimestre à
    * cheval n'en compte que les mois couverts : la somme des périodes ne dépasse jamais le
-   * budget majoré, et lui est égale quand la plage couvre toute l'affaire.
+   * budget déclaré, et lui est égale quand la plage couvre toute l'affaire.
    * (Avant : l'objectif plein était recopié sur chaque ligne affichée, et la durée bornée à
    * 60 mois — un tableau plus large que l'affaire dépassait donc le budget.)
    */

@@ -1,5 +1,5 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
-import { AffaireListItem, AffaireResponsable, TYPE_LABELS, rasFactor } from './affaire.model';
+import { AffaireListItem, AffaireResponsable, TYPE_LABELS } from './affaire.model';
 
 /**
  * Single source of truth for how an affaire is *displayed*.
@@ -60,8 +60,8 @@ export type RafTone = 'ok' | 'warn' | 'danger' | 'unknown';
 
 export function rafTone(a: AffaireListItem): RafTone {
   if (!a.budgetPrevisionnel || a.rafDisponible == null) return 'unknown';
-  // Sous RAS (V164) le RAF est calculé sur le budget majoré : même base ici.
-  const pct = (a.rafDisponible / (a.budgetPrevisionnel * rasFactor(a))) * 100;
+  // Le RAF est calculé sur le budget déclaré, RAS ou non (seules les factures sont majorées).
+  const pct = (a.rafDisponible / a.budgetPrevisionnel) * 100;
   if (pct > 20)                  return 'ok';
   if (pct > a.rafAlerteSeuilPct) return 'warn';
   return 'danger';

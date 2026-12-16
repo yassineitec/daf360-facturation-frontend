@@ -206,7 +206,7 @@ export interface StepLinesValue {
       <thead>
         <tr>
           <th class="col-desc">{{ 'INVOICING.STEP_LINES.DESC' | translate }}</th>
-          @if (isAv() || isTm() || isLivrable() || isTsCarryForward() || isAcompte() || isCombined()) {
+          @if (progressLayout()) {
             @if (isCombined()) {
               <th class="col-num">{{ 'INVOICING.STEP_LINES.AFFAIRE' | translate }}</th>
             }
@@ -219,8 +219,8 @@ export interface StepLinesValue {
             <th class="col-num">{{ 'INVOICING.STEP_LINES.QTY' | translate }}</th>
             <th class="col-num">{{ 'INVOICING.STEP_LINES.UNIT_PRICE' | translate }}</th>
           }
-          <th class="col-num">{{ 'INVOICING.STEP_LINES.VAT' | translate }}</th>
-          @if (isAv() || isTm() || isLivrable() || isTsCarryForward() || isAcompte() || isCombined()) {
+          <th class="col-num col-vat">{{ 'INVOICING.STEP_LINES.VAT' | translate }}</th>
+          @if (progressLayout()) {
             <th class="col-num">{{ 'INVOICING.STEP_LINES.TOTAL_TTC' | translate }}</th>
           } @else {
             <th class="col-num">{{ 'INVOICING.STEP_LINES.TOTAL_HT' | translate }}</th>
@@ -228,7 +228,7 @@ export interface StepLinesValue {
           }
           @for (col of deductionColumns(); track $index) {
             @if (col !== null) {
-              <th class="num deduction-col-header">{{ col || ('INVOICING.STEP_LINES.DEDUCTION_UNNAMED' | translate) }}</th>
+              <th class="col-num deduction-col-header" [title]="col || ''">{{ col || ('INVOICING.STEP_LINES.DEDUCTION_UNNAMED' | translate) }}</th>
             }
           }
           <th class="col-action"></th>
@@ -475,7 +475,7 @@ export interface StepLinesValue {
 
               @for (col of deductionColumns(); track $index) {
                 @if (col !== null) {
-                  <td class="num deduction-col-cell">
+                  <td class="deduction-col-cell">
                     <daf-form-field [options]="pctOptions"
                       [value]="lg.get('deductionPct' + ($index + 1))!.value"
                       (valueChange)="setNum(lg, 'deductionPct' + ($index + 1), $event)" />
@@ -496,21 +496,27 @@ export interface StepLinesValue {
           }
         </ng-container>
       </tbody>
+      <!-- Ligne de totaux : le libellé couvre exactement les colonnes qui précèdent Total TTC
+           (progressColsBeforeTtc), puis une cellule par colonne de déduction et une pour ✕ —
+           le total reste sous son en-tête quel que soit le mode et le nombre de colonnes. -->
       <tfoot>
         <tr>
-          @if (isAv() || isAcompte() || isCombined()) {
-            <td [attr.colspan]="isCombined() ? 7 : 6" class="totals-label">{{ 'INVOICING.STEP_LINES.TOTALS' | translate }}</td>
-            <td class="total-ttc">{{ formatAmount(totalTtcAv) }}</td>
-          } @else if (isTm() || isTsCarryForward()) {
-            <td colspan="6" class="totals-label">{{ 'INVOICING.STEP_LINES.TOTALS' | translate }}</td>
-            <td class="total-ttc">{{ formatAmount(totalTtcTm) }}</td>
-          } @else if (isLivrable()) {
-            <td colspan="6" class="totals-label">{{ 'INVOICING.STEP_LINES.TOTALS' | translate }}</td>
-            <td class="total-ttc">{{ formatAmount(totalTtcLivrable) }}</td>
+          @if (progressLayout()) {
+            <td [attr.colspan]="progressColsBeforeTtc()" class="totals-label">{{ 'INVOICING.STEP_LINES.TOTALS' | translate }}</td>
+            @if (isAv() || isAcompte() || isCombined()) {
+              <td class="total-ttc">{{ formatAmount(totalTtcAv) }}</td>
+            } @else if (isTm() || isTsCarryForward()) {
+              <td class="total-ttc">{{ formatAmount(totalTtcTm) }}</td>
+            } @else {
+              <td class="total-ttc">{{ formatAmount(totalTtcLivrable) }}</td>
+            }
           } @else {
             <td colspan="4" class="totals-label">{{ 'INVOICING.STEP_LINES.TOTALS' | translate }}</td>
             <td class="total-ht">{{ formatAmount(totalHt) }}</td>
             <td class="total-ttc">{{ formatAmount(totalTtc) }}</td>
+          }
+          @for (col of deductionColumns(); track $index) {
+            @if (col !== null) { <td></td> }
           }
           <td></td>
         </tr>
@@ -531,11 +537,11 @@ export interface StepLinesValue {
           <tr>
             <th class="col-desc">{{ 'INVOICING.STEP_LINES.DESC' | translate }}</th>
             <th class="col-num">{{ 'INVOICING.STEP_LINES.MONTANT_HT' | translate }}</th>
-            <th class="col-num">{{ 'INVOICING.STEP_LINES.VAT' | translate }}</th>
+            <th class="col-num col-vat">{{ 'INVOICING.STEP_LINES.VAT' | translate }}</th>
             <th class="col-num">{{ 'INVOICING.STEP_LINES.TOTAL_TTC' | translate }}</th>
             @for (col of deductionColumns(); track $index) {
               @if (col !== null) {
-                <th class="num deduction-col-header">{{ col || ('INVOICING.STEP_LINES.DEDUCTION_UNNAMED' | translate) }}</th>
+                <th class="col-num deduction-col-header" [title]="col || ''">{{ col || ('INVOICING.STEP_LINES.DEDUCTION_UNNAMED' | translate) }}</th>
               }
             }
             <th class="col-action"></th>
@@ -569,7 +575,7 @@ export interface StepLinesValue {
                 <td class="td-computed">{{ formatAmount(lineTtcExpense(i)) }}</td>
                 @for (col of deductionColumns(); track $index) {
                   @if (col !== null) {
-                    <td class="num deduction-col-cell">
+                    <td class="deduction-col-cell">
                       <daf-form-field [options]="pctOptions"
                         [value]="lg.get('deductionPct' + ($index + 1))!.value"
                         (valueChange)="setNum(lg, 'deductionPct' + ($index + 1), $event)" />
@@ -593,6 +599,9 @@ export interface StepLinesValue {
           <tr>
             <td colspan="3" class="totals-label">{{ 'INVOICING.STEP_LINES.TOTALS' | translate }}</td>
             <td class="total-ttc">{{ formatAmount(totalTtcExpense) }}</td>
+            @for (col of deductionColumns(); track $index) {
+              @if (col !== null) { <td></td> }
+            }
             <td></td>
           </tr>
         </tfoot>
@@ -661,12 +670,14 @@ export class StepLinesComponent {
     .map(r => ({ value: String(r.ratePct), label: `${r.ratePct}%` })));
 
   /** Champs numériques des tableaux de lignes (quantité, PU / montant HT). */
-  readonly numOptions: FormFieldOptions = { type: 'number', align: 'end', placeholder: '0.00' };
+  // align 'center' : la valeur saisie se centre sous son en-tête, comme les valeurs calculées
+  // du tableau (2026-12-16).
+  readonly numOptions: FormFieldOptions = { type: 'number', align: 'center', placeholder: '0.00' };
 
   /** Colonnes de déduction custom — même daf-form-field que les autres champs numériques du
    * tableau (numOptions ci-dessus), suffixText: '%' plutôt qu'un '%' en dur dans le
    * placeholder : rendu par la lib à l'intérieur du champ, annoncé par le lecteur d'écran. */
-  readonly pctOptions: FormFieldOptions = { type: 'number', align: 'end', placeholder: '0', suffixText: '%' };
+  readonly pctOptions: FormFieldOptions = { type: 'number', align: 'center', placeholder: '0', suffixText: '%' };
 
   /** Valeur sélectionnée du daf-select TVA — ses options portent le taux en chaîne. */
   vatSelected(g: AbstractControl): string[] {
@@ -769,6 +780,15 @@ export class StepLinesComponent {
    * explicit combined flag is read too (isCombinedStepValue) -- without it a same-affaire
    * MIXED invoice matched no branch of next() and lost its avancement columns on save. */
   readonly isCombined = computed(() => isCombinedStepValue(this.affaireData()));
+
+  /** Lignes d'avancement (budget / % / Montant HT) plutôt que Qté / Prix unitaire. */
+  readonly progressLayout = computed(() =>
+    this.isAv() || this.isTm() || this.isLivrable() || this.isTsCarryForward()
+    || this.isAcompte() || this.isCombined());
+
+  /** Colonnes avant « Total TTC » en mise en page d'avancement : Description, [Affaire],
+   *  Budget, % facturé, % avancement, % à facturer, Montant HT, TVA. */
+  readonly progressColsBeforeTtc = computed(() => this.isCombined() ? 8 : 7);
 
   /** Mirrors step-affaire.component.ts's isSameAffaireCombined() exactly -- true only for a
    * combined invoice that's actually ONE affaire (several billing modes merged, e.g. a

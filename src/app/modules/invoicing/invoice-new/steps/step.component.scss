@@ -432,6 +432,45 @@ $outline-var: #bdc9c4;        // outline-variant
   // any rarer, even wider value by scrolling instead of clipping.
   .col-num   { text-align: right; min-width: 120px; }
   .col-action { width: 36px; }
+
+  // ── Alignement colonne par colonne (2026-12-16) ─────────────────────────────
+  // Chaque valeur CENTRÉE sous son en-tête (en-têtes, valeurs calculées, saisies — via
+  // align: 'center' des options — et totaux), et les champs (daf-form-field / daf-select,
+  // éléments inline par défaut) prennent toute la largeur de leur colonne : padding
+  // horizontal réduit, champ en bloc à 100 %. Seule la description reste à gauche.
+  th, td { padding-left: 6px; padding-right: 6px; }
+  th:first-child, td:first-child { padding-left: 10px; }
+  td { vertical-align: middle; }
+  td > daf-form-field,
+  td > daf-select { display: block; width: 100%; }
+  .col-num,
+  .td-computed,
+  .total-ht,
+  .total-ttc { text-align: center; }
+  .totals-label { text-align: left; }
+
+  // La description absorbe la place libre quand il y a peu de colonnes ; dès qu'il y en a
+  // plus que la largeur disponible (colonnes de déduction ajoutées…), chaque colonne garde
+  // son min-width et .lines-table-wrap défile horizontalement — rien n'est écrasé.
+  .col-desc { width: 28%; min-width: 220px; }
+  .col-vat  { min-width: 110px; }
+
+  // Colonnes de déduction : en-tête libre (nom saisi par l'utilisateur, de longueur
+  // quelconque) — il passe à la ligne au lieu d'élargir la colonne sans fin.
+  .deduction-col-header { white-space: normal; max-width: 160px; overflow-wrap: anywhere; }
+  .deduction-col-cell   { min-width: 120px; text-align: center; }
+
+  // Description figée à gauche pendant le défilement horizontal : avec beaucoup de colonnes,
+  // on sait toujours quelle ligne on édite. (La cellule « Totaux » du pied, en colspan,
+  // n'est pas figée : elle couvrirait les colonnes qu'elle enjambe.)
+  thead th:first-child,
+  tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+  thead th:first-child { background: #F8F9FB; }
+  tbody td:first-child { background: #fff; box-shadow: 1px 0 0 rgba($outline-var, 0.2); }
 }
 
 // daf-select trigger needs room for "19.5%" + its chevron inside the 90px column.

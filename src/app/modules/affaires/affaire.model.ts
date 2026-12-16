@@ -251,9 +251,12 @@ export interface RafDetailsDto {
   rafDisponible:      number;
   rafPourcentage:     number;
   alerteActive:       boolean;
-  /** V164 — sous RAS : budget majoré (null sinon). `rafDisponible` est alors calculé sur le
-   *  budget et les TS majorés ; `budgetPrevisionnel` et `montantTsIntegres` restent hors RAS. */
+  /** V164 — sous RAS : budget majoré (null sinon). `rafDisponible` reste sur le budget déclaré
+   *  (facturé ramené hors RAS) : c'est le RAF de la fiche affaire. */
   budgetMajore?:      number | null;
+  /** RAF en montant de facture (budget + TS majorés − facturé) = celui de RG12 ; égal à
+   *  `rafDisponible` sans RAS. Affiché par la création de facture, face au budget majoré. */
+  rafFacturable?:     number | null;
 }
 
 /**
