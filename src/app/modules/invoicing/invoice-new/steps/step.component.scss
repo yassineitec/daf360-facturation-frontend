@@ -578,7 +578,9 @@ $outline-var: #bdc9c4;        // outline-variant
   font-weight: 600;
   color: #1b5e20;
 
-  .material-symbols-outlined { color: $green; }
+  // Seule l'icône ✓ du bandeau (enfant direct) : sans `>`, la règle teintait aussi les icônes
+  // des boutons — la flèche de « Voir la facture » devenait verte sur fond vert, invisible.
+  > .material-symbols-outlined { color: $green; }
 }
 
 .recap-success-actions {

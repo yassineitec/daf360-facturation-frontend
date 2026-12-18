@@ -467,7 +467,8 @@ export class InvoiceListComponent implements OnInit {
     return [
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_RESPONSABLE', value: a.responsableFullName ?? '—' },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_MODE',        value: a.billingMode ?? '—' },
-      { label: 'INVOICING.LIST.BY_AFFAIRE.F_BUDGET',      value: this.currencyPipe.transform(a.budgetPrevisionnel, a.devise, 'stock') },
+      // Côté factures, le budget porte la RAS quand l'affaire en a une (V164) : budget majoré.
+      { label: 'INVOICING.LIST.BY_AFFAIRE.F_BUDGET',      value: this.currencyPipe.transform(a.budgetMajore ?? a.budgetPrevisionnel, a.devise, 'stock') },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_CURRENCY',    value: a.devise ?? '—' },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_START',       value: date(a.dateDebut) },
       { label: 'INVOICING.LIST.BY_AFFAIRE.F_END',         value: date(a.dateFin) },

@@ -2469,7 +2469,9 @@
       "DRAFT_TITLE": "Brouillon",
       "BACK": "Factures",
       "KPI": {
-        "BILLING_PROGRESS": "Avancement facturation",
+        "BILLING_PROGRESS": "Budget facturé (cumul)",
+        "BILLED_THIS_INVOICE": "dont +{{pct}} sur cette facture",
+        "NO_BUDGET_LINES": "Aucune ligne sur budget",
         "BUDGET_TOTAL": "Budget Total ({{currency}})",
         "REMAINING": "Restant à payer",
         "HT_PREFIX": "HT :",
