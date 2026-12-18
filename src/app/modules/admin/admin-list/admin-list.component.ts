@@ -21,7 +21,7 @@ import {
   PaginationComponent, PaginationConfig, ButtonComponent, ModalService, ModalRef,
   CardComponent,
   FormFieldComponent,
-  TabsComponent, TabItem, SearchToolbarComponent, SelectComponent, SelectOption,
+  TabsComponent, TabItem, SearchToolbarComponent, SelectComponent, SelectOption, BreadcrumbItem,
   PageComponent, PageHeaderComponent,
 } from '@khalilrebhiitec/daf360';
 import { FactListService }    from '../../../core/fact-list.service';
@@ -578,6 +578,21 @@ export class AdminListComponent implements OnInit {
   onTabChange(id: string): void {
     if (id === 'entity-currency' && this.entities().length === 0) { this.loadEntities(); }
     this.activeTab.set(id as AdminTab);
+  }
+
+  /** Administration › onglet actif. Le titre (sans lien → bouton de la lib) ramène au
+   *  premier onglet autorisé via onCrumb. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.mainTabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('ADMIN.PAGE.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.mainTabs()[0]?.id;
+    if (!crumb.link && first && first !== this.activeTab()) this.onTabChange(first);
   }
 
   // (Le sélecteur « Pays / Entité » de la page est retiré : voir `paysId`.)

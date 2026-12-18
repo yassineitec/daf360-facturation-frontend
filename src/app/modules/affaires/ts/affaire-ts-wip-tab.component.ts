@@ -221,6 +221,12 @@ type TsFilterValues = Record<string, string | Date[] | null>;
                       <span class="material-symbols-outlined text-[18px] text-success" aria-hidden="true">check_circle</span>
                       <span class="text-[14px] font-bold text-on-surface whitespace-nowrap">{{ cumulValidatedText() }}</span>
                     </div>
+                    <!-- Parts en attente : comptées dans la limite de 100 % (2026-12-18). -->
+                    @if (pendingTaux() > 0) {
+                      <span class="text-[11px] text-outline">
+                        {{ 'AFFAIRES.WIP.ENGAGED_PENDING' | translate: { pending: pendingTaux(), available: availableTaux() } }}
+                      </span>
+                    }
                   </div>
 
                   <daf-form-field [value]="tauxComment()" (valueChange)="tauxComment.set($any($event))"
@@ -849,16 +855,28 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     return t && t.statut === 'VALIDE' ? t : null;
   });
 
+  /** Déclarations EN_ATTENTE du TS, hors celle en cours de modification : comptées dans la
+   *  limite de 100 % (2026-12-18), comme le serveur (TsProgressBillingService.engaged). */
+  private readonly pendingOthers = computed(() =>
+    this.tauxHistory().filter(t => t.statut === 'EN_ATTENTE' && t.id !== this.editingTauxId()));
+
+  readonly pendingTaux = computed(() =>
+    Number(this.pendingOthers().reduce((sum, t) => sum + t.tauxSaisi, 0).toFixed(6)));
+
+  /** Cumul engagé = validé + en attente (hors déclaration modifiée). */
   private readonly baseCumul = computed(() => {
     const ts = this.selectedTs();
     if (!ts) return 0;
-    return Number((ts.cumulTauxValide - (this.editedValidatedTaux()?.tauxSaisi ?? 0)).toFixed(6));
+    return Number((ts.cumulTauxValide - (this.editedValidatedTaux()?.tauxSaisi ?? 0) + this.pendingTaux()).toFixed(6));
   });
+
+  readonly availableTaux = computed(() => Number(Math.max(0, 100 - this.baseCumul()).toFixed(6)));
 
   private readonly baseRemaining = computed(() => {
     const ts = this.selectedTs();
     if (!ts) return 0;
-    return Number((ts.remainingMontant + (this.editedValidatedTaux()?.montantIncremental ?? 0)).toFixed(3));
+    const pendingMontant = this.pendingOthers().reduce((sum, t) => sum + t.montantIncremental, 0);
+    return Number((ts.remainingMontant + (this.editedValidatedTaux()?.montantIncremental ?? 0) - pendingMontant).toFixed(3));
   });
 
   readonly effectiveTauxPercent = computed<number | null>(() => {
@@ -1005,7 +1023,8 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     this.submittingTaux.set(true);
     this.tauxError.set(null);
     const body = this.buildSubmitBody();
-    this.svc.previewTauxEmail(tsId, body).subscribe({
+    // En modification, la déclaration ne doit pas se compter elle-même (2026-12-18).
+    this.svc.previewTauxEmail(tsId, body, this.editingTauxId()).subscribe({
       next: preview => {
         this.submittingTaux.set(false);
         this.emailPreviewModal().open(preview, (subject, mailBody, done) =>

@@ -1,6 +1,8 @@
-<daf-page [kpis]="0" [loading]="firstLoad()" [loadingLabel]="'REPORTING.PL_CATALOGUE.TITLE' | translate">
+<daf-page [breadcrumbs]="true" [kpis]="0" [loading]="firstLoad()" [loadingLabel]="'REPORTING.PL_CATALOGUE.TITLE' | translate">
 
   <daf-page-header
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="'REPORTING.PL_CATALOGUE.TITLE' | translate"
     [subtitle]="'REPORTING.PL_CATALOGUE.SUBTITLE' | translate">
     <ng-container pageActions>

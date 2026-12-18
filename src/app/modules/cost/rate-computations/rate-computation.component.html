@@ -2,9 +2,11 @@
      facturation (pl-catalogue-admin, reminder-rules) : daf-page + en-tête à actions, bandeaux,
      daf-data-table ; création / modification dans une daf-modal (ModalService) ; le détail d'un
      barème s'ouvre sous le tableau, dans une daf-section-card. -->
-<daf-page [kpis]="0" [loading]="pageLoading()" [loadingLabel]="'COST.RATE.TITLE' | translate">
+<daf-page [breadcrumbs]="breadcrumbs().length > 0" [kpis]="0" [loading]="pageLoading()" [loadingLabel]="'COST.RATE.TITLE' | translate">
 
   <daf-page-header data-guide="rate-header"
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="'COST.RATE.TITLE' | translate"
     [subtitle]="subtitle()">
     <!-- Racine STATIQUE du slot : un élément sous un @if ne serait pas projeté. -->

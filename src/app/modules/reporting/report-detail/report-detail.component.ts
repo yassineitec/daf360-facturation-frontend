@@ -679,8 +679,21 @@ export class ReportDetailComponent implements OnInit {
     return [
       { label: this.translate.instant('REPORTING.DETAIL.BACK'), link: ['..'] },
       { label: this.headerTitle() },
+      // Dernier fil = onglet daf-tabs actif ; le titre (sans lien → bouton de la lib) ramène
+      // au premier onglet via onCrumb.
+      ...this.tabCrumb(),
     ];
   });
+
+  private tabCrumb(): BreadcrumbItem[] {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return tab ? [{ label: tab.label }] : [];
+  }
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id as ReportTab | undefined;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   /** "Turquie (TR)" — falls back to "#id" until (or if never) the country list loads. */
   readonly paysName = computed(() => {

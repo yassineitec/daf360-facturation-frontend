@@ -108,6 +108,12 @@
                 {{ avInputMode() === 'POURCENTAGE' ? lastValidatedTaux() + ' %' : lastValidatedAmountHint() }}
               </span>
             </div>
+            <!-- Parts en attente : comptées dans la limite de 100 % (2026-12-18). -->
+            @if (pendingTaux() > 0) {
+              <span class="text-[11px] text-outline">
+                {{ 'AFFAIRES.WIP.ENGAGED_PENDING' | translate: { pending: pendingTaux(), available: availableTaux() } }}
+              </span>
+            }
           </div>
 
           <daf-form-field

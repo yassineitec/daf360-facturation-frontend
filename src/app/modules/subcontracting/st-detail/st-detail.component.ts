@@ -169,11 +169,24 @@ export class StDetailComponent implements OnInit {
     return [
       { label: this.translate.instant('SUBCONTRACTING.ST.DETAIL.BACK_TO_LIST') },
       { label: this.st()?.name ?? '' },
+      // Dernier fil = onglet daf-tabs actif ; le nom ramène au premier onglet (onCrumb).
+      ...this.tabCrumb(),
     ];
   });
 
+  private tabCrumb(): BreadcrumbItem[] {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return tab ? [{ label: tab.label }] : [];
+  }
+
   onCrumb(item: BreadcrumbItem): void {
-    if (item.label === this.breadcrumbs()[0].label) this.goToList();
+    const crumbs = this.breadcrumbs();
+    if (crumbs.length > 2 && item === crumbs[1]) {
+      const first = this.tabs()[0]?.id;
+      if (first) this.activeTab.set(first);
+      return;
+    }
+    if (item.label === crumbs[0].label) this.goToList();
   }
 
   goToList(): void {

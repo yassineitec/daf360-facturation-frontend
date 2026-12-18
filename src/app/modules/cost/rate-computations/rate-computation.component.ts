@@ -7,6 +7,7 @@ import {
   DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, MetricCardComponent,
   MetricCardOptions, ModalRef, ModalService, PageComponent, PageHeaderComponent, SectionCardComponent,
   SelectComponent, SelectOption, StatusBadgeComponent, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
+  BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { Observable, forkJoin } from 'rxjs';
 
@@ -383,6 +384,21 @@ export class RateComputationComponent implements OnInit {
 
   onDetailTab(id: string): void {
     if ((this.TABS as string[]).includes(id)) this.detailTab.set(id as DetailTab);
+  }
+
+  /** Calcul des taux › onglet du détail, seulement quand le détail d'un calcul (et donc sa
+   *  barre d'onglets) est affiché. Le titre (sans lien → bouton de la lib) ramène au premier. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    if (!this.expanded()?.computedAt) return [];
+    const tab = this.detailTabs().find(t => t.id === this.detailTab());
+    return [
+      { label: this.translate.instant('COST.RATE.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.detailTab.set(this.TABS[0]);
   }
 
   /** The rate columns shared by the three granularities, in the chosen format and currency. */

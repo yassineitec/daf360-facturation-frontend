@@ -38,6 +38,7 @@
             [subtitle]="headerSubtitle()"
             [badges]="headerBadges()"
             [breadcrumbs]="breadcrumbs()"
+            (breadcrumbNavigate)="onCrumb($event)"
             [breadcrumbLabel]="'SUPPLIERS.DETAIL.BREADCRUMB_ARIA' | translate" />
 
           <!-- ══════════════════════════════════════════════════════════════

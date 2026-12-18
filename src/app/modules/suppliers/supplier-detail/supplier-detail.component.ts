@@ -459,11 +459,20 @@ export class SupplierDetailComponent implements OnInit {
 
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     this.translate.currentLang();
+    // Dernier fil = onglet daf-tabs actif ; le nom (sans lien → bouton de la lib) ramène au
+    // premier onglet via onCrumb.
+    const tab = this.tabs().find(t => t.id === this.activeTab());
     return [
       { label: this.translate.instant('SUPPLIERS.DETAIL.BACK'), link: ['..'] },
       { label: this.supplier()?.name ?? '—' },
+      ...(tab ? [{ label: tab.label }] : []),
     ];
   });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id as SupplierTab | undefined;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   // ═══ Contenu ══════════════════════════════════════════════════════════════
 

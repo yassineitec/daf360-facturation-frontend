@@ -24,7 +24,7 @@ import { UserStore } from '../../../core/user.store';
 import { readBlobError } from '../../../shared/blob-download';
 import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
 import {
-  MissionApprovalItem, expenseCategoryKey, formatMoney, localeOf, missionAmountLabel,
+  MissionApprovalItem, expenseCategoryLabel, formatMoney, localeOf, missionAmountLabel,
   missionDate, missionDestination,
 } from './mission-approval-item';
 import {
@@ -614,7 +614,7 @@ export class MissionApprovalQueueComponent implements OnInit {
     const loc = this.locale();
     return (m?.expenseLines ?? []).map(l => ({
       line: l,
-      category: this.translate.instant(expenseCategoryKey(l.category)),
+      category: expenseCategoryLabel(l, this.translate.currentLang(), k => this.translate.instant(k)),
       date: l.expenseDate ? missionDate(l.expenseDate, loc) : '—',
       amount: formatMoney(l.amount, m?.expenseCurrency, loc),
     }));

@@ -5225,6 +5225,7 @@
       "DRAWER_CLOSE": "Close",
       "COMMENT": "Comment",
       "LAST_VALIDATED": "Validated so far",
+      "ENGAGED_PENDING": "+ {{pending}} % pending · {{available}} % available",
       "SUBMIT": "Submit",
       "UPDATE": "Update",
       "CANCEL_EDIT": "Cancel edit",

@@ -39,6 +39,7 @@
             [subtitle]="headerSubtitle()"
             [badges]="headerBadges()"
             [breadcrumbs]="breadcrumbs()"
+            (breadcrumbNavigate)="onCrumb($event)"
             [breadcrumbLabel]="'CLIENTS.DETAIL.BREADCRUMB_ARIA' | translate" />
 
           <daf-section-card data-guide="client-identity">

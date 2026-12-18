@@ -36,6 +36,7 @@
             [subtitle]="headerSubtitle()"
             [badges]="headerBadges()"
             [breadcrumbs]="breadcrumbs()"
+            (breadcrumbNavigate)="onCrumb($event)"
             [breadcrumbLabel]="'REPORTING.DETAIL.BREADCRUMB_ARIA' | translate" />
 
           <aside class="dp" data-guide="report-identity" [attr.aria-label]="'REPORTING.DETAIL.PANEL.ARIA' | translate">

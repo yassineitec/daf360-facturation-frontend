@@ -1,8 +1,10 @@
 <!-- `daf-page` porte le fond, le rythme vertical et le squelette de premier chargement
      (`isLoading` ne couvre que ngOnInit) ; `daf-page-header` porte le h1. -->
-<daf-page [kpis]="0" [loading]="isLoading()" [loadingLabel]="'ADMIN.COMMON.LOADING' | translate">
+<daf-page [breadcrumbs]="true" [kpis]="0" [loading]="isLoading()" [loadingLabel]="'ADMIN.COMMON.LOADING' | translate">
 
   <daf-page-header
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="'ADMIN.PAGE.TITLE' | translate"
     [subtitle]="'ADMIN.PAGE.SUBTITLE' | translate">
     <!-- Plus de sélecteur « Pays / Entité » : les pays viennent des drapeaux de la barre.

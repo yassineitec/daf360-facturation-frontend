@@ -7,6 +7,7 @@ import {
   ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent,
   ModalService, PageComponent, PageHeaderComponent, SelectComponent, SelectOption,
   StatusBadgeComponent, TabItem, TabsComponent, TableColumn, TableConfig, TableRow,
+  BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { ClientService } from '../../clients/client.service';
 import { PaysRefDto } from '../../affaires/affaire.model';
@@ -156,6 +157,19 @@ export class PlCatalogueAdminComponent implements OnInit {
 
   onTabChange(id: string): void {
     this.activeTab.set(id as CatalogueTab);
+  }
+
+  /** Catalogue P&L › onglet actif. Le titre (sans lien → bouton de la lib) ramène au premier. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('REPORTING.PL_CATALOGUE.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.onTabChange('status');
   }
 
   firstLoad = signal(true);

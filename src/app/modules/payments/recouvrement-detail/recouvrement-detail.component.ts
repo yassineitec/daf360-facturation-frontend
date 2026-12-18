@@ -267,8 +267,21 @@ export class RecouvrementDetailComponent implements OnInit {
         ? { label: this.translate.instant('TREASURY.TITLE'), link: ['../../tresorerie'] }
         : { label: this.translate.instant('PAYMENTS.DETAIL.BACK'), link: ['..'] },
       { label: this.invoice()?.invoiceNumber ?? this.translate.instant('PAYMENTS.COMMON.DRAFT') },
+      // Dernier fil = onglet daf-tabs actif ; le n° (sans lien → bouton de la lib) ramène au
+      // premier onglet via onCrumb.
+      ...this.tabCrumb(),
     ];
   });
+
+  private tabCrumb(): BreadcrumbItem[] {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return tab ? [{ label: tab.label }] : [];
+  }
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   // ═══ Colonne identité ═════════════════════════════════════════════════════
 

@@ -270,7 +270,13 @@ export class InvoiceDetailComponent implements OnInit {
 
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
     this.translate.currentLang();
-    const current = { label: this.invoice()?.invoiceNumber ?? this.translate.instant('INVOICING.DETAIL.DRAFT_TITLE') };
+    // Dernier fil = onglet daf-tabs actif ; le n° de facture (sans lien → bouton de la lib)
+    // ramène au premier onglet via onCrumb.
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    const current: BreadcrumbItem[] = [
+      { label: this.invoice()?.invoiceNumber ?? this.translate.instant('INVOICING.DETAIL.DRAFT_TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
 
     // Arrivée depuis une fiche affaire (`?fromAffaire=&fromAffaireRef=&fromTab=`) : le fil
     // part de cette affaire, et y ramène sur l'onglet qu'on avait quitté.
@@ -278,19 +284,24 @@ export class InvoiceDetailComponent implements OnInit {
     const affaireId  = Number(from.get('fromAffaire')) || null;
     const affaireRef = from.get('fromAffaireRef');
     if (affaireId && affaireRef) {
-      const tab = from.get('fromTab');
+      const fromTab = from.get('fromTab');
       return [
         { label: this.translate.instant('AFFAIRES.DETAIL.BACK_TO_LIST'), link: ['../../affaires'] },
-        { label: affaireRef, link: this.affaireRoute(affaireId), queryParams: tab ? { tab } : undefined },
-        current,
+        { label: affaireRef, link: this.affaireRoute(affaireId), queryParams: fromTab ? { tab: fromTab } : undefined },
+        ...current,
       ];
     }
 
     return [
       { label: this.translate.instant('INVOICING.DETAIL.BACK'), link: ['..'] },
-      current,
+      ...current,
     ];
   });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   private readonly fromParams = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,

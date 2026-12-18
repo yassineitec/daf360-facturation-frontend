@@ -18,12 +18,20 @@ export type MissionScope = 'NATIONAL' | 'INTERNATIONAL';
 
 export type MissionExpenseStatus = 'DRAFT' | 'PENDING_FINANCE' | 'FINANCE_VALIDATED';
 
-export type MissionExpenseCategory = 'TRANSPORT' | 'LODGING' | 'MEALS' | 'PER_DIEM' | 'OTHER';
+/** Code d'un type de dépense, configurable côté RH depuis V156 (Admin › Listes de référence). */
+export type MissionExpenseCategory = string;
 
 /** Une ligne de frais — le chemin du fichier n'est jamais exposé, seulement `hasAttachment`. */
 export interface MissionExpenseLineDto {
   id: number;
   category: MissionExpenseCategory;
+  /** Libellés du type, envoyés par l'API RH (V156) : un type ajouté après coup s'affiche aussi. */
+  categoryLabelFr?: string | null;
+  categoryLabelEn?: string | null;
+  /** Sous-dépense facultative (Hébergement › Hôtel…), V157. */
+  subcategoryId?: number | null;
+  subcategoryLabelFr?: string | null;
+  subcategoryLabelEn?: string | null;
   description: string | null;
   amount: number;
   expenseDate: string | null;

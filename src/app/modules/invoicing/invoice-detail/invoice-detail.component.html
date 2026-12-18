@@ -42,6 +42,7 @@
             [subtitleQueryParams]="affaireLinkParams()"
             [badges]="headerBadges()"
             [breadcrumbs]="breadcrumbs()"
+            (breadcrumbNavigate)="onCrumb($event)"
             [breadcrumbLabel]="'INVOICING.DETAIL.BREADCRUMB_ARIA' | translate" />
 
           <daf-section-card data-guide="invoice-identity">

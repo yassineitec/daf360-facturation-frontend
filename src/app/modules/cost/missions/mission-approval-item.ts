@@ -42,7 +42,7 @@ export function missionScopeKey(scope: MissionScope): string {
   return `FACTURATION.MISSIONS.SCOPE_${scope}`;
 }
 
-/** Translation key of an expense line category (TRANSPORT, LODGING, MEALS, PER_DIEM, OTHER). */
+/** Translation key of an expense line category — fallback when the line carries no label (older rh-service). */
 export function expenseCategoryKey(category: string): string {
   return `FACTURATION.MISSIONS.CAT_${category}`;
 }
@@ -88,4 +88,25 @@ export function missionDate(iso: string | null, locale = 'fr-FR'): string {
   return isNaN(date.getTime())
     ? iso
     : date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+/**
+ * Label of an expense line's type: the label sent by the HR API (configurable types, V156),
+ * else this app's translation of the code, else the code itself — then « · sub-expense » (V157).
+ */
+export function expenseCategoryLabel(
+  line: {
+    category: string; categoryLabelFr?: string | null; categoryLabelEn?: string | null;
+    subcategoryLabelFr?: string | null; subcategoryLabelEn?: string | null;
+  },
+  lang: string | null | undefined,
+  instant: (key: string) => string,
+): string {
+  const en = !!lang?.startsWith('en');
+  const own = en ? (line.categoryLabelEn || line.categoryLabelFr) : (line.categoryLabelFr || line.categoryLabelEn);
+  const key = expenseCategoryKey(line.category);
+  const t = own ? null : instant(key);
+  const type = own || (t && t !== key ? t : line.category);
+  const sub = en ? (line.subcategoryLabelEn || line.subcategoryLabelFr) : (line.subcategoryLabelFr || line.subcategoryLabelEn);
+  return sub ? `${type} · ${sub}` : type;
 }

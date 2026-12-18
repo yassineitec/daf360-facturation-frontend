@@ -5225,6 +5225,7 @@
       "DRAWER_CLOSE": "Fermer",
       "COMMENT": "Commentaire",
       "LAST_VALIDATED": "Cumul validé",
+      "ENGAGED_PENDING": "+ {{pending}} % en attente · {{available}} % disponibles",
       "SUBMIT": "Soumettre",
       "UPDATE": "Mettre à jour",
       "CANCEL_EDIT": "Annuler la modification",

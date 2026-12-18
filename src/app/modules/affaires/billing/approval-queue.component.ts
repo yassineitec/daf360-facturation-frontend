@@ -13,7 +13,7 @@ import {
   selectSelectedCountryId,
   DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableAction, TableRow,
   PageComponent, PageHeaderComponent, MetricCardComponent, MetricCardOptions,
-  TabsComponent, TabItem, PaginationComponent,
+  TabsComponent, TabItem, PaginationComponent, BreadcrumbItem,
   StatusBadgeComponent, BadgeVariant,
   FormFieldComponent, CheckboxComponent,
   SearchToolbarComponent, SearchToolbarFilterConfig, FilterField, FilterResult,
@@ -1304,6 +1304,22 @@ export class ApprovalQueueComponent implements OnInit {
   onDfSubTabChange(id: string): void {
     this.activeDfSubTab.set(id as DfSubTab);
     this.cancelClientPicker();
+  }
+
+  /** Titre › onglet actif (Forfaitaire / Régie / Livrable / TS), seulement sur la vue DF où
+   *  la barre d'onglets s'affiche. Le titre (sans lien → bouton de la lib) ramène au premier. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    if (this.activeTab() !== 'df') return [];
+    const tab = this.dfSubTabItems().find(t => t.id === this.activeDfSubTab());
+    const title = this.activitiesMode ? 'AFFAIRES.billing.activities.title' : 'AFFAIRES.billing.approval.title';
+    return [
+      { label: this.translate.instant(title) },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.onDfSubTabChange('forfaitaire');
   }
 
   /**

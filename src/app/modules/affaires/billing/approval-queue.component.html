@@ -1,10 +1,12 @@
 <!-- Deux pages du menu « Facturation » : « Validation » (file DF) et « Activités »
      (activitiesMode : l'ancien onglet Historique, seul). -->
-<daf-page [loading]="firstLoad()" [kpis]="activitiesMode ? 4 : 5"
+<daf-page [breadcrumbs]="breadcrumbs().length > 0" [loading]="firstLoad()" [kpis]="activitiesMode ? 4 : 5"
   [loadingLabel]="(activitiesMode ? 'AFFAIRES.billing.activities.title' : 'AFFAIRES.billing.approval.title') | translate">
 
   <!-- ── Page Header ──────────────────────────────────────────────────────── -->
   <daf-page-header
+    [breadcrumbs]="breadcrumbs()"
+    (breadcrumbNavigate)="onCrumb($event)"
     [title]="(activitiesMode ? 'AFFAIRES.billing.activities.title' : 'AFFAIRES.billing.approval.title') | translate"
     [subtitle]="(activitiesMode ? 'AFFAIRES.billing.activities.subtitle' : 'AFFAIRES.billing.approval.subtitle') | translate" />
 

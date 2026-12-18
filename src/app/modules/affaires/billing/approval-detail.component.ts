@@ -156,8 +156,21 @@ export class ApprovalDetailComponent implements OnInit {
       { label: this.translate.instant('AFFAIRES.billing.approval.title'), link: this.paths.approvalQueue() },
       { label: a.reference, link: this.paths.affaire(a.id) },
       { label: this.detailTypeLabel() },
+      // Dernier fil = onglet daf-tabs actif ; le type (sans lien → bouton de la lib) ramène
+      // au premier onglet via onCrumb.
+      ...this.tabCrumb(),
     ];
   });
+
+  private tabCrumb(): BreadcrumbItem[] {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return tab ? [{ label: tab.label }] : [];
+  }
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 
   readonly canAct = computed(() => this.statut() === (this.type() === 'jalon' ? 'EN_ATTENTE_VALIDATION' : 'EN_ATTENTE_DF'));
 

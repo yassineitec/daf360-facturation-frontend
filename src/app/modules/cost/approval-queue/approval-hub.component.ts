@@ -8,6 +8,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   PageComponent, PageHeaderComponent, PermissionService, TabItem, TabsComponent, tabParam,
+  BreadcrumbItem,
 } from '@khalilrebhiitec/daf360';
 import { CostApprovalQueueComponent } from './cost-approval-queue.component';
 import { MissionApprovalQueueComponent } from '../missions/mission-approval-queue.component';
@@ -40,12 +41,14 @@ import { APPROVAL_TABS } from './approval-tabs.config';
     <!-- Squelette pleine page à la PREMIÈRE ouverture seulement, comme les autres pages :
          ensuite, changer d'onglet laisse en-tête et bandeau en place et chaque liste
          affiche son propre chargement. -->
-    <daf-page [loading]="pageLoading()" [kpis]="activeTab() === 'requests' ? 2 : 3"
+    <daf-page [breadcrumbs]="true" [loading]="pageLoading()" [kpis]="activeTab() === 'requests' ? 2 : 3"
               [loadingLabel]="'COST.APPROVAL_QUEUE.TITLE' | translate">
       <!-- Même en-tête que « Coûts collaborateurs » : le titre seul à gauche, les boutons de
            l'onglet actif à droite. Chaque panneau déclare ses boutons (#pageActions) ; la
            phrase sous les onglets tient lieu de sous-titre. -->
       <daf-page-header
+        [breadcrumbs]="breadcrumbs()"
+        (breadcrumbNavigate)="onCrumb($event)"
         [title]="'COST.APPROVAL_QUEUE.TITLE' | translate"
         [subtitle]="hintKey() | translate">
         <!-- Pas d'@if autour : la projection se fait sur l'attribut pageActions, et
@@ -181,4 +184,19 @@ export class ApprovalHubComponent {
     computed(() => this.tabs().map(t => t.id)),
     this.tabs()[0]?.id ?? 'requests',
   );
+
+  /** File de validation › onglet actif. Le titre (sans lien → bouton de la lib) ramène au
+   *  premier onglet autorisé via onCrumb. */
+  protected readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabs().find(t => t.id === this.activeTab());
+    return [
+      { label: this.translate.instant('COST.APPROVAL_QUEUE.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  protected onCrumb(crumb: BreadcrumbItem): void {
+    const first = this.tabs()[0]?.id;
+    if (!crumb.link && first) this.activeTab.set(first);
+  }
 }

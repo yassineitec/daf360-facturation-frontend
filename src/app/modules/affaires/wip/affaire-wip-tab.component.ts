@@ -521,8 +521,26 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     return Number(vals.reduce((sum, t) => sum + t.montantIncremental, 0).toFixed(3));
   });
 
+  /** Parts EN_ATTENTE (réponse client ou validation DF), hors la déclaration modifiée : avec le
+   * validé, le cumul « engagé » qui ne doit pas dépasser 100 % (2026-12-18), comme le serveur
+   * (ProgressBillingService.engaged). */
+  readonly pendingTaux = computed(() => {
+    const vals = this.tauxHistory().filter(t => t.statut === 'EN_ATTENTE' && t.id !== this.editingTauxId());
+    return Number(vals.reduce((sum, t) => sum + t.tauxSaisi, 0).toFixed(6));
+  });
+
+  readonly pendingMontant = computed(() => {
+    const vals = this.tauxHistory().filter(t => t.statut === 'EN_ATTENTE' && t.id !== this.editingTauxId());
+    return Number(vals.reduce((sum, t) => sum + t.montantIncremental, 0).toFixed(3));
+  });
+
+  readonly engagedTaux = computed(() => Number((this.lastValidatedTaux() + this.pendingTaux()).toFixed(6)));
+
+  /** Encore déclarable : 100 % moins le validé et l'en attente. */
+  readonly availableTaux = computed(() => Number(Math.max(0, 100 - this.engagedTaux()).toFixed(6)));
+
   readonly remainingMontant = computed(() =>
-    Number(((this.affaire.contractAmount ?? 0) - this.lastValidatedMontant()).toFixed(3)));
+    Number(((this.affaire.contractAmount ?? 0) - this.lastValidatedMontant() - this.pendingMontant()).toFixed(3)));
 
   readonly editingTaux = computed<WipTauxDto | null>(() =>
     this.tauxHistory().find(t => t.id === this.editingTauxId()) ?? null);
@@ -566,7 +584,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     const contractAmount = this.affaire.contractAmount;
     if (amount === null || !contractAmount) return null;
     // The exact remainder closes the cumul at exactly 100 %, same as the backend.
-    if (amount === this.remainingMontant()) return Number((100 - this.lastValidatedTaux()).toFixed(6));
+    if (amount === this.remainingMontant()) return this.availableTaux();
     return Number(((amount / contractAmount) * 100).toFixed(6));
   });
 
@@ -587,7 +605,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     }
     const taux = this.effectiveTauxPercent();
     if (taux === null || taux <= 0) return false;
-    return Number((this.lastValidatedTaux() + taux).toFixed(6)) <= 100;
+    // Validé + en attente + saisie (2026-12-18), comme le serveur.
+    return Number((this.engagedTaux() + taux).toFixed(6)) <= 100;
   });
 
   /** POURCENTAGE-mode preview of the amount the backend will store: taux % of the contract,
@@ -596,7 +615,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   readonly avWipPreview = computed<number | null>(() => {
     const taux = this.effectiveTauxPercent();
     if (taux === null || !this.affaire.contractAmount) return null;
-    if (Number((this.lastValidatedTaux() + taux).toFixed(6)) === 100 && this.remainingMontant() > 0) {
+    if (Number((this.engagedTaux() + taux).toFixed(6)) === 100 && this.remainingMontant() > 0) {
       return this.remainingMontant();
     }
     return Number(((taux * this.affaire.contractAmount) / 100).toFixed(3));
@@ -1860,7 +1879,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       // MONTANT mode: the typed amount is the source of truth, stored as-is server-side.
       montantSaisi: this.avInputMode() === 'MONTANT' ? this.newAmountValue() : null,
     };
-    this.svc.previewTauxEmail(this.affaire.id, body).subscribe({
+    // En modification, la déclaration ne doit pas se compter elle-même (2026-12-18).
+    this.svc.previewTauxEmail(this.affaire.id, body, editingId).subscribe({
       next: preview => {
         this.submittingTaux.set(false);
         this.emailPreviewModal().open(preview, (subject, emailBody, done) =>

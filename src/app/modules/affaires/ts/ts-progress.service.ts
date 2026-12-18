@@ -61,8 +61,11 @@ export class TsProgressService {
   /** Read-only: the exact client email submitTaux()/updateTaux() would send for this body,
    * without persisting or sending anything — lets the TS WIP tab show a review-and-confirm
    * popup before the user triggers the real submit. */
-  previewTauxEmail(tsId: number, body: TsTauxSubmitBody): Observable<EmailPreviewDto> {
-    return this.http.post<EmailPreviewDto>(`${this.base}/${tsId}/taux/preview-email`, body, this.opts);
+  previewTauxEmail(tsId: number, body: TsTauxSubmitBody, excludeTauxId?: number | null): Observable<EmailPreviewDto> {
+    // excludeTauxId : la déclaration en cours de modification, hors cumul engagé (2026-12-18).
+    const params: Record<string, string> = excludeTauxId ? { excludeTauxId: String(excludeTauxId) } : {};
+    return this.http.post<EmailPreviewDto>(`${this.base}/${tsId}/taux/preview-email`, body,
+      { ...this.opts, params });
   }
 
   /** Records what the client actually confirmed — moves the linked line from

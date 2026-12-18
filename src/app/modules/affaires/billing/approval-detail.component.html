@@ -33,7 +33,8 @@
             [subtitle]="headerSubtitle()"
             [subtitleLink]="affaireLink()"
             [badges]="headerBadges()"
-            [breadcrumbs]="breadcrumbItems()" />
+            [breadcrumbs]="breadcrumbItems()"
+            (breadcrumbNavigate)="onCrumb($event)" />
 
           <daf-section-card data-guide="approval-detail-identity">
 

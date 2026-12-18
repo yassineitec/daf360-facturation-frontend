@@ -365,6 +365,7 @@
       [subtitle]="mode === 'line' ? headerSubtitle() : undefined"
       [badges]="headerBadges()"
       [breadcrumbs]="breadcrumbs()"
+      (breadcrumbNavigate)="onCrumb($event)"
       [breadcrumbLabel]="'COST.DETAIL.BREADCRUMB_ARIA' | translate" />
 
     <daf-section-card data-guide="cd-identity">

@@ -62,8 +62,11 @@ export class WipService {
   /** Read-only: the exact client email submitTaux()/updateTaux() would send for this body,
    * without persisting or sending anything — lets the WIP tab show a review-and-confirm popup
    * before the user triggers the real submit. */
-  previewTauxEmail(affaireId: number, body: WipTauxSubmitBody): Observable<EmailPreviewDto> {
-    return this.http.post<EmailPreviewDto>(`${this.base}/av/${affaireId}/taux/preview-email`, body, this.opts);
+  previewTauxEmail(affaireId: number, body: WipTauxSubmitBody, excludeTauxId?: number | null): Observable<EmailPreviewDto> {
+    // excludeTauxId : la déclaration en cours de modification, hors cumul engagé (2026-12-18).
+    const params: Record<string, string> = excludeTauxId ? { excludeTauxId: String(excludeTauxId) } : {};
+    return this.http.post<EmailPreviewDto>(`${this.base}/av/${affaireId}/taux/preview-email`, body,
+      { ...this.opts, params });
   }
 
   /** Records what the client actually confirmed (read out of their email reply) — moves the
