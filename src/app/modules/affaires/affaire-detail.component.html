@@ -84,7 +84,7 @@
         </p>
         <p class="text-body-sm text-on-surface-variant">
           {{ 'AFFAIRES.DETAIL.SIDEBAR.BUDGET_OVERRUN_TEXT' | translate:
-             { invoiced: raf()?.totalFacturesEmises | displayCurrency : affaireDevise() : 'stock',
+             { invoiced: invoicedHorsRas() | displayCurrency : affaireDevise() : 'stock',
                budget:   overrunEnvelope() | displayCurrency : affaireDevise() : 'stock' } }}
         </p>
       </div>

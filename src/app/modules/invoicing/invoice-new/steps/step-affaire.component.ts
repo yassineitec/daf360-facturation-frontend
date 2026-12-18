@@ -7,7 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { ActivatedRoute } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
 import { InvoiceService } from '../../invoice.service';
-import { AffaireListItem, RafDetailsDto, TsDto } from '../../../affaires/affaire.model';
+import { AffaireListItem, RafDetailsDto, TsDto, rasFactor } from '../../../affaires/affaire.model';
 import { AffaireService } from '../../../affaires/affaire.service';
 import { FormFieldComponent, SelectComponent } from '@khalilrebhiitec/daf360';
 import { FactListService } from '../../../../core/fact-list.service';
@@ -29,7 +29,8 @@ export interface StepAffaireValue {
   paysId:      number;
   currency:    string;
   billingMode: string;
-  /** The affaire's real contract amount -- used as the budget denominator for an ACOMPTE
+  /** The affaire's contract amount AS INVOICED -- majorated by the RAS rate when the affaire
+   * has one (V164: invoices always carry the RAS) -- used as the budget denominator for an ACOMPTE
    * line's percentage columns (see step-lines.component.ts's isAcompte()-gated logic).
    * Optional: only selectAffaire()'s own enrichment fetch populates it, and an ACOMPTE line
    * added before that fetch resolves falls back to treating it as unknown rather than
@@ -311,10 +312,17 @@ export class StepAffaireComponent implements OnInit {
     return this.rafDetails()?.budgetMajore ?? a.budgetMajore ?? a.budgetPrevisionnel ?? 0;
   });
 
-  /** RAF en montant de facture (celui de RG12) ; repli sur rafDisponible pour un ancien serveur. */
+  /**
+   * RAF en montant de facture (celui de RG12) : budget × f + TS × f − facturé (majoré).
+   * `rafFacturable` du serveur quand il l'envoie ; sinon on le déduit de `rafDisponible`
+   * (budget + TS − facturé / f, sur le budget déclaré) × f — même valeur, au centime près.
+   * Sans ce repli, un serveur qui n'envoie pas encore `rafFacturable` affichait le RAF hors RAS.
+   */
   readonly invoiceRaf = computed<number | null>(() => {
     const raf = this.rafDetails();
-    return raf ? (raf.rafFacturable ?? raf.rafDisponible) : null;
+    if (!raf) return null;
+    if (raf.rafFacturable != null) return raf.rafFacturable;
+    return Math.round(raf.rafDisponible * rasFactor(this.selectedAffaire()) * 1000) / 1000;
   });
 
   readonly rafPct = computed(() => {
@@ -448,7 +456,10 @@ export class StepAffaireComponent implements OnInit {
     // of which entry point was used rather than relying on the caller having already done it.
     this.affSvc.getAffaire(a.id).subscribe({
       next: detail => this.selectedAffaire.update(
-        cur => cur ? { ...cur, contractAmount: detail.contractAmount } : cur),
+        // RAS (V164) repris de la fiche aussi : le résultat de recherche peut ne pas le porter.
+        cur => cur ? { ...cur, contractAmount: detail.contractAmount,
+                       rasClient: detail.rasClient, rasTauxPct: detail.rasTauxPct,
+                       budgetMajore: detail.budgetMajore } : cur),
       error: () => {},
     });
 
@@ -514,7 +525,11 @@ export class StepAffaireComponent implements OnInit {
       currency:    aff?.devise ?? this.currencyContext.defaultCurrency() ?? 'EUR',
       billingMode: v.billingMode || this.validBillingModeFromAffaire() || '',
       budgetFullyInvoiced: this.rafBlocked(),
-      contractAmount: aff?.contractAmount ?? null,
+      // Montant du contrat en facturation : majoré du taux RAS s'il existe (V164) — une
+      // facture porte toujours la RAS, l'acompte se calcule donc sur ce montant.
+      // Arrondi à 3 décimales comme RasMajoration.majorer côté serveur.
+      contractAmount: aff?.contractAmount != null
+        ? Math.round(aff.contractAmount * rasFactor(aff) * 1000) / 1000 : null,
     });
   }
 

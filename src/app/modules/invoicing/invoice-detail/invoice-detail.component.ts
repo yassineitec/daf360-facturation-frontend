@@ -352,14 +352,33 @@ export class InvoiceDetailComponent implements OnInit {
 
   // ═══ Indicateurs ══════════════════════════════════════════════════════════
 
-  readonly billingProgress = computed(() => {
-    const map: Record<string, number> = {
-      DRAFT: 5, SUBMITTED: 15, RETURNED: 10, APPROVED: 30,
-      EMITTED: 50, SENT: 65, PARTIALLY_PAID: 75, PAID: 100,
-      DISPUTED: 40, CANCELLED: 0, CREDIT_NOTED: 80,
-    };
-    return map[this.statut()] ?? 0;
+  /**
+   * Part du budget facturée, cumul AVEC cette facture (2026-12-16 — remplace un faux % calé
+   * sur le statut : « En revue » affichait 15 % quel que soit le contenu).
+   *
+   * Lignes d'avancement seulement (Forfait, TS, Livrable, Acompte : Budget affaire + % à
+   * facturer renseignés). Une ligne Régie est exclue : ses % valent 100 par construction,
+   * ce n'est pas une part d'un budget. Plusieurs lignes : moyenne pondérée par leur Budget
+   * affaire. `cumul` = % déjà facturé + % à facturer ; `thisInvoice` = % à facturer seul.
+   * `null` quand la facture n'a aucune ligne d'avancement (quantité × PU, remboursables…).
+   */
+  readonly budgetBilled = computed<{ cumul: number; thisInvoice: number } | null>(() => {
+    const inv = this.invoice();
+    if (!inv) return null;
+    const lines = (inv.lines ?? []).filter(l =>
+      l.budgetAffaire != null && l.budgetAffaire > 0 && l.pctAFacturer != null
+      && (l.billingMode ?? inv.billingMode) !== 'REGIE');
+    if (!lines.length) return null;
+    const weight = lines.reduce((s, l) => s + l.budgetAffaire!, 0);
+    const cumul = lines.reduce((s, l) => s + ((l.pctFacture ?? 0) + l.pctAFacturer!) * l.budgetAffaire!, 0) / weight;
+    const thisInvoice = lines.reduce((s, l) => s + l.pctAFacturer! * l.budgetAffaire!, 0) / weight;
+    return { cumul, thisInvoice };
   });
+
+  private pctLabel(v: number): string {
+    return `${new Intl.NumberFormat(this.translate.currentLang() === 'en' ? 'en-US' : 'fr-FR',
+      { maximumFractionDigits: 2 }).format(v)} %`;
+  }
 
   /**
    * ⚠️ Le reste dû d'une facture partiellement payée est une ESTIMATION à la moitié du
@@ -386,8 +405,11 @@ export class InvoiceDetailComponent implements OnInit {
     return [
       {
         label: 'INVOICING.DETAIL.KPI.BILLING_PROGRESS',
-        value: `${this.billingProgress()} %`,
-        delta: { value: this.statutLabel(), direction: 'neutral' },
+        value: this.budgetBilled() ? this.pctLabel(this.budgetBilled()!.cumul) : '—',
+        delta: this.budgetBilled()
+          ? { value: this.translate.instant('INVOICING.DETAIL.KPI.BILLED_THIS_INVOICE',
+                { pct: this.pctLabel(this.budgetBilled()!.thisInvoice) }), direction: 'neutral' }
+          : { value: this.translate.instant('INVOICING.DETAIL.KPI.NO_BUDGET_LINES'), direction: 'neutral' },
         options: { icon: 'trending_up', iconColor: 'text-primary', iconBg: 'bg-primary/10' },
       },
       {

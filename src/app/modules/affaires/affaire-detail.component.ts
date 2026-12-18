@@ -1505,7 +1505,8 @@ export class AffaireDetailComponent implements OnInit {
         // montant de la tuile (factures au statut Encaissé), pas sur les règlements reçus.
         deltaUnderLabel: true,
         delta: this.budgetTotal() > 0 && k
-          ? { value: `${Math.round((this.invoicedBase(k.totalEncaisse) / this.budgetTotal()) * 100)}%`, direction: 'neutral' as const }
+          // totalEncaisse arrive déjà hors RAS du serveur (option A du 2026-12-16).
+          ? { value: `${Math.round((k.totalEncaisse / this.budgetTotal()) * 100)}%`, direction: 'neutral' as const }
           : null,
         options: { icon: 'account_balance_wallet', iconColor: 'text-secondary', iconBg: 'bg-secondary/10',
                    valueColor: 'text-secondary',
@@ -1698,6 +1699,10 @@ export class AffaireDetailComponent implements OnInit {
   private invoicedBase(amount: number | null | undefined): number {
     return (amount ?? 0) / this.rasFactor();
   }
+
+  /** Factures émises ramenées hors RAS — le « facturé » du bandeau « Budget dépassé »,
+   *  dans la même unité que son enveloppe et que le montant du dépassement. */
+  readonly invoicedHorsRas = computed(() => this.invoicedBase(this.raf()?.totalFacturesEmises));
 
   /**
    * Taux de facturation : ce qui est facturé sur **budget prévisionnel + TS** (règle du

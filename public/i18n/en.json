@@ -2469,7 +2469,9 @@
       "DRAFT_TITLE": "Draft",
       "BACK": "Invoices",
       "KPI": {
-        "BILLING_PROGRESS": "Billing progress",
+        "BILLING_PROGRESS": "Budget invoiced (cumulative)",
+        "BILLED_THIS_INVOICE": "incl. +{{pct}} on this invoice",
+        "NO_BUDGET_LINES": "No budget-based line",
         "BUDGET_TOTAL": "Total Budget ({{currency}})",
         "REMAINING": "Remaining to pay",
         "HT_PREFIX": "Ex. tax:",
