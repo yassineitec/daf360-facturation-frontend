@@ -49,6 +49,7 @@ export class StTableSectionComponent {
     return [
       // Tri local : la liste des sous-traitants arrive entière, sans pagination.
       { key: 'name',    label: t('SUBCONTRACTING.ST.TABLE.NAME'),    type: 'avatar', sortable: true },
+      { key: 'type',    label: t('SUBCONTRACTING.ST.TYPE.FILTER'),   type: 'badge',  sortable: true },
       { key: 'email',   label: t('SUBCONTRACTING.ST.TABLE.EMAIL'),   type: 'text',   sortable: true },
       { key: 'phone',   label: t('SUBCONTRACTING.ST.TABLE.PHONE'),   type: 'text',   sortable: true },
       { key: 'city',   label: t('SUBCONTRACTING.ST.CITY'),       type: 'text',   sortable: true },
@@ -70,6 +71,11 @@ export class StTableSectionComponent {
         initials: initials(st.name),
         subtitle: st.country ?? undefined,
       } satisfies AvatarCell,
+      // Type (V165) : 3rd ou Interco, en pastille.
+      type: {
+        label:   t('SUBCONTRACTING.ST.TYPE.' + (st.stType === 'INTER_COMPANY' ? 'INTER_COMPANY' : 'THIRD_PARTY')),
+        options: { variant: st.stType === 'INTER_COMPANY' ? 'secondary' : 'neutral', size: 'sm' },
+      } satisfies BadgeCell,
       email: st.contactEmail ?? '—',
       phone: st.contactPhone ?? '—',
       city:  st.city  ?? '—',

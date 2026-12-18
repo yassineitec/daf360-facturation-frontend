@@ -33,6 +33,13 @@
         @switch (currentStep()) {
           @case (1) {
             <div class="flex flex-col gap-4">
+              <!-- Type de sous-traitant, comme le type de client (même libellé posé à la main). -->
+              <div class="flex flex-col gap-1.5" role="group" aria-labelledby="st-type-label" data-field="stType">
+                <span id="st-type-label" class="text-[10px] font-semibold uppercase tracking-wider text-outline">
+                  {{ 'SUBCONTRACTING.ST.TYPE.LABEL' | translate }}<span class="text-danger ml-0.5">*</span>
+                </span>
+                <daf-radio-group [options]="stTypeOptions()" [(selected)]="stType" [config]="stTypeConfig" />
+              </div>
               <daf-form-field
                 [value]="name()"
                 (valueChange)="name.set(asStr($event))"

@@ -4,10 +4,10 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
 import {
   ButtonComponent, CardComponent, FieldMessageComponent, FormFieldComponent, PageComponent,
-  PageHeaderComponent, SelectComponent, SelectOption, StepperComponent,
+  PageHeaderComponent, RadioGroupComponent, SelectComponent, SelectOption, StepperComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BreadcrumbItem, ButtonOptions, PageHeaderBadge, StepperConfig, StepperStep,
+  BreadcrumbItem, ButtonOptions, PageHeaderBadge, RadioGroupConfig, RadioOption, StepperConfig, StepperStep,
 } from '@khalilrebhiitec/daf360';
 import { AffaireService } from '../../affaires/affaire.service';
 import { PaysRefDto } from '../../affaires/affaire.model';
@@ -18,7 +18,7 @@ import { splitPersonName } from '../../../shared/person-name';
 import { StContactService, toRequest } from '../st-contact.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { SubcontractingService } from '../subcontracting.service';
-import { CreateSousTraitantRequest, SousTraitantDto, StContactDto } from '../subcontracting.model';
+import { CreateSousTraitantRequest, SousTraitantDto, StContactDto, StType } from '../subcontracting.model';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const STEP_ICONS = ['badge', 'location_on', 'contacts'];
@@ -48,7 +48,7 @@ function toDraft(c: StContactDto): ContactDraft {
   selector: 'app-st-new',
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, StepperComponent, CardComponent,
-    ButtonComponent, FieldMessageComponent, FormFieldComponent, SelectComponent, ContactEditorComponent,
+    ButtonComponent, FieldMessageComponent, FormFieldComponent, SelectComponent, ContactEditorComponent, RadioGroupComponent,
   ],
   templateUrl: './st-new.component.html',
   // Même habillage que l'assistant client (carte, en-tête d'étape, barre d'actions).
@@ -78,6 +78,18 @@ export class StNewComponent implements OnInit {
   // ── Saisie ──────────────────────────────────────────────────────────────
   readonly name         = signal('');
   readonly taxId        = signal('');
+  /** Type de sous-traitant (V165), comme le type de client : externe par défaut. */
+  readonly stType       = signal<string>('THIRD_PARTY');
+  readonly stTypeOptions = computed<RadioOption[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant('SUBCONTRACTING.ST.TYPE.' + k);
+    return [
+      { value: 'THIRD_PARTY',   label: t('THIRD_PARTY'),   hint: t('THIRD_PARTY_HINT') },
+      { value: 'INTER_COMPANY', label: t('INTER_COMPANY'), hint: t('INTER_COMPANY_HINT') },
+    ];
+  });
+  /** Pas de `label` : il est posé dans le gabarit, au style des autres champs (comme le formulaire client). */
+  readonly stTypeConfig: RadioGroupConfig = { layout: 'horizontal' };
   readonly contactEmail = signal('');
   readonly contactPhone = signal('');
   readonly countryId    = signal('');
@@ -268,6 +280,7 @@ export class StNewComponent implements OnInit {
         this.paysId.set(st.paysId);
         this.name.set(st.name ?? '');
         this.taxId.set(st.taxId ?? '');
+        this.stType.set(st.stType ?? 'THIRD_PARTY');
         this.contactEmail.set(st.contactEmail ?? '');
         this.contactPhone.set(st.contactPhone ?? '');
         this.countryId.set(st.countryId != null ? String(st.countryId) : '');
@@ -332,6 +345,7 @@ export class StNewComponent implements OnInit {
       contactEmail: this.contactEmail().trim() || null,
       contactPhone: this.contactPhone().trim() || null,
       taxId:        this.taxId().trim()        || null,
+      stType:       this.stType() as StType,
       countryId:    this.countryId() ? Number(this.countryId()) : null,
       address:      this.address().trim()      || null,
       city:         this.city().trim()         || null,

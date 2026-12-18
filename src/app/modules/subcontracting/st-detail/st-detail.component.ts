@@ -195,11 +195,15 @@ export class StDetailComponent implements OnInit {
 
   // ── Identité ────────────────────────────────────────────────────────────
   readonly identityFields = computed<DetailField[]>(() => {
+    this.translate.currentLang();
     const s = this.st();
     if (!s) return [];
     const dash = (v: string | null | undefined) => (v && v.trim()) || '—';
     const address = [s.address, [s.postalCode, s.city].filter(Boolean).join(' ')].filter(v => v && v.trim()).join(', ');
+    const inter = s.stType === 'INTER_COMPANY';
+    const type = this.translate.instant('SUBCONTRACTING.ST.TYPE.' + (inter ? 'INTER_COMPANY' : 'THIRD_PARTY'));
     return [
+      { label: 'SUBCONTRACTING.ST.TYPE.LABEL',      value: type },
       { label: 'SUBCONTRACTING.ST.TABLE.EMAIL',   value: dash(s.contactEmail), href: s.contactEmail ? `mailto:${s.contactEmail}` : undefined },
       { label: 'SUBCONTRACTING.ST.TABLE.PHONE',   value: dash(s.contactPhone) },
       { label: 'SUBCONTRACTING.ST.TABLE.TAX_ID',  value: dash(s.taxId) },

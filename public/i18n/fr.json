@@ -7995,6 +7995,15 @@
         "PRIMARY_BADGE": "Principal",
         "NO_EMAIL_WARNING": "Aucun de ces contacts n'a d'adresse e-mail.",
         "LOAD_ERROR": "Impossible de charger les contacts de ce sous-traitant."
+      },
+      "TYPE": {
+        "LABEL": "Type de sous-traitant",
+        "THIRD_PARTY": "3rd",
+        "THIRD_PARTY_HINT": "Sous-traitant externe au groupe",
+        "INTER_COMPANY": "Interco",
+        "INTER_COMPANY_HINT": "Entité du groupe",
+        "FILTER": "Type",
+        "ALL": "Tous les types"
       }
     },
     "SUBTITLE": "Gérez les prestataires externes : annuaire, ordres de sous-traitance par affaire et marge résultante.",

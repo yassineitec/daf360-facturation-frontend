@@ -175,6 +175,7 @@ export class AffaireOstComponent {
     return [
       { key: 'reference', label: t('SUBCONTRACTING.WF.COL.REF'), type: 'text', sortable: true },
       { key: 'st',        label: t('SUBCONTRACTING.WF.COL.ST'), type: 'avatar', sortable: true },
+      { key: 'stType',    label: t('SUBCONTRACTING.ST.TYPE.FILTER'), type: 'badge', sortable: true },
       { key: 'period',    label: t('SUBCONTRACTING.WF.COL.DATES'), type: 'text', sortable: true,
         sortAccessor: r => (r['_raw'] as OSTDto).dateDebut ?? '' },
       { key: 'retenu',    label: t('SUBCONTRACTING.WF.COL.RETENU'), type: 'text', align: 'right', sortable: true,
@@ -198,6 +199,9 @@ export class AffaireOstComponent {
       // Colonne étroite (fiche affaire à deux colonnes) : titre et type en sous-titre, montant proposé dans le détail.
       st: { name: o.sousTraitantName, initials: initials(o.sousTraitantName),
             subtitle: [o.titre, o.typeContrat ? t('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) : null].filter(Boolean).join(' · ') || undefined } satisfies AvatarCell,
+      // Type du sous-traitant (V165) : 3rd ou Interco, en pastille comme dans la liste des sous-traitants.
+      stType: { label: t('SUBCONTRACTING.ST.TYPE.' + (o.sousTraitantType === 'INTER_COMPANY' ? 'INTER_COMPANY' : 'THIRD_PARTY')),
+                options: { variant: o.sousTraitantType === 'INTER_COMPANY' ? 'secondary' : 'neutral', size: 'sm' } } satisfies BadgeCell,
       period: ostPeriodText(o.dateDebut, o.dateFin, this.translate.currentLang(), d),
       retenu: this.ostBudget(o),
       realise: this.ostRealized(o),

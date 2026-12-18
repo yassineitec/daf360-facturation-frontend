@@ -7995,6 +7995,15 @@
         "PRIMARY_BADGE": "Primary",
         "NO_EMAIL_WARNING": "None of these contacts has an e-mail address.",
         "LOAD_ERROR": "Could not load this subcontractor's contacts."
+      },
+      "TYPE": {
+        "LABEL": "Subcontractor type",
+        "THIRD_PARTY": "3rd",
+        "THIRD_PARTY_HINT": "Subcontractor outside the group",
+        "INTER_COMPANY": "Interco",
+        "INTER_COMPANY_HINT": "Group entity",
+        "FILTER": "Type",
+        "ALL": "All types"
       }
     },
     "SUBTITLE": "Manage external providers: directory, subcontracting orders per project, and the resulting margin.",

@@ -65,6 +65,8 @@ export class SousTraitantsTabComponent {
   searchText   = signal('');
   /** Actif / inactif — '' = tous. */
   filterStatus = signal<StatusFilter>('');
+  /** Type (V165) : THIRD_PARTY / INTER_COMPANY — '' = tous. */
+  filterType   = signal('');
   /** Pays saisi sur la fiche (`country`, texte libre) — '' = tous. */
   filterCountry = signal('');
   /** Date de création : 1 date = un seul jour, 2 dates = plage incluse. */
@@ -78,7 +80,7 @@ export class SousTraitantsTabComponent {
 
   /** Recherche, filtres et vue gardés en changeant de page Finance. */
   private readonly memory = rememberPageState('subcontracting.sous-traitants', {
-    searchText: this.searchText, filterStatus: this.filterStatus, filterCountry: this.filterCountry,
+    searchText: this.searchText, filterStatus: this.filterStatus, filterType: this.filterType, filterCountry: this.filterCountry,
     filterCreated: this.filterCreated, filterNoTaxId: this.filterNoTaxId, viewMode: this.viewMode,
     pageSize: this.pageSize,
   });
@@ -91,6 +93,7 @@ export class SousTraitantsTabComponent {
   readonly visibleList = computed<SousTraitantDto[]>(() => {
     const q = this.searchText().trim().toLowerCase();
     const status  = this.filterStatus();
+    const type    = this.filterType();
     const country = this.filterCountry();
     const created = this.filterCreated();
     const from    = created?.length ? toIsoDay(created[0]) : null;
@@ -99,6 +102,7 @@ export class SousTraitantsTabComponent {
     return this.list().filter(st => {
       if (status === 'active'   && !st.isActive) return false;
       if (status === 'inactive' &&  st.isActive) return false;
+      if (type && (st.stType ?? 'THIRD_PARTY') !== type) return false;
       if (country && (st.country ?? '').trim() !== country) return false;
       if (from && to) {
         // `createdAt` est un LocalDateTime sans fuseau : ses 10 premiers caractères
@@ -151,6 +155,16 @@ export class SousTraitantsTabComponent {
         ],
       },
       {
+        name: 'type',
+        label: t('SUBCONTRACTING.ST.TYPE.FILTER'),
+        type: 'select',
+        placeholder: t('SUBCONTRACTING.ST.TYPE.ALL'),
+        options: [
+          { value: 'THIRD_PARTY',   label: t('SUBCONTRACTING.ST.TYPE.THIRD_PARTY') },
+          { value: 'INTER_COMPANY', label: t('SUBCONTRACTING.ST.TYPE.INTER_COMPANY') },
+        ],
+      },
+      {
         name: 'country',
         label: t('SUBCONTRACTING.ST.TABLE.COUNTRY'),
         type: 'select',
@@ -183,6 +197,7 @@ export class SousTraitantsTabComponent {
       // Seeded once, in the panel's internal shape — a select is a string[] (§10b).
       initialValues: {
         status:  this.filterStatus()  ? [this.filterStatus()]  : [],
+        type:    this.filterType()    ? [this.filterType()]    : [],
         country: this.filterCountry() ? [this.filterCountry()] : [],
         created: this.filterCreated(),
         noTaxId: this.filterNoTaxId(),
@@ -229,6 +244,7 @@ export class SousTraitantsTabComponent {
   applyFilters(result: FilterResult): void {
     this.page.set(0);
     this.filterStatus.set(((result['status'] as string | null) ?? '') as StatusFilter);
+    this.filterType.set((result['type'] as string | null) ?? '');
     this.filterCountry.set((result['country'] as string | null) ?? '');
     const created = result['created'];
     this.filterCreated.set(Array.isArray(created) && created.length ? created as Date[] : null);

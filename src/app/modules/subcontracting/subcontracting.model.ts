@@ -19,7 +19,11 @@ export interface SousTraitantDto {
   postalCode?: string | null;
   /** Pays (pays_ref, V151) ; `country` porte son libelle, ou l'ancien texte libre a defaut. */
   countryId?: number | null;
+  /** Type (V165), comme le type de client : externe au groupe ou entité du groupe. */
+  stType?: StType | null;
 }
+
+export type StType = 'THIRD_PARTY' | 'INTER_COMPANY';
 
 /** Contact d'un sous-traitant (V151), calque sur les contacts client. */
 export interface StContactDto {
@@ -81,6 +85,8 @@ export interface OSTDto {
   /** Contact du sous-traitant designe sur la sous-traitance (V151). */
   contactId?: number | null;
   contactName?: string | null;
+  /** Type du sous-traitant (V165) : 3rd ou Interco. */
+  sousTraitantType?: StType | null;
 }
 
 export interface CoutSTDto {
@@ -175,6 +181,8 @@ export interface CreateSousTraitantRequest {
   countryId?: number | null;
   /** Contacts crees avec la fiche (creation seulement). */
   contacts?: SaveStContactRequest[];
+  /** THIRD_PARTY ou INTER_COMPANY ; toujours envoyé par l'assistant. */
+  stType?: StType | null;
   /** Fournisseur associé ; sur une mise à jour, null le détache. */
   supplierId?: number | null;
   contactName?: string | null;

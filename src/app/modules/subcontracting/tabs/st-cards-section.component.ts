@@ -81,6 +81,7 @@ export class StCardsSectionComponent {
           { label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'),  value: st.taxId ?? '—' },
           { label: t('SUBCONTRACTING.ST.TABLE.COUNTRY'), value: st.country ?? '—' },
           { label: t('SUBCONTRACTING.ST.CITY'),          value: st.city ?? '—' },
+          { label: t('SUBCONTRACTING.ST.TYPE.FILTER'),   value: t('SUBCONTRACTING.ST.TYPE.' + (st.stType === 'INTER_COMPANY' ? 'INTER_COMPANY' : 'THIRD_PARTY')) },
         ],
         viewLabel: t('SUBCONTRACTING.ST.SEE_FILE'),
       } satisfies EntityCardOptions,
