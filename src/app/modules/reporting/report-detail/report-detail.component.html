@@ -207,6 +207,32 @@
                     (onClick)="cancelEditAverageFte()" />
                 }
               </div>
+              <!-- Template row 5 "Order Intake": 100% manual per-period input (no computation from
+                   affaires); emptying the field and saving clears it. -->
+              <div class="mt-3 flex items-center gap-3 border-t border-outline-variant pt-3">
+                @if (orderIntakeDraft() === undefined) {
+                  <span class="text-body-sm text-on-surface-variant">
+                    {{ 'REPORTING.DETAIL.ORDER_INTAKE.LABEL' | translate }}:
+                    {{ period()?.orderIntake != null ? (period()!.orderIntake | number: '1.0-2') : ('REPORTING.DETAIL.ORDER_INTAKE.EMPTY' | translate) }}
+                  </span>
+                  <button type="button"
+                          class="text-body-sm font-semibold text-primary hover:underline"
+                          (click)="startEditOrderIntake()">
+                    {{ 'REPORTING.DETAIL.ORDER_INTAKE.EDIT' | translate }}
+                  </button>
+                } @else {
+                  <daf-form-field
+                    [options]="{ type: 'number', label: ('REPORTING.DETAIL.ORDER_INTAKE.LABEL' | translate), disabled: isSavingOrderIntake() }"
+                    [value]="orderIntakeDraft() ?? null"
+                    (valueChange)="onOrderIntakeDraftChange($event)" />
+                  <daf-button
+                    [options]="{ variant: 'primary', size: 'sm', label: ('REPORTING.DETAIL.ORDER_INTAKE.SAVE' | translate), loading: isSavingOrderIntake() }"
+                    (onClick)="saveOrderIntake()" />
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', label: ('REPORTING.DETAIL.ORDER_INTAKE.CANCEL' | translate), disabled: isSavingOrderIntake() }"
+                    (onClick)="cancelEditOrderIntake()" />
+                }
+              </div>
             }
             </daf-section-card>
           </aside>

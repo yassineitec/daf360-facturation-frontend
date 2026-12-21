@@ -7384,6 +7384,14 @@
         "SAVE": "Save",
         "CANCEL": "Cancel",
         "ERROR": "Error while saving Average FTE."
+      },
+      "ORDER_INTAKE": {
+        "LABEL": "Order Intake",
+        "EMPTY": "not entered",
+        "EDIT": "Edit",
+        "SAVE": "Save",
+        "CANCEL": "Cancel",
+        "ERROR": "Error while saving Order Intake."
       }
     }
   },

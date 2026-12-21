@@ -60,6 +60,9 @@ export interface PlPeriodDto {
    *  makes rows 6-9's real formulas ("=20*8*(FTE-14)" etc.) evaluate to a nonsensical negative
    *  number -- see `PUT .../average-fte` / `PlPeriodService.setAverageFte`. */
   averageFte: number | null;
+  /** Template row 5 "Order Intake" -- 100% manual per-period input (pays' reporting currency);
+   *  `null` = not entered (blank in the workbook). See `PUT .../order-intake`. */
+  orderIntake: number | null;
 }
 
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;

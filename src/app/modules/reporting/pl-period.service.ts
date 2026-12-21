@@ -48,6 +48,12 @@ export class PlPeriodService {
     return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/average-fte`, averageFte);
   }
 
+  /** Template row 5 "Order Intake" -- 100% manual (no computation from affaires), same
+   *  no-status-gate / `FACT_MANAGE_COST` rules as `setAverageFte`; `null` clears it. */
+  setOrderIntake(id: number, orderIntake: number | null): Observable<PlPeriodDto> {
+    return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/order-intake`, orderIntake);
+  }
+
   /**
    * Full 7-tab Excel workbook export (Template, Receivables, Missing Cash, Order Intake,
    * Pipeline, Bud {year} EUR, Bud {year} CHF), keyed by `PlPeriod.id` -- distinct from

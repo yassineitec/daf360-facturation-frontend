@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import {
   Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild,
 } from '@angular/core';
@@ -230,7 +231,7 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-report-detail',
   imports: [
-    TranslatePipe,
+    TranslatePipe, DecimalPipe,
     PageComponent, PageHeaderComponent, SectionCardComponent, ButtonComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, RadioGroupComponent,
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
@@ -1592,6 +1593,44 @@ export class ReportDetailComponent implements OnInit {
         this.isSavingAverageFte.set(false);
         this.actionError.set(err.error?.detail ?? err.error?.message
           ?? this.translate.instant('REPORTING.DETAIL.AVERAGE_FTE.ERROR'));
+      },
+    });
+  }
+
+  // ── Template row 5 "Order Intake": 100% manual, same draft/save UX as Average FTE ──────────
+
+  orderIntakeDraft = signal<number | null | undefined>(undefined);
+  isSavingOrderIntake = signal(false);
+
+  startEditOrderIntake(): void {
+    this.orderIntakeDraft.set(this.period()?.orderIntake ?? null);
+  }
+
+  cancelEditOrderIntake(): void {
+    this.orderIntakeDraft.set(undefined);
+  }
+
+  onOrderIntakeDraftChange(value: string | number | null): void {
+    this.orderIntakeDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft; an emptied field saves `null`, which clears the month. */
+  saveOrderIntake(): void {
+    const period = this.period();
+    const draft = this.orderIntakeDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingOrderIntake.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setOrderIntake(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.orderIntakeDraft.set(undefined);
+        this.isSavingOrderIntake.set(false);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingOrderIntake.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.ORDER_INTAKE.ERROR'));
       },
     });
   }

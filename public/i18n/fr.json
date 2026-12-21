@@ -7384,6 +7384,14 @@
         "SAVE": "Enregistrer",
         "CANCEL": "Annuler",
         "ERROR": "Erreur lors de l'enregistrement de l'ETP moyen."
+      },
+      "ORDER_INTAKE": {
+        "LABEL": "Prise de commandes",
+        "EMPTY": "non saisie",
+        "EDIT": "Modifier",
+        "SAVE": "Enregistrer",
+        "CANCEL": "Annuler",
+        "ERROR": "Erreur lors de l'enregistrement de la prise de commandes."
       }
     }
   },
