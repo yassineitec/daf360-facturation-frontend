@@ -14,7 +14,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { tableTools } from '../../../shared/table-tools';
 import { StExecutionService } from '../st-execution.service';
 import { stErrorText } from '../st-error';
-import { fmtAmt, fmtPct, forfaitAmount, StPendingSituationDto } from '../subcontracting.model';
+import { fmtAmt, fmtPct, forfaitAmount, situationPeriodLabel, StPendingSituationDto } from '../subcontracting.model';
 
 type Decision = { kind: 'validate' | 'refuse'; situation: StPendingSituationDto } | null;
 
@@ -183,7 +183,7 @@ export class SituationApprovalQueueComponent {
       { key: 'affaire',   label: t('AFFAIRE'),   type: 'custom', sortable: true, sortAccessor: r => raw(r).affaireReference },
       { key: 'ost',       label: t('OST'),       type: 'custom', sortable: true, sortAccessor: r => raw(r).referenceOst },
       { key: 'st',        label: t('ST'),        type: 'text',   sortable: true },
-      { key: 'mois',      label: t('MOIS'),      type: 'custom', sortable: true, sortAccessor: r => raw(r).periode },
+      { key: 'mois',      label: t('MOIS'),      type: 'custom', sortable: true, sortAccessor: r => raw(r).dateDebut ?? raw(r).periode },
       { key: 'pct',       label: t('PCT'),       type: 'text',   align: 'right', sortable: true,
         sortAccessor: r => raw(r).pctAvancement ?? 0 },
       { key: 'montant',   label: t('MONTANT'),   type: 'custom', align: 'right', sortable: true,
@@ -222,11 +222,8 @@ export class SituationApprovalQueueComponent {
 
   protected raw(row: TableRow): StPendingSituationDto { return row['_raw'] as StPendingSituationDto; }
 
-  /** « mai 2026 » dans la langue courante. */
-  month(r: StPendingSituationDto): string {
-    const lang = this.translate.currentLang() || 'fr';
-    return new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(new Date(r.periode.slice(0, 7) + '-15'));
-  }
+  /** Période de la ligne de facturation : « 15/03/2026 → 12/04/2026 » (V166). */
+  month(r: StPendingSituationDto): string { return situationPeriodLabel(r); }
 
   /** Validation et saisie : sous-traitance ACTIVE seulement ; refus aussi si SUSPENDUE (règles du serveur). */
   canValidate(r: StPendingSituationDto): boolean { return r.ordreStatut === 'ACTIVE'; }

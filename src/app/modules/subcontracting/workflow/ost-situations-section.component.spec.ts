@@ -16,7 +16,7 @@ function ordre(statut: StStatut, typeContrat: 'FORFAIT' | 'REGIE' = 'FORFAIT'): 
 }
 
 function sit(id: number, statut: StSituationStatut, extra: Partial<StSituationDto> = {}): StSituationDto {
-  return { id, ordreId: 7, periode: '2026-11-01', statut, pctAvancement: 10, montantInitial: 350,
+  return { id, ordreId: 7, periode: '2026-11-01', dateDebut: '2026-11-01', dateFin: '2026-11-30', statut, pctAvancement: 10, montantInitial: 350,
     modeValidation: null, pctValide: null, montantValide: null, motifRefus: null, budgetReference: null,
     factureNumero: null, factureDate: null, factureMontant: null, factureFileName: null, datePaiement: null,
     referencePaiement: null, validatedByName: null, validatedAt: null, createdByName: null,

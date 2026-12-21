@@ -85,7 +85,7 @@
   <app-daf-modal
     [title]="(editingId() ? 'SUBCONTRACTING.WF.FORM_EDIT' : 'SUBCONTRACTING.WF.NEW') | translate"
     [icon]="editingId() ? 'edit_note' : 'handshake'"
-    width="680px"
+    [width]="editingId() ? '680px' : '820px'"
     height=""
     [buttons]="formButtons()"
     [visible]="true"
@@ -186,7 +186,8 @@
         </p>
       }
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <!-- items-end : le libellé du montant peut passer sur deux lignes ; les deux champs restent alignés. -->
+      <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5">
           <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</span>
           <daf-select [options]="typeOptions()" [selected]="[form.typeContrat]"
@@ -195,9 +196,67 @@
         <div data-field="montantPropose">
           <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = optNum($event)"
             [options]="{ type: 'number', disabled: !!editingId(), suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE' | translate) }" />
-          @if (editingId()) { <span class="text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.AMOUNT_LOCKED' | translate }}</span> }
         </div>
       </div>
+      @if (editingId()) { <p class="-mt-3 text-right text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.AMOUNT_LOCKED' | translate }}</p> }
+
+      <!-- Régie / livrable (création) : lignes de paramétrage saisies ici, enregistrées après la création.
+           Forfait : rien. En modification, le paramétrage se gère dans l'onglet Paramétrage du détail. -->
+      @if (showTarifs()) {
+        @let liv = isLivrable();
+        <!-- Bloc mis en avant (fond et bordure teintés, icône) ; amené à l'écran au choix du type (onTypeSelect). -->
+        <div data-section="create-tarifs"
+             class="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-tertiary/40 border-l-4 border-l-tertiary bg-tertiary/5 p-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex min-w-0 items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tertiary/15 text-tertiary">
+                <span class="material-symbols-outlined text-[20px]">{{ liv ? 'inventory_2' : 'badge' }}</span>
+              </span>
+              <div class="flex min-w-0 flex-col">
+                <span class="text-body-md font-bold text-on-surface">{{ ('SUBCONTRACTING.TARIF.TITLE_' + form.typeContrat) | translate }}</span>
+                <span class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.TARIF.CREATE_HINT' | translate }}</span>
+              </div>
+            </div>
+            <daf-button class="shrink-0 whitespace-nowrap" data-action="add-tarif-line"
+              [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: 'SUBCONTRACTING.TARIF.ADD' | translate }"
+              (onClick)="addTarif()" />
+          </div>
+
+          @if (tarifLines.length) {
+            <!-- En-têtes une seule fois ; chaque ligne : libellé, unité (régie) ou quantité prévue (livrable), tarif, supprimer. -->
+            <div class="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-3 md:grid">
+              <span class="text-label-caps text-outline">{{ (liv ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate }} <span class="text-danger">*</span></span>
+              <span class="text-label-caps text-outline">{{ (liv ? 'SUBCONTRACTING.TARIF.QTE_PREVUE' : 'SUBCONTRACTING.TARIF.UNITE') | translate }}</span>
+              <span class="text-right text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }} <span class="text-danger">*</span></span>
+              <span></span>
+            </div>
+            @for (l of tarifLines; track $index; let i = $index) {
+              <div data-tarif-line class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]">
+                <daf-form-field [value]="l.libelle" (valueChange)="l.libelle = asStr($event)"
+                  [options]="{ type: 'text', maxLength: 200, placeholder: ((liv ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate) }" />
+                @if (liv) {
+                  <daf-form-field [value]="l.quantitePrevue" (valueChange)="l.quantitePrevue = optNum($event)"
+                    [options]="{ type: 'number', align: 'end', placeholder: ('SUBCONTRACTING.TARIF.QTE_PREVUE' | translate) }" />
+                } @else {
+                  <!-- Unité : liste Jour / Heure (valeurs JOUR / HEURE enregistrées telles quelles). -->
+                  <daf-select [options]="uniteOptions()" [selected]="l.unite ? [l.unite] : []" [config]="{ fullWidth: true }"
+                              (selectedChange)="l.unite = $event[0] || l.unite" />
+                }
+                <daf-form-field [value]="l.tarif" (valueChange)="l.tarif = optNum($event)"
+                  [options]="{ type: 'number', align: 'end', suffixText: form.devise ?? undefined,
+                               error: tarifLineInvalid(l) ? ('SUBCONTRACTING.TARIF.TARIF_REQUIRED' | translate) : undefined }" />
+                <button type="button" class="mt-1.5 flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-danger/10 hover:text-danger"
+                        [attr.aria-label]="'SUBCONTRACTING.WF.ACTION.DELETE' | translate" [title]="'SUBCONTRACTING.WF.ACTION.DELETE' | translate"
+                        (click)="removeTarif(i)">
+                  <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
+            }
+          } @else {
+            <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.TARIF.EMPTY' | translate }}</p>
+          }
+        </div>
+      }
 
       @if (dateError(); as err) {
         <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">

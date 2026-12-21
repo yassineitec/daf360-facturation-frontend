@@ -4,14 +4,8 @@
                   [help]="editable() ? ('SUBCONTRACTING.TARIF.HINT' | translate) : undefined" [options]="{ padding: 'md' }">
   <div class="flex flex-col gap-4">
 
-    @if (editable() && editing() === null && confirmDelete() === null) {
-      <div class="flex justify-end">
-        <daf-button data-action="add-tarif"
-          [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', label: 'SUBCONTRACTING.TARIF.ADD' | translate }"
-          (onClick)="openNew()" />
-      </div>
-    }
-
+    <!-- Pas de bouton « Ajouter une ligne » ici : les lignes se saisissent dans la pop-up de création
+         de la sous-traitance ; ce tableau sert à les modifier, désactiver ou supprimer. -->
     @if (error() && editing() === null && confirmDelete() === null) {
       <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
         <span class="material-symbols-outlined text-[18px]">error</span>
@@ -28,13 +22,14 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div class="md:col-span-2" data-field="tLibelle">
             <daf-form-field [value]="form.libelle" (valueChange)="form.libelle = str($event)"
-              [options]="{ type: 'text', required: true, maxLength: 200, label: ('SUBCONTRACTING.TARIF.LIBELLE' | translate) }" />
+              [options]="{ type: 'text', required: true, maxLength: 200, label: ((isLivrable() ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate) }" />
           </div>
           @if (!isLivrable()) {
             <div data-field="tUnite">
-              <daf-form-field [value]="form.unite ?? null" (valueChange)="form.unite = str($event) || null"
-                [options]="{ type: 'text', maxLength: 30, disabled: editingUsed(), hint: 'HEURE · JOUR',
-                             label: ('SUBCONTRACTING.TARIF.UNITE' | translate) }" />
+              <!-- Unité : liste Jour / Heure (codes JOUR / HEURE). -->
+              <daf-select [options]="uniteOptions()" [selected]="form.unite ? [form.unite] : []"
+                [config]="{ fullWidth: true, disabled: editingUsed(), label: ('SUBCONTRACTING.TARIF.UNITE' | translate) }"
+                (selectedChange)="form.unite = $event[0] || form.unite" />
             </div>
           }
           <div data-field="tTarif">
@@ -68,8 +63,19 @@
       </app-daf-modal>
     }
 
-    <!-- Tableau de la bibliothèque : actions de ligne dans config.actions (visibles selon l'état de la ligne). -->
+    <!-- Tableau de la bibliothèque : actions de ligne dans le menu « ⋮ » (visibles selon l'état de la ligne). -->
     <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
+      <!-- Actions de ligne (modifier, désactiver / supprimer, réactiver) dans un menu « ⋮ » de la lib. -->
+      <ng-template dafCell="_menu" let-row>
+        @let items = rowMenus().get($any(row)['id']) ?? [];
+        @if (items.length) {
+          <div class="flex justify-end" (click)="$event.stopPropagation()">
+            <daf-action-menu data-action="tarif-menu" [items]="items"
+              [config]="{ label: ('SUBCONTRACTING.SIT_QUEUE.MENU' | translate), side: 'left' }"
+              (itemClick)="onRowMenu($event, row)" />
+          </div>
+        }
+      </ng-template>
       <ng-template dafCell="libelle" let-row>
         @let l = $any(row)['_raw'];
         <span class="font-semibold" [class.text-outline]="!l.isActive">{{ l.libelle }}</span>

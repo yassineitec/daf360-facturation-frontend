@@ -17,10 +17,10 @@ describe('StExecutionService', () => {
   afterEach(() => http.verify());
 
   it('crée une situation au forfait', () => {
-    svc.createSituation(7, { periode: '2026-11-01', pctAvancement: 12.5 }).subscribe();
+    svc.createSituation(7, { dateDebut: '2026-11-01', dateFin: '2026-11-30', pctAvancement: 12.5 }).subscribe();
     const req = http.expectOne(`${base}/ordres-st/7/situations`);
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ periode: '2026-11-01', pctAvancement: 12.5 });
+    expect(req.request.body).toEqual({ dateDebut: '2026-11-01', dateFin: '2026-11-30', pctAvancement: 12.5 });
     req.flush({});
   });
 

@@ -2,8 +2,8 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, SectionCardComponent,
-  ModalButton, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
+  ActionMenuComponent, ActionMenuItem, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, SectionCardComponent,
+  ModalButton, SelectComponent, SelectOption, StatusBadgeComponent, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
@@ -15,8 +15,9 @@ import { fmtAmt, OSTDto, OstDetailDto, SaveStTarifLigneRequest, StTarifLigneDto 
 /** Paramétrage d'une sous-traitance en régie (positions) ou au livrable (livrables) [D10]. */
 @Component({
   selector: 'app-ost-tarifs-section',
-  imports: [TranslatePipe, ButtonComponent, StatusBadgeComponent, SectionCardComponent, FormFieldComponent,
-            FieldMessageComponent, DataTableComponent, DafCellDirective, DafModalComponent],
+  imports: [TranslatePipe, StatusBadgeComponent, SectionCardComponent, FormFieldComponent,
+            FieldMessageComponent, DataTableComponent, DafCellDirective, DafModalComponent, SelectComponent,
+            ActionMenuComponent],
   templateUrl: './ost-tarifs-section.component.html',
   styleUrls: ['../st-buttons.scss'],
 })
@@ -62,6 +63,14 @@ export class OstTarifsSectionComponent {
   }
   readonly editable = computed(() => this.canManage() && !['CLOTUREE', 'REFUSEE'].includes(this.ordre().statut));
   readonly isLivrable = computed(() => this.ordre().typeContrat === 'LIVRABLE');
+  /** Unités d'une position : Jour / Heure, plus l'unité actuelle d'une ancienne ligne si elle est autre
+   *  (l'unité était saisie librement avant). */
+  uniteOptions(): SelectOption[] {
+    const t = (v: string) => this.translate.instant('SUBCONTRACTING.TARIF.UNITE_OPT.' + v);
+    const opts: SelectOption[] = ['JOUR', 'HEURE'].map(v => ({ value: v, label: t(v) }));
+    const cur = this.form.unite;
+    return cur && cur !== 'JOUR' && cur !== 'HEURE' ? [...opts, { value: cur, label: cur }] : opts;
+  }
   /** Valeur initiale statique : `empty()` lit l'entrée `ordre`, indisponible à la construction. */
   form: SaveStTarifLigneRequest = { libelle: '', unite: null, tarif: 0, quantitePrevue: null, ordreAffichage: null, isActive: true };
 
@@ -69,17 +78,20 @@ export class OstTarifsSectionComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant('SUBCONTRACTING.TARIF.' + k);
     return [
-      { key: 'libelle', label: t('LIBELLE'), type: 'custom', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).libelle },
+      { key: 'libelle', label: t(this.isLivrable() ? 'LIVRABLE' : 'POSTE'), type: 'custom', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).libelle },
       ...(this.isLivrable() ? [] : [{ key: 'unite', label: t('UNITE'), type: 'text' } as TableColumn]),
       { key: 'tarif', label: t('TARIF'), type: 'text', align: 'right', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).tarif },
       ...(this.isLivrable() ? [{ key: 'qte', label: t('QTE_PREVUE'), type: 'text', align: 'right' } as TableColumn] : []),
+      // Actions de ligne : un seul bouton « ⋮ » (daf-action-menu), comme le tableau Facturation.
+      { key: '_menu', label: '', type: 'custom', align: 'right', width: '4rem' },
     ];
   });
 
   readonly rows = computed<TableRow[]>(() => {
     const dev = this.ordre().devise;
     return this.lignes().map(l => ({
-      id: l.id, libelle: l.libelle, unite: l.unite ?? '—', tarif: fmtAmt(l.tarif, dev),
+      id: l.id, libelle: l.libelle,
+      unite: l.unite === 'JOUR' || l.unite === 'HEURE' ? this.translate.instant('SUBCONTRACTING.TARIF.UNITE_OPT.' + l.unite) : (l.unite ?? '—'), tarif: fmtAmt(l.tarif, dev),
       qte: l.quantitePrevue == null ? '—' : String(l.quantitePrevue), _raw: l,
     }));
   });
@@ -106,8 +118,20 @@ export class OstTarifsSectionComponent {
     hoverable: true,
     rowId: r => r['id'] as number,
     emptyMessage: this.translate.instant('SUBCONTRACTING.TARIF.EMPTY'),
-    actions: this.actions(),
   }));
+
+  /** Entrées du menu « ⋮ » de chaque ligne : les actions visibles de actions(), libellé = infobulle. */
+  readonly rowMenus = computed(() => {
+    const defs = this.actions();
+    return new Map(this.rows().map(r => [r['id'] as number, defs
+      .filter(a => !a.hidden?.(r))
+      .map(a => ({ id: a.id, icon: a.icon, label: a.tooltip ?? a.id, variant: a.variant,
+                   disabled: !!a.disabled?.(r) }) satisfies ActionMenuItem)]));
+  });
+
+  onRowMenu(item: ActionMenuItem, row: TableRow): void {
+    this.actions().find(a => a.id === item.id)?.onClick(row);
+  }
 
   readonly str = (v: unknown) => (v == null ? '' : String(v));
   readonly num = (v: unknown) => (v == null || v === '' ? 0 : Number(v));

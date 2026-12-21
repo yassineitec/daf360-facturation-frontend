@@ -1,5 +1,6 @@
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { concatMap, from, switchMap, toArray } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AvatarCell, BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
@@ -19,6 +20,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
 import { StWorkflowService } from '../../subcontracting/st-workflow.service';
 import { StContactService } from '../../subcontracting/st-contact.service';
+import { StExecutionService } from '../../subcontracting/st-execution.service';
 import { OST_BADGE_VARIANT, initials, ostBudgetText, ostPeriodText, ostRealizedText, ostStatutKey } from '../../subcontracting/subcontracting-display';
 import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
@@ -26,6 +28,9 @@ import {
 } from '../../subcontracting/subcontracting.model';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Ligne de paramétrage saisie dans la pop-up de création (régie : position ; livrable : livrable). */
+interface TarifDraft { libelle: string; unite: string | null; tarif: number | null; quantitePrevue: number | null; }
 
 /** Onglet « Sous-traitance » de la fiche affaire : KPI, tableau, création/modification de brouillon
  *  et panneau de détail (circuit, négociation, contrat, actions). */
@@ -51,6 +56,7 @@ export class AffaireOstComponent {
   private readonly svc = inject(SubcontractingService);
   private readonly wf = inject(StWorkflowService);
   private readonly contactSvc = inject(StContactService);
+  private readonly exec = inject(StExecutionService);
   private readonly displayCurrency = inject(CurrencyDisplayService);
   private readonly currencyPipe = inject(DisplayCurrencyPipe);
   private readonly translate = inject(TranslateService);
@@ -175,7 +181,9 @@ export class AffaireOstComponent {
     return [
       { key: 'reference', label: t('SUBCONTRACTING.WF.COL.REF'), type: 'text', sortable: true },
       { key: 'st',        label: t('SUBCONTRACTING.WF.COL.ST'), type: 'avatar', sortable: true },
-      { key: 'stType',    label: t('SUBCONTRACTING.ST.TYPE.FILTER'), type: 'badge', sortable: true },
+      // Mode de la sous-traitance : Forfait, Régie, Livrable (le type de sous-traitant est sous le nom).
+      { key: 'type',      label: t('SUBCONTRACTING.WF.COL.TYPE'), type: 'badge', sortable: true,
+        sortAccessor: r => (r['_raw'] as OSTDto).typeContrat ?? '' },
       { key: 'period',    label: t('SUBCONTRACTING.WF.COL.DATES'), type: 'text', sortable: true,
         sortAccessor: r => (r['_raw'] as OSTDto).dateDebut ?? '' },
       { key: 'retenu',    label: t('SUBCONTRACTING.WF.COL.RETENU'), type: 'text', align: 'right', sortable: true,
@@ -196,12 +204,15 @@ export class AffaireOstComponent {
     return this.visibleOrdres().map(o => ({
       id: o.id,
       reference: o.referenceOst,
-      // Colonne étroite (fiche affaire à deux colonnes) : titre et type en sous-titre, montant proposé dans le détail.
+      // Colonne étroite (fiche affaire à deux colonnes) : titre et type de sous-traitant (V165 : 3rd / Interco)
+      // en sous-titre ; le mode (Forfait / Régie / Livrable) a sa colonne.
       st: { name: o.sousTraitantName, initials: initials(o.sousTraitantName),
-            subtitle: [o.titre, o.typeContrat ? t('SUBCONTRACTING.WF.TYPE.' + o.typeContrat) : null].filter(Boolean).join(' · ') || undefined } satisfies AvatarCell,
-      // Type du sous-traitant (V165) : 3rd ou Interco, en pastille comme dans la liste des sous-traitants.
-      stType: { label: t('SUBCONTRACTING.ST.TYPE.' + (o.sousTraitantType === 'INTER_COMPANY' ? 'INTER_COMPANY' : 'THIRD_PARTY')),
-                options: { variant: o.sousTraitantType === 'INTER_COMPANY' ? 'secondary' : 'neutral', size: 'sm' } } satisfies BadgeCell,
+            subtitle: [o.titre, t('SUBCONTRACTING.ST.TYPE.' + (o.sousTraitantType === 'INTER_COMPANY' ? 'INTER_COMPANY' : 'THIRD_PARTY'))]
+              .filter(Boolean).join(' · ') || undefined } satisfies AvatarCell,
+      type: o.typeContrat
+        ? { label: t('SUBCONTRACTING.WF.TYPE.' + o.typeContrat),
+            options: { variant: o.typeContrat === 'REGIE' ? 'info' : o.typeContrat === 'LIVRABLE' ? 'teal' : 'neutral', size: 'sm' } } satisfies BadgeCell
+        : { label: '—', options: { variant: 'neutral', size: 'sm' } } satisfies BadgeCell,
       period: ostPeriodText(o.dateDebut, o.dateFin, this.translate.currentLang(), d),
       retenu: this.ostBudget(o),
       realise: this.ostRealized(o),
@@ -240,12 +251,46 @@ export class AffaireOstComponent {
   optNum(v: unknown): number | null { return v == null || v === '' ? null : this.asNum(v); }
 
   asNum(v: unknown): number { const n = Number(v); return Number.isFinite(n) ? n : 0; }
-  onTypeSelect(values: string[]): void { if (values[0]) this.form.typeContrat = values[0] as StTypeContrat; }
+  onTypeSelect(values: string[]): void {
+    if (!values[0] || values[0] === this.form.typeContrat) return;
+    this.form.typeContrat = values[0] as StTypeContrat;
+    // Changement de mode : les lignes saisies pour l'autre mode ne valent plus (unité / quantité différentes).
+    this.tarifLines = this.showTarifs() ? [this.emptyTarif()] : [];
+    // Le bloc Paramétrage apparaît en bas de la pop-up : on l'amène à l'écran (après son rendu).
+    if (this.showTarifs()) {
+      setTimeout(() => document.querySelector('[data-section="create-tarifs"]')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+    }
+  }
+
+  // ── Paramétrage à la création (régie : positions et tarifs ; livrable : livrables et tarifs) ──
+  /** Lignes saisies dans la pop-up ; envoyées après la création de la sous-traitance. */
+  tarifLines: TarifDraft[] = [];
+  /** Section affichée à la création seulement (en modification, le paramétrage est dans l'onglet Paramétrage). */
+  showTarifs(): boolean { return !this.editingId() && (this.form.typeContrat === 'REGIE' || this.form.typeContrat === 'LIVRABLE'); }
+  isLivrable(): boolean { return this.form.typeContrat === 'LIVRABLE'; }
+  /** Unités d'une position en régie : Jour / Heure (codes enregistrés JOUR / HEURE). */
+  readonly uniteOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return ['JOUR', 'HEURE'].map(v => ({ value: v, label: this.translate.instant('SUBCONTRACTING.TARIF.UNITE_OPT.' + v) }));
+  });
+  addTarif(): void { this.tarifLines = [...this.tarifLines, this.emptyTarif()]; }
+  removeTarif(i: number): void { this.tarifLines = this.tarifLines.filter((_, k) => k !== i); }
+  private emptyTarif(): TarifDraft {
+    return { libelle: '', unite: this.isLivrable() ? null : 'JOUR', tarif: null, quantitePrevue: null };
+  }
+  /** Lignes à envoyer : celles qui ont un libellé (une ligne laissée vide est ignorée). */
+  private filledTarifs(): TarifDraft[] { return this.showTarifs() ? this.tarifLines.filter(l => l.libelle.trim()) : []; }
+  /** Une ligne avec un libellé doit avoir un tarif ≥ 0 (quantité prévue ≥ 0 si saisie). */
+  tarifLineInvalid(l: TarifDraft): boolean {
+    return !!l.libelle.trim() && (l.tarif == null || l.tarif < 0 || (l.quantitePrevue != null && l.quantitePrevue < 0));
+  }
 
   formValid(): boolean {
     const f = this.form;
     return !this.saving() && !this.dateError() && !!f.sousTraitantId && !!f.titre.trim() && !!f.perimetre.trim()
-      && !!f.dateDebut && !!f.dateFin && (f.montantPropose == null || Number(f.montantPropose) >= 0);
+      && !!f.dateDebut && !!f.dateFin && (f.montantPropose == null || Number(f.montantPropose) >= 0)
+      && !this.filledTarifs().some(l => this.tarifLineInvalid(l));
   }
 
   onRowClick(row: TableRow): void { this.select(row['_raw'] as OSTDto); }
@@ -351,6 +396,7 @@ export class AffaireOstComponent {
   openCreate(): void {
     this.editingId.set(null);
     this.form = this.emptyForm();
+    this.tarifLines = [];
     this.resetContacts();
     this.openForm();
   }
@@ -451,9 +497,41 @@ export class AffaireOstComponent {
     // jamais modifié par la fiche (null = inchangé, le serveur refuse un autre montant).
     const amount = Number(this.form.montantPropose);
     const req: SaveSousTraitanceRequest = { ...this.form, montantPropose: !id && amount > 0 ? amount : null };
+    const tarifs = id ? [] : this.filledTarifs();
     (id ? this.wf.update(id, req) : this.wf.create(this.affaireId(), req)).subscribe({
-      next: d => { this.saving.set(false); this.formOpen.set(false); this.selected.set(d); this.load(); },
+      next: d => {
+        if (!tarifs.length) { this.saving.set(false); this.formOpen.set(false); this.selected.set(d); this.load(); return; }
+        this.saveTarifs(d, tarifs);
+      },
       error: e => { this.saving.set(false); this.formError.set(this.errorText(e)); },
+    });
+  }
+
+  /** Lignes de paramétrage de la sous-traitance qui vient d'être créée, une par une, dans l'ordre saisi,
+   *  puis détail rechargé. Un échec n'annule pas la création : la pop-up se ferme et le message dit
+   *  de compléter dans l'onglet Paramétrage. */
+  private saveTarifs(created: OstDetailDto, lines: TarifDraft[]): void {
+    const ordreId = created.ordre.id;
+    from(lines).pipe(
+      concatMap((l, i) => this.exec.createTarif(ordreId, {
+        libelle: l.libelle.trim(),
+        unite: this.isLivrable() ? null : (l.unite?.trim() || null),
+        tarif: Number(l.tarif),
+        quantitePrevue: this.isLivrable() ? l.quantitePrevue : null,
+        ordreAffichage: i + 1,
+        isActive: true,
+      })),
+      toArray(),
+      switchMap(() => this.wf.detail(ordreId)),
+    ).subscribe({
+      next: d => { this.saving.set(false); this.formOpen.set(false); this.selected.set(d); this.load(); },
+      error: e => {
+        this.saving.set(false);
+        this.formOpen.set(false);
+        this.selected.set(created);
+        this.load();
+        this.error.set(this.translate.instant('SUBCONTRACTING.TARIF.CREATE_PARTIAL', { error: this.errorText(e) }));
+      },
     });
   }
 

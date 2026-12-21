@@ -336,7 +336,12 @@ export interface StSituationVersionDto {
   motif: string | null; createdByName: string | null; createdAt: string;
 }
 export interface StSituationDto {
-  id: number; ordreId: number; periode: string; statut: StSituationStatut;
+  id: number; ordreId: number;
+  /** Mois de rattachement (1er du mois de dateFin) : taux du mois, coût réel, P&L. */
+  periode: string;
+  /** Période couverte, bornes incluses (V166). */
+  dateDebut: string; dateFin: string;
+  statut: StSituationStatut;
   pctAvancement: number | null; montantInitial: number;
   modeValidation: 'MONTANT' | 'POURCENTAGE' | null; pctValide: number | null; montantValide: number | null;
   motifRefus: string | null; budgetReference: number | null;
@@ -346,8 +351,9 @@ export interface StSituationDto {
   version: number; lignes: StSituationLigneDto[]; versions: StSituationVersionDto[];
 }
 export interface SaveStSituationRequest {
-  /** Premier jour du mois (`YYYY-MM-01`). */
-  periode: string;
+  /** Période couverte (`YYYY-MM-DD`, bornes incluses) ; le serveur rattache la ligne au mois de dateFin. */
+  dateDebut: string;
+  dateFin: string;
   /** Forfait. */
   pctAvancement?: number | null;
   /** Régie / livrable : quantité par ligne de paramétrage active. */
@@ -419,13 +425,25 @@ export function linesAmount(lines: { quantite: number | null; tarif: number }[])
 export function monthToPeriode(month: string): string { return `${month}-01`; }
 export function periodeToMonth(periode: string): string { return periode.slice(0, 7); }
 
+/** Période d'une ligne de facturation : « 15/03/2026 → 12/04/2026 » (V166). Sans dates : le mois entier. */
+export function situationPeriodLabel(s: { periode: string; dateDebut?: string | null; dateFin?: string | null }): string {
+  const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  const from = s.dateDebut ?? s.periode;
+  let to = s.dateFin;
+  if (!to) {
+    const [y, m] = s.periode.split('-').map(Number);
+    to = `${s.periode.slice(0, 7)}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  }
+  return `${fr(from)} → ${fr(to)}`;
+}
+
 /** Situation soumise (EN_VALIDATION) — onglet « Sous-traitance » de /finance/cost/approval.
  *  Montants dans la devise de la sous-traitance ; budget et cumul validé pour l'aperçu (RG-12). */
 export interface StPendingSituationDto {
   id: number; ordreId: number; referenceOst: string; titre: string | null;
   affaireId: number; affaireReference: string; sousTraitantName: string | null;
   typeContrat: string | null; ordreStatut: string;
-  periode: string; pctAvancement: number | null; montantInitial: number;
+  periode: string; dateDebut: string; dateFin: string; pctAvancement: number | null; montantInitial: number;
   montantBudget: number; cumulValide: number; devise: string;
   createdByName: string | null; submittedAt: string | null;
 }

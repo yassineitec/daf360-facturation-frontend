@@ -19,17 +19,16 @@
       }
     </div>
 
-    @if (error()) {
+    <!-- Erreur sur la page ; pendant un dialogue, elle s'affiche dans la pop-up. -->
+    @if (error() && !dialog()) {
       <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
         <span class="material-symbols-outlined text-[18px]">error</span>
         {{ error() }}
       </div>
     }
 
-    <!-- Saisie régie / livrable en ligne ; les autres dialogues s'ouvrent en pop-up (voir #dlgTpl). -->
-    @if (dialog()?.kind === 'form') {
-      <ng-container [ngTemplateOutlet]="dlgTpl" />
-    }
+    <!-- Tous les dialogues (nouvelle ligne de facturation, modification, facture, paiement, suppression,
+         versions) s'ouvrent dans la pop-up de la lib (voir #dlgTpl). -->
 
     <!-- Tableau de la bibliothèque : actions de ligne dans config.actions (visibles selon le statut). -->
     <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
@@ -37,9 +36,11 @@
            % d'avancement ou montant d'avancement (liés), puis ✓ / ✕ dans les actions de ligne. -->
       <ng-template dafCell="mois" let-row>
         @if ($any(row)['_edit']) {
-          <daf-select class="block min-w-44" data-field="month" [options]="monthOptions()" [selected]="month ? [month] : []"
-                      [config]="{ fullWidth: true, placeholder: ('SUBCONTRACTING.SIT.MONTH_PH' | translate) }"
-                      (selectedChange)="month = $event[0] || ''" />
+          <!-- Période (V166) : calendrier de la lib en mode plage, bornes = dates de la sous-traitance. -->
+          <daf-multi-date-picker class="block min-w-60" data-field="period" [value]="period" (valueChange)="onPeriod($event)"
+            [config]="{ selectionMode: 'range', fullWidth: true, allowPastDays: true, allowWeekends: true,
+                        minDate: periodMin(), maxDate: periodMax(),
+                        placeholder: ('SUBCONTRACTING.SIT.PERIOD_PH' | translate) }" />
         } @else {
           {{ $any(row)['mois'] }}
         }
@@ -79,7 +80,7 @@
           @if ($any(row)['_edit']) {
             <daf-button data-action="save-inline"
               [options]="{ variant: 'ghost', size: 'sm', iconStart: 'check', title: ('SUBCONTRACTING.WF.ACTION.SAVE' | translate),
-                           disabled: busy() || !month || pct == null, loading: busy() }"
+                           disabled: busy() || !hasPeriod() || pct == null, loading: busy() }"
               (onClick)="saveInline()" />
             <daf-button data-action="cancel-inline"
               [options]="{ variant: 'ghost', size: 'sm', iconStart: 'close', title: ('SUBCONTRACTING.WF.ACTION.CANCEL' | translate) }"
@@ -117,25 +118,28 @@
   </div>
 </daf-section-card>
 
-<!-- Contenu des dialogues de situation. Saisie (régie / livrable) : en ligne au-dessus du tableau ;
-     facture, paiement, supprimer, versions : dans la pop-up de la lib (ModalService,
-     2026-12-15). Les boutons restent ici (état désactivé / chargement que ModalButton ne suit pas). -->
+<!-- Contenu des dialogues de ligne de facturation, tous dans la pop-up de la lib (ModalService) :
+     saisie (nouvelle ligne / modification, depuis le 2026-12-21), facture, paiement, supprimer, versions.
+     Boutons dans le pied de la pop-up (dlgButtons()). -->
 <ng-template #dlgTpl>
   @if (dialog(); as dlg) {
-    @if (dlg.kind !== 'form' && error()) {
+    @if (error()) {
       <div class="mb-4 flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
         <span class="material-symbols-outlined text-[18px]">error</span>{{ error() }}
       </div>
     }
-    <div class="flex flex-col gap-4"
-         [class]="dlg.kind === 'form' ? 'max-w-2xl rounded-xl border border-outline-variant/50 p-4' : ''">
+    <div class="flex flex-col gap-4">
       @switch (dlg.kind) {
         @case ('form') {
-          <div class="max-w-xs" data-field="month">
-            <daf-select [options]="monthOptions()" [selected]="month ? [month] : []"
-                        [config]="{ label: ('SUBCONTRACTING.SIT.PERIODE' | translate), required: true, fullWidth: true,
-                                    placeholder: ('SUBCONTRACTING.SIT.MONTH_PH' | translate) }"
-                        (selectedChange)="month = $event[0] || ''" />
+          <div class="max-w-sm" data-field="period">
+            <!-- Période (V166) : calendrier de la lib en mode plage (ex. 15/03 → 12/04), bornes = dates de la
+                 sous-traitance. La ligne compte dans le mois de la date de fin (taux, coût réel, P&L). -->
+            <daf-multi-date-picker [value]="period" (valueChange)="onPeriod($event)"
+              [config]="{ selectionMode: 'range', required: true, fullWidth: true, allowPastDays: true, allowWeekends: true,
+                          minDate: periodMin(), maxDate: periodMax(),
+                          label: ('SUBCONTRACTING.SIT.PERIODE' | translate),
+                          placeholder: ('SUBCONTRACTING.SIT.PERIOD_PH' | translate),
+                          hint: ('SUBCONTRACTING.SIT.PERIOD_HINT' | translate) }" />
           </div>
           @if (byLines()) {
             @if (!lines.length) {
@@ -144,25 +148,55 @@
                 {{ 'SUBCONTRACTING.SIT.NO_TARIF' | translate }}
               </p>
             }
-            <!-- Une quantité par ligne de tarif : libellé, tarif et unité dans le libellé du champ. -->
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              @for (l of lines; track l.tarifLigneId) {
-                <daf-form-field [attr.data-line]="l.tarifLigneId"
-                  [value]="l.quantite" (valueChange)="l.quantite = optNum($event)"
-                  [options]="{ type: 'number', align: 'end',
-                               label: l.libelle + ' — ' + fmtAmt(l.tarif, o.devise) + (l.unite ? ' / ' + l.unite : ''),
-                               suffixText: l.unite ?? undefined, placeholder: '0' }" />
-              }
-            </div>
+            <!-- Une ligne par poste (régie) ou livrable : tarif, quantité saisie (unité en clair, au pluriel),
+                 montant de la ligne ; total en pied. Le serveur recalcule à l'enregistrement. -->
+            @if (lines.length) {
+              <div class="overflow-hidden rounded-xl border border-outline-variant/50" data-lines-table>
+                <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_10rem_minmax(0,1fr)] items-center gap-3 bg-surface-container-low px-4 py-2 text-label-caps text-outline">
+                  <span>{{ (o.typeContrat === 'LIVRABLE' ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate }}</span>
+                  <span>{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }}</span>
+                  <span>{{ 'SUBCONTRACTING.SIT.COL_QTE' | translate }}</span>
+                  <span class="text-right">{{ 'SUBCONTRACTING.SIT.COL_MONTANT' | translate }}</span>
+                </div>
+                @for (l of lines; track l.tarifLigneId) {
+                  <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_10rem_minmax(0,1fr)] items-center gap-3 border-t border-outline-variant/30 px-4 py-2"
+                       [attr.data-line]="l.tarifLigneId">
+                    <span class="truncate text-body-md font-semibold text-on-surface" [title]="l.libelle">{{ l.libelle }}</span>
+                    <span class="text-body-sm tabular-nums text-on-surface-variant">{{ tarifLabel(l) }}</span>
+                    <daf-form-field [value]="l.quantite" (valueChange)="l.quantite = optNum($event)"
+                      [options]="{ type: 'number', align: 'end', suffixText: unitLabel(l, l.quantite) || undefined }" />
+                    <span class="text-right text-body-md tabular-nums"
+                          [class]="lineAmount(l) ? 'font-semibold text-on-surface' : 'text-outline'">{{ fmtAmt(lineAmount(l), o.devise) }}</span>
+                  </div>
+                }
+                <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_10rem_minmax(0,1fr)] items-center gap-3 border-t-2 border-outline-variant/60 bg-surface-container-low px-4 py-3" data-preview>
+                  <span class="text-body-md font-bold text-on-surface">{{ 'SUBCONTRACTING.SIT.TOTAL' | translate }}</span>
+                  <span class="col-span-2 text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.SIT.TOTAL_HINT' | translate }}</span>
+                  <span class="text-right text-title-md font-bold tabular-nums text-on-surface">{{ fmtAmt(previewAmount(), o.devise) }}</span>
+                </div>
+              </div>
+            }
           } @else {
             <daf-form-field class="max-w-56" data-field="pct"
               [value]="pct" (valueChange)="pct = optNum($event)"
               [options]="{ type: 'number', align: 'end', suffixText: '%', required: true,
                            label: ('SUBCONTRACTING.SIT.PCT' | translate) }" />
+            <p class="rounded-lg bg-surface-container-low px-3 py-2 text-body-sm font-semibold text-on-surface" data-preview>
+              {{ 'SUBCONTRACTING.SIT.PREVIEW' | translate: { amount: fmtAmt(previewAmount(), o.devise) } }}
+            </p>
           }
-          <p class="rounded-lg bg-surface-container-low px-3 py-2 text-body-sm font-semibold text-on-surface" data-preview>
-            {{ 'SUBCONTRACTING.SIT.PREVIEW' | translate: { amount: fmtAmt(previewAmount(), o.devise) } }}
-          </p>
+          <!-- Repères budgétaires : déjà validé et reste du budget en vigueur après cette ligne (rouge si dépassé). -->
+          @let b = budgetInfo();
+          <div class="flex items-start gap-2 rounded-lg px-3 py-2 text-body-sm" data-budget
+               [class]="b.over ? 'bg-danger/10 text-danger' : 'bg-info/10 text-on-surface'">
+            <span class="material-symbols-outlined text-[18px]" [class]="b.over ? '' : 'text-info'">{{ b.over ? 'error' : 'account_balance_wallet' }}</span>
+            <div class="flex flex-col gap-0.5">
+              <span>{{ 'SUBCONTRACTING.SIT.BUDGET_INFO' | translate: { validated: fmtAmt(b.validated, o.devise), remaining: fmtAmt(b.remaining, o.devise) } }}</span>
+              @if (b.over) {
+                <span class="font-semibold">{{ 'SUBCONTRACTING.SIT.BUDGET_OVER' | translate: { amount: fmtAmt(b.over, o.devise) } }}</span>
+              }
+            </div>
+          </div>
         }
         @case ('invoice') {
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -224,19 +258,6 @@
             }
           </ul>
         }
-      }
-      <!-- Saisie régie / livrable (en ligne) : ses boutons ici. Les pop-ups ont les leurs dans
-           le pied de la modale de la lib (dlgButtons()). -->
-      @if (dlg.kind === 'form') {
-        <div class="flex justify-end gap-2">
-          <daf-button
-            [options]="{ variant: 'ghost', size: 'sm', label: 'SUBCONTRACTING.WF.ACTION.CANCEL' | translate }"
-            (onClick)="dialog.set(null)" />
-          <daf-button data-action="save-situation"
-            [options]="{ variant: 'primary', size: 'sm', iconStart: 'save', label: 'SUBCONTRACTING.WF.ACTION.SAVE' | translate,
-                         disabled: busy() || !month, loading: busy() }"
-            (onClick)="saveForm()" />
-        </div>
       }
     </div>
   }

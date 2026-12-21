@@ -1,10 +1,10 @@
 import { Component, TemplateRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuComponent, ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FileUploadComponent, FileUploadConfig, FormFieldComponent, ModalRef, ModalService,
-  SectionCardComponent, SelectComponent, SelectOption, StatusBadgeComponent,
+  SectionCardComponent, StatusBadgeComponent,
   ModalButton, MultiDatePickerComponent, TableAction, TableColumn, TableConfig, TableRow, UploadedFile,
 } from '@khalilrebhiitec/daf360';
 import { StExecutionService } from '../st-execution.service';
@@ -18,7 +18,7 @@ import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { IsoDateCache, isoOf } from '../../../shared/iso-date';
 import {
-  fmtAmt, fmtPct, forfaitAmount, linesAmount, monthToPeriode, periodeToMonth,
+  fmtAmt, fmtPct, forfaitAmount, linesAmount, situationPeriodLabel,
   OSTDto, OstDetailDto, SaveStSituationRequest, StSituationDto, StSituationVersionDto, StTarifLigneDto,
 } from '../subcontracting.model';
 
@@ -36,8 +36,8 @@ interface LineInput { tarifLigneId: number; libelle: string; unite: string | nul
  *  ?tab=subcontracting, SituationApprovalQueueComponent). */
 @Component({
   selector: 'app-ost-situations-section',
-  imports: [DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, FormFieldComponent,
-            SectionCardComponent, SelectComponent, DataTableComponent, DafCellDirective, MultiDatePickerComponent,
+  imports: [DatePipe, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, FormFieldComponent,
+            SectionCardComponent, DataTableComponent, DafCellDirective, MultiDatePickerComponent,
             ActionMenuComponent, DisplayCurrencyPipe],
   providers: [DisplayCurrencyPipe],
   templateUrl: './ost-situations-section.component.html',
@@ -71,15 +71,21 @@ export class OstSituationsSectionComponent {
       const prev = this.modalRef;
       this.modalRef = null;
       prev?.close();
-      if (!d || d.kind === 'form' || !tpl) return;
-      const key = { pay: 'PAY', delete: 'DELETE', versions: 'VERSIONS',
-        invoice: d.situation.statut === 'EN_ATTENTE_PAIEMENT' ? 'REPLACE_INVOICE' : 'INVOICE' }[d.kind];
+      if (!d || !tpl) return;
+      // Saisie (nouvelle ligne de facturation / modification) : titre « Nouvelle ligne de facturation »
+      // ou « Modifier » + mois ; les autres dialogues : action + mois de la ligne.
+      const s = d.situation;
+      const title = d.kind === 'form'
+        ? this.translate.instant(s ? 'SUBCONTRACTING.SIT.ACTION.EDIT' : 'SUBCONTRACTING.SIT.NEW')
+        : this.translate.instant('SUBCONTRACTING.SIT.ACTION.' + { pay: 'PAY', delete: 'DELETE', versions: 'VERSIONS',
+            invoice: d.situation.statut === 'EN_ATTENTE_PAIEMENT' ? 'REPLACE_INVOICE' : 'INVOICE' }[d.kind]);
       // Getter : le pied relit les boutons à chaque rendu (disabled suit la saisie et busy()).
       const self = this;
       const ref = this.modal.open({
-        title: this.translate.instant('SUBCONTRACTING.SIT.ACTION.' + key),
-        subtitle: d.situation.periode.slice(5, 7) + '/' + d.situation.periode.slice(0, 4),
-        body: tpl, size: 'md', closeOnBackdrop: false,
+        title,
+        subtitle: s ? situationPeriodLabel(s) : undefined,
+        icon: d.kind === 'form' ? (s ? 'stylus' : 'add') : undefined,
+        body: tpl, size: d.kind === 'form' ? 'lg' : 'md', closeOnBackdrop: false,
         get buttons() { return self.dlgButtons(); },
       });
       const r = ref as unknown as { _destroyFn: (() => void) | null };
@@ -97,7 +103,14 @@ export class OstSituationsSectionComponent {
   dlgButtons(): ModalButton[] {
     const d = this.dialog();
     const t = (k: string) => this.translate.instant(k);
-    if (!d || d.kind === 'form') return this.dlgButtonsMemo.of([]);
+    if (!d) return this.dlgButtonsMemo.of([]);
+    if (d.kind === 'form') {
+      return this.dlgButtonsMemo.of([
+        { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: () => this.dialog.set(null) },
+        { label: t('SUBCONTRACTING.WF.ACTION.SAVE'), variant: 'primary', icon: 'save',
+          disabled: this.busy() || !this.hasPeriod(), action: () => this.saveForm() },
+      ]);
+    }
     if (d.kind === 'versions') {
       return this.dlgButtonsMemo.of([
         { label: t('SUBCONTRACTING.SIT.CLOSE'), variant: 'secondary', action: () => this.dialog.set(null) },
@@ -135,8 +148,21 @@ export class OstSituationsSectionComponent {
   readonly manage = computed(() => this.canManage() && this.isActive());
   readonly tarifsReady = computed(() => !this.byLines() || this.tarifsFor() === this.ordre().id);
 
-  // formulaire de situation
-  month = '';
+  // formulaire de ligne de facturation
+  /** Période saisie (V166) : [début, fin] du calendrier de la lib en mode plage ; vide tant qu'elle n'est pas choisie. */
+  period: Date[] = [];
+  hasPeriod(): boolean { return this.period.length === 2 && !!this.period[0] && !!this.period[1]; }
+  onPeriod(v: Date | Date[] | null): void {
+    this.period = Array.isArray(v) ? v.filter(Boolean) : v ? [v] : [];
+  }
+  /** Bornes du calendrier : dates de la sous-traitance (le serveur revérifie, RG_ST_SITUATION_HORS_PERIODE). */
+  readonly periodMin = computed(() => this.dates.dateOf(this.ordre().dateDebut) ?? undefined);
+  readonly periodMax = computed(() => this.dates.dateOf(this.ordre().dateFin) ?? undefined);
+  /** Dates de la période au format de l'API. */
+  private periodRequest(): { dateDebut: string; dateFin: string } {
+    const [a, b] = this.period[0] <= this.period[1] ? this.period : [this.period[1], this.period[0]];
+    return { dateDebut: isoOf(a), dateFin: isoOf(b) };
+  }
   pct: number | null = null;
   /** Forfait : montant d'avancement du mois, lié au % (budget × %). L'un ou l'autre se saisit. */
   amt: number | null = null;
@@ -151,32 +177,12 @@ export class OstSituationsSectionComponent {
   /** Champ numérique de la lib : vide → null. */
   optNum(v: unknown): number | null { return v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null); }
 
-  /** Mois proposés : ceux de la période de la sous-traitance (sinon 12 mois autour d'aujourd'hui),
-   *  plus le mois de la situation éditée s'il en sort. Libellé « mai 2026 » dans la langue courante. */
-  readonly monthOptions = computed<SelectOption[]>(() => {
-    const lang = this.translate.currentLang() || 'fr';
-    const o = this.ordre();
-    const ym = (d: string) => d.slice(0, 7);
-    const today = this.today.slice(0, 7);
-    let from = o.dateDebut ? ym(o.dateDebut) : null;
-    let to = o.dateFin ? ym(o.dateFin) : null;
-    if (!from || !to || from > to) {
-      const d = new Date(); d.setMonth(d.getMonth() - 11);
-      from = d.toISOString().slice(0, 7); to = today;
-    }
-    const months: string[] = [];
-    for (let [y, m] = from.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= to && months.length < 120; m === 12 ? (y++, m = 1) : m++) {
-      months.push(`${y}-${String(m).padStart(2, '0')}`);
-    }
-    const fmt = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' });
-    return months.reverse().map(v => ({ value: v, label: fmt.format(new Date(v + '-15')) }));
-  });
 
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { key: 'mois',    label: t('SUBCONTRACTING.SIT.COL.MOIS'), type: 'custom', sortable: true, sortAccessor: r => (r['_raw'] as StSituationDto | null)?.periode ?? '9999' },
+      { key: 'mois',    label: t('SUBCONTRACTING.SIT.COL.MOIS'), type: 'custom', sortable: true, sortAccessor: r => { const x = r['_raw'] as StSituationDto | null; return x ? (x.dateDebut ?? x.periode) : '9999'; } },
       ...(this.byLines() ? [] : [{ key: 'pct', label: t('SUBCONTRACTING.SIT.COL.PCT'), type: 'custom', align: 'right', sortable: true,
         sortAccessor: (r: TableRow) => (r['_raw'] as StSituationDto | null)?.pctAvancement ?? 0 } as TableColumn]),
       { key: 'initial', label: t('SUBCONTRACTING.SIT.COL.INITIAL'), type: 'custom', align: 'right', sortable: true,
@@ -200,7 +206,7 @@ export class OstSituationsSectionComponent {
     return [...draft, ...this.situations().map(s => ({
       id: s.id,
       _edit: !!inl?.situation && inl.situation.id === s.id,
-      mois: s.periode.slice(5, 7) + '/' + s.periode.slice(0, 4)
+      mois: situationPeriodLabel(s)
         + (this.byLines() && s.pctAvancement != null ? ' · ' + fmtPct(s.pctAvancement, 2) : ''),
       pct: s.pctAvancement != null ? fmtPct(s.pctAvancement, 2) : '—',
       initial: this.currency.transform(s.montantInitial, dev, s.periode),
@@ -224,7 +230,7 @@ export class OstSituationsSectionComponent {
     const inlineActions: TableAction[] = [
       { id: 'save-inline', icon: 'check', tooltip: this.translate.instant('SUBCONTRACTING.WF.ACTION.SAVE'),
         onClick: () => this.saveInline(), hidden: r => !ed(r),
-        disabled: () => this.busy() || !this.month || this.pct == null },
+        disabled: () => this.busy() || !this.hasPeriod() || this.pct == null },
       { id: 'cancel-inline', icon: 'close', tooltip: this.translate.instant('SUBCONTRACTING.WF.ACTION.CANCEL'),
         onClick: () => this.inline.set(null), hidden: r => !ed(r) },
     ];
@@ -300,6 +306,39 @@ export class OstSituationsSectionComponent {
     untracked(() => this.load(id));
   });
 
+  // ── Pop-up régie / livrable : tableau Poste · Tarif · Quantité · Montant, total et repères budgétaires ──
+  /** Montant d'une ligne (même arrondi que linesAmount et le serveur). */
+  lineAmount(l: LineInput): number { return Math.round((Number(l.quantite) || 0) * l.tarif * 1000) / 1000; }
+
+  /** Unité en clair, au singulier ou au pluriel : « 1 jour », « 4 heures », « 2 livrables ».
+   *  Une unité saisie librement avant les listes Jour / Heure est gardée telle quelle (en minuscules). */
+  unitLabel(l: LineInput, qty: number | null = 1): string {
+    const plural = (Number(qty) || 0) > 1;
+    const code = l.unite ?? (this.ordre().typeContrat === 'LIVRABLE' ? 'LIVRABLE' : null);
+    if (code === 'JOUR' || code === 'HEURE' || code === 'LIVRABLE') {
+      return this.translate.instant(`SUBCONTRACTING.SIT.UNIT.${code}_${plural ? 'OTHER' : 'ONE'}`);
+    }
+    return (code ?? '').toLowerCase();
+  }
+
+  /** « 650,00 € / jour ». */
+  tarifLabel(l: LineInput): string {
+    const u = this.unitLabel(l, 1);
+    return fmtAmt(l.tarif, this.ordre().devise) + (u ? ' / ' + u : '');
+  }
+
+  /** Déjà validé sur les autres lignes (validées, en attente de paiement, payées) et reste du budget
+   *  en vigueur après cette ligne. Le serveur refuse la validation au-delà du budget (RG-12). */
+  budgetInfo(): { validated: number; remaining: number; over: number } {
+    const d = this.dialog();
+    const editedId = d?.kind === 'form' ? d.situation?.id : null;
+    const validated = this.situations()
+      .filter(s => s.id !== editedId && ['VALIDEE', 'EN_ATTENTE_PAIEMENT', 'PAYEE'].includes(s.statut))
+      .reduce((sum, s) => sum + (Number(s.montantValide) || 0), 0);
+    const remaining = Math.round(((Number(this.ordre().montantBudget) || 0) - validated - this.previewAmount()) * 1000) / 1000;
+    return { validated, remaining, over: remaining < 0 ? -remaining : 0 };
+  }
+
   /** Montant affiché pendant la saisie (le serveur recalcule à l'enregistrement). */
   previewAmount(): number {
     return this.byLines() ? linesAmount(this.lines) : forfaitAmount(this.ordre().montantBudget, this.pct);
@@ -307,7 +346,10 @@ export class OstSituationsSectionComponent {
 
   openForm(s: StSituationDto | null): void {
     this.error.set(null);
-    this.month = s ? periodeToMonth(s.periode) : this.today.slice(0, 7);
+    // Ligne existante : sa période ; nouvelle ligne : à choisir dans le calendrier.
+    const from = s ? this.dates.dateOf(s.dateDebut ?? s.periode) : null;
+    const to = s ? this.dates.dateOf(s.dateFin) : null;
+    this.period = from && to ? [from, to] : [];
     this.pct = s?.pctAvancement ?? null;
     if (!this.byLines()) {
       this.amt = this.pct == null ? null : forfaitAmount(this.ordre().montantBudget, this.pct);
@@ -347,19 +389,19 @@ export class OstSituationsSectionComponent {
 
   saveInline(): void {
     const inl = this.inline();
-    if (!inl || !this.month || this.pct == null) return;
-    const req: SaveStSituationRequest = { periode: monthToPeriode(this.month), pctAvancement: Number(this.pct) };
+    if (!inl || !this.hasPeriod() || this.pct == null) return;
+    const req: SaveStSituationRequest = { ...this.periodRequest(), pctAvancement: Number(this.pct) };
     this.run(inl.situation ? this.exec.updateSituation(inl.situation.id, req) : this.exec.createSituation(this.ordre().id, req));
   }
 
   saveForm(): void {
     const d = this.dialog();
-    if (d?.kind !== 'form' || !this.month) return;
+    if (d?.kind !== 'form' || !this.hasPeriod()) return;
     const req: SaveStSituationRequest = this.byLines()
-      ? { periode: monthToPeriode(this.month),
+      ? { ...this.periodRequest(),
           lignes: this.lines.filter(l => Number(l.quantite) > 0)
                             .map(l => ({ tarifLigneId: l.tarifLigneId, quantite: Number(l.quantite) })) }
-      : { periode: monthToPeriode(this.month), pctAvancement: Number(this.pct) };
+      : { ...this.periodRequest(), pctAvancement: Number(this.pct) };
     this.run(d.situation ? this.exec.updateSituation(d.situation.id, req) : this.exec.createSituation(this.ordre().id, req));
   }
 
