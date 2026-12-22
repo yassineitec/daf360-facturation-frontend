@@ -147,7 +147,7 @@
 
       <!-- Approuver / rejeter une étape, supprimer : pop-up de la lib ; Annuler / Confirmer dans son pied. -->
       @if (dialog(); as dlg) {
-        <app-daf-modal [title]="dialogTitle(dlg)" [icon]="dialogIcon(dlg.kind)" width="560px" height=""
+        <app-daf-modal [title]="dialogTitle(dlg)" [icon]="dialogIcon(dlg.kind)" [width]="dlg.kind === 'reject' && dlg.nego ? '760px' : '560px'" height=""
                        [buttons]="dialogButtons()" [visible]="true" (closed)="dialog.set(null)">
           <ng-container [ngTemplateOutlet]="dialogTpl" />
         </app-daf-modal>
@@ -159,6 +159,8 @@
             @case ('reject') {
               @if (dlg.nego) {
                 <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.REJECT_HINT' | translate }}</p>
+                <!-- Livrable : livrables du paramétrage modifiables, leur total devient le nouveau montant. -->
+                <app-st-counter-lines [ordreId]="detail().ordre.id" [devise]="dlg.devise ?? detail().ordre.devise" (totalChange)="newAmount = $event" />
                 <div data-field="new-amount" class="max-w-xs">
                   <daf-form-field [value]="newAmount" (valueChange)="newAmount = asNum($event)"
                     [options]="{ type: 'number', required: true, suffixText: dlg.devise, label: ('SUBCONTRACTING.NEGO.FIELD.NEW_AMOUNT' | translate) }" />
@@ -257,7 +259,8 @@
       <!-- Étape Contrat : carte de section (titre, consigne, aide). Validation finale : le contrat se joint ensuite. -->
       @if (shownStep() === 1) {
         <daf-section-card data-section="contrat" [title]="'SUBCONTRACTING.WF.SECTION.CONTRAT' | translate"
-          [hint]="(d.contrat ? 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_DONE' : is('VALIDATION_FINALE') ? 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_WAIT' : 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_SUB') | translate"
+          [hint]="(d.contrat ? 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_DONE' : is('VALIDATION_FINALE') ? 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_WAIT'
+                   : is('CONTRAT_EN_ATTENTE') ? 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_SUB' : 'SUBCONTRACTING.WF.LAYOUT.CONTRAT_NONE') | translate"
           [help]="'SUBCONTRACTING.WF.LAYOUT.CONTRAT_HELP' | translate" [options]="{ padding: 'md' }">
           <div class="flex flex-col gap-4">
             @if (d.contrat) {
@@ -279,7 +282,14 @@
               <daf-form-field [value]="contratDescription" (valueChange)="contratDescription = asStr($event)"
                 [options]="{ type: 'textarea', rows: 3, required: true, label: ('SUBCONTRACTING.WF.PROMPT.CONTRAT_DESC' | translate) }" />
               <daf-file-upload [config]="uploadConfig" [(files)]="contratFiles" />
-              <div class="flex justify-end border-t border-outline-variant/30 pt-4">
+              <!-- Contrat non bloquant : « Activer sans contrat » (contrat en attente seulement), à gauche du dépôt. -->
+              <div class="flex flex-wrap justify-end gap-2 border-t border-outline-variant/30 pt-4">
+                @if (is('CONTRAT_EN_ATTENTE')) {
+                  <daf-button data-action="activate-no-contract"
+                    [options]="{ variant: 'secondary', size: 'sm', iconStart: 'play_circle',
+                                 label: ('SUBCONTRACTING.WF.ACTION.ACTIVATE_NO_CONTRACT' | translate), disabled: busy() }"
+                    (onClick)="activateWithoutContract()" />
+                }
                 <daf-button data-action="attach"
                   [options]="{ variant: 'primary', size: 'sm', iconStart: 'upload_file',
                                label: ((d.contrat ? 'SUBCONTRACTING.WF.ACTION.REPLACE' : 'SUBCONTRACTING.WF.ACTION.ATTACH') | translate),

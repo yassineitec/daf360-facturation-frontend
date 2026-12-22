@@ -17,6 +17,7 @@ import { tableTools } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
 import { fmtAmt, StCircuitPhase, StPendingApprovalDto } from '../subcontracting.model';
 import { stCircuitLabel } from '../subcontracting-display';
+import { StCounterLinesComponent } from '../workflow/st-counter-lines.component';
 
 type PhaseTab = 'all' | StCircuitPhase;
 const PHASES: StCircuitPhase[] = ['INITIALE', 'NEGOCIATION', 'FINALE', 'AVENANT'];
@@ -34,7 +35,7 @@ function isoDay(d: Date): string {
  */
 @Component({
   selector: 'app-st-approvals',
-  imports: [TranslatePipe, RouterLink, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
+  imports: [TranslatePipe, RouterLink, StCounterLinesComponent, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
             MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent,
             TabsComponent, TableActionComponent, DisplayCurrencyPipe],
   // Devise d'affichage comme les autres pages Finance : chaque montant converti au taux moyen

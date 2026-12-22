@@ -21,6 +21,8 @@ export interface SousTraitantDto {
   countryId?: number | null;
   /** Type (V165), comme le type de client : externe au groupe ou entité du groupe. */
   stType?: StType | null;
+  /** Devise (V167) : code de la liste CURRENCY de l'admin (EUR, TND…). */
+  currency?: string | null;
 }
 
 export type StType = 'THIRD_PARTY' | 'INTER_COMPANY';
@@ -183,6 +185,8 @@ export interface CreateSousTraitantRequest {
   contacts?: SaveStContactRequest[];
   /** THIRD_PARTY ou INTER_COMPANY ; toujours envoyé par l'assistant. */
   stType?: StType | null;
+  /** Code de la liste CURRENCY de l'admin ; null = inchangé en modification. */
+  currency?: string | null;
   /** Fournisseur associé ; sur une mise à jour, null le détache. */
   supplierId?: number | null;
   contactName?: string | null;

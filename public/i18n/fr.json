@@ -1532,7 +1532,7 @@
       "WIP_TEXT": "Le travail en cours à valider avant facturation, selon le mode : Forfaitaire, le taux d'avancement cumulé (en % ou en montant) ; Régie, les heures Timesheet de la période ; Livrables, l'avancement de chaque livrable. Chaque déclaration est soumise, puis confirmée par le client.",
       "RESSOURCES_TITLE": "Ressources",
       "RESSOURCES_TEXT": "Affaire en régie : les collaborateurs facturés et leur taux. « Ajouter une ressource », modifier un taux ou désactiver une ressource ; un taux verrouillé (🔒) ne se modifie plus.",
-      "DEPENSE_TITLE": "Dépense",
+      "DEPENSE_TITLE": "Dépense interne",
       "DEPENSE_TEXT": "En lecture seule : les heures saisies dans Timesheet sur l'affaire et leur coût interne estimé, par collaborateur, avec filtres et export Excel.",
       "SOUS_TRAITANCE_TITLE": "Sous-traitance",
       "SOUS_TRAITANCE_TEXT": "Les ordres de sous-traitance (OST) de l'affaire : création, suivi du budget consommé, changement de statut et saisie des coûts.",
@@ -3542,7 +3542,7 @@
         "PAYMENTS": "Paiements",
         "WIP": "WIP",
         "RESSOURCES": "Ressources",
-        "DEPENSE": "Dépense",
+        "DEPENSE": "Dépense interne",
         "SOUS_TRAITANCE": "Sous-traitance",
         "HISTORY": "Historique"
       },
@@ -3626,6 +3626,7 @@
         "SLIDE_INVOICED": "Facturation",
         "SLIDE_WIP": "WIP",
         "SLIDE_PAYMENTS": "Paiements",
+        "SLIDE_EXPENSE": "Dépense",
         "SLIDE_MULTI_HINT": "Ctrl + clic pour afficher plusieurs graphiques ensemble",
         "SLIDE_POSITION": "Graphique {{index}} sur {{count}} : {{title}}",
         "PREV": "Graphique précédent",
@@ -3633,6 +3634,7 @@
         "HELP_INVOICED": "Les factures émises, à leur date d'émission, quel que soit leur statut, en deux parts empilées : facturé du WIP de l'affaire (orange) et facturé des TS (orange foncé). En vue par période, la ligne pointillée est le budget prévisionnel réparti linéairement sur la durée de l'affaire, rapporté au mois, au trimestre ou à l'année : ce n'est pas un objectif saisi. En vue cumulée, c'est le budget (plus les TS intégrés s'ils sont inclus).",
         "HELP_WIP": "Le WIP déclaré dans les onglets WIP et TS WIP, en deux parts empilées : le WIP de l'affaire (bleu) et le WIP des TS (bleu foncé), sur les statuts cochés dans les filtres. Une déclaration compte dans le mois de fin de sa période. Sur toute l'affaire, TS compris et tous statuts cochés, la somme des barres est la tuile WIP. Le tableau sous le graphique donne aussi le détail par statut.",
         "HELP_PAYMENTS": "Les règlements reçus sur les factures de l'affaire, à leur date de paiement. Sur toute l'affaire, leur somme est l'encaissé de la jauge « Santé du projet ». En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
+        "HELP_EXPENSE": "Deux dépenses empilées par période. Dépense interne : le coût des heures saisies dans Timesheet sur l'affaire (onglet Dépense interne), à la date du travail. Dépense externe : les factures des sous-traitants (onglet Sous-traitance), au mois de leur ligne de facturation. Les deux sont converties dans la devise de l'affaire. En vue cumulée, chaque barre ajoute les périodes précédentes.",
         "HELP_COMPARE": "Les séries choisies au Ctrl + clic, côte à côte par période, dans l'ordre du chemin de l'argent : WIP déclaré (statuts cochés), facturé (factures émises à leur date d'émission) et encaissé (règlements à leur date de paiement). Les barres sont groupées et non empilées. Quand facturé et encaissé sont affichés ensemble, le taux rapporte l'encaissé au facturé. En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
         "FILTERS_TITLE": "Filtrer les graphiques",
         "CLEAR_ALL": "Tout effacer",
@@ -3676,6 +3678,12 @@
         "PAY_TITLE_MONTH_CUMUL": "Paiements cumulés — par mois",
         "PAY_TITLE_QUARTER_CUMUL": "Paiements cumulés — par trimestre",
         "PAY_TITLE_YEAR_CUMUL": "Paiements cumulés — par année",
+        "EXP_TITLE_MONTH": "Dépense par mois",
+        "EXP_TITLE_QUARTER": "Dépense par trimestre",
+        "EXP_TITLE_YEAR": "Dépense par année",
+        "EXP_TITLE_MONTH_CUMUL": "Dépense cumulée — par mois",
+        "EXP_TITLE_QUARTER_CUMUL": "Dépense cumulée — par trimestre",
+        "EXP_TITLE_YEAR_CUMUL": "Dépense cumulée — par année",
         "CMP_TITLE_MONTH": "{{series}} par mois",
         "CMP_TITLE_QUARTER": "{{series}} par trimestre",
         "CMP_TITLE_YEAR": "{{series}} par année",
@@ -3685,6 +3693,7 @@
         "CMP_NAME_WIP": "WIP",
         "CMP_NAME_INVOICED": "facturé",
         "CMP_NAME_PAYMENTS": "encaissé",
+        "CMP_NAME_EXPENSE": "dépense",
         "CMP_AND": "et",
         "TOTAL": "Total",
         "TABLE_TITLE": "{{chart}} — en tableau",
@@ -3700,6 +3709,13 @@
         "INVOICE_COUNT": "{{count}} facture(s)",
         "COLLECTED": "Encaissé",
         "COLLECTED_CUMUL": "Encaissé cumulé",
+        "EXPENSE": "Dépense",
+        "EXPENSE_CUMUL": "Dépense cumulée",
+        "EXP_INTERNAL": "Dépense interne",
+        "EXP_EXTERNAL": "Dépense externe",
+        "EXP_KPI_LABEL": "Résultat",
+        "EXP_KPI_INVOICED": "Total facturé",
+        "EXP_KPI_EXPENSE": "Total dépense",
         "WIP_HT": "WIP",
         "WIP_AFFAIRE": "WIP",
         "WIP_TS": "TS WIP",
@@ -7934,6 +7950,8 @@
         "PHONE_PLACEHOLDER": "+216 …",
         "TAX_ID": "N° Fiscal",
         "TAX_ID_PLACEHOLDER": "Numéro fiscal",
+        "CURRENCY": "Devise",
+        "CURRENCY_PLACEHOLDER": "Sélectionner une devise",
         "COUNTRY": "Pays",
         "COUNTRY_PLACEHOLDER": "Sélectionner un pays",
         "CANCEL": "Annuler",
@@ -8122,7 +8140,8 @@
         "CLOSE": "Clôturer",
         "CANCEL": "Annuler",
         "CONFIRM": "Confirmer",
-        "HIDE": "Masquer le détail"
+        "HIDE": "Masquer le détail",
+        "ACTIVATE_NO_CONTRACT": "Activer sans contrat"
       },
       "PROMPT": {
         "AMOUNT": "Montant",
@@ -8134,7 +8153,7 @@
         "DELETE_CONFIRM": "Supprimer cette sous-traitance ?",
         "REFUSE_CONFIRM": "Le sous-traitant refuse définitivement : la sous-traitance sera fermée."
       },
-      "CONTRAT_HINT": "PDF, Word ou image, 10 Mo maximum. Le contrat est obligatoire pour activer la sous-traitance.",
+      "CONTRAT_HINT": "PDF, Word ou image, 10 Mo maximum. Le contrat est facultatif : il peut être joint plus tard.",
       "EMPTY": "Aucune sous-traitance sur cette affaire.",
       "ERR": {
         "RG_01": "La date de début est antérieure au début de l'affaire.",
@@ -8209,6 +8228,7 @@
         "RG_ST_CONTACT_EMAIL": "Un contact avec cette adresse existe déjà pour ce sous-traitant.",
         "RG_ST_CONTACT_CLOSED": "Le contact d'une sous-traitance clôturée ou refusée ne peut plus être modifié.",
         "RG_ST_COUNTRY": "Pays inconnu.",
+        "RG_ST_CURRENCY": "Devise inconnue.",
         "RG_ST_TOUR_REPONDU": "L'autre partie a déjà répondu : la proposition de ce tour ne se modifie plus.",
         "RG_ST_TOUR_CLOS": "Ce tour de négociation est clos.",
         "RG_ST_TOUR_CONTRE": "Le montant de la contre-proposition est obligatoire.",
@@ -8218,6 +8238,7 @@
         "RG_ST_TOUR_DATE": "Date invalide : elle ne peut pas être dans le futur, ni une réponse précéder l'offre du tour.",
         "RG_ST_TOUR_ORDRE": "Ce tour n'appartient pas à cette sous-traitance.",
         "RG_ST_MONTANT_VERROUILLE": "Le montant ne se modifie pas par la fiche : utilisez « Saisir la demande du sous-traitant » puis les tours de négociation.",
+        "RG_ST_DEVISE_VERROUILLEE": "La devise ne se modifie plus une fois le montant demandé saisi.",
         "RG_ST_PHASE_OBSOLETE": "La validation initiale n'existe plus : ce circuit ne peut plus être décidé.",
         "RG_ST_TOUR_EXISTE": "Un tour de négociation est déjà en cours : poursuivez la négociation dans ce tour.",
         "RG_ST_TOUR_RELANCE_PAR": "Seul le sous-traitant relance (nouvelle demande) : ARX répond par ses valideurs.",
@@ -8227,7 +8248,8 @@
         "RG_ST_SITUATION_CHEVAUCHEMENT": "Cette période chevauche une autre ligne de facturation de la sous-traitance.",
         "RG_ST_SITUATION_DATES": "Choisissez la date de début et la date de fin de la période.",
         "RG_ST_SITUATION_DATES_ORDER": "La date de fin précède la date de début.",
-        "RG_ST_SITUATION_HORS_PERIODE": "La période doit être comprise dans celle de la sous-traitance."
+        "RG_ST_SITUATION_HORS_PERIODE": "La période doit être comprise dans celle de la sous-traitance.",
+        "RG_ST_MONTANT_REQUIS": "Le montant demandé par le sous-traitant est obligatoire en régie et au livrable."
       },
       "CONTACT": {
         "NEW": "Nouveau contact",
@@ -8290,13 +8312,14 @@
         "DETAILS": "Détails du lot",
         "DUREE": "Durée",
         "SCOPE": "Périmètre du lot",
-        "CONTRAT_SUB": "Le contrat signé est obligatoire pour activer la sous-traitance.",
+        "CONTRAT_SUB": "Joignez le contrat signé, ou activez la sous-traitance sans contrat : il pourra être joint plus tard.",
         "CIRCUIT_SUB": "Chaque valideur approuve ou refuse, dans l'ordre du circuit.",
         "CONTRAT_DONE": "Contrat signé et joint à la sous-traitance.",
         "CONTRAT_WAIT": "Le contrat se joint une fois la validation finale terminée.",
-        "CONTRAT_HELP": "Joignez le contrat signé (PDF, Word ou image, 10 Mo au plus) avec une description. La sous-traitance devient active dès que le contrat est joint.",
+        "CONTRAT_HELP": "Joignez le contrat signé (PDF, Word ou image, 10 Mo au plus) avec une description : la sous-traitance devient active. Le contrat n’est pas obligatoire : « Activer sans contrat » l’active tout de suite, et le contrat se joint ensuite depuis cette étape.",
         "CLOTURE_SUB": "La sous-traitance est clôturée : budget et situations en consultation seule.",
-        "EXEC_TABS": "Suivi de la sous-traitance"
+        "EXEC_TABS": "Suivi de la sous-traitance",
+        "CONTRAT_NONE": "Aucun contrat joint : vous pouvez le joindre à tout moment."
       }
     },
     "APPROVALS": {
@@ -8389,7 +8412,11 @@
       "DELETE_CONFIRM": "Supprimer définitivement cette ligne de paramétrage ?",
       "CREATE_HINT": "Les lignes s’ajoutent ici seulement : l’onglet Paramétrage permet ensuite de les modifier ou de les désactiver.",
       "TARIF_REQUIRED": "Tarif obligatoire (0 ou plus).",
-      "CREATE_PARTIAL": "Sous-traitance créée, mais toutes les lignes de paramétrage n’ont pas été enregistrées : {{error}} Vérifiez les lignes enregistrées dans l’onglet Paramétrage."
+      "CREATE_PARTIAL": "Sous-traitance créée, mais toutes les lignes de paramétrage n’ont pas été enregistrées : {{error}} Vérifiez les lignes enregistrées dans l’onglet Paramétrage.",
+      "TARIF_UNIT": "Tarif unitaire",
+      "TARIF_UNIT_PH": "Prix d’une unité",
+      "TOTAL_PREVU": "Total prévu",
+      "TOTAL_PREVU_HINT": "Le tarif est le prix d’une unité : total prévu = quantité prévue × tarif unitaire."
     },
     "SIT_QUEUE": {
       "KPI_COUNT": "Situations à valider",
@@ -8573,6 +8600,7 @@
       "FIELD_MONTANT_DEMANDE": "Montant demandé par le sous-traitant (facultatif)",
       "MONTANT_DEMANDE": "Montant demandé (sous-traitant)",
       "AMOUNT_LOCKED": "Le montant ne se modifie pas ici : il se négocie dans les tours (« Saisir la demande du sous-traitant » s'il n'y a pas encore de tour).",
+      "DEVISE_ST_HINT": "Devise du sous-traitant ({{devise}}) : convertie en {{affaire}} au taux mensuel pour l'affaire.",
       "WAITING_REQUEST": "En attente de la demande du sous-traitant",
       "STEP": "Tour {{n}} en cours",
       "CURRENT": "Tour {{n}} en cours",
@@ -8767,7 +8795,16 @@
       "RECAP": {
         "DONE": "Négociation terminée en {{n}} tour(s), montant retenu {{amount}}.",
         "NO_DEAL": "Négociation close sans accord après {{n}} tour(s)."
-      }
+      },
+      "FIELD_MONTANT_DEMANDE_REQ": "Montant demandé par le sous-traitant",
+      "AMOUNT_REQ_REGIE": "Obligatoire en régie : la demande est soumise aussitôt à validation (Valider / Refuser).",
+      "AMOUNT_REQ_LIVRABLE": "Obligatoire au livrable : laissé vide, il vaut le total prévu des livrables. La demande est soumise aussitôt à validation.",
+      "COUNTER_LINES_TITLE": "Livrables de la contre-proposition",
+      "COUNTER_LINES_HINT": "Ajustez la quantité ou le tarif unitaire de chaque livrable : le total devient le nouveau montant ci-dessous (modifiable).",
+      "COUNTER_POSTES_TITLE": "Postes de la contre-proposition",
+      "COUNTER_POSTES_HINT": "Saisissez une quantité estimée (jours ou heures) et ajustez le tarif unitaire : le total devient le nouveau montant ci-dessous. Sans quantité, saisissez le montant à la main.",
+      "QTE_ESTIMEE": "Quantité estimée",
+      "PER_UNIT": "Tarif par {{unit}}"
     }
   },
   "SUPPLIERS": {

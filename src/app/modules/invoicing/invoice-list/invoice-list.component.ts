@@ -127,6 +127,9 @@ export class InvoiceListComponent implements OnInit {
   filterDateRange = signal<Date[] | null>(null);
   /** Client id as a string ('' = all) — sent server-side as `clientId`. */
   filterClient    = signal('');
+  /** Type du client (`clientType`, filtre serveur) : THIRD_PARTY (3rd) | INTER_COMPANY
+   *  (Interco) — '' = tous. Même filtre que la liste des affaires. */
+  filterClientType = signal('');
   /** Affaire id as a string ('' = all) — sent server-side as `affaireId`. */
   filterAffaire   = signal('');
   /** Due-date range (1 or 2 days) — sent server-side as `dueFrom` / `dueTo`. */
@@ -154,6 +157,7 @@ export class InvoiceListComponent implements OnInit {
       statut:     this.filterStatut(),
       dateRange:  this.filterDateRange(),
       client:     this.filterClient(),
+      clientType: this.filterClientType(),
       affaire:    this.filterAffaire(),
       dueRange:   this.filterDueRange(),
       minTtc:     this.filterMinTtc(),
@@ -310,6 +314,16 @@ export class InvoiceListComponent implements OnInit {
         options: this.clientOptions(),
       },
       {
+        name: 'clientType',
+        label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'),
+        type: 'select',
+        placeholder: t('INVOICING.LIST.FILTER.ALL'),
+        options: [
+          { value: 'THIRD_PARTY',   label: t('CLIENTS.FORM.CLIENT_TYPE_THIRD_PARTY') },
+          { value: 'INTER_COMPANY', label: t('CLIENTS.FORM.CLIENT_TYPE_INTER_COMPANY') },
+        ],
+      },
+      {
         name: 'affaire',
         label: t('INVOICING.DETAIL.INFO.AFFAIRE'),
         type: 'select',
@@ -357,6 +371,7 @@ export class InvoiceListComponent implements OnInit {
         statut:  this.filterStatut()  ? [this.filterStatut()]  : [],
         dates:   this.filterDateRange(),
         client:  this.filterClient()  ? [this.filterClient()]  : [],
+        clientType: this.filterClientType() ? [this.filterClientType()] : [],
         affaire: this.filterAffaire() ? [this.filterAffaire()] : [],
         overdue:  this.filterOverdue(),
         dueDates: this.filterDueRange(),
@@ -404,6 +419,7 @@ export class InvoiceListComponent implements OnInit {
     this.filterStatut.set(s.statut);
     this.filterDateRange.set(s.dateRange);
     this.filterClient.set(s.client);
+    this.filterClientType.set(s.clientType ?? '');
     this.filterAffaire.set(s.affaire);
     this.filterDueRange.set(s.dueRange);
     this.filterMinTtc.set(s.minTtc);
@@ -591,6 +607,7 @@ export class InvoiceListComponent implements OnInit {
       paysId:    this.paysId(),
       statut:    this.filterStatut() || null,
       clientId:  this.filterClient()  ? +this.filterClient()  : null,
+      clientType: this.filterClientType() || null,
       affaireId: this.filterAffaire() ? +this.filterAffaire() : null,
       // A single picked day is a one-day range.
       from:      toIsoDate(range[0]),
@@ -633,6 +650,7 @@ export class InvoiceListComponent implements OnInit {
     const dates = result['dates'];
     this.filterDateRange.set(Array.isArray(dates) && dates.length ? (dates as Date[]) : null);
     this.filterClient.set((result['client'] as string | null) ?? '');
+    this.filterClientType.set((result['clientType'] as string | null) ?? '');
     this.filterAffaire.set(this.lockedAffaireId
       ? String(this.lockedAffaireId)
       : ((result['affaire'] as string | null) ?? ''));

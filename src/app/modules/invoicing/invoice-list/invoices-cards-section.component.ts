@@ -103,7 +103,9 @@ export class InvoicesCardsSectionComponent {
           // seconde fois.
           metadata: {
             title:       inv.invoiceNumber || t('INVOICING.LIST.TABLE.DRAFT'),
-            subtitle:    [inv.clientNom, inv.affaireRef].filter(Boolean).join(' · '),
+            // Type du client (3rd / Interco) devant son nom.
+            subtitle:    [inv.clientType ? t('CLIENTS.FORM.CLIENT_TYPE_' + inv.clientType) : null,
+                          inv.clientNom, inv.affaireRef].filter(Boolean).join(' · '),
             status:      STATUT_ENTITY_STATUS[inv.statut] ?? 'pending',
             statusLabel: t(INVOICE_STATUT_CONFIG[inv.statut]?.label ?? inv.statut),
           },

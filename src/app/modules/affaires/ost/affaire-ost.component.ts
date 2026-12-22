@@ -24,7 +24,7 @@ import { StExecutionService } from '../../subcontracting/st-execution.service';
 import { OST_BADGE_VARIANT, initials, ostBudgetText, ostPeriodText, ostRealizedText, ostStatutKey } from '../../subcontracting/subcontracting-display';
 import { OstDetailPanelComponent } from '../../subcontracting/workflow/ost-detail-panel.component';
 import {
-  fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StContactDto, StTypeContrat,
+  fmtAmt, fmtPct, AffaireStKpiDto, OSTDto, OstDetailDto, SaveSousTraitanceRequest, SousTraitantDto, StContactDto, StTypeContrat,
 } from '../../subcontracting/subcontracting.model';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -286,10 +286,33 @@ export class AffaireOstComponent {
     return !!l.libelle.trim() && (l.tarif == null || l.tarif < 0 || (l.quantitePrevue != null && l.quantitePrevue < 0));
   }
 
+  /** Livrable : le tarif est unitaire → total prévu = quantité prévue × tarif (null si l'un manque). */
+  tarifLineTotal(l: TarifDraft): number | null {
+    return l.quantitePrevue == null || l.tarif == null ? null : Math.round(l.quantitePrevue * l.tarif * 100) / 100;
+  }
+  /** Somme des totaux prévus des lignes complètes. */
+  tarifLinesTotal(): number {
+    return Math.round(this.tarifLines.reduce((s, l) => s + (this.tarifLineTotal(l) ?? 0), 0) * 100) / 100;
+  }
+  fmtTarif(v: number | null): string { return fmtAmt(v, this.form.devise || 'EUR'); }
+
+  /** Régie / livrable (création) : montant demandé obligatoire, pour ouvrir le tour 1 (Valider / Refuser)
+   *  dès la création. Livrable : laissé vide, il vaut le total prévu des lignes. */
+  amountRequired(): boolean { return !this.editingId() && this.showTarifs(); }
+  /** Montant envoyé à la création (null : aucun tour ouvert). */
+  requestedAmount(): number | null {
+    const typed = Number(this.form.montantPropose);
+    if (this.form.montantPropose != null && typed > 0) return typed;
+    if (this.isLivrable() && this.tarifLinesTotal() > 0) return this.tarifLinesTotal();
+    return null;
+  }
+  amountMissing(): boolean { return this.amountRequired() && this.requestedAmount() == null; }
+
   formValid(): boolean {
     const f = this.form;
     return !this.saving() && !this.dateError() && !!f.sousTraitantId && !!f.titre.trim() && !!f.perimetre.trim()
       && !!f.dateDebut && !!f.dateFin && (f.montantPropose == null || Number(f.montantPropose) >= 0)
+      && !this.amountMissing()
       && !this.filledTarifs().some(l => this.tarifLineInvalid(l));
   }
 
@@ -396,6 +419,7 @@ export class AffaireOstComponent {
   openCreate(): void {
     this.editingId.set(null);
     this.form = this.emptyForm();
+    this.editingHasAmount = false;
     this.tarifLines = [];
     this.resetContacts();
     this.openForm();
@@ -408,6 +432,7 @@ export class AffaireOstComponent {
       dateDebut: o.dateDebut ?? '', dateFin: o.dateFin ?? '', typeContrat: o.typeContrat ?? 'FORFAIT',
       montantPropose: o.montantPropose ?? null, devise: o.devise, alerteDepassementPct: o.alerteDepassementPct,
       contactId: o.contactId ?? null };
+    this.editingHasAmount = o.montantPropose != null;
     this.resetContacts();
     this.loadContacts(o.sousTraitantId, false);
     this.openForm();
@@ -419,8 +444,26 @@ export class AffaireOstComponent {
     if (id === this.form.sousTraitantId) return;
     this.form.sousTraitantId = id;
     this.form.contactId = null;
+    this.form.devise = this.deviseFor(id);
     this.resetContacts();
     if (id) this.loadContacts(id, true);
+  }
+
+  /**
+   * Devise des montants du formulaire : celle du sous-traitant (fiche, V167), sinon celle de
+   * l'affaire. Figée dès qu'un montant est enregistré (le serveur refuse aussi le changement) :
+   * en modification d'un OST déjà chiffré, on garde la sienne.
+   */
+  private deviseFor(stId: number): string {
+    if (this.editingId() && this.editingHasAmount) return this.form.devise ?? this.devise();
+    return this.stList().find(s => s.id === stId)?.currency || this.devise();
+  }
+  /** OST en modification qui a déjà un montant demandé : sa devise ne bouge plus. */
+  private editingHasAmount = false;
+
+  /** Devise du formulaire différente de celle de l'affaire : la ligne d'aide le dit. */
+  deviseDiffersFromAffaire(): boolean {
+    return !!this.form.devise && this.form.devise !== this.devise();
   }
 
   onContactSelect(values: string[]): void { this.form.contactId = values[0] ? Number(values[0]) : null; }
@@ -493,10 +536,9 @@ export class AffaireOstComponent {
     this.saving.set(true);
     this.formError.set(null);
     const id = this.editingId();
-    // Montant demandé par le sous-traitant : facultatif à la création (vide ou 0 → null, pas de tour) ;
-    // jamais modifié par la fiche (null = inchangé, le serveur refuse un autre montant).
-    const amount = Number(this.form.montantPropose);
-    const req: SaveSousTraitanceRequest = { ...this.form, montantPropose: !id && amount > 0 ? amount : null };
+    // Montant demandé par le sous-traitant : facultatif au forfait (vide ou 0 → null, pas de tour), obligatoire
+    // en régie / livrable (livrable vide → total prévu) ; jamais modifié par la fiche (null = inchangé).
+    const req: SaveSousTraitanceRequest = { ...this.form, montantPropose: id ? null : this.requestedAmount() };
     const tarifs = id ? [] : this.filledTarifs();
     (id ? this.wf.update(id, req) : this.wf.create(this.affaireId(), req)).subscribe({
       next: d => {

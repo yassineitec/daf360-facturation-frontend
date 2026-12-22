@@ -519,9 +519,21 @@
                 <!-- Navigation entre graphiques à gauche, filtres à droite. -->
                 <!-- Titre à gauche, puces au centre, Filtres + (i) à droite. -->
                 <div class="carousel-head">
-                  <div class="carousel-title">
-                    <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">{{ activeChartSlide().title }}</p>
-                    <p class="mt-1 text-body-sm text-on-surface-variant">{{ chartRangeLabel() }}</p>
+                  <div class="carousel-title flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <div class="min-w-0">
+                      <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">{{ activeChartSlide().title }}</p>
+                      <p class="mt-1 text-body-sm text-on-surface-variant">{{ chartRangeLabel() }}</p>
+                    </div>
+                    <!-- Graphique Dépense : total facturé / total dépense (interne + externe) de la plage. -->
+                    @if (chartViewId() === 'EXPENSE') {
+                      @let k = chartExpenseKpi();
+                      <div class="expense-kpi" [class.expense-kpi--good]="k.tone === 'good'"
+                           [class.expense-kpi--bad]="k.tone === 'bad'"
+                           [attr.title]="k.detail">
+                        <p class="expense-kpi__label">{{ 'AFFAIRES.DETAIL.CHARTS.EXP_KPI_LABEL' | translate }}</p>
+                        <p class="expense-kpi__value">{{ k.value }}</p>
+                      </div>
+                    }
                   </div>
                   <!-- Clic : ce graphique seul. Ctrl + clic : l'ajoute au graphique affiché (ou l'en retire). -->
                   <div class="carousel-nav" role="group">

@@ -60,6 +60,10 @@ export class StWorkflowService {
   downloadContract(id: number): Observable<Blob> {
     return this.http.get(this.contractUrl(id), { responseType: 'blob' });
   }
+  /** Contrat en attente → active sans contrat (le contrat se joint ensuite). */
+  activateWithoutContract(id: number): Observable<OstDetailDto> {
+    return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/activer`, {});
+  }
   changeStatus(id: number, action: 'suspendre' | 'reactiver' | 'cloturer'): Observable<OstDetailDto> {
     return this.http.post<OstDetailDto>(`${this.base}/ordres-st/${id}/${action}`, {});
   }

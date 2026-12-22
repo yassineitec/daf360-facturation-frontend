@@ -86,6 +86,8 @@ export class OstSituationsSectionComponent {
         subtitle: s ? situationPeriodLabel(s) : undefined,
         icon: d.kind === 'form' ? (s ? 'stylus' : 'add') : undefined,
         body: tpl, size: d.kind === 'form' ? 'lg' : 'md', closeOnBackdrop: false,
+        // Comme les autres pop-ups de l'app (app-daf-modal) : redimensionnable et agrandissable.
+        resizable: true, maximizable: true, minWidth: '360px', minHeight: '260px',
         get buttons() { return self.dlgButtons(); },
       });
       const r = ref as unknown as { _destroyFn: (() => void) | null };

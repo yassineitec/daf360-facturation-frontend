@@ -47,6 +47,7 @@ export class InvoiceService {
     if (filter.statut)    params = params.set('statut',    filter.statut);
     if (filter.affaireId) params = params.set('affaireId', String(filter.affaireId));
     if (filter.clientId)  params = params.set('clientId',  String(filter.clientId));
+    if (filter.clientType) params = params.set('clientType', filter.clientType);
     if (filter.from)      params = params.set('from',      filter.from);
     if (filter.to)        params = params.set('to',        filter.to);
     if (filter.dueFrom)   params = params.set('dueFrom',   filter.dueFrom);

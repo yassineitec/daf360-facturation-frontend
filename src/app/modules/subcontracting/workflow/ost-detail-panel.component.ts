@@ -15,6 +15,7 @@ import { OST_BADGE_VARIANT, ostPeriodText, stCircuitLabel } from '../subcontract
 import { OstTarifsSectionComponent } from './ost-tarifs-section.component';
 import { OstSituationsSectionComponent } from './ost-situations-section.component';
 import { OstNegociationSectionComponent, StepDecision } from './ost-negociation-section.component';
+import { StCounterLinesComponent } from './st-counter-lines.component';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
@@ -35,7 +36,7 @@ type Dialog = null
   imports: [ActionMenuComponent, ProgressBarComponent, DatePipe, NgTemplateOutlet, TranslatePipe, StatusBadgeComponent, FileUploadComponent, ButtonComponent, CardComponent,
             FormFieldComponent, SelectComponent, AvatarComponent, SectionCardComponent, MetricCardComponent, TabsComponent,
             OstTarifsSectionComponent, OstSituationsSectionComponent,
-            OstNegociationSectionComponent, DafModalComponent, DisplayCurrencyPipe],
+            OstNegociationSectionComponent, StCounterLinesComponent, DafModalComponent, DisplayCurrencyPipe],
   providers: [DisplayCurrencyPipe],
   templateUrl: './ost-detail-panel.component.html',
   // Cartes KPI un peu plus petites (2026-12-15) : la lib n'a pas d'option de taille.
@@ -423,6 +424,11 @@ export class OstDetailPanelComponent {
 
   /** « Validation initiale », « Avenant n°2 »… */
   circuitLabel(c: StCircuitDto): string { return stCircuitLabel(this.translate, c); }
+
+  /** Contrat non bloquant : active la sous-traitance sans contrat (il se joint ensuite à cette étape). */
+  activateWithoutContract(): void {
+    this.run(this.wf.activateWithoutContract(this.id()));
+  }
 
   attachContract(): void {
     const f = this.contratFiles().find(x => !x.error)?.file;

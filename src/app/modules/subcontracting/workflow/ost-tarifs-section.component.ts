@@ -80,8 +80,12 @@ export class OstTarifsSectionComponent {
     return [
       { key: 'libelle', label: t(this.isLivrable() ? 'LIVRABLE' : 'POSTE'), type: 'custom', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).libelle },
       ...(this.isLivrable() ? [] : [{ key: 'unite', label: t('UNITE'), type: 'text' } as TableColumn]),
-      { key: 'tarif', label: t('TARIF'), type: 'text', align: 'right', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).tarif },
-      ...(this.isLivrable() ? [{ key: 'qte', label: t('QTE_PREVUE'), type: 'text', align: 'right' } as TableColumn] : []),
+      // Livrable : tarif unitaire, puis quantité prévue et total prévu (quantité × tarif).
+      { key: 'tarif', label: t(this.isLivrable() ? 'TARIF_UNIT' : 'TARIF'), type: 'text', align: 'right', sortable: true, sortAccessor: r => (r['_raw'] as StTarifLigneDto).tarif },
+      ...(this.isLivrable() ? [
+        { key: 'qte', label: t('QTE_PREVUE'), type: 'text', align: 'right' } as TableColumn,
+        { key: 'total', label: t('TOTAL_PREVU'), type: 'text', align: 'right' } as TableColumn,
+      ] : []),
       // Actions de ligne : un seul bouton « ⋮ » (daf-action-menu), comme le tableau Facturation.
       { key: '_menu', label: '', type: 'custom', align: 'right', width: '4rem' },
     ];
@@ -92,7 +96,8 @@ export class OstTarifsSectionComponent {
     return this.lignes().map(l => ({
       id: l.id, libelle: l.libelle,
       unite: l.unite === 'JOUR' || l.unite === 'HEURE' ? this.translate.instant('SUBCONTRACTING.TARIF.UNITE_OPT.' + l.unite) : (l.unite ?? '—'), tarif: fmtAmt(l.tarif, dev),
-      qte: l.quantitePrevue == null ? '—' : String(l.quantitePrevue), _raw: l,
+      qte: l.quantitePrevue == null ? '—' : String(l.quantitePrevue),
+      total: l.quantitePrevue == null ? '—' : fmtAmt(Math.round(l.quantitePrevue * l.tarif * 100) / 100, dev), _raw: l,
     }));
   });
 

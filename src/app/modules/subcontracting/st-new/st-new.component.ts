@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { switchMap } from 'rxjs';
@@ -15,6 +15,8 @@ import { ClientService } from '../../clients/client.service';
 import { ContactEditorComponent } from '../../clients/contacts/contact-editor.component';
 import { ContactDraft } from '../../clients/contacts/client-contact.model';
 import { splitPersonName } from '../../../shared/person-name';
+import { FactListService } from '../../../core/fact-list.service';
+import { ListValueDto, localizedLabel } from '../../cost/cost.model';
 import { StContactService, toRequest } from '../st-contact.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { SubcontractingService } from '../subcontracting.service';
@@ -59,6 +61,7 @@ export class StNewComponent implements OnInit {
   private readonly contactSvc = inject(StContactService);
   private readonly clientSvc  = inject(ClientService);
   private readonly affaireSvc = inject(AffaireService);
+  private readonly listSvc    = inject(FactListService);
   private readonly router     = inject(Router);
   private readonly route      = inject(ActivatedRoute);
   private readonly translate  = inject(TranslateService);
@@ -116,6 +119,31 @@ export class StNewComponent implements OnInit {
     };
   });
 
+  // ── Devise (liste CURRENCY de Finance > Admin, par entité) ──────────────
+  /** Code de la devise (EUR, TND…), comme la devise par défaut du client. */
+  readonly currency   = signal('');
+  private readonly currencies = signal<ListValueDto[]>([]);
+  /** Une devise de la fiche retirée depuis de l'admin reste proposée : sinon le select
+   *  s'afficherait vide alors que la fiche en a une. */
+  readonly currencyOptions = computed<SelectOption[]>(() => {
+    const lang = this.translate.currentLang();
+    const options: SelectOption[] = this.currencies().map(c => ({
+      value: c.code,
+      label: `${c.code} — ${localizedLabel(c.labelFr, c.labelEn, lang) ?? c.code}`,
+    }));
+    const current = this.editTarget()?.currency;
+    if (current && !options.some(o => o.value === current)) options.unshift({ value: current, label: current });
+    return options;
+  });
+  readonly currencySelectConfig = computed(() => {
+    this.translate.currentLang();
+    return {
+      label: this.translate.instant('SUBCONTRACTING.ST.MODAL.CURRENCY'),
+      placeholder: this.translate.instant('SUBCONTRACTING.ST.MODAL.CURRENCY_PLACEHOLDER'),
+      fullWidth: true,
+    };
+  });
+
   // ── Étapes ──────────────────────────────────────────────────────────────
   readonly currentStep    = signal(1);
   /** Étape la plus avancée atteinte : ce qui est cliquable dans le rail. */
@@ -125,6 +153,21 @@ export class StNewComponent implements OnInit {
     effect(() => {
       const step = this.currentStep();
       if (step > this.maxStepReached()) this.maxStepReached.set(step);
+    });
+    // Les devises se paramètrent par entité : la liste suit l'entité du sous-traitant.
+    effect(() => {
+      const paysId = this.paysId();
+      if (paysId != null) untracked(() => this.loadCurrencies(paysId));
+    });
+  }
+
+  /** Liste CURRENCY de l'entité ; à la création, présélectionne la devise par défaut de l'admin. */
+  private loadCurrencies(paysId: number): void {
+    this.listSvc.getListValues('CURRENCY', paysId).subscribe(values => {
+      this.currencies.set(values);
+      if (!this.editMode() && !this.currency() && values.length) {
+        this.currency.set((values.find(v => v.isDefault) ?? values[0]).code);
+      }
     });
   }
 
@@ -232,6 +275,8 @@ export class StNewComponent implements OnInit {
     if (country) badges.push({ label: country, icon: 'public', variant: 'neutral' });
     if (city)    badges.push({ label: city,    icon: 'place',  variant: 'neutral' });
     if (tax)     badges.push({ label: tax,     icon: 'receipt_long', variant: 'secondary' });
+    const currency = this.currency();
+    if (currency) badges.push({ label: currency, icon: 'payments', variant: 'secondary' });
     return badges;
   });
 
@@ -281,6 +326,7 @@ export class StNewComponent implements OnInit {
         this.name.set(st.name ?? '');
         this.taxId.set(st.taxId ?? '');
         this.stType.set(st.stType ?? 'THIRD_PARTY');
+        this.currency.set(st.currency ?? '');
         this.contactEmail.set(st.contactEmail ?? '');
         this.contactPhone.set(st.contactPhone ?? '');
         this.countryId.set(st.countryId != null ? String(st.countryId) : '');
@@ -346,6 +392,8 @@ export class StNewComponent implements OnInit {
       contactPhone: this.contactPhone().trim() || null,
       taxId:        this.taxId().trim()        || null,
       stType:       this.stType() as StType,
+      // Vide = pas de devise choisie : `null` laisse celle de la fiche inchangée.
+      currency:     this.currency() || null,
       countryId:    this.countryId() ? Number(this.countryId()) : null,
       address:      this.address().trim()      || null,
       city:         this.city().trim()         || null,

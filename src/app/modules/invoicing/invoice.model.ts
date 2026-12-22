@@ -45,6 +45,9 @@ export interface InvoiceLine {
   deductionAmount3?: number;
 }
 
+/** Type de client (V117) : client externe (3rd) ou entité du groupe (Interco). */
+export type ClientType = 'THIRD_PARTY' | 'INTER_COMPANY';
+
 export interface InvoiceListItem {
   id:               number;
   invoiceNumber:    string | null;
@@ -53,6 +56,8 @@ export interface InvoiceListItem {
   affaireIntitule:  string | null;
   clientId:         number | null;
   clientNom:        string;
+  /** Type du client : THIRD_PARTY (3rd) | INTER_COMPANY (Interco) ; null sans client. */
+  clientType?:      ClientType | null;
   billingMode:      string;
   montantHt:        number;
   montantTva:       number;
@@ -311,6 +316,8 @@ export interface InvoiceFilter {
   statut?:    string | null;
   affaireId?: number | null;
   clientId?:  number | null;
+  /** Type du client : THIRD_PARTY (3rd) | INTER_COMPANY (Interco) ; absent = tous. */
+  clientType?: ClientType | string | null;
   /** Issue-date bounds (`emittedAt`), `YYYY-MM-DD`, inclusive. */
   from?:      string | null;
   to?:        string | null;

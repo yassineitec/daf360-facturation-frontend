@@ -207,6 +207,7 @@ export class StDetailComponent implements OnInit {
       { label: 'SUBCONTRACTING.ST.TABLE.EMAIL',   value: dash(s.contactEmail), href: s.contactEmail ? `mailto:${s.contactEmail}` : undefined },
       { label: 'SUBCONTRACTING.ST.TABLE.PHONE',   value: dash(s.contactPhone) },
       { label: 'SUBCONTRACTING.ST.TABLE.TAX_ID',  value: dash(s.taxId) },
+      { label: 'SUBCONTRACTING.ST.MODAL.CURRENCY', value: dash(s.currency) },
       { label: 'SUBCONTRACTING.ST.TABLE.COUNTRY', value: dash(s.country) },
       { label: 'SUBCONTRACTING.ST.ADDRESS',       value: dash(address) },
     ];

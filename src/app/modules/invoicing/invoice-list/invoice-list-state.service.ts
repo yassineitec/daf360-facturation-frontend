@@ -8,6 +8,7 @@ export interface InvoiceListState {
   statut:     string;
   dateRange:  Date[] | null;
   client:     string;
+  clientType?: string;
   affaire:    string;
   dueRange:   Date[] | null;
   minTtc:     string;

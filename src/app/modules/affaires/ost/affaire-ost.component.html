@@ -195,10 +195,25 @@
         </div>
         <div data-field="montantPropose">
           <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = optNum($event)"
-            [options]="{ type: 'number', disabled: !!editingId(), suffixText: form.devise ?? undefined, label: ('SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE' | translate) }" />
+            [options]="{ type: 'number', disabled: !!editingId(), suffixText: form.devise ?? undefined,
+                         required: amountRequired(),
+                         label: ((amountRequired() ? 'SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE_REQ' : 'SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE') | translate),
+                         placeholder: isLivrable() && !editingId() && tarifLinesTotal() > 0 ? fmtTarif(tarifLinesTotal()) : undefined }" />
         </div>
       </div>
       @if (editingId()) { <p class="-mt-3 text-right text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.AMOUNT_LOCKED' | translate }}</p> }
+      @else if (amountRequired()) {
+        <!-- Régie / livrable : le tour 1 s'ouvre à la création (Valider / Refuser), d'où le montant obligatoire. -->
+        <p data-amount-hint class="-mt-3 text-right text-[11px]" [class]="amountMissing() ? 'text-danger' : 'text-on-surface-variant'">
+          {{ (isLivrable() ? 'SUBCONTRACTING.NEGO.AMOUNT_REQ_LIVRABLE' : 'SUBCONTRACTING.NEGO.AMOUNT_REQ_REGIE') | translate }}
+        </p>
+      }
+      <!-- Devise du sous-traitant (V167) ≠ devise de l'affaire : convertie aux taux mensuels de l'admin. -->
+      @if (deviseDiffersFromAffaire()) {
+        <p data-devise-hint class="-mt-3 text-right text-[11px] text-on-surface-variant">
+          {{ 'SUBCONTRACTING.NEGO.DEVISE_ST_HINT' | translate:{ devise: form.devise, affaire: devise() } }}
+        </p>
+      }
 
       <!-- Régie / livrable (création) : lignes de paramétrage saisies ici, enregistrées après la création.
            Forfait : rien. En modification, le paramétrage se gère dans l'onglet Paramétrage du détail. -->
@@ -223,15 +238,19 @@
           </div>
 
           @if (tarifLines.length) {
-            <!-- En-têtes une seule fois ; chaque ligne : libellé, unité (régie) ou quantité prévue (livrable), tarif, supprimer. -->
-            <div class="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-3 md:grid">
+            <!-- En-têtes une seule fois ; chaque ligne : libellé, unité (régie) ou quantité prévue (livrable), tarif, supprimer.
+                 Livrable : le tarif est unitaire, une colonne « Total prévu » (quantité × tarif) est ajoutée. -->
+            <div class="hidden gap-3 md:grid"
+                 [class]="liv ? 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]'">
               <span class="text-label-caps text-outline">{{ (liv ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate }} <span class="text-danger">*</span></span>
               <span class="text-label-caps text-outline">{{ (liv ? 'SUBCONTRACTING.TARIF.QTE_PREVUE' : 'SUBCONTRACTING.TARIF.UNITE') | translate }}</span>
-              <span class="text-right text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }} <span class="text-danger">*</span></span>
+              <span class="text-right text-label-caps text-outline">{{ (liv ? 'SUBCONTRACTING.TARIF.TARIF_UNIT' : 'SUBCONTRACTING.TARIF.TARIF') | translate }} <span class="text-danger">*</span></span>
+              @if (liv) { <span class="text-right text-label-caps text-outline">{{ 'SUBCONTRACTING.TARIF.TOTAL_PREVU' | translate }}</span> }
               <span></span>
             </div>
             @for (l of tarifLines; track $index; let i = $index) {
-              <div data-tarif-line class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]">
+              <div data-tarif-line class="grid grid-cols-1 items-start gap-3"
+                   [class]="liv ? 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]'">
                 <daf-form-field [value]="l.libelle" (valueChange)="l.libelle = asStr($event)"
                   [options]="{ type: 'text', maxLength: 200, placeholder: ((liv ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate) }" />
                 @if (liv) {
@@ -244,12 +263,26 @@
                 }
                 <daf-form-field [value]="l.tarif" (valueChange)="l.tarif = optNum($event)"
                   [options]="{ type: 'number', align: 'end', suffixText: form.devise ?? undefined,
+                               placeholder: liv ? ('SUBCONTRACTING.TARIF.TARIF_UNIT_PH' | translate) : undefined,
                                error: tarifLineInvalid(l) ? ('SUBCONTRACTING.TARIF.TARIF_REQUIRED' | translate) : undefined }" />
+                @if (liv) {
+                  <!-- Total prévu (lecture seule) : quantité prévue × tarif unitaire. -->
+                  <div data-tarif-total class="flex h-12 items-center justify-end rounded-lg bg-surface-container-low px-3 text-body-md font-bold tabular-nums text-on-surface"
+                       [title]="'SUBCONTRACTING.TARIF.TOTAL_PREVU_HINT' | translate">
+                    {{ tarifLineTotal(l) == null ? '—' : fmtTarif(tarifLineTotal(l)) }}
+                  </div>
+                }
                 <button type="button" class="mt-1.5 flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-danger/10 hover:text-danger"
                         [attr.aria-label]="'SUBCONTRACTING.WF.ACTION.DELETE' | translate" [title]="'SUBCONTRACTING.WF.ACTION.DELETE' | translate"
                         (click)="removeTarif(i)">
                   <span class="material-symbols-outlined text-[18px]">delete</span>
                 </button>
+              </div>
+            }
+            @if (liv) {
+              <div data-tarif-sum class="flex flex-wrap items-center justify-between gap-2 border-t border-tertiary/30 pt-3">
+                <span class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.TARIF.TOTAL_PREVU_HINT' | translate }}</span>
+                <span class="text-body-md font-bold text-on-surface">{{ 'SUBCONTRACTING.TARIF.TOTAL_PREVU' | translate }} : <span class="tabular-nums">{{ fmtTarif(tarifLinesTotal()) }}</span></span>
               </div>
             }
           } @else {

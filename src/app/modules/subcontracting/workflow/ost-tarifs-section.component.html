@@ -35,7 +35,7 @@
           <div data-field="tTarif">
             <daf-form-field [value]="form.tarif" (valueChange)="form.tarif = num($event)"
               [options]="{ type: 'number', required: true, align: 'end', suffixText: o.devise, disabled: editingUsed(),
-                           label: ('SUBCONTRACTING.TARIF.TARIF' | translate) }" />
+                           label: ((isLivrable() ? 'SUBCONTRACTING.TARIF.TARIF_UNIT' : 'SUBCONTRACTING.TARIF.TARIF') | translate) }" />
           </div>
           @if (isLivrable()) {
             <div data-field="tQte">

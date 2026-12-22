@@ -268,6 +268,8 @@ export class SituationApprovalQueueComponent {
       body: this.decisionTpl(),
       size: 'md',
       closeOnBackdrop: false,
+      // Comme les autres pop-ups de l'app (app-daf-modal) : redimensionnable et agrandissable.
+      resizable: true, maximizable: true, minWidth: '360px', minHeight: '260px',
       buttons: [
         { label: t('SUBCONTRACTING.WF.ACTION.CANCEL'), variant: 'secondary', action: r => this.closeDecision(r) },
         { label: t(kind === 'validate' ? 'SUBCONTRACTING.SIT.ACTION.VALIDATE' : 'SUBCONTRACTING.SIT.ACTION.REFUSE'),

@@ -42,6 +42,8 @@ import { AffaireTsWipTabComponent } from './ts/affaire-ts-wip-tab.component';
 import { AffaireWipTabComponent } from './wip/affaire-wip-tab.component';
 import { AffaireRessourcesTabComponent } from './ressources/affaire-ressources-tab.component';
 import { AffaireDepenseTabComponent } from './depense/affaire-depense-tab.component';
+import { DepenseService } from './depense/depense.service';
+import { DepenseExterneLigne, DepenseLigne } from './depense/depense.model';
 import { AffaireOstComponent } from './ost/affaire-ost.component';
 import { ChartYearsDirective } from './chart-years.directive';
 import { ChartValueLabel, ChartValuesDirective } from './chart-values.directive';
@@ -145,13 +147,13 @@ const DEFAULT_CHART_PERIOD = 'YTD';
 const DEFAULT_ALL_MAX_MONTHS = 24;
 
 /** Les diapositives du carrousel, dans l'ordre du chemin de l'argent : déclaré, facturé, encaissé. */
-const CHART_SLIDES = ['WIP', 'INVOICED', 'PAYMENTS'] as const;
+const CHART_SLIDES = ['WIP', 'INVOICED', 'PAYMENTS', 'EXPENSE'] as const;
 type ChartSlideId = typeof CHART_SLIDES[number];
 /** Ce qui s'affiche : une diapositive seule, ou plusieurs combinées (Ctrl + clic). */
 type ChartViewId = ChartSlideId | 'COMPARE';
 
 /** Ordre des barres d'un graphique combiné : le chemin de l'argent — déclaré, facturé, encaissé. */
-const COMBINE_ORDER: readonly ChartSlideId[] = ['WIP', 'INVOICED', 'PAYMENTS'];
+const COMBINE_ORDER: readonly ChartSlideId[] = ['WIP', 'INVOICED', 'PAYMENTS', 'EXPENSE'];
 /**
  * Couleurs du chemin de l'argent (2026-12-15), les mêmes dans les trois graphiques : WIP en
  * bleu (`pending`), facturé en orange (`warning`), encaissé en vert (`success`) ; parts TS en
@@ -159,6 +161,8 @@ const COMBINE_ORDER: readonly ChartSlideId[] = ['WIP', 'INVOICED', 'PAYMENTS'];
  */
 const COMBINE_VARIANT: Record<ChartSlideId, NonNullable<BarChartOptions['variant']>> = {
   WIP: 'pending', INVOICED: 'warning', PAYMENTS: 'success',
+  // Dépense (2026-12-22) : coût interne des heures Timesheet (onglet Dépense interne), en rouge.
+  EXPENSE: 'danger',
 };
 
 function isSlide(v: string | null | undefined): v is ChartSlideId {
@@ -202,7 +206,7 @@ interface ChartSlideView {
 
 /** Couleur du texte des montants du combiné : la teinte de chaque barre, un peu plus soutenue
  *  pour rester lisible sur le blanc (barres : #8CC0EB, #F5A962, #6CC3AB). */
-const VALUE_TEXT_COLOR: Record<string, string> = { pending: '#3B82C4', refused: '#2F5FA8', warning: '#D97A1E', tertiary: '#A85A12', success: '#2E9C7E' };
+const VALUE_TEXT_COLOR: Record<string, string> = { pending: '#3B82C4', refused: '#2F5FA8', warning: '#D97A1E', tertiary: '#A85A12', success: '#2E9C7E', danger: '#D46A6A', secondary: '#B54848' };
 
 /** 'yyyy-MM' → premier / dernier jour du mois, en dates locales (le daterange du panneau). */
 function monthStart(ym: string): Date {
@@ -447,6 +451,24 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
       align-items:           center;
     }
     .carousel-title { min-width: 0; }
+
+    /* Carte « Facturé / Dépense » du graphique Dépense (2026-12-22) : vert quand le facturé
+       couvre la dépense, rouge sinon, gris sans dépense. */
+    .expense-kpi {
+      display: flex; flex-direction: column; gap: 0.125rem;
+      padding: 0.5rem 0.875rem; border-radius: 0.75rem;
+      border: 1px solid var(--color-outline-variant, #E2E8F0);
+      background: var(--color-surface-container-lowest, #fff);
+      min-width: 9.5rem;
+    }
+    .expense-kpi__label { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+                          color: var(--color-on-surface-variant, #64748B); }
+    .expense-kpi__value { align-self: flex-end; font-size: 1.25rem; font-weight: 800; line-height: 1.2;
+                          color: var(--color-on-surface, #1E293B); }
+    .expense-kpi--good { border-color: #9FD9C4; background: #ECF8F3; }
+    .expense-kpi--good .expense-kpi__value { color: #1F8A66; }
+    .expense-kpi--bad  { border-color: #F4AAAA; background: #FDF0F0; }
+    .expense-kpi--bad  .expense-kpi__value { color: #C23B3B; }
     .carousel-nav, .carousel-actions {
       display:     flex;
       flex-wrap:   wrap;
@@ -531,6 +553,10 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
       --color-warning:       #F5A962;
       --color-tertiary:      #E08A3C;
       --color-chart-success: #6CC3AB;
+      /* Dépense (coût interne, 2026-12-22) : rouge pastel, montant écrit en foncé. */
+      --color-danger:        #F4AAAA;
+      /* Dépense externe (factures sous-traitants) : rouge plus soutenu, comme les parts TS. */
+      --color-secondary:     #E07B7B;
     }
     /* Largeur de colonne plafonnée (demande du 2026-12-15) : avec peu de périodes, chaque
        barre prenait toute la largeur et devenait énorme. Chaque colonne (barre + son libellé
@@ -879,6 +905,7 @@ export class AffaireDetailComponent implements OnInit {
   id = input<string>();
 
   private readonly svc       = inject(AffaireService);
+  private readonly depenseSvc = inject(DepenseService);
   private readonly wizardSvc = inject(AffaireWizardService);
   private readonly store     = inject(UserStore);
   private readonly router    = inject(Router);
@@ -1848,6 +1875,10 @@ export class AffaireDetailComponent implements OnInit {
   readonly chartHelpOpen    = signal(false);
 
   readonly charts          = signal<AffaireChartsDto | null>(null);
+  /** Lignes de l'onglet Dépense interne — la série « Dépense » (voir loadChartExpenses). */
+  readonly chartExpenseLignes = signal<DepenseLigne[]>([]);
+  /** Factures des sous-traitants — la part « Dépense externe » de la série Dépense. */
+  readonly chartExternalExpenses = signal<DepenseExterneLigne[]>([]);
   readonly chartsLoading   = signal(false);
   readonly chartsError     = signal(false);
   /** Numéro de la dernière requête : une réponse plus ancienne arrivée après est ignorée. */
@@ -2177,10 +2208,29 @@ export class AffaireDetailComponent implements OnInit {
     const runTs = { ...(c.openingTsWip ?? zero) };
     let runTsInvoiced = c.openingTsInvoiced ?? 0;
     let runTsPayments = c.openingTsPayments ?? 0;
+    // Dépense, deux parts rangées dans la période qui contient leur date : interne (coût des
+    // lignes Timesheet, à la date du travail) et externe (factures des sous-traitants, au mois
+    // de leur situation). Le cumul part de tout ce qui précède la première période affichée.
+    const day = (d: string | null | undefined) => (d ?? '').slice(0, 10);
+    const internes = this.chartExpenseLignes().map(l => ({ date: day(l.date), montant: l.costAmount ?? 0 }));
+    const externes = this.chartExternalExpenses().map(l => ({ date: day(l.date), montant: l.montant ?? 0 }));
+    const sumIn = (src: { date: string; montant: number }[], b: { start: string; end: string }) => src
+      .filter(l => l.date >= day(b.start) && l.date <= day(b.end))
+      .reduce((acc, l) => acc + l.montant, 0);
+    const firstStart = c.buckets.length ? day(c.buckets[0].start) : '';
+    const before = (src: { date: string; montant: number }[]) => src
+      .filter(l => l.date && l.date < firstStart).reduce((acc, l) => acc + l.montant, 0);
+    let runExpInt = before(internes);
+    let runExpExt = before(externes);
     return c.buckets.map(b => {
       const ts = b.tsWip ?? zero;
+      const expInt = sumIn(internes, b);
+      const expExt = sumIn(externes, b);
       if (!cumul) return { bucket: b, invoiced: b.invoiced, tsInvoiced: b.tsInvoiced ?? 0, wip: b.wip, tsWip: ts,
-                           payments: b.payments, tsPayments: b.tsPayments ?? 0 };
+                           payments: b.payments, tsPayments: b.tsPayments ?? 0,
+                           expense: expInt + expExt, expenseInt: expInt, expenseExt: expExt };
+      runExpInt       += expInt;
+      runExpExt       += expExt;
       runTsInvoiced   += b.tsInvoiced ?? 0;
       runTsPayments   += b.tsPayments ?? 0;
       run.invoicedTtc += b.invoiced;
@@ -2199,6 +2249,9 @@ export class AffaireDetailComponent implements OnInit {
         tsWip:    { ...runTs },
         payments: run.payments,
         tsPayments: runTsPayments,
+        expense:  runExpInt + runExpExt,
+        expenseInt: runExpInt,
+        expenseExt: runExpExt,
       };
     });
   });
@@ -2280,9 +2333,56 @@ export class AffaireDetailComponent implements OnInit {
     });
   });
 
+  /**
+   * Dépense (2026-12-22) : une barre rouge empilée par nature de dépense. Pour le moment une
+   * seule part, la Dépense interne (coût des heures Timesheet, onglet Dépense interne) ; une
+   * autre dépense viendra s'empiler dessus comme un segment de plus.
+   */
+  private readonly expenseBars = computed<ChartBar[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k);
+    return this.chartSeries().map(({ bucket, expense, expenseInt, expenseExt }) => {
+      const lines = [
+        this.bucketLongLabel(bucket),
+        `${t('EXP_INTERNAL')} : ${this.money(expenseInt, undefined, bucket.end)}`,
+        `${t('EXP_EXTERNAL')} : ${this.money(expenseExt, undefined, bucket.end)}`,
+      ];
+      return {
+        label: this.bucketShortLabel(bucket), value: expense, tooltipLines: lines,
+        segments: [{ value: expenseInt, variant: 'danger' as const }, { value: expenseExt, variant: 'secondary' as const }],
+        key: bucket.key,
+      };
+    });
+  });
+
+  /**
+   * Carte du graphique Dépense (2026-12-22) : total facturé ÷ total dépense (interne + externe)
+   * sur la plage affichée — sommes des périodes, ou valeurs de fin de plage en vue cumulée,
+   * comme les barres. ≥ 1 : le facturé couvre la dépense (vert) ; < 1 : la dépense le dépasse
+   * (rouge) ; sans dépense, pas de ratio (gris).
+   */
+  readonly chartExpenseKpi = computed<{ value: string; detail: string; tone: 'good' | 'bad' | 'none' }>(() => {
+    this.translate.currentLang();
+    const t = (k: string, p?: object) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k, p);
+    const series = this.chartSeries();
+    const cumul = this.chartView() === 'CUMUL';
+    const total = (f: (x: typeof series[number]) => number) => cumul
+      ? (series.length ? f(series.at(-1)!) : 0)
+      : series.reduce((acc, x) => acc + f(x), 0);
+    const invoiced = total(x => x.invoiced);
+    const expense  = total(x => x.expense);
+    const detail = `${t('EXP_KPI_INVOICED')} : ${this.money(invoiced)} · ${t('EXP_KPI_EXPENSE')} : ${this.money(expense)}`;
+    if (expense <= 0) return { value: '—', detail, tone: 'none' };
+    const ratio = invoiced / expense;
+    // Ratio affiché en pourcentage : 1,12 → 112 %.
+    const value = ratio.toLocaleString(this.translate.currentLang() || 'fr',
+      { style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    return { value, detail, tone: ratio >= 1 ? 'good' : 'bad' };
+  });
+
   /** Légende d'une série dans le graphique combiné : l'unité y est dite, HT ou TTC. */
   private combineLabel(id: ChartSlideId): string {
-    const key = id === 'WIP' ? 'WIP_HT' : id === 'INVOICED' ? 'INVOICED' : 'COLLECTED_TTC';
+    const key = id === 'WIP' ? 'WIP_HT' : id === 'INVOICED' ? 'INVOICED' : id === 'EXPENSE' ? 'EXPENSE' : 'COLLECTED_TTC';
     return this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + key);
   }
 
@@ -2298,8 +2398,8 @@ export class AffaireDetailComponent implements OnInit {
     if (sel.length < 2) return [];
     const current = this.currentBucketKey();
     const withRate = sel.includes('INVOICED') && sel.includes('PAYMENTS');
-    return this.chartSeries().map(({ bucket, invoiced, wip, payments }) => {
-      const values: Record<ChartSlideId, number> = { WIP: this.wipOf(wip), INVOICED: invoiced, PAYMENTS: payments };
+    return this.chartSeries().map(({ bucket, invoiced, wip, payments, expense }) => {
+      const values: Record<ChartSlideId, number> = { WIP: this.wipOf(wip), INVOICED: invoiced, PAYMENTS: payments, EXPENSE: expense };
       const lines = [this.bucketLongLabel(bucket)];
       for (const id of sel) {
         let line = `${this.combineLabel(id)} : ${this.money(values[id], undefined, bucket.end)}`;
@@ -2505,6 +2605,8 @@ export class AffaireDetailComponent implements OnInit {
       ? (this.chartSeries().length ? this.wipOf(this.chartSeries().at(-1)!.wip) : this.wipOf(c.openingWip))
       : this.wipOf(c.totalWip)) : 0;
     const paymentsTotal = this.seriesTotal(c?.totalPayments ?? 0, c?.openingPayments ?? 0);
+    const expenseSeries = this.chartSeries().map(x => x.expense);
+    const expenseTotal  = cumul ? (expenseSeries.at(-1) ?? 0) : expenseSeries.reduce((a, v) => a + v, 0);
 
     const invoicedTarget = cumul ? this.chartBudgetTarget() : this.invoicedPeriodTarget();
     const invoicedTargetLabel = cumul ? this.chartBudgetLabel()
@@ -2514,9 +2616,10 @@ export class AffaireDetailComponent implements OnInit {
     const invoicedTitle = t('INV_TITLE' + suffix);
     const wipTitle      = t('WIP_TITLE' + suffix);
     const payTitle      = t('PAY_TITLE' + suffix);
+    const expTitle      = t('EXP_TITLE' + suffix);
     const sel           = this.chartSelection();
     const cmpTitle      = t('CMP_TITLE' + suffix, { series: this.combineSeriesName(sel) });
-    const totals: Record<ChartSlideId, number> = { WIP: wipTotal, INVOICED: invoicedTotal, PAYMENTS: paymentsTotal };
+    const totals: Record<ChartSlideId, number> = { WIP: wipTotal, INVOICED: invoicedTotal, PAYMENTS: paymentsTotal, EXPENSE: expenseTotal };
     // Le total du libellé accessible : le facturé s'il est affiché, sinon l'encaissé, sinon le WIP.
     const cmpAriaTotal  = totals[sel.includes('INVOICED') ? 'INVOICED' : sel.includes('PAYMENTS') ? 'PAYMENTS' : 'WIP'];
 
@@ -2565,6 +2668,15 @@ export class AffaireDetailComponent implements OnInit {
         options: this.chartOptions(payTitle, paymentsTotal, 'success',
           [{ label: t(cumul ? 'COLLECTED_CUMUL' : 'COLLECTED'), variant: 'success' }],
           budget, this.chartBudgetLabel()),
+      },
+      {
+        id: 'EXPENSE', title: expTitle,
+        stats: [],
+        note: null,
+        bars: this.withDataLabels(this.expenseBars()),
+        // Pas de ligne de budget : le coût interne ne se compare pas au budget de vente.
+        options: this.chartOptions(expTitle, expenseTotal, 'danger',
+          [{ label: t('EXP_INTERNAL'), variant: 'danger' }, { label: t('EXP_EXTERNAL'), variant: 'secondary' }], 0, ''),
       },
       {
         id: 'COMPARE', title: cmpTitle,
@@ -2644,6 +2756,11 @@ export class AffaireDetailComponent implements OnInit {
     // « Exclure les TS » ne retire que le WIP des TS (le serveur ignore ses lignes) : la colonne
     // TS WIP, toujours à 0, disparaît ; les factures et paiements des TS restent comptés.
     for (const id of sel) {
+      // Dépense : une colonne par nature de dépense — pour le moment la Dépense interne seule.
+      if (id === 'EXPENSE') {
+        columns.push(amount('expInt', t('EXP_INTERNAL')), amount('expExt', t('EXP_EXTERNAL')));
+        continue;
+      }
       const p = PARTS[id];
       if (!p) continue;
       columns.push(amount(p[0], t(p[1])));
@@ -2655,7 +2772,8 @@ export class AffaireDetailComponent implements OnInit {
     // absent (ligne Total) = mois en cours.
     const rowOf = (id: string, index: number, period: string, invoiced: number, wip: ChartWipAmounts,
                    payments: number, invoiceCount: number, paymentCount: number, rowTarget: number,
-                   tsWip: ChartWipAmounts, tsInvoiced: number, tsPayments: number, at?: string): TableRow => {
+                   tsWip: ChartWipAmounts, tsInvoiced: number, tsPayments: number, expenseInt: number,
+                   expenseExt: number, at?: string): TableRow => {
       const wipTotal = this.wipOf(wip);
       const wipTs    = this.wipOf(tsWip);
       const row: TableRow = {
@@ -2675,6 +2793,8 @@ export class AffaireDetailComponent implements OnInit {
         invTs:  this.money(tsInvoiced, undefined, at),            _invTs:  tsInvoiced,
         payAff: this.money(payments - tsPayments, undefined, at), _payAff: payments - tsPayments,
         payTs:  this.money(tsPayments, undefined, at),            _payTs:  tsPayments,
+        expInt: this.money(expenseInt, undefined, at),            _expInt: expenseInt,
+        expExt: this.money(expenseExt, undefined, at),            _expExt: expenseExt,
       };
       statuses.forEach(st => {
         row['wip_' + st]  = this.money(wipAmount(wip, st), undefined, at);
@@ -2687,9 +2807,9 @@ export class AffaireDetailComponent implements OnInit {
     // pas l'objectif plein de la ligne pointillée — voir bucketObjective.
     const perBucket = view === 'INVOICED' && !cumul && target > 0;
     const targetOf = (bucket: { start: string; end: string }) => perBucket ? this.bucketObjective(bucket) : target;
-    const rows = series.map(({ bucket, invoiced, wip, payments, tsWip, tsInvoiced, tsPayments }, i) => rowOf(
+    const rows = series.map(({ bucket, invoiced, wip, payments, tsWip, tsInvoiced, tsPayments, expenseInt, expenseExt }, i) => rowOf(
       bucket.key, i, this.bucketLongLabel(bucket), invoiced, wip, payments,
-      bucket.invoiceCount, bucket.paymentCount, targetOf(bucket), tsWip, tsInvoiced, tsPayments, bucket.end));
+      bucket.invoiceCount, bucket.paymentCount, targetOf(bucket), tsWip, tsInvoiced, tsPayments, expenseInt, expenseExt, bucket.end));
     let total: TableRow | null = null;
 
     if (!cumul && series.length > 1) {
@@ -2706,7 +2826,7 @@ export class AffaireDetailComponent implements OnInit {
       };
       total = rowOf('__total__', series.length, t('TOTAL'), sum(x => x.invoiced), wipSum, sum(x => x.payments),
         sum(x => x.bucket.invoiceCount), sum(x => x.bucket.paymentCount), sum(x => targetOf(x.bucket)),
-        tsWipSum, sum(x => x.tsInvoiced), sum(x => x.tsPayments));
+        tsWipSum, sum(x => x.tsInvoiced), sum(x => x.tsPayments), sum(x => x.expenseInt), sum(x => x.expenseExt));
     }
     const targets = perBucket ? Object.fromEntries(series.map(x => [x.bucket.key, targetOf(x.bucket)])) : null;
     return { columns, rows, total, target: target > 0 ? target : null, targetLabel, targets };
@@ -2836,7 +2956,14 @@ export class AffaireDetailComponent implements OnInit {
   onChartBarClick(view: ChartViewId, bar: BarChartBar): void {
     const sel = this.chartSelection();
     const slide: ChartSlideId = view !== 'COMPARE' ? view
-      : sel.includes('INVOICED') ? 'INVOICED' : sel.includes('PAYMENTS') ? 'PAYMENTS' : 'WIP';
+      : sel.includes('INVOICED') ? 'INVOICED' : sel.includes('PAYMENTS') ? 'PAYMENTS'
+      : sel.includes('WIP') ? 'WIP' : 'EXPENSE';
+    // Dépense : l'onglet Dépense interne, quand l'affaire l'a (Forfaitaire / Livrable).
+    if (slide === 'EXPENSE') {
+      const mode = this.affaire()?.billingMode;
+      if (mode === 'FORFAIT' || mode === 'LIVRABLE') this.activeTab.set('depense');
+      return;
+    }
     if (slide === 'WIP') {
       this.activeTab.set(this.chartWipModeOnlyTs() ? 'ts-wip' : 'wip');
       return;
@@ -3898,6 +4025,7 @@ export class AffaireDetailComponent implements OnInit {
         this.loadPayments();
         this.loadContacts();
         this.loadTeamAvatars(a);
+        this.loadChartExpenses();
       },
       error: () => {
         this.error.set(this.translate.instant('AFFAIRES.DETAIL.LOAD_ERROR'));
@@ -3913,6 +4041,16 @@ export class AffaireDetailComponent implements OnInit {
    */
   loadContacts(): void {
     this.contactSvc.getAffaireContacts(this.numId).subscribe(list => this.contacts.set(list));
+  }
+
+  /**
+   * Les lignes de l'onglet Dépense interne (heures Timesheet + coût interne, déjà dans la
+   * devise de l'affaire) : la série « Dépense » de l'histogramme les regroupe par période.
+   * Une erreur rend une liste vide (DepenseService) : la série reste à 0.
+   */
+  loadChartExpenses(): void {
+    this.depenseSvc.getDepense(this.numId).subscribe(p => this.chartExpenseLignes.set(p.lignes ?? []));
+    this.depenseSvc.getDepenseExterne(this.numId).subscribe(l => this.chartExternalExpenses.set(l ?? []));
   }
 
   /**

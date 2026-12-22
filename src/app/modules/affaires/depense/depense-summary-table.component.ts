@@ -266,7 +266,7 @@ export class DepenseSummaryTableComponent {
         pays: criteria.pays,
         disciplines: this.disciplineFilter(),
       }),
-      `Depenses_${this.affaireRef() ?? affaireId}.xlsx`, this.exporting);
+      `Depenses_internes_${this.affaireRef() ?? affaireId}.xlsx`, this.exporting);
   }
 
   /** Lenient amount parsing for the Coût min/max text fields: accepts `1000`, `1 000`,

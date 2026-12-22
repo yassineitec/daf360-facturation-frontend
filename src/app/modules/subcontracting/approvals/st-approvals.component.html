@@ -56,6 +56,8 @@
           </p>
           @if (r.phase === 'NEGOCIATION') {
             <p class="text-body-sm text-on-surface-variant">{{ 'SUBCONTRACTING.NEGO.REJECT_HINT' | translate }}</p>
+            <!-- Livrable : livrables du paramétrage modifiables, leur total devient le nouveau montant. -->
+            <app-st-counter-lines [ordreId]="r.ordreId" [devise]="r.devise" (totalChange)="newAmount = $event" />
           }
           <div class="flex flex-wrap items-end gap-2">
             @if (r.phase === 'NEGOCIATION') {

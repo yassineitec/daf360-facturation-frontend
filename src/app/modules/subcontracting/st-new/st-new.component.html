@@ -52,6 +52,12 @@
                 [options]="{ type: 'text', maxLength: 100,
                   label: ('SUBCONTRACTING.ST.MODAL.TAX_ID' | translate),
                   placeholder: ('SUBCONTRACTING.ST.MODAL.TAX_ID_PLACEHOLDER' | translate) }" />
+              <!-- Devises paramétrées dans Finance > Admin (liste CURRENCY) pour l'entité. -->
+              <daf-select
+                [options]="currencyOptions()"
+                [config]="currencySelectConfig()"
+                [selected]="currency() ? [currency()] : []"
+                (selectedChange)="currency.set($event[0] || '')" />
             </div>
           }
           @case (2) {

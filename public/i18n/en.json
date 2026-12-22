@@ -1532,7 +1532,7 @@
       "WIP_TEXT": "The work in progress to validate before invoicing, by mode: Lump Sum, the cumulative progress rate (as a % or an amount); Time & Materials, the period’s Timesheet hours; Deliverables, each deliverable’s progress. Each declaration is submitted, then confirmed by the client.",
       "RESSOURCES_TITLE": "Resources",
       "RESSOURCES_TEXT": "Time & Materials project: the billed employees and their rate. « Add a resource », change a rate or deactivate a resource; a locked rate (🔒) can no longer be changed.",
-      "DEPENSE_TITLE": "Expense",
+      "DEPENSE_TITLE": "Internal expense",
       "DEPENSE_TEXT": "Read only: the hours logged in Timesheet on the project and their estimated internal cost, per employee, with filters and Excel export.",
       "SOUS_TRAITANCE_TITLE": "Subcontracting",
       "SOUS_TRAITANCE_TEXT": "The project's subcontracting orders (OST): creation, budget consumption, status changes and cost entry.",
@@ -3542,7 +3542,7 @@
         "PAYMENTS": "Payments",
         "WIP": "WIP",
         "RESSOURCES": "Resources",
-        "DEPENSE": "Expense",
+        "DEPENSE": "Internal expense",
         "SOUS_TRAITANCE": "Subcontracting",
         "HISTORY": "History"
       },
@@ -3626,6 +3626,7 @@
         "SLIDE_INVOICED": "Invoicing",
         "SLIDE_WIP": "WIP",
         "SLIDE_PAYMENTS": "Payments",
+        "SLIDE_EXPENSE": "Expense",
         "SLIDE_MULTI_HINT": "Ctrl + click to show several charts together",
         "SLIDE_POSITION": "Chart {{index}} of {{count}}: {{title}}",
         "PREV": "Previous chart",
@@ -3633,6 +3634,7 @@
         "HELP_INVOICED": "Issued invoices, on their issue date, whatever their status, in two stacked parts: invoiced from the project's WIP (orange) and invoiced from VOs (dark orange). In per-period view, the dashed line is the forecast budget spread linearly over the project duration, per month, quarter or year: it is not an entered target. In cumulative view, it is the budget (plus integrated VOs when included).",
         "HELP_WIP": "The WIP declared in the WIP and VO WIP tabs, in two stacked parts: the project's WIP (blue) and the VOs' WIP (dark blue), over the statuses ticked in the filters. A declaration counts in the month its period ends. Over the whole project, VOs included and every status ticked, the bars add up to the WIP tile. The table under the chart also breaks it down by status.",
         "HELP_PAYMENTS": "Payments received on the project's invoices, on their payment date. Over the whole project, they add up to the collected amount of the « Project health » gauge. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
+        "HELP_EXPENSE": "Two expenses stacked per period. Internal expense: the cost of the hours logged in Timesheet on the project (Internal expense tab), on the work date. External expense: the subcontractors' invoices (Subcontracting tab), in the month of their billing line. Both are converted into the project currency. In cumulative view, each bar adds the previous periods.",
         "HELP_COMPARE": "The series picked with Ctrl + click, side by side per period, in the order money flows: declared WIP (ticked statuses), invoiced (issued invoices on their issue date) and collected (payments on their payment date). Bars are grouped, not stacked. When invoiced and collected are shown together, the rate compares collected to invoiced. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
         "FILTERS_TITLE": "Filter the charts",
         "CLEAR_ALL": "Clear all",
@@ -3676,6 +3678,12 @@
         "PAY_TITLE_MONTH_CUMUL": "Cumulative payments — by month",
         "PAY_TITLE_QUARTER_CUMUL": "Cumulative payments — by quarter",
         "PAY_TITLE_YEAR_CUMUL": "Cumulative payments — by year",
+        "EXP_TITLE_MONTH": "Expense by month",
+        "EXP_TITLE_QUARTER": "Expense by quarter",
+        "EXP_TITLE_YEAR": "Expense by year",
+        "EXP_TITLE_MONTH_CUMUL": "Cumulative expense — by month",
+        "EXP_TITLE_QUARTER_CUMUL": "Cumulative expense — by quarter",
+        "EXP_TITLE_YEAR_CUMUL": "Cumulative expense — by year",
         "CMP_TITLE_MONTH": "{{series}} by month",
         "CMP_TITLE_QUARTER": "{{series}} by quarter",
         "CMP_TITLE_YEAR": "{{series}} by year",
@@ -3685,6 +3693,7 @@
         "CMP_NAME_WIP": "WIP",
         "CMP_NAME_INVOICED": "invoiced",
         "CMP_NAME_PAYMENTS": "collected",
+        "CMP_NAME_EXPENSE": "expense",
         "CMP_AND": "and",
         "TOTAL": "Total",
         "TABLE_TITLE": "{{chart}} — as a table",
@@ -3700,6 +3709,13 @@
         "INVOICE_COUNT": "{{count}} invoice(s)",
         "COLLECTED": "Collected",
         "COLLECTED_CUMUL": "Collected to date",
+        "EXPENSE": "Expense",
+        "EXPENSE_CUMUL": "Cumulative expense",
+        "EXP_INTERNAL": "Internal expense",
+        "EXP_EXTERNAL": "External expense",
+        "EXP_KPI_LABEL": "Result",
+        "EXP_KPI_INVOICED": "Total invoiced",
+        "EXP_KPI_EXPENSE": "Total expense",
         "WIP_HT": "WIP",
         "WIP_AFFAIRE": "WIP",
         "WIP_TS": "VO WIP",
@@ -7934,6 +7950,8 @@
         "PHONE_PLACEHOLDER": "+216 …",
         "TAX_ID": "Tax ID",
         "TAX_ID_PLACEHOLDER": "Tax number",
+        "CURRENCY": "Currency",
+        "CURRENCY_PLACEHOLDER": "Select a currency",
         "COUNTRY": "Country",
         "COUNTRY_PLACEHOLDER": "Select a country",
         "CANCEL": "Cancel",
@@ -8122,7 +8140,8 @@
         "CLOSE": "Close",
         "CANCEL": "Cancel",
         "CONFIRM": "Confirm",
-        "HIDE": "Hide details"
+        "HIDE": "Hide details",
+        "ACTIVATE_NO_CONTRACT": "Activate without contract"
       },
       "PROMPT": {
         "AMOUNT": "Amount",
@@ -8134,7 +8153,7 @@
         "DELETE_CONFIRM": "Delete this subcontract?",
         "REFUSE_CONFIRM": "The subcontractor refuses for good: the subcontract will be closed."
       },
-      "CONTRAT_HINT": "PDF, Word or image, 10 MB max. The contract is required to activate the subcontract.",
+      "CONTRAT_HINT": "PDF, Word or image, 10 MB max. The contract is optional: it can be attached later.",
       "EMPTY": "No subcontract on this project.",
       "ERR": {
         "RG_01": "The start date is before the project start.",
@@ -8209,6 +8228,7 @@
         "RG_ST_CONTACT_EMAIL": "A contact with this address already exists for this subcontractor.",
         "RG_ST_CONTACT_CLOSED": "The contact of a closed or refused subcontract can no longer be changed.",
         "RG_ST_COUNTRY": "Unknown country.",
+        "RG_ST_CURRENCY": "Unknown currency.",
         "RG_ST_TOUR_REPONDU": "The other party has already responded: this round's proposal can no longer be changed.",
         "RG_ST_TOUR_CLOS": "This negotiation round is closed.",
         "RG_ST_TOUR_CONTRE": "The counter-offer amount is required.",
@@ -8218,6 +8238,7 @@
         "RG_ST_TOUR_DATE": "Invalid date: it cannot be in the future, and a response cannot precede the round's offer.",
         "RG_ST_TOUR_ORDRE": "This round does not belong to this subcontracting.",
         "RG_ST_MONTANT_VERROUILLE": "The amount is not changed through the form: use \"Enter the subcontractor's request\" then the negotiation rounds.",
+        "RG_ST_DEVISE_VERROUILLEE": "The currency can no longer change once the requested amount is entered.",
         "RG_ST_PHASE_OBSOLETE": "The initial approval no longer exists: this circuit can no longer be decided.",
         "RG_ST_TOUR_EXISTE": "A negotiation round is already in progress: continue the negotiation in that round.",
         "RG_ST_TOUR_RELANCE_PAR": "Only the subcontractor relaunches (new request): ARX responds through its approvers.",
@@ -8227,7 +8248,8 @@
         "RG_ST_SITUATION_CHEVAUCHEMENT": "This period overlaps another billing line of the subcontract.",
         "RG_ST_SITUATION_DATES": "Choose the start and end date of the period.",
         "RG_ST_SITUATION_DATES_ORDER": "The end date is before the start date.",
-        "RG_ST_SITUATION_HORS_PERIODE": "The period must fall within the subcontract's dates."
+        "RG_ST_SITUATION_HORS_PERIODE": "The period must fall within the subcontract's dates.",
+        "RG_ST_MONTANT_REQUIS": "The amount requested by the subcontractor is required for time and materials and deliverables."
       },
       "CONTACT": {
         "NEW": "New contact",
@@ -8290,13 +8312,14 @@
         "DETAILS": "Lot details",
         "DUREE": "Duration",
         "SCOPE": "Lot scope",
-        "CONTRAT_SUB": "The signed contract is required to activate the subcontract.",
+        "CONTRAT_SUB": "Attach the signed contract, or activate the subcontract without one: it can be attached later.",
         "CIRCUIT_SUB": "Each approver accepts or rejects, in the workflow order.",
         "CONTRAT_DONE": "Signed contract attached to the subcontract.",
         "CONTRAT_WAIT": "The contract is attached once the final approval is complete.",
-        "CONTRAT_HELP": "Attach the signed contract (PDF, Word or image, 10 MB max) with a description. The subcontract becomes active as soon as the contract is attached.",
+        "CONTRAT_HELP": "Attach the signed contract (PDF, Word or image, 10 MB max) with a description: the subcontract becomes active. The contract is not required: “Activate without contract” activates it right away, and the contract can be attached later from this step.",
         "CLOTURE_SUB": "The subcontract is closed: budget and progress statements are read-only.",
-        "EXEC_TABS": "Subcontract follow-up"
+        "EXEC_TABS": "Subcontract follow-up",
+        "CONTRAT_NONE": "No contract attached: you can attach it at any time."
       }
     },
     "APPROVALS": {
@@ -8389,7 +8412,11 @@
       "DELETE_CONFIRM": "Permanently delete this rate line?",
       "CREATE_HINT": "Lines are added here only: the Rates tab then lets you edit or deactivate them.",
       "TARIF_REQUIRED": "Rate required (0 or more).",
-      "CREATE_PARTIAL": "Subcontract created, but not all rate lines were saved: {{error}} Check the saved lines in the Rates tab."
+      "CREATE_PARTIAL": "Subcontract created, but not all rate lines were saved: {{error}} Check the saved lines in the Rates tab.",
+      "TARIF_UNIT": "Unit rate",
+      "TARIF_UNIT_PH": "Price of one unit",
+      "TOTAL_PREVU": "Planned total",
+      "TOTAL_PREVU_HINT": "The rate is the price of one unit: planned total = planned quantity × unit rate."
     },
     "SIT_QUEUE": {
       "KPI_COUNT": "Statements to validate",
@@ -8573,6 +8600,7 @@
       "FIELD_MONTANT_DEMANDE": "Amount requested by the subcontractor (optional)",
       "MONTANT_DEMANDE": "Requested amount (subcontractor)",
       "AMOUNT_LOCKED": "The amount is not changed here: it is negotiated in the rounds (\"Enter the subcontractor's request\" if there is no round yet).",
+      "DEVISE_ST_HINT": "Subcontractor currency ({{devise}}): converted to {{affaire}} at the monthly rate for the project.",
       "WAITING_REQUEST": "Awaiting the subcontractor's request",
       "STEP": "Round {{n}} in progress",
       "CURRENT": "Round {{n}} in progress",
@@ -8767,7 +8795,16 @@
       "RECAP": {
         "DONE": "Negotiation completed in {{n}} round(s), agreed amount {{amount}}.",
         "NO_DEAL": "Negotiation closed without agreement after {{n}} round(s)."
-      }
+      },
+      "FIELD_MONTANT_DEMANDE_REQ": "Amount requested by the subcontractor",
+      "AMOUNT_REQ_REGIE": "Required for time and materials: the request goes straight to approval (Approve / Reject).",
+      "AMOUNT_REQ_LIVRABLE": "Required for deliverables: left empty, it equals the planned total of the deliverables. The request goes straight to approval.",
+      "COUNTER_LINES_TITLE": "Deliverables of the counter-offer",
+      "COUNTER_LINES_HINT": "Adjust the quantity or unit rate of each deliverable: the total becomes the new amount below (editable).",
+      "COUNTER_POSTES_TITLE": "Positions of the counter-offer",
+      "COUNTER_POSTES_HINT": "Enter an estimated quantity (days or hours) and adjust the unit rate: the total becomes the new amount below. Without quantities, enter the amount manually.",
+      "QTE_ESTIMEE": "Estimated quantity",
+      "PER_UNIT": "Rate per {{unit}}"
     }
   },
   "SUPPLIERS": {

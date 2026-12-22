@@ -40,3 +40,21 @@ export interface DepenseExportCriteria {
   dateTo: string | null;
   pays: string[];
 }
+
+/** Dépense externe (2026-12-22) : une facture de sous-traitant posée sur une situation d'un OST
+ * de l'affaire — `montant` déjà converti dans la devise de l'affaire, `date` = mois de
+ * rattachement de la situation (1er du mois de sa date de fin, comme le P&L). */
+export interface DepenseExterneLigne {
+  situationId: number;
+  ordreId: number;
+  referenceOst: string;
+  sousTraitant: string | null;
+  date: string;
+  factureDate: string | null;
+  factureNumero: string | null;
+  statut: string;
+  montant: number;
+  montantOrigine: number;
+  deviseOrigine: string;
+  approximate: boolean;
+}

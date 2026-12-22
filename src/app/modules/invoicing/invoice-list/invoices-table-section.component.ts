@@ -28,6 +28,27 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
   imports: [DataTableComponent, DafCellDirective, TableActionComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
+  // Pastille « 3rd / Interco » : même dessin que sur la liste des affaires.
+  styles: [`
+    .client-type {
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: var(--color-surface-container);
+      color: var(--color-on-surface-variant);
+    }
+    .client-type .material-symbols-outlined { font-size: 14px; }
+    .client-type--group {
+      background: color-mix(in srgb, var(--color-tertiary) 15%, transparent);
+      color: var(--color-tertiary);
+    }
+  `],
   template: `
     <daf-data-table
       [columns]="columns()"
@@ -46,6 +67,16 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
             <span class="text-[11px] font-bold text-danger">{{ row['_overdueLabel'] }}</span>
           }
         </div>
+      </ng-template>
+
+      <!-- Type du client : pastille 3rd / Interco (rien si inconnu). -->
+      <ng-template dafCell="clientType" let-row>
+        @if (row['_clientTypeLabel']) {
+          <span class="client-type" [class.client-type--group]="row['_clientGroup']">
+            <span class="material-symbols-outlined">{{ row['_clientGroup'] ? 'hub' : 'handshake' }}</span>
+            {{ row['_clientTypeLabel'] }}
+          </span>
+        }
       </ng-template>
 
       <!-- Conditional per row, so it cannot be config.actions: TableAction has no row
@@ -121,6 +152,8 @@ export class InvoicesTableSectionComponent {
     return [
       { key: 'reference', label: t('INVOICING.LIST.TABLE.REF'),    type: 'text',   sortable: true },
       { key: 'client',    label: t('INVOICING.LIST.TABLE.CLIENT'), type: 'avatar', sortable: true },
+      // Type du client (3rd / Interco) — filtrable, pas de tri serveur.
+      { key: 'clientType', label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'), type: 'custom' },
       { key: 'amount',    label: t('INVOICING.LIST.TABLE.AMOUNT'), type: 'text',   sortable: true },
       // Montant HT et type : affichés sur les cartes. Pas de tri serveur pour ces deux
       // clés (InvoiceService.LIST_SORT_COLUMNS), d'où l'absence de sortable.
@@ -156,6 +189,8 @@ export class InvoicesTableSectionComponent {
         amount: this.currency.transform(inv.montantTtc, inv.devise, inv.dateEmission ?? inv.createdAt),
         amountHt: this.currency.transform(inv.montantHt, inv.devise, inv.dateEmission ?? inv.createdAt),
         type:     this.typeLabels.label(inv.invoiceType, inv.paysId),
+        _clientGroup:     inv.clientType === 'INTER_COMPANY',
+        _clientTypeLabel: inv.clientType ? t('CLIENTS.FORM.CLIENT_TYPE_' + inv.clientType) : null,
         statut: {
           // Label key from INVOICE_STATUT_CONFIG, not an interpolated one: an unmapped
           // status then renders its raw code instead of a bare translation key.

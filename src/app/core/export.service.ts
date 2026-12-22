@@ -170,6 +170,7 @@ export class ExportService {
   invoices(filter: {
     paysId?: number | string | null;   // ou plusieurs ids (`178,63`)
     affaireId: number | null; clientId: number | null; statut: string | null; search: string | null;
+    clientType: string | null;
     from: string | null; to: string | null; dueFrom: string | null; dueTo: string | null;
     minTtc: number | null; maxTtc: number | null; overdueOnly: boolean; sort: string | null;
   }): Observable<Blob> {
