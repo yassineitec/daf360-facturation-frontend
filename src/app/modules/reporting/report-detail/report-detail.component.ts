@@ -1635,6 +1635,47 @@ export class ReportDetailComponent implements OnInit {
     });
   }
 
+  // ── Template row 22 "Normalization": signed manual input, same draft/save UX as Order Intake ──
+
+  normalizationDraft = signal<number | null | undefined>(undefined);
+  isSavingNormalization = signal(false);
+
+  startEditNormalization(): void {
+    this.normalizationDraft.set(this.period()?.normalization ?? null);
+  }
+
+  cancelEditNormalization(): void {
+    this.normalizationDraft.set(undefined);
+  }
+
+  onNormalizationDraftChange(value: string | number | null): void {
+    this.normalizationDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft (negative allowed); an emptied field saves `null`, which clears the month.
+   *  Row 22 is part of GR2, so an already-loaded Template tab is refetched. */
+  saveNormalization(): void {
+    const period = this.period();
+    const draft = this.normalizationDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingNormalization.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setNormalization(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.normalizationDraft.set(undefined);
+        this.isSavingNormalization.set(false);
+        const reportId = this.report()?.id;
+        if (this.templateLoadedFor != null && reportId != null) this.loadTemplate(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingNormalization.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.NORMALIZATION.ERROR'));
+      },
+    });
+  }
+
   // ── WP6(h): "rates used" panel -- read-only, shown before export, never in the workbook ──
 
   private readonly ratesUsedTpl = viewChild.required<TemplateRef<unknown>>('ratesUsedTpl');

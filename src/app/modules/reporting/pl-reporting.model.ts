@@ -63,6 +63,9 @@ export interface PlPeriodDto {
   /** Template row 5 "Order Intake" -- 100% manual per-period input (pays' reporting currency);
    *  `null` = not entered (blank in the workbook). See `PUT .../order-intake`. */
   orderIntake: number | null;
+  /** Template row 22 "Normalization" -- signed manual per-period input (pays' reporting
+   *  currency), part of Gross Revenue 2; `null` = not entered (0). See `PUT .../normalization`. */
+  normalization: number | null;
 }
 
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;

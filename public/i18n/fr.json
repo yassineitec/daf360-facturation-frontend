@@ -7392,6 +7392,14 @@
         "SAVE": "Enregistrer",
         "CANCEL": "Annuler",
         "ERROR": "Erreur lors de l'enregistrement de la prise de commandes."
+      },
+      "NORMALIZATION": {
+        "LABEL": "Normalisation",
+        "EMPTY": "non saisie",
+        "EDIT": "Modifier",
+        "SAVE": "Enregistrer",
+        "CANCEL": "Annuler",
+        "ERROR": "Erreur lors de l'enregistrement de la normalisation."
       }
     }
   },

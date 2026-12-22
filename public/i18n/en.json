@@ -7392,6 +7392,14 @@
         "SAVE": "Save",
         "CANCEL": "Cancel",
         "ERROR": "Error while saving Order Intake."
+      },
+      "NORMALIZATION": {
+        "LABEL": "Normalization",
+        "EMPTY": "not entered",
+        "EDIT": "Edit",
+        "SAVE": "Save",
+        "CANCEL": "Cancel",
+        "ERROR": "Error while saving Normalization."
       }
     }
   },

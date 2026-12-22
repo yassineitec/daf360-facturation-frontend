@@ -54,6 +54,14 @@ export class PlPeriodService {
     return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/order-intake`, orderIntake);
   }
 
+  /** Template row 22 "Normalization" -- signed manual input, part of Gross Revenue 2 (so of Net
+   *  Revenue, HQ Group Cost and EBITDA); same no-status-gate / `FACT_MANAGE_COST` rules as
+   *  `setOrderIntake`; `null` clears it. On a closed period the backend moves the stored GR2 /
+   *  EBITDA by the change, so the returned period carries the updated figures. */
+  setNormalization(id: number, normalization: number | null): Observable<PlPeriodDto> {
+    return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/normalization`, normalization);
+  }
+
   /**
    * Full 7-tab Excel workbook export (Template, Receivables, Missing Cash, Order Intake,
    * Pipeline, Bud {year} EUR, Bud {year} CHF), keyed by `PlPeriod.id` -- distinct from

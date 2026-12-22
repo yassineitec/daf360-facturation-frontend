@@ -233,6 +233,32 @@
                     (onClick)="cancelEditOrderIntake()" />
                 }
               </div>
+              <!-- Template row 22 "Normalization": signed manual per-period input (negative
+                   allowed), part of Gross Revenue 2; emptying the field and saving clears it. -->
+              <div class="mt-3 flex items-center gap-3 border-t border-outline-variant pt-3">
+                @if (normalizationDraft() === undefined) {
+                  <span class="text-body-sm text-on-surface-variant">
+                    {{ 'REPORTING.DETAIL.NORMALIZATION.LABEL' | translate }}:
+                    {{ period()?.normalization != null ? (period()!.normalization | number: '1.0-3') : ('REPORTING.DETAIL.NORMALIZATION.EMPTY' | translate) }}
+                  </span>
+                  <button type="button"
+                          class="text-body-sm font-semibold text-primary hover:underline"
+                          (click)="startEditNormalization()">
+                    {{ 'REPORTING.DETAIL.NORMALIZATION.EDIT' | translate }}
+                  </button>
+                } @else {
+                  <daf-form-field
+                    [options]="{ type: 'number', label: ('REPORTING.DETAIL.NORMALIZATION.LABEL' | translate), disabled: isSavingNormalization() }"
+                    [value]="normalizationDraft() ?? null"
+                    (valueChange)="onNormalizationDraftChange($event)" />
+                  <daf-button
+                    [options]="{ variant: 'primary', size: 'sm', label: ('REPORTING.DETAIL.NORMALIZATION.SAVE' | translate), loading: isSavingNormalization() }"
+                    (onClick)="saveNormalization()" />
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', label: ('REPORTING.DETAIL.NORMALIZATION.CANCEL' | translate), disabled: isSavingNormalization() }"
+                    (onClick)="cancelEditNormalization()" />
+                }
+              </div>
             }
             </daf-section-card>
           </aside>
