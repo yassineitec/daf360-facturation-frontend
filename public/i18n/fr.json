@@ -7384,6 +7384,38 @@
         "SAVE": "Enregistrer",
         "CANCEL": "Annuler",
         "ERROR": "Erreur lors de l'enregistrement de l'ETP moyen."
+      },
+      "ORDER_INTAKE": {
+        "LABEL": "Prise de commandes",
+        "EMPTY": "non saisie",
+        "EDIT": "Modifier",
+        "SAVE": "Enregistrer",
+        "CANCEL": "Annuler",
+        "ERROR": "Erreur lors de l'enregistrement de la prise de commandes."
+      },
+      "NORMALIZATION": {
+        "LABEL": "Normalisation",
+        "EMPTY": "non saisie",
+        "EDIT": "Modifier",
+        "SAVE": "Enregistrer",
+        "CANCEL": "Annuler",
+        "ERROR": "Erreur lors de l'enregistrement de la normalisation."
+      },
+      "EXTRAORDINARY_COSTS": {
+        "LABEL": "Charges exceptionnelles",
+        "EMPTY": "non saisies",
+        "EDIT": "Modifier",
+        "SAVE": "Enregistrer",
+        "CANCEL": "Annuler",
+        "ERROR": "Erreur lors de l'enregistrement des charges exceptionnelles."
+      },
+      "EXTRAORDINARY_REVENUE": {
+        "LABEL": "Produits exceptionnels",
+        "EMPTY": "non saisis",
+        "EDIT": "Modifier",
+        "SAVE": "Enregistrer",
+        "CANCEL": "Annuler",
+        "ERROR": "Erreur lors de l'enregistrement des produits exceptionnels."
       }
     }
   },
