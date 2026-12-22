@@ -805,14 +805,15 @@ export class ReportingListComponent implements OnInit {
   closingId = signal<number | null>(null);
   closeIntersedeInbound     = signal<number | null>(null);
   closeIntersedeOutbound    = signal<number | null>(null);
-  closeWipPreviousYears     = signal<number | null>(null);
   closeSalaryRecharges      = signal<number | null>(null);
   closeOtherCostRecharges   = signal<number | null>(null);
-  /** P&L Complete follow-up (WP10 review item #1) -- Template row 4's "Average FTE", a
-   *  separate backend endpoint from the close waterfall (`PUT .../average-fte`, not part of
-   *  `ClosePeriodRequest`), set in the same modal for convenience since it's the same
-   *  once-per-close workflow moment. */
+  /** Every manual P&L input is entered here, at close (rule 2026-12-22): rows 4 (fallback),
+   *  5, 22, 44 and 45 travel in the same close request as the waterfall fields. */
   closeAverageFte           = signal<number | null>(null);
+  closeOrderIntake          = signal<number | null>(null);
+  closeNormalization        = signal<number | null>(null);
+  closeExtraordinaryCosts   = signal<number | null>(null);
+  closeExtraordinaryRevenue = signal<number | null>(null);
 
   /** Projected button in the 'periodStatus' cell — stops the click from also firing `rowClick`.
    *  No event from the card view (see `onGenerate`). */
@@ -821,10 +822,13 @@ export class ReportingListComponent implements OnInit {
     this.periodBeingClosed = period;
     this.closeIntersedeInbound.set(null);
     this.closeIntersedeOutbound.set(null);
-    this.closeWipPreviousYears.set(null);
     this.closeSalaryRecharges.set(null);
     this.closeOtherCostRecharges.set(null);
     this.closeAverageFte.set(period.averageFte ?? null);
+    this.closeOrderIntake.set(period.orderIntake ?? null);
+    this.closeNormalization.set(period.normalization ?? null);
+    this.closeExtraordinaryCosts.set(period.extraordinaryCosts ?? null);
+    this.closeExtraordinaryRevenue.set(period.extraordinaryRevenue ?? null);
     const t = (k: string) => this.translate.instant(k);
     this.closePeriodRef = this.modal.open({
       minWidth:    '360px',
@@ -857,11 +861,19 @@ export class ReportingListComponent implements OnInit {
     this.periodSvc.closePeriod(period.id, {
       intersedeInbound:     this.closeIntersedeInbound(),
       intersedeOutbound:    this.closeIntersedeOutbound(),
-      wipPreviousYears:     this.closeWipPreviousYears(),
       salaryRecharges:      this.closeSalaryRecharges(),
       otherCostRecharges:   this.closeOtherCostRecharges(),
+      averageFte:           this.closeAverageFte(),
+      orderIntake:          this.closeOrderIntake(),
+      normalization:        this.closeNormalization(),
+      extraordinaryCosts:   this.closeExtraordinaryCosts(),
+      extraordinaryRevenue: this.closeExtraordinaryRevenue(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: closed => this.applyAverageFteThenFinish(closed),
+      next: closed => {
+        this.periods.update(list => list.map(p => (p.id === closed.id ? closed : p)));
+        this.closingId.set(null);
+        this.closeClosePeriodModal();
+      },
       error: (err: unknown) => {
         this.closingId.set(null);
         const e = err as { error?: { detail?: string; message?: string; blockingLines?: PlCloseBlockingLine[] } };
@@ -885,34 +897,4 @@ export class ReportingListComponent implements OnInit {
     this.router.navigateByUrl(`${base}/cost/${line.costInvoiceId}`);
   }
 
-  /** Average FTE is a separate backend endpoint from the close waterfall (see `closeAverageFte`'s
-   *  own doc) -- fired as a second call once close succeeds, only when the field was actually
-   *  touched, so leaving it blank changes nothing (matches every other optional waterfall field's
-   *  "missing = unchanged/zero" behaviour). A failure here still leaves the period closed; it's
-   *  surfaced the same way as any other action error and can be corrected afterward from the
-   *  report-detail screen (`PlPeriodService.setAverageFte` has no close-status gate). */
-  private applyAverageFteThenFinish(closed: PlPeriodDto): void {
-    const fte = this.closeAverageFte();
-    if (fte === null) {
-      this.periods.update(list => list.map(p => (p.id === closed.id ? closed : p)));
-      this.closingId.set(null);
-      this.closeClosePeriodModal();
-      return;
-    }
-    this.periodSvc.setAverageFte(closed.id, fte).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: updated => {
-        this.periods.update(list => list.map(p => (p.id === updated.id ? updated : p)));
-        this.closingId.set(null);
-        this.closeClosePeriodModal();
-      },
-      error: (err: unknown) => {
-        this.periods.update(list => list.map(p => (p.id === closed.id ? closed : p)));
-        this.closingId.set(null);
-        this.closeClosePeriodModal();
-        const e = err as { error?: { detail?: string; message?: string } };
-        this.error.set(e?.error?.detail ?? e?.error?.message
-          ?? this.translate.instant('REPORTING.CLOSE_PERIOD_ERROR'));
-      },
-    });
-  }
 }

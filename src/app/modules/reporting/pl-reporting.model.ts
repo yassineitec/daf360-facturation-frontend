@@ -83,8 +83,20 @@ export interface ClosePeriodRequest {
   intersedeInbound?: number | null;
   intersedeOutbound?: number | null;
   wipPreviousYears?: number | null;
+  /** Row 32, entered positive, shown negative. */
   salaryRecharges?: number | null;
+  /** Row 36, entered positive, shown negative. */
   otherCostRecharges?: number | null;
+  /** Row 4 fallback, used only when Timesheet/RH hours are missing. */
+  averageFte?: number | null;
+  /** Row 5 (100 % manual). */
+  orderIntake?: number | null;
+  /** Row 22, signed, part of Gross Revenue 2. */
+  normalization?: number | null;
+  /** Row 44, entered positive, shown negative, below EBITDA. */
+  extraordinaryCosts?: number | null;
+  /** Row 45, below EBITDA. */
+  extraordinaryRevenue?: number | null;
 }
 
 export interface CreatePlPeriodRequest {
