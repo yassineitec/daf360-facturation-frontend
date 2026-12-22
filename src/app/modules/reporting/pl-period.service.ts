@@ -62,6 +62,19 @@ export class PlPeriodService {
     return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/normalization`, normalization);
   }
 
+  /** Template row 44 "Extraordinary Costs" -- manual input entered as a positive cost (shown
+   *  negated); below EBITDA, so no stored period figure moves; same `FACT_MANAGE_COST` rules as
+   *  `setNormalization`; `null` clears it. */
+  setExtraordinaryCosts(id: number, extraordinaryCosts: number | null): Observable<PlPeriodDto> {
+    return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/extraordinary-costs`, extraordinaryCosts);
+  }
+
+  /** Template row 45 "Extraordinary Revenue" -- manual input entered as a positive revenue;
+   *  below EBITDA; `null` clears it. */
+  setExtraordinaryRevenue(id: number, extraordinaryRevenue: number | null): Observable<PlPeriodDto> {
+    return this.http.put<PlPeriodDto>(`${this.base}/pl-periods/${id}/extraordinary-revenue`, extraordinaryRevenue);
+  }
+
   /**
    * Full 7-tab Excel workbook export (Template, Receivables, Missing Cash, Order Intake,
    * Pipeline, Bud {year} EUR, Bud {year} CHF), keyed by `PlPeriod.id` -- distinct from

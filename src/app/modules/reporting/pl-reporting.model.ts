@@ -66,6 +66,13 @@ export interface PlPeriodDto {
   /** Template row 22 "Normalization" -- signed manual per-period input (pays' reporting
    *  currency), part of Gross Revenue 2; `null` = not entered (0). See `PUT .../normalization`. */
   normalization: number | null;
+  /** Template row 44 "Extraordinary Costs" -- manual per-period input entered as a positive cost
+   *  (shown negated on row 44, with the categories linked to row 44); below EBITDA; `null` = not
+   *  entered (0). See `PUT .../extraordinary-costs`. */
+  extraordinaryCosts: number | null;
+  /** Template row 45 "Extraordinary Revenue" -- manual per-period input entered as a positive
+   *  revenue; below EBITDA; `null` = not entered (0). See `PUT .../extraordinary-revenue`. */
+  extraordinaryRevenue: number | null;
 }
 
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;

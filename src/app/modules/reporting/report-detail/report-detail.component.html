@@ -259,6 +259,59 @@
                     (onClick)="cancelEditNormalization()" />
                 }
               </div>
+              <!-- Template row 44 "Extraordinary Costs": manual per-period input entered as a positive
+                   cost (shown negated on row 44, with the categories linked there); below EBITDA;
+                   emptying the field and saving clears it. -->
+              <div class="mt-3 flex items-center gap-3 border-t border-outline-variant pt-3">
+                @if (extraordinaryCostsDraft() === undefined) {
+                  <span class="text-body-sm text-on-surface-variant">
+                    {{ 'REPORTING.DETAIL.EXTRAORDINARY_COSTS.LABEL' | translate }}:
+                    {{ period()?.extraordinaryCosts != null ? (period()!.extraordinaryCosts | number: '1.0-3') : ('REPORTING.DETAIL.EXTRAORDINARY_COSTS.EMPTY' | translate) }}
+                  </span>
+                  <button type="button"
+                          class="text-body-sm font-semibold text-primary hover:underline"
+                          (click)="startEditExtraordinaryCosts()">
+                    {{ 'REPORTING.DETAIL.EXTRAORDINARY_COSTS.EDIT' | translate }}
+                  </button>
+                } @else {
+                  <daf-form-field
+                    [options]="{ type: 'number', label: ('REPORTING.DETAIL.EXTRAORDINARY_COSTS.LABEL' | translate), disabled: isSavingExtraordinaryCosts() }"
+                    [value]="extraordinaryCostsDraft() ?? null"
+                    (valueChange)="onExtraordinaryCostsDraftChange($event)" />
+                  <daf-button
+                    [options]="{ variant: 'primary', size: 'sm', label: ('REPORTING.DETAIL.EXTRAORDINARY_COSTS.SAVE' | translate), loading: isSavingExtraordinaryCosts() }"
+                    (onClick)="saveExtraordinaryCosts()" />
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', label: ('REPORTING.DETAIL.EXTRAORDINARY_COSTS.CANCEL' | translate), disabled: isSavingExtraordinaryCosts() }"
+                    (onClick)="cancelEditExtraordinaryCosts()" />
+                }
+              </div>
+              <!-- Template row 45 "Extraordinary Revenue": manual per-period input entered as a
+                   positive revenue; below EBITDA; emptying the field and saving clears it. -->
+              <div class="mt-3 flex items-center gap-3 border-t border-outline-variant pt-3">
+                @if (extraordinaryRevenueDraft() === undefined) {
+                  <span class="text-body-sm text-on-surface-variant">
+                    {{ 'REPORTING.DETAIL.EXTRAORDINARY_REVENUE.LABEL' | translate }}:
+                    {{ period()?.extraordinaryRevenue != null ? (period()!.extraordinaryRevenue | number: '1.0-3') : ('REPORTING.DETAIL.EXTRAORDINARY_REVENUE.EMPTY' | translate) }}
+                  </span>
+                  <button type="button"
+                          class="text-body-sm font-semibold text-primary hover:underline"
+                          (click)="startEditExtraordinaryRevenue()">
+                    {{ 'REPORTING.DETAIL.EXTRAORDINARY_REVENUE.EDIT' | translate }}
+                  </button>
+                } @else {
+                  <daf-form-field
+                    [options]="{ type: 'number', label: ('REPORTING.DETAIL.EXTRAORDINARY_REVENUE.LABEL' | translate), disabled: isSavingExtraordinaryRevenue() }"
+                    [value]="extraordinaryRevenueDraft() ?? null"
+                    (valueChange)="onExtraordinaryRevenueDraftChange($event)" />
+                  <daf-button
+                    [options]="{ variant: 'primary', size: 'sm', label: ('REPORTING.DETAIL.EXTRAORDINARY_REVENUE.SAVE' | translate), loading: isSavingExtraordinaryRevenue() }"
+                    (onClick)="saveExtraordinaryRevenue()" />
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', label: ('REPORTING.DETAIL.EXTRAORDINARY_REVENUE.CANCEL' | translate), disabled: isSavingExtraordinaryRevenue() }"
+                    (onClick)="cancelEditExtraordinaryRevenue()" />
+                }
+              </div>
             }
             </daf-section-card>
           </aside>

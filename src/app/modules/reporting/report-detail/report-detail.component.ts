@@ -1676,6 +1676,88 @@ export class ReportDetailComponent implements OnInit {
     });
   }
 
+  // ── Template row 44 "Extraordinary Costs": manual positive cost (shown negated), below EBITDA ──
+
+  extraordinaryCostsDraft = signal<number | null | undefined>(undefined);
+  isSavingExtraordinaryCosts = signal(false);
+
+  startEditExtraordinaryCosts(): void {
+    this.extraordinaryCostsDraft.set(this.period()?.extraordinaryCosts ?? null);
+  }
+
+  cancelEditExtraordinaryCosts(): void {
+    this.extraordinaryCostsDraft.set(undefined);
+  }
+
+  onExtraordinaryCostsDraftChange(value: string | number | null): void {
+    this.extraordinaryCostsDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft; an emptied field saves `null`, which clears the month. An already-loaded
+   *  Template tab is refetched (its row shows the new value). */
+  saveExtraordinaryCosts(): void {
+    const period = this.period();
+    const draft = this.extraordinaryCostsDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingExtraordinaryCosts.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setExtraordinaryCosts(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.extraordinaryCostsDraft.set(undefined);
+        this.isSavingExtraordinaryCosts.set(false);
+        const reportId = this.report()?.id;
+        if (this.templateLoadedFor != null && reportId != null) this.loadTemplate(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingExtraordinaryCosts.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.EXTRAORDINARY_COSTS.ERROR'));
+      },
+    });
+  }
+
+  // ── Template row 45 "Extraordinary Revenue": manual positive revenue, below EBITDA ──
+
+  extraordinaryRevenueDraft = signal<number | null | undefined>(undefined);
+  isSavingExtraordinaryRevenue = signal(false);
+
+  startEditExtraordinaryRevenue(): void {
+    this.extraordinaryRevenueDraft.set(this.period()?.extraordinaryRevenue ?? null);
+  }
+
+  cancelEditExtraordinaryRevenue(): void {
+    this.extraordinaryRevenueDraft.set(undefined);
+  }
+
+  onExtraordinaryRevenueDraftChange(value: string | number | null): void {
+    this.extraordinaryRevenueDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft; an emptied field saves `null`, which clears the month. An already-loaded
+   *  Template tab is refetched (its row shows the new value). */
+  saveExtraordinaryRevenue(): void {
+    const period = this.period();
+    const draft = this.extraordinaryRevenueDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingExtraordinaryRevenue.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setExtraordinaryRevenue(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.extraordinaryRevenueDraft.set(undefined);
+        this.isSavingExtraordinaryRevenue.set(false);
+        const reportId = this.report()?.id;
+        if (this.templateLoadedFor != null && reportId != null) this.loadTemplate(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingExtraordinaryRevenue.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.EXTRAORDINARY_REVENUE.ERROR'));
+      },
+    });
+  }
+
   // ── WP6(h): "rates used" panel -- read-only, shown before export, never in the workbook ──
 
   private readonly ratesUsedTpl = viewChild.required<TemplateRef<unknown>>('ratesUsedTpl');
