@@ -60,6 +60,19 @@ export interface PlPeriodDto {
    *  makes rows 6-9's real formulas ("=20*8*(FTE-14)" etc.) evaluate to a nonsensical negative
    *  number -- see `PUT .../average-fte` / `PlPeriodService.setAverageFte`. */
   averageFte: number | null;
+  /** Template row 5 "Order Intake" -- 100% manual per-period input (pays' reporting currency);
+   *  `null` = not entered (blank in the workbook). See `PUT .../order-intake`. */
+  orderIntake: number | null;
+  /** Template row 22 "Normalization" -- signed manual per-period input (pays' reporting
+   *  currency), part of Gross Revenue 2; `null` = not entered (0). See `PUT .../normalization`. */
+  normalization: number | null;
+  /** Template row 44 "Extraordinary Costs" -- manual per-period input entered as a positive cost
+   *  (shown negated on row 44, with the categories linked to row 44); below EBITDA; `null` = not
+   *  entered (0). See `PUT .../extraordinary-costs`. */
+  extraordinaryCosts: number | null;
+  /** Template row 45 "Extraordinary Revenue" -- manual per-period input entered as a positive
+   *  revenue; below EBITDA; `null` = not entered (0). See `PUT .../extraordinary-revenue`. */
+  extraordinaryRevenue: number | null;
 }
 
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;

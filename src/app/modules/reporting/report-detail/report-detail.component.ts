@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import {
   Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild,
 } from '@angular/core';
@@ -230,7 +231,7 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-report-detail',
   imports: [
-    TranslatePipe,
+    TranslatePipe, DecimalPipe,
     PageComponent, PageHeaderComponent, SectionCardComponent, ButtonComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, RadioGroupComponent,
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
@@ -1592,6 +1593,167 @@ export class ReportDetailComponent implements OnInit {
         this.isSavingAverageFte.set(false);
         this.actionError.set(err.error?.detail ?? err.error?.message
           ?? this.translate.instant('REPORTING.DETAIL.AVERAGE_FTE.ERROR'));
+      },
+    });
+  }
+
+  // ── Template row 5 "Order Intake": 100% manual, same draft/save UX as Average FTE ──────────
+
+  orderIntakeDraft = signal<number | null | undefined>(undefined);
+  isSavingOrderIntake = signal(false);
+
+  startEditOrderIntake(): void {
+    this.orderIntakeDraft.set(this.period()?.orderIntake ?? null);
+  }
+
+  cancelEditOrderIntake(): void {
+    this.orderIntakeDraft.set(undefined);
+  }
+
+  onOrderIntakeDraftChange(value: string | number | null): void {
+    this.orderIntakeDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft; an emptied field saves `null`, which clears the month. */
+  saveOrderIntake(): void {
+    const period = this.period();
+    const draft = this.orderIntakeDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingOrderIntake.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setOrderIntake(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.orderIntakeDraft.set(undefined);
+        this.isSavingOrderIntake.set(false);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingOrderIntake.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.ORDER_INTAKE.ERROR'));
+      },
+    });
+  }
+
+  // ── Template row 22 "Normalization": signed manual input, same draft/save UX as Order Intake ──
+
+  normalizationDraft = signal<number | null | undefined>(undefined);
+  isSavingNormalization = signal(false);
+
+  startEditNormalization(): void {
+    this.normalizationDraft.set(this.period()?.normalization ?? null);
+  }
+
+  cancelEditNormalization(): void {
+    this.normalizationDraft.set(undefined);
+  }
+
+  onNormalizationDraftChange(value: string | number | null): void {
+    this.normalizationDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft (negative allowed); an emptied field saves `null`, which clears the month.
+   *  Row 22 is part of GR2, so an already-loaded Template tab is refetched. */
+  saveNormalization(): void {
+    const period = this.period();
+    const draft = this.normalizationDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingNormalization.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setNormalization(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.normalizationDraft.set(undefined);
+        this.isSavingNormalization.set(false);
+        const reportId = this.report()?.id;
+        if (this.templateLoadedFor != null && reportId != null) this.loadTemplate(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingNormalization.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.NORMALIZATION.ERROR'));
+      },
+    });
+  }
+
+  // ── Template row 44 "Extraordinary Costs": manual positive cost (shown negated), below EBITDA ──
+
+  extraordinaryCostsDraft = signal<number | null | undefined>(undefined);
+  isSavingExtraordinaryCosts = signal(false);
+
+  startEditExtraordinaryCosts(): void {
+    this.extraordinaryCostsDraft.set(this.period()?.extraordinaryCosts ?? null);
+  }
+
+  cancelEditExtraordinaryCosts(): void {
+    this.extraordinaryCostsDraft.set(undefined);
+  }
+
+  onExtraordinaryCostsDraftChange(value: string | number | null): void {
+    this.extraordinaryCostsDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft; an emptied field saves `null`, which clears the month. An already-loaded
+   *  Template tab is refetched (its row shows the new value). */
+  saveExtraordinaryCosts(): void {
+    const period = this.period();
+    const draft = this.extraordinaryCostsDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingExtraordinaryCosts.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setExtraordinaryCosts(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.extraordinaryCostsDraft.set(undefined);
+        this.isSavingExtraordinaryCosts.set(false);
+        const reportId = this.report()?.id;
+        if (this.templateLoadedFor != null && reportId != null) this.loadTemplate(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingExtraordinaryCosts.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.EXTRAORDINARY_COSTS.ERROR'));
+      },
+    });
+  }
+
+  // ── Template row 45 "Extraordinary Revenue": manual positive revenue, below EBITDA ──
+
+  extraordinaryRevenueDraft = signal<number | null | undefined>(undefined);
+  isSavingExtraordinaryRevenue = signal(false);
+
+  startEditExtraordinaryRevenue(): void {
+    this.extraordinaryRevenueDraft.set(this.period()?.extraordinaryRevenue ?? null);
+  }
+
+  cancelEditExtraordinaryRevenue(): void {
+    this.extraordinaryRevenueDraft.set(undefined);
+  }
+
+  onExtraordinaryRevenueDraftChange(value: string | number | null): void {
+    this.extraordinaryRevenueDraft.set(value === null || value === '' ? null : +value);
+  }
+
+  /** Saves the draft; an emptied field saves `null`, which clears the month. An already-loaded
+   *  Template tab is refetched (its row shows the new value). */
+  saveExtraordinaryRevenue(): void {
+    const period = this.period();
+    const draft = this.extraordinaryRevenueDraft();
+    if (!period || draft === undefined) return;
+    this.isSavingExtraordinaryRevenue.set(true);
+    this.actionError.set(null);
+    this.periodSvc.setExtraordinaryRevenue(period.id, draft).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: updated => {
+        this.period.set(updated);
+        this.extraordinaryRevenueDraft.set(undefined);
+        this.isSavingExtraordinaryRevenue.set(false);
+        const reportId = this.report()?.id;
+        if (this.templateLoadedFor != null && reportId != null) this.loadTemplate(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.isSavingExtraordinaryRevenue.set(false);
+        this.actionError.set(err.error?.detail ?? err.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.EXTRAORDINARY_REVENUE.ERROR'));
       },
     });
   }

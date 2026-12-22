@@ -1,5 +1,5 @@
 import {
-  Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal,
+  Component, DestroyRef, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, computed, inject, signal,
 } from '@angular/core';
 import { Observable, forkJoin } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -242,6 +242,39 @@ export class WipHoursPickerComponent implements OnChanges {
   /** Toute la sélection : recordId → entrée choisie (avec son collaborateur). */
   private readonly picked = signal<Map<number, ShownEntry>>(new Map());
   private entriesSeq = 0;
+
+  /**
+   * Case « tout cocher » de l'en-tête du tableau, prise en main ici (sans toucher la lib).
+   * La lib compte « tout coché » sur toutes les lignes affichées, entrées déjà facturées
+   * comprises ; or celles-ci ne sont jamais cochables : l'en-tête n'atteint jamais « tout
+   * coché », et la daf-checkbox garde alors sa propre valeur interne, désynchronisée — après
+   * un « Tout retirer », le clic suivant lançait « tout décocher » et rien ne se cochait.
+   * Le clic (et la barre d'espace) sur cette case est donc arrêté en phase de capture, avant
+   * le gestionnaire de la lib, et traité par toggleAllShown() d'après la sélection réelle.
+   */
+  constructor() {
+    const host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+    const isHeaderBox = (e: Event) =>
+      !!(e.target as Element | null)?.closest?.('thead daf-checkbox');
+    const onClick = (e: MouseEvent) => {
+      if (!isHeaderBox(e)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      this.toggleAllShown();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key !== ' ' && e.key !== 'Enter') || !isHeaderBox(e)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      this.toggleAllShown();
+    };
+    host.addEventListener('click', onClick, true);
+    host.addEventListener('keydown', onKey, true);
+    inject(DestroyRef).onDestroy(() => {
+      host.removeEventListener('click', onClick, true);
+      host.removeEventListener('keydown', onKey, true);
+    });
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     const period = changes['dateFrom'] || changes['dateTo'];
@@ -523,6 +556,23 @@ export class WipHoursPickerComponent implements OnChanges {
     this.picked.update(m => {
       const next = new Map([...m].filter(([id]) => !visible.has(id)));
       for (const id of chosen) next.set(id, shown.get(id)!);
+      return next;
+    });
+    this.syncTableSelection();
+    this.emit();
+  }
+
+  /** En-tête du tableau : si toutes les entrées disponibles affichées sont cochées, elles sont
+   *  toutes décochées ; sinon toutes cochées. Seules les lignes affichées (filtres / recherche)
+   *  bougent ; les entrées déjà facturées ne sont jamais retenues. */
+  toggleAllShown(): void {
+    const shown = this.filteredRows().map(r => r['_entry'] as ShownEntry).filter(e => !e.billed);
+    if (!shown.length) return;
+    const picked = this.picked();
+    const allTicked = shown.every(e => picked.has(e.recordId));
+    this.picked.update(m => {
+      const next = new Map(m);
+      for (const e of shown) allTicked ? next.delete(e.recordId) : next.set(e.recordId, e);
       return next;
     });
     this.syncTableSelection();
