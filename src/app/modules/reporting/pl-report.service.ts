@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   MissingCashRowDto, PlReportDetailDto, PlReportDto, PlTemplateViewDto, ReceivableLineDto,
-  ReopenReportRequest, RequestAmendmentRequest,
+  ReopenReportRequest, RequestAmendmentRequest, TemplateGridDto, TemplateOverrideChange,
 } from './pl-reporting.model';
 
 /**
@@ -32,6 +32,18 @@ export class PlReportService {
   /** `FACT_VIEW_PL_REPORT` — the workbook Template sheet's figures for this report's month. */
   getTemplate(id: number): Observable<PlTemplateViewDto> {
     return this.http.get<PlTemplateViewDto>(`${this.base}/pl-reports/${id}/template`);
+  }
+
+  /** « Excel personnalisé » grid: system values of every month up to the report month + the
+   *  saved overrides (applied client-side). */
+  getTemplateGrid(id: number): Observable<TemplateGridDto> {
+    return this.http.get<TemplateGridDto>(`${this.base}/pl-reports/${id}/template-grid`);
+  }
+
+  /** Saves overrides of closed months (`value: null` = revert to system); returns the new grid.
+   *  Business-rule violations come back as HTTP 422 `{ detail, rule }`. */
+  saveTemplateOverrides(id: number, changes: TemplateOverrideChange[]): Observable<TemplateGridDto> {
+    return this.http.put<TemplateGridDto>(`${this.base}/pl-reports/${id}/template-overrides`, { changes });
   }
 
   /** Generates a new DRAFT report from a CLOSED period. `FACT_MANAGE_PL_REPORT`. */

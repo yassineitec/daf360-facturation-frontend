@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ClosePeriodRequest, CreatePlPeriodRequest, PlPeriodDto } from './pl-reporting.model';
+import { ClosePeriodRequest, CreatePlPeriodRequest, PlPeriodDto, WorkbookVersion } from './pl-reporting.model';
 
 /**
  * Thin wrapper over `GET/POST /api/fact/pl-periods` — period GETs need `FACT_VIEW_COST`,
@@ -79,10 +79,12 @@ export class PlPeriodService {
    * Full 7-tab Excel workbook export (Template, Receivables, Missing Cash, Order Intake,
    * Pipeline, Bud {year} EUR, Bud {year} CHF), keyed by `PlPeriod.id` -- distinct from
    * `PlReportService.exportXlsx()`, the already-existing 1-sheet technical export keyed by
-   * `PlReport.id`. `FACT_VIEW_PL_REPORT`.
+   * `PlReport.id`. `FACT_VIEW_PL_REPORT`. `version` = 'system' (default, no query param --
+   * unchanged behaviour) or 'custom' (« Excel personnalisé »: saved Template overrides applied).
    */
-  exportWorkbook(periodId: number): Observable<Blob> {
+  exportWorkbook(periodId: number, version: WorkbookVersion = 'system'): Observable<Blob> {
+    const params = version === 'custom' ? new HttpParams().set('version', 'custom') : undefined;
     return this.http.get(`${this.base}/pl-periods/${periodId}/export-workbook`,
-      { responseType: 'blob', withCredentials: true });
+      { responseType: 'blob', withCredentials: true, params });
   }
 }
