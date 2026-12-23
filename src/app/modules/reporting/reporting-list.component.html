@@ -200,6 +200,26 @@
         [options]="{ type: 'number', label: ('REPORTING.CLOSE_PERIOD_EXTRAORDINARY_REVENUE' | translate) }"
         [value]="closeExtraordinaryRevenue()"
         (valueChange)="closeExtraordinaryRevenue.set($event === null || $event === '' ? null : +$event)" />
+      <daf-form-field
+        [options]="{ type: 'number', label: ('REPORTING.CLOSE_PERIOD_WIP_CLAIM' | translate) }"
+        [value]="closeWipClaimAtRisk()"
+        (valueChange)="closeWipClaimAtRisk.set($event === null || $event === '' ? null : +$event)" />
+      <daf-form-field
+        [options]="{ type: 'number', label: ('REPORTING.CLOSE_PERIOD_PAYABLES_ICO' | translate) }"
+        [value]="closePayablesIco()"
+        (valueChange)="closePayablesIco.set($event === null || $event === '' ? null : +$event)" />
+      <daf-form-field
+        [options]="{ type: 'number', label: ('REPORTING.CLOSE_PERIOD_PAYABLES_VAT' | translate) }"
+        [value]="closePayablesVat()"
+        (valueChange)="closePayablesVat.set($event === null || $event === '' ? null : +$event)" />
+      <daf-form-field
+        [options]="{ type: 'number', label: ('REPORTING.CLOSE_PERIOD_PAYABLES_CLAIM' | translate) }"
+        [value]="closePayablesClaimAtRisk()"
+        (valueChange)="closePayablesClaimAtRisk.set($event === null || $event === '' ? null : +$event)" />
+      <daf-form-field
+        [options]="{ type: 'number', label: ('REPORTING.CLOSE_PERIOD_INVOICES_TO_RECEIVE' | translate) }"
+        [value]="closeInvoicesToReceive()"
+        (valueChange)="closeInvoicesToReceive.set($event === null || $event === '' ? null : +$event)" />
     </div>
   </ng-template>
 

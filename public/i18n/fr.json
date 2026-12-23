@@ -6829,6 +6829,11 @@
     "CLOSE_PERIOD_NORMALIZATION_HINT": "Montant signé (+/-), inclus dans le Revenu brut 2.",
     "CLOSE_PERIOD_EXTRAORDINARY_COSTS": "Extraordinary Costs",
     "CLOSE_PERIOD_EXTRAORDINARY_REVENUE": "Extraordinary Revenue",
+    "CLOSE_PERIOD_WIP_CLAIM": "of which under claim / at risk (WIP)",
+    "CLOSE_PERIOD_PAYABLES_ICO": "of which I-Co (AP)",
+    "CLOSE_PERIOD_PAYABLES_VAT": "of which VAT (third party invoices only AP)",
+    "CLOSE_PERIOD_PAYABLES_CLAIM": "of which under claim / at risk (AP)",
+    "CLOSE_PERIOD_INVOICES_TO_RECEIVE": "Total invoices to receive",
     "WATERFALL": {
       "GROSS_REVENUE_1": "Chiffre d'affaires brut 1",
       "GROSS_REVENUE_2": "Chiffre d'affaires brut 2",

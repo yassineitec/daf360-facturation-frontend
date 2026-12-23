@@ -814,6 +814,11 @@ export class ReportingListComponent implements OnInit {
   closeNormalization        = signal<number | null>(null);
   closeExtraordinaryCosts   = signal<number | null>(null);
   closeExtraordinaryRevenue = signal<number | null>(null);
+  closeWipClaimAtRisk       = signal<number | null>(null);
+  closePayablesIco          = signal<number | null>(null);
+  closePayablesVat          = signal<number | null>(null);
+  closePayablesClaimAtRisk  = signal<number | null>(null);
+  closeInvoicesToReceive    = signal<number | null>(null);
 
   /** Projected button in the 'periodStatus' cell — stops the click from also firing `rowClick`.
    *  No event from the card view (see `onGenerate`). */
@@ -829,6 +834,11 @@ export class ReportingListComponent implements OnInit {
     this.closeNormalization.set(period.normalization ?? null);
     this.closeExtraordinaryCosts.set(period.extraordinaryCosts ?? null);
     this.closeExtraordinaryRevenue.set(period.extraordinaryRevenue ?? null);
+    this.closeWipClaimAtRisk.set(period.wipClaimAtRisk ?? null);
+    this.closePayablesIco.set(period.payablesIco ?? null);
+    this.closePayablesVat.set(period.payablesVat ?? null);
+    this.closePayablesClaimAtRisk.set(period.payablesClaimAtRisk ?? null);
+    this.closeInvoicesToReceive.set(period.invoicesToReceive ?? null);
     const t = (k: string) => this.translate.instant(k);
     this.closePeriodRef = this.modal.open({
       minWidth:    '360px',
@@ -868,6 +878,11 @@ export class ReportingListComponent implements OnInit {
       normalization:        this.closeNormalization(),
       extraordinaryCosts:   this.closeExtraordinaryCosts(),
       extraordinaryRevenue: this.closeExtraordinaryRevenue(),
+      wipClaimAtRisk:       this.closeWipClaimAtRisk(),
+      payablesIco:          this.closePayablesIco(),
+      payablesVat:          this.closePayablesVat(),
+      payablesClaimAtRisk:  this.closePayablesClaimAtRisk(),
+      invoicesToReceive:    this.closeInvoicesToReceive(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: closed => {
         this.periods.update(list => list.map(p => (p.id === closed.id ? closed : p)));
