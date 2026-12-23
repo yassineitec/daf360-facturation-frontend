@@ -6,8 +6,10 @@ import {
 import { EmployeeCostDto } from './employee-cost.model';
 import { tableTools } from '../../../shared/table-tools';
 import {
-  STATUS_BADGE_VARIANT, displayName, formatAmount, formatPeriod, initials, statusKey,
+  STATUS_BADGE_VARIANT, displayName, formatInDisplayCurrency, formatPeriod, initials, statusKey,
 } from './employee-cost-display';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 
 /**
  * List view of the Coûts collaborateurs screen, on the house table style (same as
@@ -43,6 +45,8 @@ import {
 })
 export class EmployeeCostTableSectionComponent {
   private readonly translate = inject(TranslateService);
+  private readonly ratesSvc = inject(CurrencyRateService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
 
   /** Le tableau rendu — la page le passe à `daf-search-toolbar` (`[table]`) pour placer
    *  réinitialiser + choix des colonnes à droite de Filtres, au lieu d'au-dessus de la carte. */
@@ -78,6 +82,9 @@ export class EmployeeCostTableSectionComponent {
   protected readonly rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
+    // Devise d'affichage du sélecteur, comme les autres pages Finance.
+    const target = this.displaySvc.selectedCurrency();
+    const money = (value: number, from: string) => formatInDisplayCurrency(this.ratesSvc, value, from, target);
 
     return this.costs().map(row => {
       const name = displayName(row);
@@ -89,9 +96,9 @@ export class EmployeeCostTableSectionComponent {
           // Only shown once it's not simply repeating the name above it.
           subtitle: row.fullName?.trim() ? row.employeeEmail : undefined,
         },
-        basic:    formatAmount(row.basicCost, row.currency),
-        internal: formatAmount(row.internalSellingCost, row.currency),
-        external: formatAmount(row.externalSellingCost, row.currency),
+        basic:    money(row.basicCost, row.currency),
+        internal: money(row.internalSellingCost, row.currency),
+        external: money(row.externalSellingCost, row.currency),
         period:   formatPeriod(row.dateDebut, row.dateFin),
         status: {
           label:   row.sourceStatus ? t(statusKey(row.sourceStatus)) : '—',

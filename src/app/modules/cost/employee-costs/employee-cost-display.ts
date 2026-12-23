@@ -1,5 +1,6 @@
 import { BadgeVariant } from '@khalilrebhiitec/daf360';
 import { EmployeeCostDto } from './employee-cost.model';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
 
 /**
  * Single source of truth for how an employee cost row is *displayed* — same reasoning
@@ -61,4 +62,16 @@ export function formatPeriod(dateDebut: string | null, dateFin: string | null): 
 export function formatAmount(value: number, currency?: string | null): string {
   const formatted = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   return currency ? `${formatted} ${currency}` : formatted;
+}
+
+/** Montant d'une ligne dans la devise d'affichage, comme les autres pages Finance : taux
+ * mensuel du mois en cours (mêmes taux que les tuiles de moyennes — un coût collaborateur
+ * est un coût actuel), « ≈ » quand ce taux n'est que provisoire. Sans devise sur la ligne,
+ * le montant est affiché tel quel. */
+export function formatInDisplayCurrency(
+  rates: CurrencyRateService, value: number, from: string | null | undefined, target: string,
+): string {
+  if (!from || from.toUpperCase() === target.toUpperCase()) return formatAmount(value, from || target);
+  const approx = rates.needsFallbackRate(from) || rates.needsFallbackRate(target);
+  return (approx ? '≈ ' : '') + formatAmount(rates.convert(value, from, target), target);
 }

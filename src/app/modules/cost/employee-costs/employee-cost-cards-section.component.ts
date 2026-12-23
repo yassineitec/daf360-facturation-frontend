@@ -3,8 +3,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { EntityCardComponent, EntityCardOptions, SkeletonComponent } from '@khalilrebhiitec/daf360';
 import { EmployeeCostDto } from './employee-cost.model';
 import {
-  STATUS_ENTITY_STATUS, displayName, formatAmount, formatPeriod, initials, statusKey,
+  STATUS_ENTITY_STATUS, displayName, formatInDisplayCurrency, formatPeriod, initials, statusKey,
 } from './employee-cost-display';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { CurrencyDisplayService } from '../../../core/currency-display.service';
 
 /**
  * Card view of the Coûts collaborateurs screen — one `daf-entity-card` per row, same
@@ -48,6 +50,8 @@ import {
 })
 export class EmployeeCostCardsSectionComponent {
   private readonly translate = inject(TranslateService);
+  private readonly ratesSvc = inject(CurrencyRateService);
+  private readonly displaySvc = inject(CurrencyDisplayService);
 
   costs         = input.required<EmployeeCostDto[]>();
   loading       = input(false);
@@ -65,6 +69,9 @@ export class EmployeeCostCardsSectionComponent {
   protected readonly cards = computed<{ id: number; raw: EmployeeCostDto; options: EntityCardOptions }[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
+    // Devise d'affichage du sélecteur, comme les autres pages Finance.
+    const target = this.displaySvc.selectedCurrency();
+    const money = (value: number, from: string) => formatInDisplayCurrency(this.ratesSvc, value, from, target);
 
     return this.costs().map(row => {
       const name = displayName(row);
@@ -85,9 +92,9 @@ export class EmployeeCostCardsSectionComponent {
           },
           metricsColumns: 2,
           metrics: [
-            { label: t('COST.EMPLOYEE_COST.COL_BASIC'),    value: formatAmount(row.basicCost, row.currency) },
-            { label: t('COST.EMPLOYEE_COST.COL_INTERNAL'), value: formatAmount(row.internalSellingCost, row.currency) },
-            { label: t('COST.EMPLOYEE_COST.COL_EXTERNAL'), value: formatAmount(row.externalSellingCost, row.currency) },
+            { label: t('COST.EMPLOYEE_COST.COL_BASIC'),    value: money(row.basicCost, row.currency) },
+            { label: t('COST.EMPLOYEE_COST.COL_INTERNAL'), value: money(row.internalSellingCost, row.currency) },
+            { label: t('COST.EMPLOYEE_COST.COL_EXTERNAL'), value: money(row.externalSellingCost, row.currency) },
             { label: t('COST.EMPLOYEE_COST.COL_PERIOD'),   value: formatPeriod(row.dateDebut, row.dateFin) },
           ],
           actions: [

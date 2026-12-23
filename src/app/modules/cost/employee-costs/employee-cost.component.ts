@@ -520,11 +520,16 @@ export class EmployeeCostComponent implements OnInit {
   /** Raw-value comparator per sort key — plain fields sort correctly as strings
    * (ISO dates), numbers need a numeric comparison rather than `basicCost.toString()`
    * lexical order (which would put 100 before 20). */
-  private static readonly SORT_ACCESSORS: Record<string, (r: EmployeeCostDto) => string | number> = {
+  // Montants comparés une fois ramenés en EUR au taux mensuel du mois en cours : l'ordre suit
+  // ce que le tableau affiche dans la devise choisie (l'ordre ne dépend pas de cette devise).
+  private readonly toEur = (value: number, currency: string) =>
+    currency ? this.ratesSvc.convert(value, currency, 'EUR') : value;
+
+  private readonly sortAccessors: Record<string, (r: EmployeeCostDto) => string | number> = {
     employee: r => displayName(r).toLowerCase(),
-    basic:    r => r.basicCost,
-    internal: r => r.internalSellingCost,
-    external: r => r.externalSellingCost,
+    basic:    r => this.toEur(r.basicCost, r.currency),
+    internal: r => this.toEur(r.internalSellingCost, r.currency),
+    external: r => this.toEur(r.externalSellingCost, r.currency),
     period:   r => r.dateDebut,
     status:   r => r.sourceStatus ?? '',
   };
@@ -532,7 +537,7 @@ export class EmployeeCostComponent implements OnInit {
   readonly sortedRows = computed<EmployeeCostDto[]>(() => {
     const key = this.sortKey();
     const dir = this.sortDir();
-    const accessor = key ? EmployeeCostComponent.SORT_ACCESSORS[key] : null;
+    const accessor = key ? this.sortAccessors[key] : null;
     if (!accessor || !dir) return this.filteredRows();
     return [...this.filteredRows()].sort((a, b) => {
       const av = accessor(a);
