@@ -73,6 +73,16 @@ export interface PlPeriodDto {
   /** Template row 45 "Extraordinary Revenue" -- manual per-period input entered as a positive
    *  revenue; below EBITDA; `null` = not entered (0). See `PUT .../extraordinary-revenue`. */
   extraordinaryRevenue: number | null;
+  /** Balance-sheet manual inputs entered at close (V171); `null` = not entered. Row 54. */
+  wipClaimAtRisk?: number | null;
+  /** Row 57 "of which I-Co (AP)". */
+  payablesIco?: number | null;
+  /** Row 58 "of which VAT (third party invoices only AP)". */
+  payablesVat?: number | null;
+  /** Row 59 "of which under claim / at risk (AP)". */
+  payablesClaimAtRisk?: number | null;
+  /** Row 61 "Total invoices to receive". */
+  invoicesToReceive?: number | null;
 }
 
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;
@@ -83,8 +93,30 @@ export interface ClosePeriodRequest {
   intersedeInbound?: number | null;
   intersedeOutbound?: number | null;
   wipPreviousYears?: number | null;
+  /** Row 32, entered positive, shown negative. */
   salaryRecharges?: number | null;
+  /** Row 36, entered positive, shown negative. */
   otherCostRecharges?: number | null;
+  /** Row 4 fallback, used only when Timesheet/RH hours are missing. */
+  averageFte?: number | null;
+  /** Row 5 (100 % manual). */
+  orderIntake?: number | null;
+  /** Row 22, signed, part of Gross Revenue 2. */
+  normalization?: number | null;
+  /** Row 44, entered positive, shown negative, below EBITDA. */
+  extraordinaryCosts?: number | null;
+  /** Row 45, below EBITDA. */
+  extraordinaryRevenue?: number | null;
+  /** Balance-sheet manual inputs (V171). Row 54. */
+  wipClaimAtRisk?: number | null;
+  /** Row 57. */
+  payablesIco?: number | null;
+  /** Row 58. */
+  payablesVat?: number | null;
+  /** Row 59. */
+  payablesClaimAtRisk?: number | null;
+  /** Row 61. */
+  invoicesToReceive?: number | null;
 }
 
 export interface CreatePlPeriodRequest {
