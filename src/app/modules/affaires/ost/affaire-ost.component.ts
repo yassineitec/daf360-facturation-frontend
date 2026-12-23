@@ -17,6 +17,9 @@ import { ExportService } from '../../../core/export.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
+import { CurrencyRateService } from '../../../core/currency-rate.service';
+import { FactListService } from '../../../core/fact-list.service';
+import { ListValueDto, localizedLabel } from '../../cost/cost.model';
 import { SubcontractingService } from '../../subcontracting/subcontracting.service';
 import { StWorkflowService } from '../../subcontracting/st-workflow.service';
 import { StContactService } from '../../subcontracting/st-contact.service';
@@ -61,6 +64,42 @@ export class AffaireOstComponent {
   private readonly currencyPipe = inject(DisplayCurrencyPipe);
   private readonly translate = inject(TranslateService);
   private readonly exportSvc = inject(ExportService);
+  private readonly listSvc = inject(FactListService);
+  private readonly fx = inject(CurrencyRateService);
+
+  // ── Devise de la sous-traitance (liste CURRENCY de Finance › Admin, pays de l'affaire) ──
+  private readonly currencies = signal<ListValueDto[]>([]);
+  private readonly loadCurrencies = effect(() => {
+    const paysId = this.paysId();
+    untracked(() => this.listSvc.getListValues('CURRENCY', paysId).subscribe(v => this.currencies.set(v)));
+  });
+  /** Devises de l'admin ; la devise du formulaire (sous-traitant, affaire) reste proposée si l'admin
+   *  ne l'a pas (sinon le select s'afficherait vide). */
+  currencyOptions(): SelectOption[] {
+    const lang = this.translate.currentLang();
+    const opts: SelectOption[] = this.currencies().map(c => ({
+      value: c.code, label: `${c.code} — ${localizedLabel(c.labelFr, c.labelEn, lang) ?? c.code}`,
+    }));
+    const cur = this.form.devise;
+    if (cur && !opts.some(o => o.value === cur)) opts.unshift({ value: cur, label: cur });
+    return opts;
+  }
+  /** Devise figée en modification d'un OST déjà chiffré (le serveur refuse aussi le changement). */
+  deviseLocked(): boolean { return !!this.editingId() && this.editingHasAmount; }
+  onDeviseSelect(values: string[]): void { if (values[0]) this.form.devise = values[0]; }
+  /** Montant saisi converti dans la devise de l'affaire, au taux moyen mensuel du mois en cours. */
+  convertedAmount(): number | null {
+    const a = this.editingId() ? Number(this.form.montantPropose) : this.requestedAmount();
+    if (!a || !(a > 0) || !this.form.devise) return null;
+    return this.fx.convert(a, this.form.devise, this.devise());
+  }
+  /** Pas de taux mensuel (mois en cours) pour l'une des deux devises : le montant ne peut être converti. */
+  deviseNoRate(): boolean {
+    const d = this.form.devise;
+    return !!d && d !== this.devise() && (this.fx.needsFallbackRate(d) || this.fx.needsFallbackRate(this.devise()));
+  }
+  readonly currentMonthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date());
+  fmtAffaire(v: number): string { return fmtAmt(v, this.devise()); }
 
   readonly String = String;
   readonly badge = OST_BADGE_VARIANT;

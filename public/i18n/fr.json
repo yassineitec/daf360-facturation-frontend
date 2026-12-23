@@ -3714,6 +3714,7 @@
         "EXP_INTERNAL": "Dépense interne",
         "EXP_EXTERNAL": "Dépense externe",
         "EXP_KPI_LABEL": "Résultat",
+        "EXP_RESULT_LINE": "Résultat (facturé / dépense)",
         "EXP_KPI_INVOICED": "Total facturé",
         "EXP_KPI_EXPENSE": "Total dépense",
         "WIP_HT": "WIP",
@@ -8836,7 +8837,9 @@
       "COUNTER_POSTES_TITLE": "Postes de la contre-proposition",
       "COUNTER_POSTES_HINT": "Saisissez une quantité estimée (jours ou heures) et ajustez le tarif unitaire : le total devient le nouveau montant ci-dessous. Sans quantité, saisissez le montant à la main.",
       "QTE_ESTIMEE": "Quantité estimée",
-      "PER_UNIT": "Tarif par {{unit}}"
+      "PER_UNIT": "Tarif par {{unit}}",
+      "DEVISE_PREVIEW": "Soit ≈ {{montant}} au taux moyen de {{mois}}.",
+      "DEVISE_NO_RATE": "Aucun taux mensuel {{devise}}/{{affaire}} pour {{mois}} : ajoutez-le dans Admin › Taux de change, sinon la demande ne pourra pas partir en validation."
     }
   },
   "SUPPLIERS": {

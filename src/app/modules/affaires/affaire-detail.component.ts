@@ -46,7 +46,7 @@ import { DepenseService } from './depense/depense.service';
 import { DepenseExterneLigne, DepenseLigne } from './depense/depense.model';
 import { AffaireOstComponent } from './ost/affaire-ost.component';
 import { ChartYearsDirective } from './chart-years.directive';
-import { ChartValueLabel, ChartValuesDirective } from './chart-values.directive';
+import { ChartLine, ChartValueLabel, ChartValuesDirective } from './chart-values.directive';
 import { ExpenseFormComponent } from './billing/modes/expense-form.component';
 import { PaymentModalComponent } from '../invoicing/payment-modal.component';
 import type { InvoiceListItem } from '../invoicing/invoice.model';
@@ -202,6 +202,8 @@ interface ChartSlideView {
   colGap:     string;
   /** Combiné : montants dessinés par la page (ChartValuesDirective), couleur de leur barre ; null ailleurs. */
   valueLabels: ChartValueLabel[][] | null;
+  /** Courbe par-dessus les barres (Dépense : résultat facturé / dépense en %) ; null ailleurs. */
+  line: ChartLine | null;
 }
 
 /** Couleur du texte des montants du combiné : la teinte de chaque barre, un peu plus soutenue
@@ -526,6 +528,8 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
 
     /* Rechargement après un changement de filtre : on garde les barres précédentes,
        atténuées, plutôt que de les remplacer par un squelette qui ferait sauter la carte. */
+    /* Place de l'axe de droite (%) de la courbe Résultat. */
+    .chart-plot--line { padding-right: 2.75rem; }
     .chart-plot--loading {
       opacity:    0.5;
       transition: opacity 150ms ease;
@@ -2341,12 +2345,14 @@ export class AffaireDetailComponent implements OnInit {
   private readonly expenseBars = computed<ChartBar[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k);
-    return this.chartSeries().map(({ bucket, expense, expenseInt, expenseExt }) => {
+    return this.chartSeries().map(({ bucket, expense, expenseInt, expenseExt, invoiced }) => {
       const lines = [
         this.bucketLongLabel(bucket),
         `${t('EXP_INTERNAL')} : ${this.money(expenseInt, undefined, bucket.end)}`,
         `${t('EXP_EXTERNAL')} : ${this.money(expenseExt, undefined, bucket.end)}`,
       ];
+      const pct = this.resultPct(invoiced, expense);
+      if (pct != null) lines.push(`${t('EXP_RESULT_LINE')} : ${this.resultPctText(pct)}`);
       return {
         label: this.bucketShortLabel(bucket), value: expense, tooltipLines: lines,
         segments: [{ value: expenseInt, variant: 'danger' as const }, { value: expenseExt, variant: 'secondary' as const }],
@@ -2378,6 +2384,34 @@ export class AffaireDetailComponent implements OnInit {
     const value = ratio.toLocaleString(this.translate.currentLang() || 'fr',
       { style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 0 });
     return { value, detail, tone: ratio >= 1 ? 'good' : 'bad' };
+  });
+
+  /** Résultat d'une période : facturé / dépense en % ; null sans dépense (pas de point). */
+  private resultPct(invoiced: number, expense: number): number | null {
+    return expense > 0 ? invoiced / expense * 100 : null;
+  }
+
+  private resultPctText(pct: number): string {
+    return (pct / 100).toLocaleString(this.translate.currentLang() || 'fr',
+      { style: 'percent', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  }
+
+  /**
+   * Courbe « Résultat » du graphique Dépense (demande du 2026-12-23) : facturé / dépense de
+   * chaque période, en %, même calcul que la carte Résultat. Point vert à 100 % et plus,
+   * rouge en dessous ; repère pointillé à 100 %. En vue cumulée, le ratio des cumuls.
+   */
+  private readonly resultLine = computed<ChartLine>(() => {
+    this.translate.currentLang();
+    const points = this.chartSeries().map(x => this.resultPct(x.invoiced, x.expense));
+    return {
+      points,
+      labels: points.map(p => p == null ? '' : this.resultPctText(p)),
+      pointColors: points.map(p => p != null && p >= 100 ? '#1F8A66' : '#C23B3B'),
+      color: '#2C5F6E',
+      reference: 100,
+      format: v => this.resultPctText(v),
+    };
   });
 
   /** Légende d'une série dans le graphique combiné : l'unité y est dite, HT ou TTC. */
@@ -2540,7 +2574,8 @@ export class AffaireDetailComponent implements OnInit {
     this.buildChartSlides().map(s => ({ ...s, colWidth: this.chartColWidth(s.bars), colMax: this.chartColMax(s.bars), colGap: this.chartColGap(s.bars),
       valueLabels: s.id === 'COMPARE'
         ? s.bars.map(b => (b.group ?? []).map(g => ({ text: g.dataLabel ?? '', color: VALUE_TEXT_COLOR[g.variant] ?? 'inherit', value: g.value })))
-        : this.singleValueLabels(s.bars, s.options.variant) })));
+        : this.singleValueLabels(s.bars, s.options.variant),
+      line: s.id === 'EXPENSE' ? this.resultLine() : null })));
 
   /**
    * Vues WIP / Facturation / Paiements : un montant par segment non nul (WIP et TS WIP,
@@ -2593,7 +2628,7 @@ export class AffaireDetailComponent implements OnInit {
     return n <= 2 ? '3rem' : n <= 4 ? '2rem' : n <= 6 ? '1.5rem' : n <= 8 ? '1rem' : n <= 12 ? '0.75rem' : '0.5rem';
   }
 
-  private buildChartSlides(): Omit<ChartSlideView, 'colWidth' | 'colMax' | 'colGap' | 'valueLabels'>[] {
+  private buildChartSlides(): Omit<ChartSlideView, 'colWidth' | 'colMax' | 'colGap' | 'valueLabels' | 'line'>[] {
     this.translate.currentLang();
     const c = this.charts();
     const t = (k: string, p?: object) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k, p);
@@ -2676,7 +2711,8 @@ export class AffaireDetailComponent implements OnInit {
         bars: this.withDataLabels(this.expenseBars()),
         // Pas de ligne de budget : le coût interne ne se compare pas au budget de vente.
         options: this.chartOptions(expTitle, expenseTotal, 'danger',
-          [{ label: t('EXP_INTERNAL'), variant: 'danger' }, { label: t('EXP_EXTERNAL'), variant: 'secondary' }], 0, ''),
+          [{ label: t('EXP_INTERNAL'), variant: 'danger' }, { label: t('EXP_EXTERNAL'), variant: 'secondary' },
+           { label: t('EXP_RESULT_LINE'), variant: 'neutral', line: true }], 0, ''),
       },
       {
         id: 'COMPARE', title: cmpTitle,

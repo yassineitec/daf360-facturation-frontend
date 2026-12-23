@@ -4,6 +4,23 @@ import { AfterViewInit, Directive, ElementRef, OnDestroy, effect, inject, input 
 export interface ChartValueLabel { text: string; color: string; value: number; }
 
 /**
+ * Courbe tracée par-dessus les barres (demande du 2026-12-23 : « Résultat » par mois du
+ * graphique Dépense), sur son propre axe à droite, en pourcentage.
+ * `points` : une valeur par barre (null = pas de point, la courbe s'interrompt) ;
+ * `labels` : texte écrit au-dessus de chaque point ; `pointColors` : couleur de chaque point.
+ */
+export interface ChartLine {
+  points: (number | null)[];
+  labels: string[];
+  pointColors: string[];
+  color: string;
+  /** Repère horizontal en pointillé (100 % : le facturé couvre tout juste la dépense). */
+  reference?: number;
+  /** Texte d'une graduation de l'axe de droite. */
+  format: (v: number) => string;
+}
+
+/**
  * Montants du graphique combiné (barres groupées de `daf-bar-chart`), demande du 2026-12-16 :
  * - chaque montant prend la couleur de sa barre ;
  * - il s'écrit au-dessus de sa barre ;
@@ -21,6 +38,7 @@ export interface ChartValueLabel { text: string; color: string; value: number; }
 @Directive({ selector: '[appChartValues]', standalone: true })
 export class ChartValuesDirective implements AfterViewInit, OnDestroy {
   readonly values = input<ChartValueLabel[][] | null>(null, { alias: 'appChartValues' });
+  readonly line = input<ChartLine | null>(null, { alias: 'appChartLine' });
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private layer: HTMLElement | null = null;
@@ -47,7 +65,7 @@ export class ChartValuesDirective implements AfterViewInit, OnDestroy {
 
   constructor() {
     // Nouvelles données : dessin tout de suite, puis après la transition de hauteur des barres.
-    effect(() => { this.values(); this.schedule(true); });
+    effect(() => { this.values(); this.line(); this.schedule(true); });
   }
 
   ngAfterViewInit(): void {
@@ -135,6 +153,7 @@ export class ChartValuesDirective implements AfterViewInit, OnDestroy {
     const layer = this.layer;
     if (!layer) return;
     layer.replaceChildren();
+    this.drawLine(layer);
     const values = this.values();
     if (!values?.length) return;
     const bars = Array.from(this.host.querySelectorAll<HTMLElement>('div[role="img"] [class*="group/bar"]'));
@@ -228,6 +247,94 @@ export class ChartValuesDirective implements AfterViewInit, OnDestroy {
         bottom -= LINE_PX;
       }
     });
+  }
+
+  /**
+   * La courbe : un point au centre de chaque barre, sur une échelle à elle (0 → maximum arrondi),
+   * graduée à droite aux hauteurs des lignes de la grille de la lib.
+   */
+  private drawLine(layer: HTMLElement): void {
+    const line = this.line();
+    if (!line) return;
+    const plot = this.host.querySelector<HTMLElement>('div[role="img"]');
+    const bars = Array.from(this.host.querySelectorAll<HTMLElement>('div[role="img"] [class*="group/bar"]'));
+    if (!plot || !bars.length || bars.length !== line.points.length) return;
+    const p = this.layout(plot);
+    const grid = Array.from(plot.querySelectorAll<HTMLElement>(':scope > div.border-t[style*="bottom"]'))
+      .filter(el => !el.className.includes('dashed'))
+      .map(el => this.layout(el).top)
+      .sort((a, b) => b - a);
+    const y0 = grid.length >= 2 ? grid[0] : p.bottom;
+    const yTop = grid.length >= 2 ? grid[grid.length - 1] : p.top;
+    const steps = grid.length >= 2 ? grid.length - 1 : 4;
+    if (y0 - yTop <= 0) return;
+
+    // Maximum de l'axe : un multiple « rond » du pas, au-dessus du plus grand point et du repère.
+    const top = Math.max(1, ...line.points.filter((v): v is number => v != null), line.reference ?? 0);
+    const raw = top / steps;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(v => v >= raw) ?? 10 * mag;
+    const max = step * steps;
+    const y = (v: number) => y0 - (Math.min(v, max) / max) * (y0 - yTop);
+
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', String(this.host.clientWidth));
+    svg.setAttribute('height', String(this.host.clientHeight));
+    Object.assign(svg.style, { position: 'absolute', left: '0', top: '0', overflow: 'visible' });
+    const el = (tag: string, attrs: Record<string, string | number>) => {
+      const e = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, String(v)));
+      svg.appendChild(e);
+      return e;
+    };
+
+    // Axe de droite : une graduation par ligne de la grille.
+    for (let i = 0; i <= steps; i++) {
+      const v = step * i;
+      const tag = document.createElement('span');
+      tag.textContent = line.format(v);
+      Object.assign(tag.style, {
+        position: 'absolute', left: `${p.right + 6}px`, top: `${y(v)}px`, transform: 'translateY(-50%)',
+        fontSize: '0.6875rem', lineHeight: '1', whiteSpace: 'nowrap', color: line.color, fontWeight: '600',
+      });
+      layer.appendChild(tag);
+    }
+    if (line.reference != null && line.reference <= max) {
+      el('line', { x1: p.left, x2: p.right, y1: y(line.reference), y2: y(line.reference),
+        stroke: line.color, 'stroke-width': 1, 'stroke-dasharray': '4 4', opacity: 0.45 });
+    }
+
+    const pts = bars.map((b, i) => {
+      const v = line.points[i];
+      if (v == null) return null;
+      const r = this.layout(b);
+      return { x: (r.left + r.right) / 2, y: y(v), i };
+    });
+    // Tronçons continus : un mois sans dépense coupe la courbe.
+    let run: string[] = [];
+    const flush = () => {
+      if (run.length > 1) el('polyline', { points: run.join(' '), fill: 'none', stroke: line.color,
+        'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+      run = [];
+    };
+    pts.forEach(pt => { if (pt) run.push(`${pt.x},${pt.y}`); else flush(); });
+    flush();
+    for (const pt of pts) {
+      if (!pt) continue;
+      el('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#fff', stroke: line.pointColors[pt.i] ?? line.color, 'stroke-width': 2 });
+      const text = line.labels[pt.i];
+      if (!text) continue;
+      const tag = document.createElement('span');
+      tag.textContent = text;
+      Object.assign(tag.style, {
+        position: 'absolute', left: `${pt.x}px`, top: `${pt.y - 8}px`, transform: 'translate(-50%, -100%)',
+        fontSize: '0.625rem', lineHeight: '1', fontWeight: '700', whiteSpace: 'nowrap', padding: '2px 4px',
+        borderRadius: '4px', background: 'rgba(255,255,255,0.9)', color: line.pointColors[pt.i] ?? line.color,
+      });
+      layer.appendChild(tag);
+    }
+    layer.insertBefore(svg, layer.firstChild);
   }
 
   /** Observe ces éléments s'ils ont changé (une observation neuve se déclenche une fois : ne

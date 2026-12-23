@@ -3714,6 +3714,7 @@
         "EXP_INTERNAL": "Internal expense",
         "EXP_EXTERNAL": "External expense",
         "EXP_KPI_LABEL": "Result",
+        "EXP_RESULT_LINE": "Result (invoiced / expense)",
         "EXP_KPI_INVOICED": "Total invoiced",
         "EXP_KPI_EXPENSE": "Total expense",
         "WIP_HT": "WIP",
@@ -8836,7 +8837,9 @@
       "COUNTER_POSTES_TITLE": "Positions of the counter-offer",
       "COUNTER_POSTES_HINT": "Enter an estimated quantity (days or hours) and adjust the unit rate: the total becomes the new amount below. Without quantities, enter the amount manually.",
       "QTE_ESTIMEE": "Estimated quantity",
-      "PER_UNIT": "Rate per {{unit}}"
+      "PER_UNIT": "Rate per {{unit}}",
+      "DEVISE_PREVIEW": "That is ≈ {{montant}} at the {{mois}} average rate.",
+      "DEVISE_NO_RATE": "No {{devise}}/{{affaire}} monthly rate for {{mois}}: add it in Admin › Exchange rates, otherwise the request cannot go to approval."
     }
   },
   "SUPPLIERS": {

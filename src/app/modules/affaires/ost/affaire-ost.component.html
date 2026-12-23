@@ -186,12 +186,19 @@
         </p>
       }
 
-      <!-- items-end : le libellé du montant peut passer sur deux lignes ; les deux champs restent alignés. -->
-      <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
+      <!-- items-end : le libellé du montant peut passer sur deux lignes ; les champs restent alignés.
+           Type | Devise (celle du sous-traitant, modifiable parmi les devises de l'admin) | Montant. -->
+      <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-[minmax(0,1fr)_10rem_minmax(0,1fr)]">
         <div class="flex flex-col gap-1.5">
           <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.WF.FIELD.TYPE' | translate }}</span>
           <daf-select [options]="typeOptions()" [selected]="[form.typeContrat]"
                       [config]="{ fullWidth: true }" (selectedChange)="onTypeSelect($event)" />
+        </div>
+        <div data-field="devise" class="flex flex-col gap-1.5">
+          <span class="text-label-caps text-outline">{{ 'SUBCONTRACTING.ST.MODAL.CURRENCY' | translate }}</span>
+          <daf-select [options]="currencyOptions()" [selected]="form.devise ? [form.devise] : []"
+                      [config]="{ fullWidth: true, disabled: deviseLocked(), placeholder: ('SUBCONTRACTING.ST.MODAL.CURRENCY_PLACEHOLDER' | translate) }"
+                      (selectedChange)="onDeviseSelect($event)" />
         </div>
         <div data-field="montantPropose">
           <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = optNum($event)"
@@ -210,9 +217,19 @@
       }
       <!-- Devise du sous-traitant (V167) ≠ devise de l'affaire : convertie aux taux mensuels de l'admin. -->
       @if (deviseDiffersFromAffaire()) {
-        <p data-devise-hint class="-mt-3 text-right text-[11px] text-on-surface-variant">
-          {{ 'SUBCONTRACTING.NEGO.DEVISE_ST_HINT' | translate:{ devise: form.devise, affaire: devise() } }}
-        </p>
+        @if (deviseNoRate()) {
+          <p data-devise-hint class="-mt-3 flex items-center justify-end gap-1 text-right text-[11px] text-warning">
+            <span class="material-symbols-outlined text-[14px]">warning</span>
+            {{ 'SUBCONTRACTING.NEGO.DEVISE_NO_RATE' | translate:{ devise: form.devise, affaire: devise(), mois: currentMonthLabel } }}
+          </p>
+        } @else {
+          <p data-devise-hint class="-mt-3 text-right text-[11px] text-on-surface-variant">
+            {{ 'SUBCONTRACTING.NEGO.DEVISE_ST_HINT' | translate:{ devise: form.devise, affaire: devise() } }}
+            @if (convertedAmount(); as c) {
+              {{ 'SUBCONTRACTING.NEGO.DEVISE_PREVIEW' | translate:{ montant: fmtAffaire(c), mois: currentMonthLabel } }}
+            }
+          </p>
+        }
       }
 
       <!-- Régie / livrable (création) : lignes de paramétrage saisies ici, enregistrées après la création.
