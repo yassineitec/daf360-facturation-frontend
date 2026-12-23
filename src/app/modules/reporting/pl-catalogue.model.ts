@@ -124,3 +124,46 @@ export interface PlCataloguePreviewResultDto {
   draftValue: number;
   delta: number;
 }
+
+// ── « Revenus → lignes P&L » (spec 2026-12-23) ─────────────────────────────────
+export type RevenueTargetCode = 'L11' | 'L12' | 'L13' | 'L17' | 'L18' | 'L19' | 'L22' | 'EXCLUDED';
+
+export interface RevenueSourceDto {
+  code: string;
+  labelFr: string;
+  labelEn: string;
+  side: 'TP' | 'IC';
+  /** Reversal, negative by nature — « (−) » badge. */
+  negative: boolean;
+}
+
+export interface RevenueLineDto {
+  code: RevenueTargetCode;
+  excelRow: number | null;
+  labelFr: string;
+  labelEn: string;
+  /** Row 18: amounts shown as negative. */
+  negates: boolean;
+}
+
+export interface RevenueMappingEntryDto {
+  sourceCode: string;
+  targetLine: RevenueTargetCode;
+}
+
+export interface RevenueMappingDto {
+  paysId: number | null;
+  version: number | null;
+  configStatus: PlCatalogueConfigStatus;
+  entries: RevenueMappingEntryDto[];
+}
+
+export interface RevenueMappingVersionDto {
+  version: number;
+  configStatus: PlCatalogueConfigStatus;
+  entries: RevenueMappingEntryDto[];
+  createdBy: number | null;
+  createdAt: string | null;
+  approvedBy: number | null;
+  approvedAt: string | null;
+}
