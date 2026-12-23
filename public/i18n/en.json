@@ -6905,6 +6905,17 @@
       "GLOBAL_DEFAULT": "Global default (all countries)",
       "TAB_STATUS": "Statuses",
       "TAB_MAPPING": "Categories → P&L lines",
+      "TAB_REVENUE": "Revenue → P&L lines",
+      "REVENUE": {
+        "COVERAGE": "{{linked}} / {{total}} sources linked",
+        "HELP": "Link each revenue source computed by the system to exactly one P&L revenue line: drag the source onto the line, or click the source then the line. Sources linked to rows 17, 18 and 22 are added to the manual close input. Every source must be linked to save.",
+        "COL_SOURCES": "Revenue sources",
+        "COL_LINES": "P&L revenue lines",
+        "GROUP_TP": "Third-party clients",
+        "GROUP_IC": "Intercompany clients",
+        "NEGATIVE_BADGE": "(−) negative amount",
+        "NEGATES_NOTE": "amounts shown as negative"
+      },
       "TAB_NAV_LABEL": "P&L catalogue",
       "SOURCE_TYPE_LABEL": "Source type",
       "SOURCE_TYPE": {

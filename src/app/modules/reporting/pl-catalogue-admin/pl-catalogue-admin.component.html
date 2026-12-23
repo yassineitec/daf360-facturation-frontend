@@ -283,6 +283,10 @@
 
     }
 
+  } @else if (activeTab() === 'revenue') {
+
+    <app-pl-revenue-mapping-tab [paysId]="revenuePaysId" [canApprove]="canApprove()" />
+
   }
 
 </daf-page>
