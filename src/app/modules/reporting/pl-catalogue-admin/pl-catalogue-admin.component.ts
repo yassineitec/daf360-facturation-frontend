@@ -26,13 +26,14 @@ import {
   PlCategoryLineMappingVersionDto, PlCategoryMappingRole, PlCostCategoryDto, PlCostLineDto,
 } from '../pl-catalogue.model';
 import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-link-board.component';
+import { PlRevenueMappingTabComponent } from './pl-revenue-mapping-tab.component';
 
 /** Sentinel for the "Global Default" pays option — `paysId=null` server-side, never a real id. */
 const GLOBAL_DEFAULT = 0;
 
 /** L'onglet « Taux de change » (taux mensuels) a été déplacé dans Administration → Taux mensuels
  *  (`PlFxRatesAdminComponent`), pour regrouper tous les taux au même endroit. */
-type CatalogueTab = 'status' | 'mapping';
+type CatalogueTab = 'status' | 'mapping' | 'revenue';
 type MappingSheet = 'template' | 'budget';
 
 /** `row['catalogueLineIds']` on the Budget mapping table is a `number[]`, but `daf-select`'s
@@ -75,7 +76,7 @@ export class PlAsStringsPipe implements PipeTransform {
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, SelectComponent,
     TabsComponent, CheckboxComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective,
-    PlAsStringsPipe, PlCategoryLinkBoardComponent,
+    PlAsStringsPipe, PlCategoryLinkBoardComponent, PlRevenueMappingTabComponent,
   ],
   host: { class: 'block' },
   templateUrl: './pl-catalogue-admin.component.html',
@@ -133,6 +134,8 @@ export class PlCatalogueAdminComponent implements OnInit {
     return this.paysId() === GLOBAL_DEFAULT ? null : this.paysId();
   }
 
+  get revenuePaysId(): number | null { return this.effectivePaysId; }
+
   onPaysSelected(values: string[]): void {
     const id = Number(values[0]);
     if (!Number.isFinite(id) || id === this.paysId()) return;
@@ -151,6 +154,7 @@ export class PlCatalogueAdminComponent implements OnInit {
     const tabs: TabItem[] = [
       { id: 'status',  label: this.translate.instant('REPORTING.PL_CATALOGUE.TAB_STATUS') },
       { id: 'mapping', label: this.translate.instant('REPORTING.PL_CATALOGUE.TAB_MAPPING') },
+      { id: 'revenue', label: this.translate.instant('REPORTING.PL_CATALOGUE.TAB_REVENUE') },
     ];
     return tabs;
   });

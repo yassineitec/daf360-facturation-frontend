@@ -6,6 +6,7 @@ import {
   CoverageCheckResultDto, PlCataloguePreviewResultDto, PlCatalogueSourceType,
   PlCatalogueStatusConfigDto, PlCatalogueStatusConfigVersionDto, PlCategoryLineMappingDto,
   PlCategoryLineMappingVersionDto, PlCostCategoryDto, PlCostLineDto, SaveCategoryMappingRequest, SaveStatusConfigRequest,
+  RevenueLineDto, RevenueMappingDto, RevenueMappingEntryDto, RevenueMappingVersionDto, RevenueSourceDto,
 } from './pl-catalogue.model';
 
 /** Thin wrapper over `/api/fact/admin/pl-catalogue` — every call needs `FACT_ADMIN_PL_CATALOGUE`
@@ -88,5 +89,38 @@ export class PlCatalogueAdminService {
     let params = new HttpParams().set('version', String(version));
     if (paysId != null) params = params.set('paysId', String(paysId));
     return this.http.post<PlCategoryLineMappingDto>(`${this.base}/category-mapping/activate`, null, { params });
+  }
+
+  // ── « Revenus → lignes P&L » ───────────────────────────────────────────────
+  private revenueParams(paysId: number | null): HttpParams {
+    return paysId != null ? new HttpParams().set('paysId', paysId) : new HttpParams();
+  }
+
+  listRevenueSources(): Observable<RevenueSourceDto[]> {
+    return this.http.get<RevenueSourceDto[]>(`${this.base}/revenue-mapping/sources`);
+  }
+
+  listRevenueLines(): Observable<RevenueLineDto[]> {
+    return this.http.get<RevenueLineDto[]>(`${this.base}/revenue-mapping/lines`);
+  }
+
+  getRevenueMapping(paysId: number | null): Observable<RevenueMappingDto> {
+    return this.http.get<RevenueMappingDto>(`${this.base}/revenue-mapping`, { params: this.revenueParams(paysId) });
+  }
+
+  saveRevenueMapping(paysId: number | null, entries: RevenueMappingEntryDto[]): Observable<RevenueMappingDto> {
+    return this.http.put<RevenueMappingDto>(`${this.base}/revenue-mapping`, { paysId, entries });
+  }
+
+  activateRevenueMapping(paysId: number | null, version: number): Observable<RevenueMappingDto> {
+    return this.http.post<RevenueMappingDto>(`${this.base}/revenue-mapping/activate`, null, {
+      params: this.revenueParams(paysId).set('version', version),
+    });
+  }
+
+  getRevenueMappingHistory(paysId: number | null): Observable<RevenueMappingVersionDto[]> {
+    return this.http.get<RevenueMappingVersionDto[]>(`${this.base}/revenue-mapping/history`, {
+      params: this.revenueParams(paysId),
+    });
   }
 }
