@@ -1,7 +1,7 @@
 import { Component, DestroyRef, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { Subscription, forkJoin } from 'rxjs';
 import { ButtonComponent, ModalService, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import { PlCatalogueAdminService } from '../pl-catalogue-admin.service';
 import {
@@ -58,7 +58,7 @@ import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-
 
     <div class="flex items-center gap-3">
       <daf-button [options]="{ variant: 'primary', iconStart: 'save', label: ('REPORTING.PL_CATALOGUE.SAVE_DRAFT' | translate),
-                               loading: saving(), disabled: loading() || !coverage().ok || !dirty() }"
+                               loading: saving(), disabled: loading() || !coverage().ok || !canSave() }"
                   (onClick)="saveDraft()" />
       @if (dirty()) {
         <daf-button [options]="{ variant: 'ghost', iconStart: 'undo', label: ('REPORTING.PL_CATALOGUE.LINKS.RESET' | translate) }"
@@ -76,7 +76,10 @@ import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-
 
     <ng-template #historyTpl>
       <div class="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
-        @for (v of history(); track v.version) {
+        @if (history() === null) {
+          <div class="text-sm text-neutral-500">{{ 'REPORTING.PL_CATALOGUE.HISTORY.LOADING' | translate }}</div>
+        }
+        @for (v of history() ?? []; track v.version) {
           <div class="rounded-lg border border-neutral-200 p-3 text-sm">
             <div class="flex items-center justify-between gap-3">
               <span class="font-semibold">v{{ v.version }}</span>
@@ -91,7 +94,9 @@ import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-
             </div>
           </div>
         } @empty {
-          <div class="text-sm text-neutral-500">{{ 'REPORTING.PL_CATALOGUE.HISTORY.EMPTY' | translate }}</div>
+          @if (history() !== null) {
+            <div class="text-sm text-neutral-500">{{ 'REPORTING.PL_CATALOGUE.HISTORY.EMPTY' | translate }}</div>
+          }
         }
       </div>
     </ng-template>
@@ -112,7 +117,7 @@ export class PlRevenueMappingTabComponent {
   readonly lines = signal<RevenueLineDto[]>([]);
   readonly mapping = signal<RevenueMappingDto | null>(null);
   readonly links = signal<Record<string, number>>({});
-  readonly history = signal<RevenueMappingVersionDto[]>([]);
+  readonly history = signal<RevenueMappingVersionDto[] | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly activating = signal(false);
@@ -121,6 +126,7 @@ export class PlRevenueMappingTabComponent {
 
   /** The board works with numeric line ids: target i ↔ id i + 1, in the server's order. */
   private idOf(code: RevenueTargetCode): number { return this.lines().findIndex(l => l.code === code) + 1; }
+  private loadSub?: Subscription;
   private codeOf(id: number): RevenueTargetCode { return this.lines()[id - 1].code; }
 
   private readonly fr = computed(() => (this.translate.currentLang() ?? 'fr').startsWith('fr'));
@@ -167,6 +173,10 @@ export class PlRevenueMappingTabComponent {
     return this.sources().some(s => loaded[s.code] !== now[s.code]);
   });
 
+  /** Saving is allowed when dirty, or for a country still inheriting the defaults (to own an identical config). */
+  readonly canSave = computed(() =>
+    this.dirty() || (this.mapping()?.configStatus === 'DEFAULT' && this.paysId() != null));
+
   constructor() {
     effect(() => {
       const paysId = this.paysId();
@@ -175,19 +185,23 @@ export class PlRevenueMappingTabComponent {
   }
 
   private linksFrom(m: RevenueMappingDto): Record<string, number> {
-    return Object.fromEntries(m.entries.map(e => [e.sourceCode, this.idOf(e.targetLine)]));
+    return Object.fromEntries(
+      m.entries.map(e => [e.sourceCode, this.idOf(e.targetLine)] as [string, number]).filter(([, id]) => id > 0));
   }
 
   load(paysId: number | null): void {
+    this.loadSub?.unsubscribe();
+    const requested = paysId;
     this.loading.set(true);
     this.error.set(null);
     this.success.set(null);
-    forkJoin({
+    this.loadSub = forkJoin({
       sources: this.svc.listRevenueSources(),
       lines: this.svc.listRevenueLines(),
       mapping: this.svc.getRevenueMapping(paysId),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ sources, lines, mapping }) => {
+        if (this.stale(requested)) return;
         this.sources.set(sources);
         this.lines.set(lines);
         this.mapping.set(mapping);
@@ -195,11 +209,14 @@ export class PlRevenueMappingTabComponent {
         this.loading.set(false);
       },
       error: err => {
+        if (this.stale(requested)) return;
         this.error.set(this.errorMessage(err, 'REPORTING.PL_CATALOGUE.LOAD_ERROR'));
         this.loading.set(false);
       },
     });
   }
+
+  private stale(requested: number | null): boolean { return requested !== this.paysId(); }
 
   onLinkChange(change: CategoryLinkChange): void {
     this.success.set(null);
@@ -220,16 +237,19 @@ export class PlRevenueMappingTabComponent {
   saveDraft(): void {
     const links = this.links();
     const entries = this.sources().map(s => ({ sourceCode: s.code, targetLine: this.codeOf(links[s.code]) }));
+    const requested = this.paysId();
     this.saving.set(true);
     this.error.set(null);
-    this.svc.saveRevenueMapping(this.paysId(), entries).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.svc.saveRevenueMapping(requested, entries).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: m => {
+        if (this.stale(requested)) { this.saving.set(false); return; }
         this.mapping.set(m);
         this.links.set(this.linksFrom(m));
         this.saving.set(false);
         this.success.set(this.translate.instant('REPORTING.PL_CATALOGUE.SAVE_SUCCESS'));
       },
       error: err => {
+        if (this.stale(requested)) { this.saving.set(false); return; }
         this.error.set(this.errorMessage(err, 'REPORTING.PL_CATALOGUE.SAVE_ERROR'));
         this.saving.set(false);
       },
@@ -239,16 +259,19 @@ export class PlRevenueMappingTabComponent {
   activate(): void {
     const m = this.mapping();
     if (!m?.version) return;
+    const requested = this.paysId();
     this.activating.set(true);
     this.error.set(null);
-    this.svc.activateRevenueMapping(this.paysId(), m.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.svc.activateRevenueMapping(requested, m.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: updated => {
+        if (this.stale(requested)) { this.activating.set(false); return; }
         this.mapping.set(updated);
         this.links.set(this.linksFrom(updated));
         this.activating.set(false);
         this.success.set(this.translate.instant('REPORTING.PL_CATALOGUE.ACTIVATE_SUCCESS'));
       },
       error: err => {
+        if (this.stale(requested)) { this.activating.set(false); return; }
         this.error.set(this.errorMessage(err, 'REPORTING.PL_CATALOGUE.ACTIVATE_ERROR'));
         this.activating.set(false);
       },
@@ -256,8 +279,13 @@ export class PlRevenueMappingTabComponent {
   }
 
   openHistory(): void {
-    this.svc.getRevenueMappingHistory(this.paysId()).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ next: v => this.history.set(v), error: () => this.history.set([]) });
+    const requested = this.paysId();
+    this.history.set(null);
+    this.svc.getRevenueMappingHistory(requested).pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: v => { if (!this.stale(requested)) this.history.set(v); },
+        error: () => { if (!this.stale(requested)) this.history.set([]); },
+      });
     this.modals.open({
       title: this.translate.instant('REPORTING.PL_CATALOGUE.HISTORY.TITLE'),
       size: 'lg',
