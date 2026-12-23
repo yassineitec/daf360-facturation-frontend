@@ -2213,8 +2213,8 @@ export class AffaireDetailComponent implements OnInit {
     let runTsInvoiced = c.openingTsInvoiced ?? 0;
     let runTsPayments = c.openingTsPayments ?? 0;
     // Dépense, deux parts rangées dans la période qui contient leur date : interne (coût des
-    // lignes Timesheet, à la date du travail) et externe (factures des sous-traitants, au mois
-    // de leur situation). Le cumul part de tout ce qui précède la première période affichée.
+    // lignes Timesheet, à la date du travail) et externe (lignes de facturation validées des
+    // sous-traitants, payées ou non, au mois de leur période). Le cumul part de tout ce qui précède la première période affichée.
     const day = (d: string | null | undefined) => (d ?? '').slice(0, 10);
     const internes = this.chartExpenseLignes().map(l => ({ date: day(l.date), montant: l.costAmount ?? 0 }));
     const externes = this.chartExternalExpenses().map(l => ({ date: day(l.date), montant: l.montant ?? 0 }));
@@ -2230,9 +2230,18 @@ export class AffaireDetailComponent implements OnInit {
       const ts = b.tsWip ?? zero;
       const expInt = sumIn(internes, b);
       const expExt = sumIn(externes, b);
-      if (!cumul) return { bucket: b, invoiced: b.invoiced, tsInvoiced: b.tsInvoiced ?? 0, wip: b.wip, tsWip: ts,
-                           payments: b.payments, tsPayments: b.tsPayments ?? 0,
-                           expense: expInt + expExt, expenseInt: expInt, expenseExt: expExt };
+      // Cumuls depuis l'origine (ouverture comprise), dans les deux vues : la courbe Résultat
+      // est toujours cumulée (demande du 2026-12-23) — facturé cumulé ÷ dépense cumulée.
+      const cumInvoiced = run.invoicedTtc + b.invoiced;
+      const cumExpense  = runExpInt + runExpExt + expInt + expExt;
+      if (!cumul) {
+        run.invoicedTtc += b.invoiced;
+        runExpInt       += expInt;
+        runExpExt       += expExt;
+        return { bucket: b, invoiced: b.invoiced, tsInvoiced: b.tsInvoiced ?? 0, wip: b.wip, tsWip: ts,
+                 payments: b.payments, tsPayments: b.tsPayments ?? 0,
+                 expense: expInt + expExt, expenseInt: expInt, expenseExt: expExt, cumInvoiced, cumExpense };
+      }
       runExpInt       += expInt;
       runExpExt       += expExt;
       runTsInvoiced   += b.tsInvoiced ?? 0;
@@ -2256,6 +2265,8 @@ export class AffaireDetailComponent implements OnInit {
         expense:  runExpInt + runExpExt,
         expenseInt: runExpInt,
         expenseExt: runExpExt,
+        cumInvoiced,
+        cumExpense,
       };
     });
   });
@@ -2345,13 +2356,13 @@ export class AffaireDetailComponent implements OnInit {
   private readonly expenseBars = computed<ChartBar[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant('AFFAIRES.DETAIL.CHARTS.' + k);
-    return this.chartSeries().map(({ bucket, expense, expenseInt, expenseExt, invoiced }) => {
+    return this.chartSeries().map(({ bucket, expense, expenseInt, expenseExt, cumInvoiced, cumExpense }) => {
       const lines = [
         this.bucketLongLabel(bucket),
         `${t('EXP_INTERNAL')} : ${this.money(expenseInt, undefined, bucket.end)}`,
         `${t('EXP_EXTERNAL')} : ${this.money(expenseExt, undefined, bucket.end)}`,
       ];
-      const pct = this.resultPct(invoiced, expense);
+      const pct = this.resultPct(cumInvoiced, cumExpense);
       if (pct != null) lines.push(`${t('EXP_RESULT_LINE')} : ${this.resultPctText(pct)}`);
       return {
         label: this.bucketShortLabel(bucket), value: expense, tooltipLines: lines,
@@ -2397,19 +2408,21 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   /**
-   * Courbe « Résultat » du graphique Dépense (demande du 2026-12-23) : facturé / dépense de
-   * chaque période, en %, même calcul que la carte Résultat. Point vert à 100 % et plus,
-   * rouge en dessous ; repère pointillé à 100 %. En vue cumulée, le ratio des cumuls.
+   * Courbe « Résultat » du graphique Dépense (demande du 2026-12-23) : toujours CUMULÉE —
+   * facturé cumulé ÷ dépense cumulée depuis l'origine de l'affaire, à la fin de chaque période,
+   * en %. Point vert à 100 % et plus, rouge en dessous ; repère pointillé à 100 %.
    */
   private readonly resultLine = computed<ChartLine>(() => {
     this.translate.currentLang();
-    const points = this.chartSeries().map(x => this.resultPct(x.invoiced, x.expense));
+    const points = this.chartSeries().map(x => this.resultPct(x.cumInvoiced, x.cumExpense));
     return {
       points,
       labels: points.map(p => p == null ? '' : this.resultPctText(p)),
       pointColors: points.map(p => p != null && p >= 100 ? '#1F8A66' : '#C23B3B'),
       color: '#2C5F6E',
       reference: 100,
+      // La courbe cumulée part de 0 % au bord gauche (demande du 2026-12-23), puis monte au premier mois.
+      origin: 0,
       format: v => this.resultPctText(v),
     };
   });

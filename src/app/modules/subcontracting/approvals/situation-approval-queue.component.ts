@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuComponent, ActionMenuItem, DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent,
-  MetricCardComponent, MetricCardOptions, ModalRef, ModalService, PaginationComponent, RadioGroupComponent, RadioOption,
+  MetricCardComponent, MetricCardOptions, ModalRef, ModalService, PaginationComponent,
   SearchToolbarComponent, SearchToolbarFilterConfig, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { FinancePaths } from '../../../core/finance-paths';
@@ -14,7 +14,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { tableTools } from '../../../shared/table-tools';
 import { StExecutionService } from '../st-execution.service';
 import { stErrorText } from '../st-error';
-import { fmtAmt, fmtPct, forfaitAmount, situationPeriodLabel, StPendingSituationDto } from '../subcontracting.model';
+import { fmtAmt, fmtPct, situationPeriodLabel, StPendingSituationDto } from '../subcontracting.model';
 
 type Decision = { kind: 'validate' | 'refuse'; situation: StPendingSituationDto } | null;
 
@@ -22,7 +22,7 @@ type Decision = { kind: 'validate' | 'refuse'; situation: StPendingSituationDto 
  * Onglet « Sous-traitance » de « Validation des dépenses » (approval-hub.component.ts) :
  * les situations mensuelles soumises (EN_VALIDATION) de toutes les sous-traitances du
  * périmètre, avec les mêmes décisions que la section Situations de la fiche sous-traitance
- * (valider par montant ou pourcentage du budget, refuser avec motif).
+ * (valider par montant, refuser avec motif).
  *
  * L'en-tête et le bandeau d'onglets appartiennent à la page : le bandeau est projeté via
  * [approvalTabs] sous les cartes KPI. `firstLoad` et `pageActions` : contrat avec le hub.
@@ -30,7 +30,7 @@ type Decision = { kind: 'validate' | 'refuse'; situation: StPendingSituationDto 
 @Component({
   selector: 'app-situation-approval-queue',
   imports: [TranslatePipe, RouterLink, ActionMenuComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
-            MetricCardComponent, PaginationComponent, RadioGroupComponent, SearchToolbarComponent,
+            MetricCardComponent, PaginationComponent, SearchToolbarComponent,
             DisplayCurrencyPipe],
   // Devise d'affichage comme les autres onglets : montant converti au taux moyen du mois de la situation.
   providers: [DatePipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
@@ -66,25 +66,27 @@ export class SituationApprovalQueueComponent {
   readonly decision = signal<Decision>(null);
   /** Erreur affichée dans la fenêtre (422 RG-12, motif manquant…) ; `error` reste celle de la liste. */
   readonly decisionError = signal<string | null>(null);
-  validation: { mode: 'MONTANT' | 'POURCENTAGE'; montant: number | null; pourcentage: number | null } =
-    { mode: 'MONTANT', montant: null, pourcentage: null };
+  /** Validation par montant seulement (le mode pourcentage n'est plus proposé). */
+  validation: { montant: number | null } = { montant: null };
   motif = '';
-
-  readonly modeOptions = computed<RadioOption[]>(() => {
-    this.translate.currentLang();
-    return (['MONTANT', 'POURCENTAGE'] as const)
-      .map(v => ({ value: v, label: this.translate.instant('SUBCONTRACTING.SIT.MODE.' + v) }));
-  });
 
   optNum(v: unknown): number | null {
     return v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null);
   }
 
+  /** Touches qui donneraient un montant négatif ou en notation scientifique : ignorées. */
+  blockSign(e: KeyboardEvent): void {
+    if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') e.preventDefault();
+  }
+  /** Montant vide, nul ou négatif (collé) : erreur sous le champ, validation refusée. */
+  amountInvalid(): boolean {
+    const m = this.validation.montant;
+    return m == null || !(Number(m) > 0);
+  }
+
   /** Montant qui sera validé (le serveur recalcule). */
   validationPreview(s: StPendingSituationDto): number {
-    return this.validation.mode === 'POURCENTAGE'
-      ? forfaitAmount(s.montantBudget, this.validation.pourcentage)
-      : Number(this.validation.montant) || 0;
+    return Number(this.validation.montant) || 0;
   }
 
   /** Budget restant après cette validation (RG-12 : ne doit pas devenir négatif). */
@@ -258,7 +260,7 @@ export class SituationApprovalQueueComponent {
     const t = (k: string) => this.translate.instant(k);
     this.decisionError.set(null);
     this.motif = '';
-    this.validation = { mode: 'MONTANT', montant: s.montantInitial, pourcentage: null };
+    this.validation = { montant: s.montantInitial };
     this.decision.set({ kind, situation: s });
     this.modalRef?.close();
     this.modalRef = this.modal.open({
@@ -296,9 +298,11 @@ export class SituationApprovalQueueComponent {
       this.run(this.exec.refuseSituation(s.id, this.motif.trim()));
       return;
     }
-    this.run(this.exec.validateSituation(s.id, this.validation.mode === 'POURCENTAGE'
-      ? { mode: 'POURCENTAGE', pourcentage: Number(this.validation.pourcentage) }
-      : { mode: 'MONTANT', montant: Number(this.validation.montant) }));
+    if (this.amountInvalid()) {
+      this.decisionError.set(this.translate.instant('SUBCONTRACTING.SIT.MONTANT_POSITIF'));
+      return;
+    }
+    this.run(this.exec.validateSituation(s.id, { mode: 'MONTANT', montant: Number(this.validation.montant) }));
   }
 
   /** Ouvre la sous-traitance dans l'onglet Sous-traitance de son affaire. */

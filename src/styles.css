@@ -268,3 +268,14 @@ daf-multi-date-picker label.text-label-md {
   letter-spacing: 0.05em !important;
   color: var(--color-outline) !important;
 }
+
+/* Champ numérique sans flèches (ascenseur) : poser class="no-spinner" sur le daf-form-field. */
+.no-spinner input[type='number']::-webkit-outer-spin-button,
+.no-spinner input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.no-spinner input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}

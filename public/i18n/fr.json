@@ -3634,7 +3634,7 @@
         "HELP_INVOICED": "Les factures émises, à leur date d'émission, quel que soit leur statut, en deux parts empilées : facturé du WIP de l'affaire (orange) et facturé des TS (orange foncé). En vue par période, la ligne pointillée est le budget prévisionnel réparti linéairement sur la durée de l'affaire, rapporté au mois, au trimestre ou à l'année : ce n'est pas un objectif saisi. En vue cumulée, c'est le budget (plus les TS intégrés s'ils sont inclus).",
         "HELP_WIP": "Le WIP déclaré dans les onglets WIP et TS WIP, en deux parts empilées : le WIP de l'affaire (bleu) et le WIP des TS (bleu foncé), sur les statuts cochés dans les filtres. Une déclaration compte dans le mois de fin de sa période. Sur toute l'affaire, TS compris et tous statuts cochés, la somme des barres est la tuile WIP. Le tableau sous le graphique donne aussi le détail par statut.",
         "HELP_PAYMENTS": "Les règlements reçus sur les factures de l'affaire, à leur date de paiement. Sur toute l'affaire, leur somme est l'encaissé de la jauge « Santé du projet ». En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
-        "HELP_EXPENSE": "Deux dépenses empilées par période. Dépense interne : le coût des heures saisies dans Timesheet sur l'affaire (onglet Dépense interne), à la date du travail. Dépense externe : les factures des sous-traitants (onglet Sous-traitance), au mois de leur ligne de facturation. Les deux sont converties dans la devise de l'affaire. En vue cumulée, chaque barre ajoute les périodes précédentes.",
+        "HELP_EXPENSE": "Deux dépenses empilées par période. Dépense interne : le coût des heures saisies dans Timesheet sur l'affaire (onglet Dépense interne), à la date du travail. Dépense externe : les lignes de facturation validées des sous-traitants (onglet Sous-traitance), payées ou non, au mois de leur période ; montant de la facture si elle est saisie, sinon montant validé. Les deux sont converties dans la devise de l'affaire. En vue cumulée, chaque barre ajoute les périodes précédentes.",
         "HELP_COMPARE": "Les séries choisies au Ctrl + clic, côte à côte par période, dans l'ordre du chemin de l'argent : WIP déclaré (statuts cochés), facturé (factures émises à leur date d'émission) et encaissé (règlements à leur date de paiement). Les barres sont groupées et non empilées. Quand facturé et encaissé sont affichés ensemble, le taux rapporte l'encaissé au facturé. En vue cumulée, la ligne pointillée est le budget (plus les TS intégrés s'ils sont inclus).",
         "FILTERS_TITLE": "Filtrer les graphiques",
         "CLEAR_ALL": "Tout effacer",
@@ -3714,7 +3714,7 @@
         "EXP_INTERNAL": "Dépense interne",
         "EXP_EXTERNAL": "Dépense externe",
         "EXP_KPI_LABEL": "Résultat",
-        "EXP_RESULT_LINE": "Résultat (facturé / dépense)",
+        "EXP_RESULT_LINE": "Résultat cumulé (facturé / dépense)",
         "EXP_KPI_INVOICED": "Total facturé",
         "EXP_KPI_EXPENSE": "Total dépense",
         "WIP_HT": "WIP",
@@ -8565,7 +8565,8 @@
         "HEURE_OTHER": "heures",
         "LIVRABLE_ONE": "livrable",
         "LIVRABLE_OTHER": "livrables"
-      }
+      },
+      "MONTANT_POSITIF": "Saisissez un montant supérieur à 0."
     },
     "AV": {
       "TITLE": "Avenants",

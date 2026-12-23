@@ -108,23 +108,16 @@
         <p class="text-body-sm text-on-surface-variant">
           {{ 'SUBCONTRACTING.SIT_QUEUE.SUBMITTED_AMOUNT' | translate: { amount: fmtAmt(s.montantInitial, s.devise) } }}
         </p>
-        <daf-radio-group [options]="modeOptions()" [selected]="validation.mode"
-                         [config]="{ layout: 'horizontal' }"
-                         (selectedChange)="validation.mode = $any($event)" />
+        <!-- Validation par montant seulement (« Par pourcentage » retiré le 2026-12-23). -->
         <div class="flex flex-wrap items-end gap-2">
-          @if (validation.mode === 'MONTANT') {
-            <daf-form-field class="w-56" data-field="montant"
-              [value]="validation.montant"
-              (valueChange)="validation.montant = optNum($event)"
-              [options]="{ type: 'number', align: 'end', suffixText: s.devise,
-                           label: ('SUBCONTRACTING.SIT.MONTANT_VALIDE' | translate) }" />
-          } @else {
-            <daf-form-field class="w-56" data-field="pourcentage"
-              [value]="validation.pourcentage"
-              (valueChange)="validation.pourcentage = optNum($event)"
-              [options]="{ type: 'number', align: 'end', suffixText: '%',
-                           label: ('SUBCONTRACTING.SIT.PCT_VALIDE' | translate) }" />
-          }
+          <!-- Sans flèches (no-spinner) ; « - », « + » et « e » bloqués : pas de montant négatif. -->
+          <daf-form-field class="no-spinner w-56" data-field="montant"
+            [value]="validation.montant"
+            (keydown)="blockSign($event)"
+            (valueChange)="validation.montant = optNum($event)"
+            [options]="{ type: 'number', align: 'end', suffixText: s.devise,
+                         label: ('SUBCONTRACTING.SIT.MONTANT_VALIDE' | translate),
+                         error: amountInvalid() ? ('SUBCONTRACTING.SIT.MONTANT_POSITIF' | translate) : undefined }" />
         </div>
         <p class="rounded-lg bg-surface-container-low px-3 py-2 text-body-sm font-semibold text-on-surface">
           {{ 'SUBCONTRACTING.SIT.VALIDATE_PREVIEW' | translate: { amount: fmtAmt(validationPreview(s), s.devise), budget: fmtAmt(s.montantBudget, s.devise) } }}

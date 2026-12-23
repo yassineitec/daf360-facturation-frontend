@@ -3634,7 +3634,7 @@
         "HELP_INVOICED": "Issued invoices, on their issue date, whatever their status, in two stacked parts: invoiced from the project's WIP (orange) and invoiced from VOs (dark orange). In per-period view, the dashed line is the forecast budget spread linearly over the project duration, per month, quarter or year: it is not an entered target. In cumulative view, it is the budget (plus integrated VOs when included).",
         "HELP_WIP": "The WIP declared in the WIP and VO WIP tabs, in two stacked parts: the project's WIP (blue) and the VOs' WIP (dark blue), over the statuses ticked in the filters. A declaration counts in the month its period ends. Over the whole project, VOs included and every status ticked, the bars add up to the WIP tile. The table under the chart also breaks it down by status.",
         "HELP_PAYMENTS": "Payments received on the project's invoices, on their payment date. Over the whole project, they add up to the collected amount of the « Project health » gauge. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
-        "HELP_EXPENSE": "Two expenses stacked per period. Internal expense: the cost of the hours logged in Timesheet on the project (Internal expense tab), on the work date. External expense: the subcontractors' invoices (Subcontracting tab), in the month of their billing line. Both are converted into the project currency. In cumulative view, each bar adds the previous periods.",
+        "HELP_EXPENSE": "Two expenses stacked per period. Internal expense: the cost of the hours logged in Timesheet on the project (Internal expense tab), on the work date. External expense: the subcontractors' validated billing lines (Subcontracting tab), paid or not, in the month of their period; invoice amount if entered, otherwise the validated amount. Both are converted into the project currency. In cumulative view, each bar adds the previous periods.",
         "HELP_COMPARE": "The series picked with Ctrl + click, side by side per period, in the order money flows: declared WIP (ticked statuses), invoiced (issued invoices on their issue date) and collected (payments on their payment date). Bars are grouped, not stacked. When invoiced and collected are shown together, the rate compares collected to invoiced. In cumulative view, the dashed line is the budget (plus integrated VOs when included).",
         "FILTERS_TITLE": "Filter the charts",
         "CLEAR_ALL": "Clear all",
@@ -3714,7 +3714,7 @@
         "EXP_INTERNAL": "Internal expense",
         "EXP_EXTERNAL": "External expense",
         "EXP_KPI_LABEL": "Result",
-        "EXP_RESULT_LINE": "Result (invoiced / expense)",
+        "EXP_RESULT_LINE": "Cumulative result (invoiced / expense)",
         "EXP_KPI_INVOICED": "Total invoiced",
         "EXP_KPI_EXPENSE": "Total expense",
         "WIP_HT": "WIP",
@@ -8565,7 +8565,8 @@
         "HEURE_OTHER": "hours",
         "LIVRABLE_ONE": "deliverable",
         "LIVRABLE_OTHER": "deliverables"
-      }
+      },
+      "MONTANT_POSITIF": "Enter an amount greater than 0."
     },
     "AV": {
       "TITLE": "Amendments",

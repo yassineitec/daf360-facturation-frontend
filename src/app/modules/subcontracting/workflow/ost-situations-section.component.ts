@@ -178,6 +178,12 @@ export class OstSituationsSectionComponent {
 
   /** Champ numérique de la lib : vide → null. */
   optNum(v: unknown): number | null { return v == null || v === '' ? null : (Number.isFinite(Number(v)) ? Number(v) : null); }
+  /** Comme optNum, mais une valeur négative (collée) est écartée. */
+  nonNeg(v: unknown): number | null { const n = this.optNum(v); return n != null && n < 0 ? null : n; }
+  /** Touches qui donneraient un nombre négatif ou en notation scientifique : ignorées. */
+  blockSign(e: KeyboardEvent): void {
+    if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') e.preventDefault();
+  }
 
 
   readonly columns = computed<TableColumn[]>(() => {

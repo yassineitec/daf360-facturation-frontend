@@ -201,7 +201,8 @@
                       (selectedChange)="onDeviseSelect($event)" />
         </div>
         <div data-field="montantPropose">
-          <daf-form-field [value]="form.montantPropose" (valueChange)="form.montantPropose = optNum($event)"
+          <!-- Champs numériques de la pop-up : sans flèches (no-spinner), signes bloqués, négatif collé écarté. -->
+          <daf-form-field class="no-spinner" [value]="form.montantPropose" (keydown)="blockSign($event)" (valueChange)="form.montantPropose = nonNeg($event)"
             [options]="{ type: 'number', disabled: !!editingId(), suffixText: form.devise ?? undefined,
                          required: amountRequired(),
                          label: ((amountRequired() ? 'SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE_REQ' : 'SUBCONTRACTING.NEGO.FIELD_MONTANT_DEMANDE') | translate),
@@ -271,14 +272,14 @@
                 <daf-form-field [value]="l.libelle" (valueChange)="l.libelle = asStr($event)"
                   [options]="{ type: 'text', maxLength: 200, placeholder: ((liv ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate) }" />
                 @if (liv) {
-                  <daf-form-field [value]="l.quantitePrevue" (valueChange)="l.quantitePrevue = optNum($event)"
+                  <daf-form-field class="no-spinner" [value]="l.quantitePrevue" (keydown)="blockSign($event)" (valueChange)="l.quantitePrevue = nonNeg($event)"
                     [options]="{ type: 'number', align: 'end', placeholder: ('SUBCONTRACTING.TARIF.QTE_PREVUE' | translate) }" />
                 } @else {
                   <!-- Unité : liste Jour / Heure (valeurs JOUR / HEURE enregistrées telles quelles). -->
                   <daf-select [options]="uniteOptions()" [selected]="l.unite ? [l.unite] : []" [config]="{ fullWidth: true }"
                               (selectedChange)="l.unite = $event[0] || l.unite" />
                 }
-                <daf-form-field [value]="l.tarif" (valueChange)="l.tarif = optNum($event)"
+                <daf-form-field class="no-spinner" [value]="l.tarif" (keydown)="blockSign($event)" (valueChange)="l.tarif = nonNeg($event)"
                   [options]="{ type: 'number', align: 'end', suffixText: form.devise ?? undefined,
                                placeholder: liv ? ('SUBCONTRACTING.TARIF.TARIF_UNIT_PH' | translate) : undefined,
                                error: tarifLineInvalid(l) ? ('SUBCONTRACTING.TARIF.TARIF_REQUIRED' | translate) : undefined }" />

@@ -16,6 +16,9 @@ export interface ChartLine {
   color: string;
   /** Repère horizontal en pointillé (100 % : le facturé couvre tout juste la dépense). */
   reference?: number;
+  /** Point de départ au bord gauche du graphique (0 % : la courbe part de l'origine, puis monte au
+   *  premier point). Absent : la courbe commence au premier point. */
+  origin?: number;
   /** Texte d'une graduation de l'axe de droite. */
   format: (v: number) => string;
 }
@@ -318,8 +321,12 @@ export class ChartValuesDirective implements AfterViewInit, OnDestroy {
         'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
       run = [];
     };
+    // Départ à l'origine : un point au bord gauche, relié au premier point s'il existe.
+    const start = line.origin != null && pts[0] ? { x: p.left, y: y(line.origin) } : null;
+    if (start) run.push(`${start.x},${start.y}`);
     pts.forEach(pt => { if (pt) run.push(`${pt.x},${pt.y}`); else flush(); });
     flush();
+    if (start) el('circle', { cx: start.x, cy: start.y, r: 3, fill: line.color, stroke: line.color, 'stroke-width': 1 });
     for (const pt of pts) {
       if (!pt) continue;
       el('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#fff', stroke: line.pointColors[pt.i] ?? line.color, 'stroke-width': 2 });

@@ -152,24 +152,32 @@
                  montant de la ligne ; total en pied. Le serveur recalcule à l'enregistrement. -->
             @if (lines.length) {
               <div class="overflow-hidden rounded-xl border border-outline-variant/50" data-lines-table>
-                <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_10rem_minmax(0,1fr)] items-center gap-3 bg-surface-container-low px-4 py-2 text-label-caps text-outline">
+                <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_12rem_minmax(0,1fr)] items-center gap-3 bg-surface-container-low px-4 py-2 text-label-caps text-outline">
                   <span>{{ (o.typeContrat === 'LIVRABLE' ? 'SUBCONTRACTING.TARIF.LIVRABLE' : 'SUBCONTRACTING.TARIF.POSTE') | translate }}</span>
                   <span>{{ 'SUBCONTRACTING.TARIF.TARIF' | translate }}</span>
                   <span>{{ 'SUBCONTRACTING.SIT.COL_QTE' | translate }}</span>
                   <span class="text-right">{{ 'SUBCONTRACTING.SIT.COL_MONTANT' | translate }}</span>
                 </div>
                 @for (l of lines; track l.tarifLigneId) {
-                  <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_10rem_minmax(0,1fr)] items-center gap-3 border-t border-outline-variant/30 px-4 py-2"
+                  <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_12rem_minmax(0,1fr)] items-center gap-3 border-t border-outline-variant/30 px-4 py-2"
                        [attr.data-line]="l.tarifLigneId">
                     <span class="truncate text-body-md font-semibold text-on-surface" [title]="l.libelle">{{ l.libelle }}</span>
                     <span class="text-body-sm tabular-nums text-on-surface-variant">{{ tarifLabel(l) }}</span>
-                    <daf-form-field [value]="l.quantite" (valueChange)="l.quantite = optNum($event)"
-                      [options]="{ type: 'number', align: 'end', suffixText: unitLabel(l, l.quantite) || undefined }" />
+                    <!-- Sans flèches (no-spinner) ; « - », « + », « e » bloqués : pas de quantité négative.
+                         L'unité (jours, heures, livrables) est écrite à côté du champ, pas en suffixe : un
+                         suffixe long passait sur le chiffre. -->
+                    <div class="flex items-center gap-2">
+                      <daf-form-field class="no-spinner min-w-0 flex-1" [value]="l.quantite" (keydown)="blockSign($event)" (valueChange)="l.quantite = nonNeg($event)"
+                        [options]="{ type: 'number', align: 'end' }" />
+                      @if (unitLabel(l, l.quantite); as u) {
+                        <span data-unit class="w-16 shrink-0 text-body-sm text-on-surface-variant">{{ u }}</span>
+                      }
+                    </div>
                     <span class="text-right text-body-md tabular-nums"
                           [class]="lineAmount(l) ? 'font-semibold text-on-surface' : 'text-outline'">{{ fmtAmt(lineAmount(l), o.devise) }}</span>
                   </div>
                 }
-                <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_10rem_minmax(0,1fr)] items-center gap-3 border-t-2 border-outline-variant/60 bg-surface-container-low px-4 py-3" data-preview>
+                <div class="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_12rem_minmax(0,1fr)] items-center gap-3 border-t-2 border-outline-variant/60 bg-surface-container-low px-4 py-3" data-preview>
                   <span class="text-body-md font-bold text-on-surface">{{ 'SUBCONTRACTING.SIT.TOTAL' | translate }}</span>
                   <span class="col-span-2 text-[11px] text-on-surface-variant">{{ 'SUBCONTRACTING.SIT.TOTAL_HINT' | translate }}</span>
                   <span class="text-right text-title-md font-bold tabular-nums text-on-surface">{{ fmtAmt(previewAmount(), o.devise) }}</span>
@@ -177,8 +185,8 @@
               </div>
             }
           } @else {
-            <daf-form-field class="max-w-56" data-field="pct"
-              [value]="pct" (valueChange)="pct = optNum($event)"
+            <daf-form-field class="no-spinner max-w-56" data-field="pct"
+              [value]="pct" (keydown)="blockSign($event)" (valueChange)="pct = nonNeg($event)"
               [options]="{ type: 'number', align: 'end', suffixText: '%', required: true,
                            label: ('SUBCONTRACTING.SIT.PCT' | translate) }" />
             <p class="rounded-lg bg-surface-container-low px-3 py-2 text-body-sm font-semibold text-on-surface" data-preview>
