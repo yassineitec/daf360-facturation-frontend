@@ -6906,6 +6906,17 @@
       "GLOBAL_DEFAULT": "Défaut global (tous pays)",
       "TAB_STATUS": "Statuts",
       "TAB_MAPPING": "Catégories → lignes P&L",
+      "TAB_REVENUE": "Revenus → lignes P&L",
+      "REVENUE": {
+        "COVERAGE": "{{linked}} / {{total}} sources reliées",
+        "HELP": "Reliez chaque source de revenu calculée par le système à une seule ligne de revenu du P&L : glissez la source sur la ligne, ou cliquez sur la source puis sur la ligne. Les sources reliées aux lignes 17, 18 et 22 s'ajoutent à la saisie manuelle de la clôture. Toutes les sources doivent être reliées pour enregistrer.",
+        "COL_SOURCES": "Sources de revenu",
+        "COL_LINES": "Lignes de revenu du P&L",
+        "GROUP_TP": "Clients tiers",
+        "GROUP_IC": "Clients interco",
+        "NEGATIVE_BADGE": "(−) montant négatif",
+        "NEGATES_NOTE": "montants affichés en négatif"
+      },
       "TAB_NAV_LABEL": "Catalogue P&L",
       "SOURCE_TYPE_LABEL": "Type de source",
       "SOURCE_TYPE": {

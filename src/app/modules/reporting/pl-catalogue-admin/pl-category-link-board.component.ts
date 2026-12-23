@@ -35,7 +35,10 @@ interface Arrow {
   template: `
     <!-- Narrow screens: one select per category -->
     <div class="md:hidden flex flex-col gap-2">
-      @for (c of categories(); track c.code) {
+      @for (c of categories(); track c.code; let i = $index) {
+        @if (groupHeaderAt(i); as g) {
+          <div class="pt-2 text-xs font-semibold text-neutral-600">{{ g }}</div>
+        }
         <div class="flex flex-col gap-1 rounded-xl border px-3 py-2"
              [class.border-danger]="!links()[c.code]" [class.border-neutral-200]="!!links()[c.code]">
           <span class="text-sm font-medium text-neutral-800">{{ c.labelFr }}</span>
@@ -57,9 +60,12 @@ interface Arrow {
 
       <div class="flex flex-col gap-2 min-w-0">
         <div class="text-xs font-medium text-neutral-500 pb-1">
-          {{ 'REPORTING.PL_CATALOGUE.LINKS.COL_CATEGORIES' | translate }}
+          {{ leftTitleKey() | translate }}
         </div>
-        @for (c of categories(); track c.code) {
+        @for (c of categories(); track c.code; let i = $index) {
+          @if (groupHeaderAt(i); as g) {
+            <div class="pt-2 text-xs font-semibold text-neutral-600">{{ g }}</div>
+          }
           <div class="group relative flex items-center gap-2 rounded-xl border bg-white px-3 py-2 transition-shadow cursor-grab"
                [attr.data-cat]="c.code"
                [class.border-danger]="!links()[c.code]"
@@ -77,6 +83,9 @@ interface Arrow {
                     (click)="togglePending(c.code)">
               <span class="block truncate text-sm font-medium text-neutral-800" [title]="c.labelFr">{{ c.labelFr }}</span>
               <span class="block truncate text-xs text-neutral-500">{{ c.code }}</span>
+              @if (badges()[c.code]; as b) {
+                <span class="mt-0.5 inline-block rounded bg-neutral-100 px-1.5 text-[11px] font-medium text-neutral-600">{{ b }}</span>
+              }
             </button>
             @if (links()[c.code]) {
               <button type="button"
@@ -101,7 +110,7 @@ interface Arrow {
 
       <div class="flex flex-col gap-2 min-w-0">
         <div class="text-xs font-medium text-neutral-500 pb-1">
-          {{ 'REPORTING.PL_CATALOGUE.LINKS.COL_LINES' | translate }}
+          {{ rightTitleKey() | translate }}
         </div>
         @for (l of costLines(); track l.id) {
           <button type="button"
@@ -120,7 +129,12 @@ interface Arrow {
             <span class="w-10 shrink-0 text-xs font-semibold tabular-nums text-neutral-500">
               {{ l.excelRow ? ('REPORTING.PL_CATALOGUE.LINKS.ROW' | translate: { row: l.excelRow }) : '—' }}
             </span>
-            <span class="flex-1 min-w-0 truncate text-sm font-medium text-neutral-800">{{ lineLabel(l) }}</span>
+            <span class="flex-1 min-w-0">
+              <span class="block truncate text-sm font-medium text-neutral-800">{{ lineLabel(l) }}</span>
+              @if (lineNotes()[l.id]; as note) {
+                <span class="block truncate text-xs text-warning">{{ note }}</span>
+              }
+            </span>
             <span class="rounded-full px-2 py-0.5 text-xs tabular-nums"
                   [class.bg-primary/10]="countFor(l.id) > 0" [class.text-primary]="countFor(l.id) > 0"
                   [class.bg-neutral-100]="countFor(l.id) === 0" [class.text-neutral-400]="countFor(l.id) === 0">
@@ -167,6 +181,23 @@ export class PlCategoryLinkBoardComponent {
   readonly costLines = input.required<PlCostLineDto[]>();
   /** categoryCode → linked cost line id. */
   readonly links = input.required<Record<string, number>>();
+  /** Optional: categoryCode → group title; a header is shown whenever the group changes. */
+  readonly groupOf = input<Record<string, string>>({});
+  /** Optional: lineId → note shown under the line label (e.g. « montants affichés en négatif »). */
+  readonly lineNotes = input<Record<number, string>>({});
+  /** Optional: categoryCode → small badge next to the label (e.g. « (−) »). */
+  readonly badges = input<Record<string, string>>({});
+  /** Optional column titles (translation keys); default = the cost tab's. */
+  readonly leftTitleKey = input('REPORTING.PL_CATALOGUE.LINKS.COL_CATEGORIES');
+  readonly rightTitleKey = input('REPORTING.PL_CATALOGUE.LINKS.COL_LINES');
+
+  /** Group title to print before category `i`, or null. */
+  groupHeaderAt(i: number): string | null {
+    const cats = this.categories();
+    const g = this.groupOf()[cats[i].code];
+    if (!g) return null;
+    return i === 0 || this.groupOf()[cats[i - 1].code] !== g ? g : null;
+  }
   readonly linkChange = output<CategoryLinkChange>();
 
   private readonly board = viewChild<ElementRef<HTMLElement>>('board');
