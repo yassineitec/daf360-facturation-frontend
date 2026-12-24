@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  MissingCashRowDto, PlReportDetailDto, PlReportDto, PlTemplateViewDto, ReceivableLineDto,
+  PlReportDetailDto, PlReportDto, PlTemplateViewDto,
   ReopenReportRequest, RequestAmendmentRequest, TemplateGridDto, TemplateOverrideChange,
 } from './pl-reporting.model';
 
@@ -74,32 +74,5 @@ export class PlReportService {
   /** Only valid on a GROUP_ACCEPTED report. `FACT_ACCEPT_PL_REPORT`. */
   reopen(id: number, dto: ReopenReportRequest): Observable<PlReportDto> {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/reopen`, dto);
-  }
-
-  /**
-   * Binary downloads — `Content-Disposition` (filename) is already set server-side.
-   * The actual download-trigger code (creating an `<a>`, `URL.createObjectURL`, etc.)
-   * belongs to the component that calls this (Task 3.2's report-detail screen).
-   */
-  exportXlsx(id: number): Observable<Blob> {
-    return this.http.get(`${this.base}/pl-reports/${id}/export.xlsx`, { responseType: 'blob' });
-  }
-
-  exportPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.base}/pl-reports/${id}/export.pdf`, { responseType: 'blob' });
-  }
-
-  // ── Cash position (Receivables / Missing Cash) -- `FACT_VIEW_PL_REPORT`. ──────────────────
-
-  getReceivables(paysId: number): Observable<ReceivableLineDto[]> {
-    const params = new HttpParams().set('paysId', String(paysId));
-    return this.http.get<ReceivableLineDto[]>(`${this.base}/pl-reports/receivables`,
-      { params, withCredentials: true });
-  }
-
-  getMissingCash(paysId: number): Observable<MissingCashRowDto[]> {
-    const params = new HttpParams().set('paysId', String(paysId));
-    return this.http.get<MissingCashRowDto[]>(`${this.base}/pl-reports/missing-cash`,
-      { params, withCredentials: true });
   }
 }

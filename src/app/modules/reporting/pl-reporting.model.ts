@@ -290,43 +290,6 @@ export interface UpsertSubmissionCalendarRequest {
   deadline: string;
 }
 
-// ── Cash position (Receivables / Missing Cash) ──────────────────────────────
-
-/** `GET /api/fact/pl-reports/receivables?paysId=` -- one currently-unpaid invoice, with ageing
- *  against its due date. `clientType` is always `"External"` today (a real, current backend
- *  fact -- see `CashPositionService`'s `CLIENT_TYPE_EXTERNAL` constant -- not a placeholder). */
-export interface ReceivableLineDto {
-  invoiceNumber: string;
-  clientName: string;
-  clientType: string;
-  emittedAt: string;
-  dueDate: string;
-  amountIncTax: number;
-  amountExTax: number;
-  currency: string;
-  daysAgeing: number;
-  ageingCategory: 'Not Overdue' | '<30 Days' | '31-60 Days'
-                | '61-180 Days' | '181-365 Days' | '> 365 Days';
-}
-
-/** `GET /api/fact/pl-reports/missing-cash?paysId=` -- one row per affaire with open receivables
- *  and/or unbilled WIP. `wipTotal` is a single figure, not broken down by age: no per-affaire
- *  WIP-ageing data source exists in the backend today (v1 scope, documented on the Java DTO).
- *  Rows arrive pre-sorted descending by `missingCashTotal` -- do not re-sort client-side. */
-export interface MissingCashRowDto {
-  projectRef: string;
-  arTotal: number;
-  arNotOverdue: number;
-  arLt1Month: number;
-  ar1To2Months: number;
-  ar2To3Months: number;
-  ar3To6Months: number;
-  ar6To12Months: number;
-  arGt1Year: number;
-  wipTotal: number;
-  missingCashTotal: number;
-}
-
 /** One cost line still in the approval chain, returned in the 422 body of a refused period close
  *  (`blockingLines`) so the screen can link straight to its cost invoice. */
 export interface PlCloseBlockingLine {

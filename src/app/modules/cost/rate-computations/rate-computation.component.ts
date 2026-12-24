@@ -341,7 +341,7 @@ export class RateComputationComponent implements OnInit {
       { key: 'BILLABLE_SALARIES',    value: this.fmtLocal(rc.billableSalaries, rc),     options: sub('engineering') },
       { key: 'NONBILLABLE_SALARIES', value: this.fmtLocal(rc.nonbillableSalaries, rc),  options: sub('support_agent') },
       { key: 'POOL_CATEGORIES',      value: this.fmtLocal(rc.poolCategoriesCost, rc),   options: sub('category') },
-      { key: 'OVERHEAD_POOL',        value: this.fmtLocal(rc.overheadPool, rc),         options: main('savings') },
+      { key: 'OVERHEAD_POOL',        value: this.fmtLocal(rc.overheadPool, rc),         options: main('account_balance_wallet') },
       { key: 'ETPT',                 value: this.fmtNumber(rc.etpt, 3),                 options: main('groups') },
       { key: 'SELLABLE_HOURS',       value: this.fmtNumber(rc.sellableHoursPerEtpt),    options: main('schedule') },
       { key: 'OVERHEAD_PER_HOUR',    value: this.fmtLocal(rc.overheadPerHour, rc),      options: main('timer') },

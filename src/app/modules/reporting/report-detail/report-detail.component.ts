@@ -6,13 +6,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AccordionCardComponent, BadgeCell, BadgeOptions, BarChartComponent, ButtonComponent, DafCellDirective, DataTableComponent,
-  FormFieldComponent, FormFieldOptions, MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
+  AccordionCardComponent, BadgeOptions, BarChartComponent, ButtonComponent, DafCellDirective, DataTableComponent,
+  DrawerComponent, FormFieldComponent, FormFieldOptions, MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
   ProgressBarComponent, RadioGroupComponent, RadioOption, SearchToolbarComponent, SectionCardComponent,
-  TableColumn, TableConfig, TableRow, TabsComponent, tabParam,
+  SelectComponent, SelectOption, SkeletonComponent, TableColumn, TableConfig, TableRow, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  AccordionCardOptions, BarChartBar, BarChartOptions, BreadcrumbItem, ButtonOptions, FilterField, FilterResult,
+  AccordionCardOptions, BarChartBar, BarChartOptions, BreadcrumbItem, ButtonOptions, DrawerConfig, FilterField, FilterResult,
   MetricCardOptions, MetricDelta, PageHeaderBadge, ProgressBarOptions, SearchToolbarFilterConfig, TabItem,
 } from '@khalilrebhiitec/daf360';
 
@@ -28,14 +28,12 @@ import { AffaireService } from '../../affaires/affaire.service';
 import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
 import { PlReportService } from '../pl-report.service';
 import { PlPeriodService } from '../pl-period.service';
-import { PlFxRateAdminService } from '../pl-fx-rate-admin.service';
-import { RatesUsedPanelRowDto } from '../pl-fx-rate.model';
 import { VarianceCommentaryService } from '../variance-commentary.service';
 import { PlTemplateGridComponent } from '../pl-template-grid/pl-template-grid.component';
 import { ToastService } from '../../../core/toast.service';
 import {
-  MissingCashRowDto, PlPeriodDto, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
-  ReceivableLineDto, ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
+  PlPeriodDto, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
+  ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
   VarianceSectionType, WorkbookVersion,
 } from '../pl-reporting.model';
 
@@ -68,23 +66,6 @@ const SECTION_PREVIEW_LENGTH = 90;
 // ── Client-side table filters — same helpers as the affaire detail's TS/factures/paiements
 //    toolbars (each list is loaded whole, so filtering never needs a backend call). ──────────
 
-/** Jour calendaire local → 'yyyy-MM-dd' — jamais toISOString() (UTC, décale d'un jour). */
-function toIsoDay(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** Un jour ('yyyy-MM-dd…' ou date-heure ISO) dans la plage du filtre `daterange` (1 date =
- *  un seul jour). Sans plage : tout passe ; plage mais pas de date : exclu. */
-function inDayRange(value: string | null | undefined, range: Date[] | null): boolean {
-  if (!range || !range.length) return true;
-  if (!value) return false;
-  const day  = value.length <= 10 ? value : toIsoDay(new Date(value));
-  const from = toIsoDay(range[0]);
-  const to   = toIsoDay(range[1] ?? range[0]);
-  return day >= from && day <= to;
-}
-
 /** Borne de montant saisie en texte ('1 500,50' accepté) → nombre, ou null si vide/invalide. */
 function parseAmount(raw: string): number | null {
   const s = raw.replace(/\s/g, '').replace(',', '.');
@@ -108,12 +89,6 @@ function asFilterValue(result: FilterResult, key: string): string {
   return typeof v === 'string' ? v : '';
 }
 
-/** `daterange` émet Date[] (1 ou 2 dates) ; tout le reste → null. */
-function asDateRange(result: FilterResult, key: string): Date[] | null {
-  const v = result[key];
-  return Array.isArray(v) && v.length ? v as Date[] : null;
-}
-
 function asText(result: FilterResult, key: string): string {
   const v = result[key];
   return typeof v === 'string' ? v : '';
@@ -122,29 +97,12 @@ function asText(result: FilterResult, key: string): string {
 /** Recap "Écart" filter values. */
 type VarianceFilter = '' | 'over' | 'under' | 'no-budget';
 
-/**
- * `daf-badge` variant per `ReceivableLineDto.ageingCategory` -- green-to-red severity, same
- * variant vocabulary this file already uses (`success`/`info`/`warning`) plus `danger` for the
- * two most-overdue buckets (a valid `BadgeVariant` not yet used elsewhere in *this* file, but the
- * house-standard choice for ageing severity -- see `payments-display.ts`'s `retardVariant`, which
- * already escalates days-late to `warning`/`danger` the same way). The i18n key suffix lets the
- * raw backend string (not translatable as-is, e.g. `"<30 Days"`) resolve to a proper FR/EN label. */
-const AGEING_BADGE: Record<string, { key: string; variant: NonNullable<BadgeOptions['variant']> }> = {
-  'Not Overdue':  { key: 'NOT_OVERDUE', variant: 'success' },
-  '<30 Days':     { key: 'LT_30',       variant: 'info' },
-  '31-60 Days':   { key: 'B31_60',      variant: 'warning' },
-  '61-180 Days':  { key: 'B61_180',     variant: 'warning' },
-  '181-365 Days': { key: 'B181_365',    variant: 'danger' },
-  '> 365 Days':   { key: 'GT_365',      variant: 'danger' },
-};
-
 interface LineCommentaryVm {
   line: PlReportLineDto;
   commentary: VarianceCommentaryDto | null;
 }
 
-type ReportTab = 'overview' | 'template' | 'recap' | 'commentaires' | 'tresorerie';
-type CashTab = 'receivables' | 'missing-cash';
+type ReportTab = 'overview' | 'template' | 'recap' | 'commentaires' | 'reserve';
 type CommentaryTab = 'lines' | 'sections';
 
 interface KpiTile {
@@ -177,6 +135,138 @@ const WORKFLOW_POSITION: Record<PlReportStatus, number> = {
   GROUP_ACCEPTED:      3,
   SUPERSEDED:          3,
 };
+
+// ── Vue générale : les sections de la feuille « Template » ──────────────────────────────────
+//
+// Une section = une cellule fusionnée de la colonne B du classeur (B4:B9, B11:B45, B47:B54,
+// B56:B63, + « Cash-in » ligne 65). Un groupe = une cellule fusionnée de la colonne D (ou la
+// colonne C « 3D party » pour Invoiced / WIP), ses lignes = les lignes Excel qu'elle couvre.
+// Une ligne que le serveur ne renvoie pas (9, 49, 50, 62, 63 : jamais calculées) est ignorée.
+
+/**
+ * Les 7 chiffres clés — D15, D24, D29, D38, D40, D42, D65 du classeur : les graphiques de la Vue
+ * générale, et les KPI du haut sauf les encaissements (`kpi: false`). `pct` : EBITDA %, recalculé
+ * par mois comme le serveur (EBITDA / CA brut 2). `chart` : proposé dans le graphique
+ * d'évolution mensuelle.
+ * Tous se lisent « plus haut = mieux » : les coûts sont négatifs dans le classeur, une hausse
+ * des coûts fait donc baisser la valeur (écart rouge).
+ */
+type SummaryKey = 'GR1' | 'GR2' | 'NET_REVENUE' | 'TOTAL_COSTS' | 'EBITDA' | 'EBITDA_PCT' | 'CASH_IN';
+
+interface SummaryMetricDef {
+  key: SummaryKey;
+  row: number;
+  labelKey: string;
+  icon: string;
+  tone: 'primary' | 'secondary' | 'teal';
+  pct?: boolean;
+  chart?: boolean;
+  /** `false`: kept out of the KPI cards (still in the charts). */
+  kpi?: boolean;
+}
+
+const SUMMARY_METRICS: SummaryMetricDef[] = [
+  { key: 'GR1',         row: 15, labelKey: 'REPORTING.WATERFALL.GROSS_REVENUE_1',  icon: 'receipt_long',           tone: 'primary' },
+  { key: 'GR2',         row: 24, labelKey: 'REPORTING.WATERFALL.GROSS_REVENUE_2',  icon: 'payments',               tone: 'primary',   chart: true },
+  { key: 'NET_REVENUE', row: 29, labelKey: 'REPORTING.WATERFALL.NET_REVENUE',      icon: 'trending_up',            tone: 'secondary', chart: true },
+  { key: 'TOTAL_COSTS', row: 38, labelKey: 'REPORTING.DETAIL.SUMMARY.TOTAL_COSTS', icon: 'trending_down',          tone: 'secondary', chart: true },
+  { key: 'EBITDA',      row: 40, labelKey: 'REPORTING.TABLE.EBITDA',               icon: 'account_balance_wallet', tone: 'teal',      chart: true },
+  { key: 'EBITDA_PCT',  row: 42, labelKey: 'REPORTING.WATERFALL.EBITDA_PCT',       icon: 'percent',                tone: 'teal',      pct: true },
+  { key: 'CASH_IN',     row: 65, labelKey: 'REPORTING.DETAIL.SUMMARY.CASH_IN',     icon: 'point_of_sale',          tone: 'primary',   chart: true, kpi: false },
+];
+
+/** « Comparer avec » : aucune comparaison, la moyenne mensuelle de l'année, ou un mois `m1`…`m11`. */
+type CompareId = 'none' | 'avg' | `m${number}`;
+
+
+type TplSectionId = 'kpis' | 'income' | 'assets' | 'liabilities' | 'cash';
+
+/**
+ * How a group of the sheet reads in the statement:
+ * - `group` — a header (the column-D label, collapsible) with its lines indented under it;
+ * - `lead`  — the group's first row IS its total (« Total Receivables »), the « of which » rows
+ *             indented under it (balance sheet);
+ * - `total` — a cascade subtotal (GR1, GR2, Net Revenue, Total Costs, EBITDA): a coloured band;
+ * - `line`  — a lone row outside any group (Normalization).
+ */
+type TplGroupKind = 'group' | 'lead' | 'total' | 'line';
+
+interface TplGroupDef {
+  /** Suffixe i18n `REPORTING.DETAIL.SECTIONS.GROUP.<key>` (titre d'en-tête de groupe). */
+  key: string;
+  kind: TplGroupKind;
+  rows: number[];
+}
+
+interface TplSectionDef {
+  id: TplSectionId;
+  icon: string;
+  /** `tiles`: a few headline figures (KPIs, cash-in); `statement`: the P&L / balance table. */
+  layout: 'tiles' | 'statement';
+  groups: TplGroupDef[];
+}
+
+const TEMPLATE_SECTIONS: TplSectionDef[] = [
+  { id: 'kpis', icon: 'speed', layout: 'tiles', groups: [
+    { key: 'KPIS', kind: 'line', rows: [4, 5, 6, 7, 8] },
+  ] },
+  { id: 'income', icon: 'receipt_long', layout: 'statement', groups: [
+    { key: 'THIRD_PARTY',   kind: 'group', rows: [11, 12, 13] },
+    { key: 'GR1',           kind: 'total', rows: [15] },
+    { key: 'INTERNAL_COGS', kind: 'group', rows: [17, 18, 19, 20] },
+    { key: 'NORMALIZATION', kind: 'line',  rows: [22] },
+    { key: 'GR2',           kind: 'total', rows: [24] },
+    { key: 'EXTERNAL_COGS', kind: 'group', rows: [26, 27] },
+    { key: 'NET_REVENUE',   kind: 'total', rows: [29] },
+    { key: 'SALARY',        kind: 'group', rows: [31, 32] },
+    { key: 'OTHER_COSTS',   kind: 'group', rows: [34, 35, 36] },
+    { key: 'TOTAL_COSTS',   kind: 'total', rows: [38] },
+    { key: 'EBITDA',        kind: 'total', rows: [40, 42] },
+    { key: 'EXTRAORDINARY', kind: 'group', rows: [44, 45] },
+  ] },
+  { id: 'assets', icon: 'account_balance', layout: 'statement', groups: [
+    { key: 'RECEIVABLES', kind: 'lead', rows: [47, 48, 49, 50] },
+    { key: 'WIP',         kind: 'lead', rows: [52, 53, 54] },
+  ] },
+  { id: 'liabilities', icon: 'request_quote', layout: 'statement', groups: [
+    { key: 'PAYABLES',   kind: 'lead', rows: [56, 57, 58, 59] },
+    { key: 'TO_RECEIVE', kind: 'lead', rows: [61, 62, 63] },
+  ] },
+  // `point_of_sale`, never `savings` (the piggy bank is banned from the app).
+  { id: 'cash', icon: 'point_of_sale', layout: 'tiles', groups: [
+    { key: 'CASH_IN', kind: 'line', rows: [65] },
+  ] },
+];
+
+/** One formatted figure of a row: the month's value, the YTD and their signs. */
+interface StmtFigure {
+  month: string;
+  ytd: string;
+  negative: boolean;
+  negativeYtd: boolean;
+}
+
+/** One row of the statement table. */
+type StmtRowVm =
+  | ({ kind: 'header'; key: string; label: string; open: boolean; count: number })
+  | ({ kind: 'line'; key: string; label: string; indent: boolean; strong: boolean } & StmtFigure)
+  | ({ kind: 'total'; key: string; label: string; grand: boolean; extra: string | null } & StmtFigure);
+
+/** One headline tile (KPIs, cash-in). */
+interface StatTileVm {
+  key: string;
+  label: string;
+  month: string;
+  ytd: string;
+  negative: boolean;
+}
+
+interface TplSectionVm {
+  id: TplSectionId;
+  layout: 'tiles' | 'statement';
+  rows: StmtRowVm[];
+  tiles: StatTileVm[];
+}
 
 /** Cost buckets of the snapshotted `PlPeriodDto`, in the order the cost chart draws them. */
 const COST_BUCKETS: { key: keyof PlPeriodDto; label: string }[] = [
@@ -225,7 +315,6 @@ const GUIDE_STEPS: GuideStep[] = [
   step('OVERVIEW', 'dashboard', 'report-panel', 'overview'),
   step('RECAP', 'table_chart', 'report-panel', 'recap'),
   step('COMMENTS', 'rate_review', 'report-panel', 'commentaires'),
-  step('TREASURY', 'account_balance', 'report-panel', 'tresorerie'),
   step('END', 'help'),
 ];
 
@@ -236,7 +325,7 @@ const GUIDE_STEPS: GuideStep[] = [
     PageComponent, PageHeaderComponent, SectionCardComponent, ButtonComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, RadioGroupComponent,
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
-    SearchToolbarComponent,
+    SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent,
     PageGuideComponent, PlTemplateGridComponent,
   ],
   providers: [DisplayCurrencyPipe],
@@ -271,20 +360,37 @@ const GUIDE_STEPS: GuideStep[] = [
     }
 
     /* ── Rangées de cartes : des grilles, pas du flex-wrap ─────────────────── */
-    .kpi-row, .tile-row {
+    /* 6 cartes KPI (D15, D24, D29, D38, D40, D42) sur UNE ligne dès que la colonne le
+       permet : requête de conteneur sur la colonne de droite (sa vraie largeur, pas celle de
+       l'écran), la valeur se réduit seule pour tenir (dafFitText de la lib). En dessous :
+       retour à la ligne automatique. */
+    /* Conteneur limité à la rangée de KPI : posé sur toute la colonne, il deviendrait le bloc
+       de référence des éléments en position fixe qu'elle contient (menus, popovers). */
+    .kpi-wrap { container-type: inline-size; }
+    .kpi-row {
       display:     grid;
-      gap:         1.5rem;
+      gap:         .75rem;
       align-items: stretch;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     }
-    .kpi-row  { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-    .tile-row { grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
-    .kpi-cell, .tile-cell {
+    @container (min-width: 660px) {
+      .kpi-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    }
+
+    /* Vue générale : cumul + répartition des coûts côte à côte ; invite sans comparaison. */
+    .ov-grid {
+      display:               grid;
+      gap:                   1.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      align-items:           stretch;
+    }
+    .ov-grid > daf-section-card { display: block; height: 100%; }
+    .kpi-cell {
       display:        flex;
       flex-direction: column;
       min-width:      0;
+      min-height:     118px;
     }
-    .kpi-cell  { min-height: 118px; }
-    .tile-cell { min-height: 210px; height: auto; }
 
     @media (max-width: 1400px) {
       .detail-split { gap: 1.5rem; }
@@ -299,7 +405,7 @@ const GUIDE_STEPS: GuideStep[] = [
       .detail-aside > div { position: static !important; }
     }
     @media (max-width: 640px) {
-      .kpi-row, .tile-row { gap: 1rem; }
+      .kpi-row { gap: 1rem; }
     }
 
     /* ══ PANNEAU DE DÉTAILS (colonne gauche) — mêmes classes que la fiche fournisseur ══ */
@@ -365,26 +471,139 @@ const GUIDE_STEPS: GuideStep[] = [
     .dp-flag--ok               { color: var(--color-tertiary, #00c1ad); }
     .dp-flag--ok .dp-flag__dot { background: var(--color-tertiary, #00c1ad); }
 
-    /* ══ Tuile « Du CA à l'EBITDA » : une ligne par palier ══ */
-    .wf-row {
-      display:         flex;
-      align-items:     baseline;
-      justify-content: space-between;
-      gap:             12px;
-      font-size:       12.5px;
-      color:           var(--color-on-surface-variant, #44474c);
+    /* ══ Vue générale : état financier (compte de résultat, bilan) et tuiles (KPI, cash-in) ══ */
+    .stmt-wrap { overflow-x: auto; }
+    .stmt {
+      width:           100%;
+      border-collapse: separate;
+      border-spacing:  0;
+      font-size:       13px;
+      font-variant-numeric: tabular-nums;
     }
-    .wf-row__val { font-weight: 600; color: var(--color-on-surface, #191c1e); }
-    .wf-row--total {
-      padding-top: 8px;
-      border-top:  1px solid var(--color-outline-variant, #c5c6cd);
-      font-weight: 700;
+    .stmt__th {
+      padding:        0 12px 10px;
+      font-size:      10px;
+      font-weight:    800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      text-align:     right;
+      white-space:    nowrap;
+      color:          var(--color-on-surface-variant, #44474c);
+      border-bottom:  2px solid var(--color-outline-variant, #c5c6cd);
+    }
+    .stmt__th--label  { text-align: left; padding-left: 4px; width: 50%; }
+    .stmt td, .stmt th[scope='row'] {
+      padding:       9px 12px;
+      border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
+    }
+    .stmt__label {
+      text-align:  left;
+      font-weight: 500;
+      color:       var(--color-on-surface, #191c1e);
+      padding-left: 4px !important;
+    }
+    .stmt__label--indent { padding-left: 30px !important; font-weight: 400; color: var(--color-on-surface-variant, #44474c); }
+    .stmt__num {
+      text-align:  right;
+      white-space: nowrap;
+      font-weight: 600;
       color:       var(--color-on-surface, #191c1e);
     }
-    .wf-row--total .wf-row__val { font-size: 16px; font-weight: 800; }
-    .wf-row--neg .wf-row__val   { color: var(--color-danger, #ba1a1a); }
+    .stmt__num--ytd { font-weight: 500; color: var(--color-on-surface-variant, #44474c); }
+    .stmt__line:hover td, .stmt__line:hover th { background: var(--color-surface-container-low, #f2f4f6); }
+    .stmt__line--strong .stmt__label, .stmt__line--strong .stmt__num { font-weight: 700; color: var(--color-on-surface, #191c1e); }
 
-    /* ══ Tuile « Avancement » : étapes verticales reliées par un trait ══ */
+    /* En-tête de groupe (colonne D du classeur), repliable. */
+    .stmt__group th {
+      padding:       14px 0 4px;
+      text-align:    left;
+      border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
+    }
+    .stmt__toggle {
+      display:        inline-flex;
+      align-items:    center;
+      gap:            4px;
+      padding:        2px 6px 2px 0;
+      border-radius:  6px;
+      font-size:      11px;
+      font-weight:    800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color:          var(--color-on-surface-variant, #44474c);
+      cursor:         pointer;
+    }
+    .stmt__toggle:hover { color: var(--color-on-surface, #191c1e); }
+    .stmt__toggle:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: 2px; }
+    .stmt__chevron { font-size: 18px; transition: transform .15s; }
+    .stmt__chevron--closed { transform: rotate(-90deg); }
+    @media (prefers-reduced-motion: reduce) { .stmt__chevron { transition: none; } }
+    .stmt__count { margin-left: 4px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+    /* Sous-totaux de la cascade : bandeau teinté ; EBITDA : bandeau plein. */
+    .stmt__total td, .stmt__total th {
+      background:    color-mix(in srgb, var(--color-tertiary, #00c1ad) 9%, transparent);
+      border-top:    1px solid color-mix(in srgb, var(--color-tertiary, #00c1ad) 35%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--color-tertiary, #00c1ad) 35%, transparent);
+    }
+    .stmt__total .stmt__label, .stmt__total .stmt__num { font-weight: 800; color: var(--color-on-surface, #191c1e); }
+    .stmt__total .stmt__num--ytd { font-weight: 700; }
+    .stmt__total--grand td, .stmt__total--grand th {
+      background: var(--color-primary, #1d2b3e);
+      border-color: var(--color-primary, #1d2b3e);
+    }
+    .stmt__total--grand .stmt__label, .stmt__total--grand .stmt__num { color: #fff; font-size: 14px; }
+    /* Négatif sur le bandeau sombre : rouge clair lisible (et non le rouge de .stmt-neg). */
+    .stmt__total--grand .stmt-neg { color: #ffb4ab !important; }
+    .stmt__total td:first-child, .stmt__total th:first-child { border-radius: 8px 0 0 8px; }
+    .stmt__total td:last-child { border-radius: 0 8px 8px 0; }
+    .stmt__chip {
+      display:       inline-block;
+      margin-left:   8px;
+      padding:       1px 8px;
+      border-radius: 999px;
+      font-size:     11px;
+      font-weight:   700;
+      background:    rgba(255, 255, 255, .18);
+    }
+
+    .stmt-neg { color: var(--color-danger, #ba1a1a) !important; }
+
+    @media (max-width: 720px) {
+      .stmt__th--label { width: auto; }
+    }
+
+    /* Tuiles : indicateurs opérationnels, encaissements. */
+    .stat-grid {
+      display:               grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap:                   1rem;
+    }
+    .stat {
+      display:        flex;
+      flex-direction: column;
+      gap:            4px;
+      padding:        16px 18px;
+      border-radius:  12px;
+      background:     var(--color-surface-container-low, #f2f4f6);
+    }
+    .stat__label {
+      font-size:      10px;
+      font-weight:    800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color:          var(--color-on-surface-variant, #44474c);
+    }
+    .stat__value {
+      font-size:   22px;
+      font-weight: 800;
+      line-height: 1.2;
+      color:       var(--color-on-surface, #191c1e);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .stat__ytd { font-size: 11px; color: var(--color-on-surface-variant, #44474c); }
+
+    /* ══ Tiroir « Activité » : étapes verticales reliées par un trait ══ */
     .step {
       position:    relative;
       display:     flex;
@@ -446,15 +665,9 @@ export class ReportDetailComponent implements OnInit {
   private readonly modals        = inject(ModalService);
   private readonly userStore     = inject(UserStore);
   private readonly currencyContext = inject(CurrencyContextService);
-  private readonly fxRateSvc     = inject(PlFxRateAdminService);
   private readonly rates         = inject(CurrencyRateService);
   private readonly displaySvc    = inject(CurrencyDisplayService);
   private readonly toast         = inject(ToastService);
-
-  /** WP6(h) -- gates the "rates used" button's very existence, same reasoning as the FX-rates
-   *  admin tab (`pl-catalogue-admin.component.ts`): Finance-internal, not a general
-   *  P&L-reporting-consumer concern. Server re-gates every call regardless. */
-  readonly canManageFxRates = computed(() => this.userStore.hasPermission('FACT_MANAGE_FX_RATES'));
   private readonly clientSvc     = inject(ClientService);
   private readonly affaireSvc    = inject(AffaireService);
   private readonly router        = inject(Router);
@@ -476,8 +689,6 @@ export class ReportDetailComponent implements OnInit {
   error       = signal<string | null>(null);
   actionError = signal<string | null>(null);
   actionSaving = signal(false);
-  exportingXlsx = signal(false);
-  exportingPdf  = signal(false);
   isExportingWorkbook = signal(false);
   isExportingCustomWorkbook = signal(false);
 
@@ -495,15 +706,11 @@ export class ReportDetailComponent implements OnInit {
   isLoadingTemplate = signal(false);
   templateRows      = signal<PlTemplateRowDto[]>([]);
   templateError     = signal(false);
-
-  // ── Cash position (Receivables / Missing Cash) -- lazy-loaded when the tab first opens ─────
-  receivablesLoaded    = signal(false);
-  isLoadingReceivables = signal(false);
-  receivables          = signal<ReceivableLineDto[]>([]);
-
-  missingCashLoaded    = signal(false);
-  isLoadingMissingCash = signal(false);
-  missingCash          = signal<MissingCashRowDto[]>([]);
+  /** Les lignes du Template n'ont encore jamais été reçues : KPI et graphiques de la vue
+   *  générale montrent un squelette (et pas « … » ni un graphique vide qui se lirait « 0 »). */
+  readonly templatePending = computed(() => this.isLoadingTemplate() && !this.templateRows().length);
+  /** La période (coûts du mois) arrive avec les commentaires, après le rapport. */
+  readonly periodPending = computed(() => !!this.report() && !this.period() && !this.actionError());
 
   /** Country reference list — only to name the report's `paysId` in the header and panel. */
   private readonly paysList = signal<PaysRefDto[]>([]);
@@ -558,20 +765,12 @@ export class ReportDetailComponent implements OnInit {
       if (rawId != null && rawId !== '' && !Number.isNaN(numId)) this.load(numId);
     });
 
-    // Treasury tab: the shown sub-part (receivables / missing cash) loads the first time it
-    // is displayed, once the period (and so its paysId) is known — replaces the old
-    // per-table "Afficher" buttons.
-    effect(() => {
-      if (this.activeTab() !== 'tresorerie' || !this.period()) return;
-      const sub = this.cashTab();
-      untracked(() => sub === 'receivables' ? this.loadReceivables() : this.loadMissingCash());
-    });
-
-    // Template tab: fetched the first time it is shown for a given report (a versioned reopen
-    // navigates to a new id on the same component).
+    // Template rows: fetched with the report (once per report id -- a versioned reopen navigates
+    // to a new id on the same component). The KPIs and the overview's sections are built from
+    // them, the Template tab shows them as a table.
     effect(() => {
       const id = this.report()?.id;
-      if (this.activeTab() !== 'template' || id == null || id === this.templateLoadedFor) return;
+      if (id == null || id === this.templateLoadedFor) return;
       untracked(() => this.loadTemplate(id));
     });
 
@@ -1019,42 +1218,536 @@ export class ReportDetailComponent implements OnInit {
     ...tableTools(this.translate),
   }));
 
-  /** EBITDA total row — the joined `PlPeriodDto`'s own field, never recomputed client-side. */
-  readonly ebitdaDisplay = computed(() => this.money(this.period()?.ebitda));
+  /** Template rows by Excel row number — the KPIs and the overview's sections read from it. */
+  private readonly templateByRow = computed(() => new Map(this.templateRows().map(r => [r.excelRow, r])));
 
-  /** Revenue waterfall rows — all sourced straight from the joined `PlPeriodDto`, never
-   *  recomputed client-side (same approach as `ebitdaDisplay` above). */
-  readonly grossRevenue1Display = computed(() => this.money(this.period()?.grossRevenue1Local));
-  readonly grossRevenue2Display = computed(() => this.money(this.period()?.grossRevenue2Local));
-  readonly netRevenueDisplay    = computed(() => this.money(this.period()?.netRevenueLocal));
-  readonly ebitdaPctDisplay     = computed(() => {
-    const pct = this.period()?.ebitdaPct;
-    return pct == null ? '—' : `${pct.toFixed(1)}%`;
+  // ── Chiffres clés : KPI du haut + synthèse de la Vue générale ───────────────────────────
+
+  /** Report month and year — the anchor of every comparison. */
+  private readonly reportYm = computed(() => {
+    const r = this.report();
+    return r ? { year: r.periodYear, month: r.periodMonth } : null;
   });
 
-  readonly ebitdaNegative = computed(() => (this.period()?.ebitda ?? 0) < 0);
+  private ymAt(year: number, month: number): string {
+    return `${year}-${String(month).padStart(2, '0')}`;
+  }
 
-  /** 4 `daf-metric-card` tiles -- built only from fields confirmed real on `PlPeriodDto` today,
-   *  reusing the 4 display computeds just above verbatim (same currency/format logic). */
+  private monthName(year: number, month: number, style: 'long' | 'short'): string {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const s = new Date(year, month - 1, 1).toLocaleDateString(locale,
+      style === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' });
+    return s.charAt(0).toUpperCase() + s.slice(1).replace(/\.$/, '');
+  }
+
+  /**
+   * A metric's raw value (reporting currency) for month `m` of the report year: the row's own
+   * month value for the report month, its `monthly[m-1]` otherwise. EBITDA % is recomputed per
+   * month from EBITDA / CA brut 2, like the server. Null = not computed / no data.
+   */
+  private rawValue(def: SummaryMetricDef, m: number): number | null {
+    const ym = this.reportYm();
+    if (!ym) return null;
+    const byRow = this.templateByRow();
+    const at = (row: number): number | null => {
+      const r = byRow.get(row);
+      if (!r) return null;
+      if (m === ym.month) return r.month;
+      return r.monthly?.[m - 1] ?? null;
+    };
+    if (def.pct) {
+      if (m === ym.month) return byRow.get(def.row)?.month ?? null;
+      const gr2 = at(24), ebitda = at(40);
+      return gr2 && ebitda != null ? (ebitda / gr2) * 100 : null;
+    }
+    return at(def.row);
+  }
+
+  /** Raw value of month `m` → display currency, at that month's average rate (flow). */
+  private toDisplay(v: number, m: number): { amount: number; approximate: boolean } {
+    const ym = this.reportYm()!;
+    return sumInCurrency(this.rates, this.displaySvc.selectedCurrency(),
+      [{ amount: v, currency: this.reportingCurrency(), at: this.ymAt(ym.year, m) }]);
+  }
+
+  private fmtDisplay(amount: number, approximate = false): string {
+    return this.currency.transform(amount, this.displaySvc.selectedCurrency(), undefined, approximate);
+  }
+
+  /** « Comparer avec » — none by default (no delta); the year's earlier months; the monthly
+   *  average. Kept in the address (`?cmp=`). */
+  readonly compareOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    const ym = this.reportYm();
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const opts: SelectOption[] = [{ value: 'none', label: t('REPORTING.DETAIL.SUMMARY.COMPARE_NONE') }];
+    if (!ym) return opts;
+    for (let m = ym.month - 1; m >= 1; m--) {
+      opts.push({ value: `m${m}`, label: this.monthName(ym.year, m, 'long') });
+    }
+    if (ym.month > 1) opts.push({ value: 'avg', label: t('REPORTING.DETAIL.SUMMARY.COMPARE_AVG', { year: ym.year }) });
+    return opts;
+  });
+
+  // Empty list until the report is known: `tabParam` only validates a non-empty list, so a
+  // shared `?cmp=m11` survives the load instead of falling back to « none » meanwhile.
+  compareWith = tabParam<CompareId>(
+    computed(() => this.reportYm() ? this.compareOptions().map(o => o.value as CompareId) : []),
+    'none', { param: 'cmp' });
+
+  onCompareSelected(values: string[]): void {
+    const v = values[0] as CompareId | undefined;
+    if (v) this.compareWith.set(v);
+  }
+
+  /** Short label of the comparison (« Nov. 2026 » / « Moyenne 2026 »), null without one. */
+  readonly compareLabel = computed<string | null>(() => {
+    this.translate.currentLang();
+    const ym = this.reportYm(), c = this.compareWith();
+    if (!ym || c === 'none') return null;
+    if (c === 'avg') return this.translate.instant('REPORTING.DETAIL.SUMMARY.AVG_SHORT', { year: ym.year });
+    return this.monthName(ym.year, Number(c.slice(1)), 'long');
+  });
+
+  /** The same, compact for the KPI cards' delta line (« Nov. » / « Moy. 2026 »). */
+  private readonly compareShortLabel = computed<string | null>(() => {
+    this.translate.currentLang();
+    const ym = this.reportYm(), c = this.compareWith();
+    if (!ym || c === 'none') return null;
+    if (c === 'avg') return this.translate.instant('REPORTING.DETAIL.SUMMARY.AVG_TINY', { year: ym.year });
+    return `${this.monthName(ym.year, Number(c.slice(1)), 'short')}.`;
+  });
+
+  /** Months of the year up to the report month that carry a value for this metric. */
+  private monthsWithData(def: SummaryMetricDef): number[] {
+    const ym = this.reportYm();
+    if (!ym) return [];
+    return Array.from({ length: ym.month }, (_, i) => i + 1).filter(m => this.rawValue(def, m) != null);
+  }
+
+  /** The comparison value of a metric, in display currency (or in % for EBITDA %). */
+  private compareValue(def: SummaryMetricDef): { value: number; approximate: boolean } | null {
+    const c = this.compareWith();
+    if (c === 'none') return null;
+    if (c === 'avg') {
+      if (def.pct) {
+        const ytd = this.templateByRow().get(def.row)?.ytd;
+        return ytd == null ? null : { value: ytd, approximate: false };
+      }
+      const months = this.monthsWithData(def);
+      if (!months.length) return null;
+      let sum = 0, approximate = false;
+      for (const m of months) {
+        const d = this.toDisplay(this.rawValue(def, m)!, m);
+        sum += d.amount;
+        approximate ||= d.approximate;
+      }
+      return { value: sum / months.length, approximate };
+    }
+    const m = Number(c.slice(1));
+    const raw = this.rawValue(def, m);
+    if (raw == null) return null;
+    return def.pct ? { value: raw, approximate: false } : (() => {
+      const d = this.toDisplay(raw, m);
+      return { value: d.amount, approximate: d.approximate };
+    })();
+  }
+
+  /** The report month's value of a metric, in display currency (or in %). */
+  private currentValue(def: SummaryMetricDef): { value: number; approximate: boolean } | null {
+    const ym = this.reportYm();
+    const raw = ym ? this.rawValue(def, ym.month) : null;
+    if (raw == null || !ym) return null;
+    if (def.pct) return { value: raw, approximate: false };
+    const d = this.toDisplay(raw, ym.month);
+    return { value: d.amount, approximate: d.approximate };
+  }
+
+  /** Delta of the report month against the comparison: absolute (money or points) and relative. */
+  private delta(def: SummaryMetricDef): { abs: string; rel: string | null; trend: 'up' | 'down' | 'flat' } | null {
+    const cur = this.currentValue(def), cmp = this.compareValue(def);
+    if (!cur || !cmp) return null;
+    const diff = cur.value - cmp.value;
+    const trend = Math.abs(diff) < 0.005 ? 'flat' : diff > 0 ? 'up' : 'down';
+    const sign = trend === 'flat' ? '' : diff > 0 ? '+' : '−';
+    const abs = def.pct
+      ? `${sign}${Math.abs(diff).toFixed(1)} ${this.translate.instant('REPORTING.DETAIL.SUMMARY.POINTS')}`
+      : `${sign}${this.fmtDisplay(Math.abs(diff), cur.approximate || cmp.approximate)}`;
+    const rel = !def.pct && Math.abs(cmp.value) > 0.005
+      ? `${sign}${Math.abs((diff / Math.abs(cmp.value)) * 100).toFixed(1)} %` : null;
+    return { abs, rel, trend };
+  }
+
+  /** 6 `daf-metric-card` tiles = D15, D24, D29, D38, D40, D42 of the Template sheet, the
+   *  report month's value — same figures and formatting as the Template tab and the export.
+   *  With a « Comparer avec » choice, each carries its delta (green = better: the costs are
+   *  negative in the workbook, so higher costs read as a drop). « … » while the rows load,
+   *  « — » when the month could not be computed; a negative value turns its card red. */
   readonly kpiTiles = computed<KpiTile[]>(() => {
     this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    const neg = this.ebitdaNegative();
-    return [
-      { label: t('REPORTING.WATERFALL.GROSS_REVENUE_2'), value: this.grossRevenue2Display(), delta: null,
-        options: { icon: 'payments', iconColor: 'text-primary', iconBg: 'bg-primary/10' } },
-      { label: t('REPORTING.WATERFALL.NET_REVENUE'), value: this.netRevenueDisplay(), delta: null,
-        options: { icon: 'trending_up', iconColor: 'text-secondary', iconBg: 'bg-secondary/10' } },
-      { label: t('REPORTING.TABLE.EBITDA'), value: this.ebitdaDisplay(), delta: null,
+    const rows = this.templateByRow();
+    const loading = this.isLoadingTemplate();
+    const cmpLabel = this.compareShortLabel();
+    // Literal class names only: Tailwind never compiles a class assembled at runtime.
+    const TONES = {
+      primary:   { iconColor: 'text-primary',   iconBg: 'bg-primary/10' },
+      secondary: { iconColor: 'text-secondary', iconBg: 'bg-secondary/10' },
+      teal:      { iconColor: 'text-teal',      iconBg: 'bg-teal/10' },
+    } as const;
+    return SUMMARY_METRICS.filter(def => def.kpi !== false).map(def => {
+      const r = rows.get(def.row);
+      const neg = (r?.month ?? 0) < 0;
+      const d = cmpLabel ? this.delta(def) : null;
+      return {
+        // Short label (« CA brut 1 ») so the 7 cards hold on one row.
+        label: this.translate.instant(`REPORTING.DETAIL.SUMMARY.SHORT.${def.key}`),
+        value: loading && !r ? '…' : r ? this.accounting(this.formatTemplateValue(r, r.month), neg && !def.pct) : '—',
+        delta: d ? { value: `${d.rel ?? d.abs} vs ${cmpLabel}`, direction: d.trend === 'flat' ? 'neutral' : d.trend } : null,
         options: neg
-          ? { icon: 'account_balance_wallet', iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
-          : { icon: 'account_balance_wallet', iconColor: 'text-teal', iconBg: 'bg-teal/10' } },
-      { label: t('REPORTING.WATERFALL.EBITDA_PCT'), value: this.ebitdaPctDisplay(), delta: null,
-        options: neg
-          ? { icon: 'percent', iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
-          : { icon: 'percent', iconColor: 'text-teal', iconBg: 'bg-teal/10' } },
-    ];
+          ? { icon: def.icon, iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
+          : { icon: def.icon, ...TONES[def.tone] },
+      };
+    });
   });
+
+  /** Column heading of the report month (« Déc. 2026 »). */
+  readonly summaryMonthLabel = computed(() => {
+    this.translate.currentLang();
+    const ym = this.reportYm();
+    return ym ? this.monthName(ym.year, ym.month, 'long') : '';
+  });
+
+  // ── Graphique « Comparaison » : le mois du rapport face au mois choisi (ou à la moyenne) ──
+
+  /** Money metrics only: EBITDA % has no place on a money scale (it stays in its KPI card). */
+  private readonly moneyMetrics = SUMMARY_METRICS.filter(d => !d.pct);
+
+  /**
+   * One column per metric, two thin bars side by side: the report month (teal) and the compared
+   * month or monthly average (grey). The lib draws no bar below zero: costs (negative in the
+   * workbook) are drawn by their size, a negative EBITDA as an empty stub — the tooltip always
+   * gives the real values and the variance.
+   */
+  readonly comparisonBars = computed<BarChartBar[]>(() => {
+    this.translate.currentLang();
+    this.displaySvc.selectedCurrency();
+    const cmpLabel = this.compareLabel(), month = this.summaryMonthLabel();
+    if (!cmpLabel || !this.templateRows().length) return [];
+    return this.moneyMetrics.map(def => {
+      const cur = this.currentValue(def), cmp = this.compareValue(def);
+      const size = (v: number | undefined) =>
+        v == null ? 0 : def.key === 'TOTAL_COSTS' ? Math.abs(v) : Math.max(0, v);
+      const fmt = (v: { value: number; approximate: boolean } | null) =>
+        v == null ? '—' : this.accounting(this.fmtDisplay(v.value, v.approximate), v.value < 0);
+      const d = this.delta(def);
+      return {
+        label: this.translate.instant(`REPORTING.DETAIL.SUMMARY.SHORT.${def.key}`),
+        value: Math.max(size(cur?.value), size(cmp?.value)),
+        group: [
+          { value: size(cur?.value), variant: 'tertiary' as const },
+          { value: size(cmp?.value), variant: 'neutral' as const },
+        ],
+        tooltipLines: [
+          `${month} : ${fmt(cur)}`,
+          `${cmpLabel} : ${fmt(cmp)}`,
+          ...(d ? [`${this.translate.instant('REPORTING.DETAIL.SUMMARY.DELTA')} : ${d.abs}${d.rel ? ` (${d.rel})` : ''}`] : []),
+        ],
+      };
+    });
+  });
+
+  readonly comparisonOptions = computed<BarChartOptions>(() => {
+    this.translate.currentLang();
+    return {
+      orientation:  'vertical',
+      height:       '220px',
+      showAxis:     true,
+      legend: [
+        { label: this.summaryMonthLabel(), variant: 'tertiary' },
+        { label: this.compareLabel() ?? '', variant: 'neutral' },
+      ],
+      emptyMessage: this.translate.instant('REPORTING.DETAIL.SUMMARY.CHART_EMPTY'),
+      ariaLabel:    this.translate.instant('REPORTING.DETAIL.SUMMARY.COMPARE_TITLE'),
+    };
+  });
+
+  readonly hasComparisonData = computed(() =>
+    this.comparisonBars().some(b => (b.group ?? []).some(g => g.value !== 0)));
+
+  // ── Graphique « Cumul de l'année » : du CA brut à l'EBITDA, en cumul ──
+
+  /** Year to date of a metric in display currency, each month at its own rate (like the P&L). */
+  private ytdDisplay(def: SummaryMetricDef): { amount: number; approximate: boolean } {
+    let amount = 0, approximate = false;
+    for (const m of this.monthsWithData(def)) {
+      const d = this.toDisplay(this.rawValue(def, m)!, m);
+      amount += d.amount;
+      approximate ||= d.approximate;
+    }
+    return { amount, approximate };
+  }
+
+  /** Horizontal cascade of the YTD: CA brut 1 → CA brut 2 → CA net → coûts → EBITDA, then the
+   *  cash actually collected. Costs drawn by their size, in red; the label gives the real value. */
+  readonly cumulBars = computed<BarChartBar[]>(() => {
+    this.translate.currentLang();
+    this.displaySvc.selectedCurrency();
+    if (!this.templateRows().length) return [];
+    return this.moneyMetrics.map(def => {
+      const ytd = this.ytdDisplay(def);
+      const label = this.accounting(this.fmtDisplay(ytd.amount, ytd.approximate), ytd.amount < 0);
+      const isCost = def.key === 'TOTAL_COSTS';
+      const size = isCost ? Math.abs(ytd.amount) : Math.max(0, ytd.amount);
+      return {
+        label:      this.translate.instant(def.labelKey),
+        value:      size,
+        valueLabel: label,
+        dataLabel:  label,
+        // A cost, or a negative result, reads in red.
+        segments:   [{ value: size, variant: isCost || ytd.amount < 0 ? 'danger' as const : 'tertiary' as const }],
+      };
+    });
+  });
+
+  readonly cumulOptions = computed<BarChartOptions>(() => {
+    this.translate.currentLang();
+    return {
+      orientation:  'horizontal',
+      variant:      'tertiary',
+      showAxis:     false,
+      showValues:   true,
+      emptyMessage: this.translate.instant('REPORTING.DETAIL.SUMMARY.CHART_EMPTY'),
+      ariaLabel:    this.translate.instant('REPORTING.DETAIL.SUMMARY.CUMUL_TITLE', { year: this.reportYm()?.year ?? '' }),
+    };
+  });
+
+  readonly hasCumulData = computed(() => this.cumulBars().some(b => b.value !== 0));
+
+  // ── Graphique d'évolution mensuelle ──
+
+  readonly chartMetricTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    return SUMMARY_METRICS.filter(d => d.chart)
+      .map(d => ({ id: d.key, label: this.translate.instant(d.labelKey) }));
+  });
+
+  chartMetric = tabParam<SummaryKey>(SUMMARY_METRICS.filter(d => d.chart).map(d => d.key), 'GR2', { param: 'chart' });
+
+  /**
+   * One bar per month, January → report month, in display currency. The lib draws no bar
+   * below zero: a cost (negative in the workbook) is drawn by its size, a negative EBITDA as an
+   * empty stub — its real value stays in the tooltip. The report month and the compared month
+   * are highlighted.
+   */
+  readonly chartBars = computed<BarChartBar[]>(() => {
+    this.translate.currentLang();
+    this.displaySvc.selectedCurrency();
+    const ym = this.reportYm();
+    const def = SUMMARY_METRICS.find(d => d.key === this.chartMetric());
+    if (!ym || !def || !this.templateRows().length) return [];
+    const cmp = this.compareWith();
+    const cmpMonth = cmp.startsWith('m') ? Number(cmp.slice(1)) : null;
+    const isCost = def.key === 'TOTAL_COSTS';
+    return Array.from({ length: ym.month }, (_, i) => i + 1).map(m => {
+      const raw = this.rawValue(def, m);
+      const d = raw == null ? null : this.toDisplay(raw, m);
+      const shown = d == null ? 0 : isCost ? Math.abs(d.amount) : Math.max(0, d.amount);
+      const label = d == null ? '—' : this.accounting(this.fmtDisplay(d.amount, d.approximate), d.amount < 0);
+      return {
+        label:      this.monthName(ym.year, m, 'short'),
+        value:      shown,
+        valueLabel: `${this.monthName(ym.year, m, 'long')} : ${label}`,
+        highlight:  m === ym.month || m === cmpMonth,
+      };
+    });
+  });
+
+  readonly chartOptions = computed<BarChartOptions>(() => {
+    this.translate.currentLang();
+    const bars = this.chartBars();
+    const withData = bars.filter(b => b.value !== 0);
+    const avg = withData.length ? withData.reduce((a, b) => a + b.value, 0) / withData.length : undefined;
+    return {
+      orientation:  'vertical',
+      variant:      'tertiary',
+      height:       '220px',
+      showAxis:     true,
+      target:       avg,
+      targetLabel:  this.translate.instant('REPORTING.DETAIL.SUMMARY.MONTHLY_AVG'),
+      emptyMessage: this.translate.instant('REPORTING.DETAIL.SUMMARY.CHART_EMPTY'),
+      ariaLabel:    this.translate.instant('REPORTING.DETAIL.SUMMARY.CHART_TITLE'),
+    };
+  });
+
+  readonly hasChartData = computed(() => this.chartBars().some(b => b.value !== 0));
+
+  // ── Vue générale : sections du classeur (colonne B), groupes (colonne D) en cartes ──
+
+  /** Section shown in the overview's pill bar (`?section=`), Income Statement first. */
+  overviewSection = tabParam<TplSectionId>(TEMPLATE_SECTIONS.map(s => s.id), 'income', { param: 'section' });
+
+  readonly overviewSectionTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    return TEMPLATE_SECTIONS.map(s => ({
+      id: s.id, icon: s.icon, label: this.translate.instant(`REPORTING.DETAIL.SECTIONS.${s.id.toUpperCase()}`),
+    }));
+  });
+
+  /** Collapsed statement groups (`<section>.<group>` keys) — all open by default. */
+  private readonly collapsedGroups = signal<ReadonlySet<string>>(new Set());
+
+  toggleGroup(key: string): void {
+    this.collapsedGroups.update(set => {
+      const next = new Set(set);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }
+
+  /** A Template row's label in the UI language (`SECTIONS.ROW.<excelRow>`), the server's
+   *  English workbook label when no translation exists. */
+  private rowLabel(r: PlTemplateRowDto): string {
+    const key = `REPORTING.DETAIL.SECTIONS.ROW.${r.excelRow}`;
+    const t = this.translate.instant(key);
+    return t && t !== key ? t : r.label;
+  }
+
+  /** Excel's accounting format: a negative amount in parentheses, without its minus sign. */
+  private accounting(formatted: string, negative: boolean): string {
+    if (!negative) return formatted;
+    const unsigned = formatted.replace(/[-−‐]/, '').trim();
+    return `(${unsigned})`;
+  }
+
+  private figure(r: PlTemplateRowDto): StmtFigure {
+    const money = r.style !== 'PERCENT' && r.style !== 'COUNT';
+    const negative = (r.month ?? 0) < 0;
+    const negativeYtd = (r.ytd ?? 0) < 0;
+    return {
+      month: this.accounting(this.formatTemplateValue(r, r.month), money && negative),
+      ytd:   this.accounting(this.formatTemplateYtd(r), money && negativeYtd),
+      negative, negativeYtd,
+    };
+  }
+
+  /** Every section as a statement table (or headline tiles), formatted like the Template tab.
+   *  Rows the server did not send are skipped; a group left without rows disappears. */
+  readonly overviewSections = computed<TplSectionVm[]>(() => {
+    this.translate.currentLang();
+    const byRow = this.templateByRow();
+    const collapsed = this.collapsedGroups();
+    const t = (k: string) => this.translate.instant(k);
+
+    return TEMPLATE_SECTIONS.map(s => {
+      const present = (rows: number[]) =>
+        rows.map(n => byRow.get(n)).filter((r): r is PlTemplateRowDto => !!r);
+
+      if (s.layout === 'tiles') {
+        const tiles = s.groups.flatMap(g => present(g.rows)).map(r => ({
+          key: String(r.excelRow),
+          label: this.rowLabel(r),
+          month: this.formatTemplateValue(r, r.month),
+          ytd: this.formatTemplateYtd(r),
+          negative: (r.month ?? 0) < 0,
+        }));
+        return { id: s.id, layout: s.layout, rows: [], tiles };
+      }
+
+      const rows: StmtRowVm[] = [];
+      for (const g of s.groups) {
+        const lines = present(g.rows);
+        if (!lines.length) continue;
+        const key = `${s.id}.${g.key}`;
+
+        if (g.kind === 'total') {
+          // EBITDA's band carries EBITDA % (row 42) as a chip instead of a row of its own.
+          const [main, pct] = lines;
+          rows.push({
+            kind: 'total', key, label: this.rowLabel(main), grand: g.key === 'EBITDA',
+            extra: pct ? this.formatTemplateValue(pct, pct.month) : null,
+            ...this.figure(main),
+          });
+        } else if (g.kind === 'line') {
+          for (const r of lines) {
+            rows.push({ kind: 'line', key: `${key}.${r.excelRow}`, label: this.rowLabel(r),
+                        indent: false, strong: false, ...this.figure(r) });
+          }
+        } else if (g.kind === 'lead') {
+          // The group's own total first, in bold; its « of which » rows indented below.
+          const [lead, ...rest] = lines;
+          rows.push({ kind: 'line', key: `${key}.${lead.excelRow}`, label: this.rowLabel(lead),
+                      indent: false, strong: true, ...this.figure(lead) });
+          for (const r of rest) {
+            rows.push({ kind: 'line', key: `${key}.${r.excelRow}`, label: this.rowLabel(r),
+                        indent: true, strong: false, ...this.figure(r) });
+          }
+        } else {
+          const open = !collapsed.has(key);
+          rows.push({ kind: 'header', key, label: t(`REPORTING.DETAIL.SECTIONS.GROUP.${g.key}`),
+                      open, count: lines.length });
+          if (open) {
+            for (const r of lines) {
+              rows.push({ kind: 'line', key: `${key}.${r.excelRow}`, label: this.rowLabel(r),
+                          indent: true, strong: false, ...this.figure(r) });
+            }
+          }
+        }
+      }
+      return { id: s.id, layout: s.layout, rows, tiles: [] };
+    });
+  });
+
+  /** Column headings of the statement: « Déc. 2026 » / « Cumul 2026 ». */
+  readonly statementColumns = computed(() => {
+    this.translate.currentLang();
+    const r = this.report();
+    if (!r) return { month: '', ytd: '' };
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const m = new Date(r.periodYear, r.periodMonth - 1, 1).toLocaleDateString(locale, { month: 'short', year: 'numeric' });
+    return {
+      month: m.charAt(0).toUpperCase() + m.slice(1),
+      ytd:   this.translate.instant('REPORTING.DETAIL.SECTIONS.YTD_YEAR', { year: r.periodYear }),
+    };
+  });
+
+  readonly activeOverviewSection = computed(() =>
+    this.overviewSections().find(s => s.id === this.overviewSection()) ?? null);
+
+  /** The open section's name — the statement table's `<caption>` (screen readers). */
+  readonly activeSectionLabel = computed(() =>
+    this.overviewSectionTabs().find(t => t.id === this.overviewSection())?.label ?? '');
+
+  /** « Décembre 2026 » — the month the section cards' main values belong to. */
+  readonly overviewMonthLabel = computed(() => {
+    this.translate.currentLang();
+    const r = this.report();
+    if (!r) return '';
+    const s = new Date(r.periodYear, r.periodMonth - 1, 1).toLocaleDateString(
+      this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' });
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  });
+
+  // ── Drawer « Activité » : avancement du workflow + commentaires rédigés ──
+
+  readonly activityOpen = signal(false);
+
+  readonly activityConfig = computed<DrawerConfig>(() => {
+    this.translate.currentLang();
+    return {
+      title:      this.translate.instant('REPORTING.DETAIL.ACTIVITY.TITLE'),
+      icon:       'timeline',
+      side:       'right',
+      width:      '400px',
+      showToggle: false,
+      closeLabel: this.translate.instant('REPORTING.DETAIL.CLOSE'),
+    };
+  });
+
+  /** « Voir les commentaires » from the drawer: the tab opens behind, the drawer gets out of the way. */
+  goToCommentaries(): void {
+    this.activityOpen.set(false);
+    this.activeTab.set('commentaires');
+  }
 
   // ── Tabs — the active one lives in `?tab=` (same as the affaire / supplier pages) ──
 
@@ -1070,27 +1763,14 @@ export class ReportDetailComponent implements OnInit {
       { id: 'template',     label: t('REPORTING.DETAIL.TABS.TEMPLATE') },
       { id: 'recap',        label: t('REPORTING.DETAIL.TABS.RECAP'),        ...count(this.lines().length) },
       { id: 'commentaires', label: t('REPORTING.DETAIL.TABS.COMMENTARIES'), ...count(this.commentaries().length) },
-      { id: 'tresorerie',   label: t('REPORTING.DETAIL.TABS.TREASURY') },
+      // « Réserve » : le classeur par sections (ex-Vue générale), gardé tel quel en attendant
+      // sa fusion avec la grille « Personnalisée ».
+      { id: 'reserve',      label: t('REPORTING.DETAIL.TABS.RESERVE') },
     ];
   });
 
   /** `tabParam` and not a bare signal: a link to one tab can be shared and survives a reload. */
   activeTab = tabParam<ReportTab>(computed(() => this.tabs().map(t => t.id as ReportTab)), 'overview');
-
-  /** The two parts of the treasury tab, as pill sub-tabs. Own URL key (`?cash=`) so it does
-   *  not fight the main `?tab=` bar for the same parameter. */
-  readonly cashTabs = computed<TabItem[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    return [
-      { id: 'receivables',  icon: 'request_quote', label: t('REPORTING.DETAIL.CASH.RECEIVABLES.TITLE'),
-        count: this.receivablesLoaded() ? this.receivables().length : null },
-      { id: 'missing-cash', icon: 'money_off',     label: t('REPORTING.DETAIL.CASH.MISSING_CASH.TITLE'),
-        count: this.missingCashLoaded() ? this.missingCash().length : null },
-    ];
-  });
-
-  cashTab = tabParam<CashTab>(['receivables', 'missing-cash'], 'receivables', { param: 'cash' });
 
   /** Template tab: « Système » (the read-only view above, unchanged) or « Personnalisée »
    *  (Excel-like grid with overrides of closed months). Own URL key (`?tpl=`). */
@@ -1575,44 +2255,9 @@ export class ReportDetailComponent implements OnInit {
     return fallback;
   }
 
-  exportXlsx(): void {
-    const report = this.report();
-    if (!report) return;
-    this.exportingXlsx.set(true);
-    this.actionError.set(null);
-    this.reportSvc.exportXlsx(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => {
-        this.exportingXlsx.set(false);
-        this.downloadBlob(blob, `rapport-pl-${report.id}.xlsx`);
-      },
-      error: (err: unknown) => {
-        this.exportingXlsx.set(false);
-        this.readBlobError(err).then(msg => this.actionError.set(msg));
-      },
-    });
-  }
-
-  exportPdf(): void {
-    const report = this.report();
-    if (!report) return;
-    this.exportingPdf.set(true);
-    this.actionError.set(null);
-    this.reportSvc.exportPdf(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: blob => {
-        this.exportingPdf.set(false);
-        this.downloadBlob(blob, `rapport-pl-${report.id}.pdf`);
-      },
-      error: (err: unknown) => {
-        this.exportingPdf.set(false);
-        this.readBlobError(err).then(msg => this.actionError.set(msg));
-      },
-    });
-  }
-
-  /** Full 7-tab workbook export -- keyed by `PlPeriod.id` (via the joined `period()`), NOT
-   *  `report.id` like `exportXlsx()`/`exportPdf()` above: distinct id space, distinct backend
-   *  endpoint (`PlPeriodService.exportWorkbook`), distinct button -- see class doc. Reuses the
-   *  same `downloadBlob()`/`readBlobError()` helpers as the two methods above. */
+  /** Full 7-tab workbook export -- keyed by `PlPeriod.id` (via the joined `period()`), not
+   *  `report.id`: backend `PlPeriodService.exportWorkbook`. The only export of the page
+   *  (the 1-sheet Excel, PDF and "rates used" actions were removed on 2026-12-24). */
   downloadWorkbook(version: WorkbookVersion = 'system'): void {
     const period = this.period();
     if (!period) return;
@@ -1632,324 +2277,11 @@ export class ReportDetailComponent implements OnInit {
     });
   }
 
-  // ── WP6(h): "rates used" panel -- read-only, shown before export, never in the workbook ──
-
-  private readonly ratesUsedTpl = viewChild.required<TemplateRef<unknown>>('ratesUsedTpl');
-  ratesUsed = signal<RatesUsedPanelRowDto[]>([]);
-  isLoadingRatesUsed = signal(false);
-  ratesUsedError = signal<string | null>(null);
-
-  openRatesUsedPanel(): void {
-    const period = this.period();
-    if (!period) return;
-    this.isLoadingRatesUsed.set(true);
-    this.ratesUsedError.set(null);
-    this.fxRateSvc.ratesUsed(period.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: rows => {
-        this.ratesUsed.set(rows);
-        this.isLoadingRatesUsed.set(false);
-      },
-      error: (err: { error?: { detail?: string } }) => {
-        this.ratesUsedError.set(err.error?.detail ?? this.translate.instant('REPORTING.DETAIL.RATES_USED.ERROR'));
-        this.isLoadingRatesUsed.set(false);
-      },
-    });
-    this.modals.open({
-      title: this.translate.instant('REPORTING.DETAIL.ACTIONS.RATES_USED'),
-      size: 'md',
-      body: this.ratesUsedTpl(),
-      buttons: [{ label: this.translate.instant('REPORTING.DETAIL.CLOSE'), variant: 'secondary', action: r => r.close() }],
-    });
-  }
-
-  // ── Cash position (Receivables / Missing Cash) -- lazy-loaded tables, `FACT_VIEW_PL_REPORT` ──
+  // ── Dates ──────────────────────────────────────────────────────────────────
 
   private formatDate(iso: string | null): string {
     if (!iso) return '—';
     const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
     return new Date(iso).toLocaleDateString(locale);
   }
-
-  /** `ageingCategory` is a fixed backend vocabulary (see `AGEING_BADGE`), not itself
-   *  translatable text -- map it to an i18n key the same way the accordion status labels map a status
-   *  enum, falling back to the raw string (shown as-is) for any value not in the map. */
-  private ageingBadge(category: string): BadgeCell {
-    const meta = AGEING_BADGE[category];
-    return {
-      label:   meta ? this.translate.instant(`REPORTING.DETAIL.CASH.AGEING.${meta.key}`) : category,
-      options: { variant: meta?.variant ?? 'neutral', dot: true, size: 'sm' },
-    };
-  }
-
-  /** Loaded once, the first time the "Créances clients" sub-tab is shown (see the
-   *  constructor's effect). A failed load stays unloaded, so showing it again retries. */
-  private loadReceivables(): void {
-    const paysId = this.period()?.paysId;
-    if (paysId == null || this.receivablesLoaded() || this.isLoadingReceivables()) return;
-    this.isLoadingReceivables.set(true);
-    this.reportSvc.getReceivables(paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: data => {
-        this.receivables.set(data);
-        this.isLoadingReceivables.set(false);
-        this.receivablesLoaded.set(true);
-      },
-      error: () => {
-        this.isLoadingReceivables.set(false);
-        this.actionError.set(this.translate.instant('REPORTING.DETAIL.ACTION_ERROR'));
-      },
-    });
-  }
-
-  /** Same as `loadReceivables`, for the "Cash manquant" sub-tab. */
-  private loadMissingCash(): void {
-    const paysId = this.period()?.paysId;
-    if (paysId == null || this.missingCashLoaded() || this.isLoadingMissingCash()) return;
-    this.isLoadingMissingCash.set(true);
-    this.reportSvc.getMissingCash(paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: data => {
-        this.missingCash.set(data);
-        this.isLoadingMissingCash.set(false);
-        this.missingCashLoaded.set(true);
-      },
-      error: () => {
-        this.isLoadingMissingCash.set(false);
-        this.actionError.set(this.translate.instant('REPORTING.DETAIL.ACTION_ERROR'));
-      },
-    });
-  }
-
-  readonly receivablesColumns = computed<TableColumn[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    // Raw-value sort keys (`_source`): the displayed amount/date/days are formatted strings,
-    // which sorted alphabetically ("10" before "9").
-    const src = (row: TableRow) => row['_source'] as ReceivableLineDto;
-    return [
-      { key: 'invoiceNumber',  label: t('REPORTING.DETAIL.CASH.RECEIVABLES.INVOICE'),      type: 'text', sortable: true },
-      { key: 'clientName',     label: t('REPORTING.DETAIL.CASH.RECEIVABLES.CLIENT'),       type: 'text', sortable: true },
-      { key: 'clientType',     label: t('REPORTING.DETAIL.CASH.RECEIVABLES.CLIENT_TYPE'),  type: 'text', sortable: true },
-      { key: 'amountIncTax',   label: t('REPORTING.DETAIL.CASH.RECEIVABLES.AMOUNT'),       type: 'text', align: 'right', sortable: true,
-        sortAccessor: row => src(row).amountIncTax },
-      { key: 'dueDate',        label: t('REPORTING.DETAIL.CASH.RECEIVABLES.DUE_DATE'),     type: 'text', sortable: true,
-        sortAccessor: row => src(row).dueDate },
-      { key: 'daysAgeing',     label: t('REPORTING.DETAIL.CASH.RECEIVABLES.DAYS_AGEING'),  type: 'text', align: 'right', sortable: true,
-        sortAccessor: row => src(row).daysAgeing },
-      { key: 'ageingCategory', label: t('REPORTING.DETAIL.CASH.RECEIVABLES.AGEING'),       type: 'badge', sortable: true,
-        sortAccessor: row => src(row).daysAgeing },
-    ];
-  });
-
-  // Receivables — search on invoice n° / client, filter on ageing, client type, due date, amount.
-  receivablesSearch     = signal('');
-  receivablesAgeing     = signal('');
-  receivablesClientType = signal('');
-  receivablesDueRange   = signal<Date[] | null>(null);
-  receivablesAmountMin  = signal('');
-  receivablesAmountMax  = signal('');
-
-  readonly receivablesFilterFields = computed<FilterField[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    const present = new Set(this.receivables().map(r => r.ageingCategory as string));
-    return [{
-      name:    'ageing',
-      label:   t('REPORTING.DETAIL.TOOLBAR.AGEING'),
-      type:    'select',
-      // Backend order (youngest → oldest), limited to the buckets actually present.
-      options: Object.keys(AGEING_BADGE).filter(k => present.has(k))
-        .map(value => ({ value, label: this.ageingBadge(value).label })),
-    }, {
-      name:    'clientType',
-      label:   t('REPORTING.DETAIL.CASH.RECEIVABLES.CLIENT_TYPE'),
-      type:    'select',
-      options: [...new Set(this.receivables().map(r => r.clientType).filter((s): s is string => !!s))]
-        .sort().map(value => ({ value, label: value })),
-    }, {
-      name:  'dueRange',
-      label: t('REPORTING.DETAIL.TOOLBAR.DUE_PERIOD'),
-      type:  'daterange',
-    }, {
-      name: 'amountMin', label: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_MIN'), type: 'text',
-      placeholder: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_PH'),
-    }, {
-      name: 'amountMax', label: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_MAX'), type: 'text',
-      placeholder: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_PH'),
-    }];
-  });
-
-  readonly receivablesFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
-    ...this.filterConfigBase(),
-    initialValues: {
-      ageing:     this.receivablesAgeing()     ? [this.receivablesAgeing()]     : [],
-      clientType: this.receivablesClientType() ? [this.receivablesClientType()] : [],
-      dueRange:   this.receivablesDueRange(),
-      amountMin:  this.receivablesAmountMin(),
-      amountMax:  this.receivablesAmountMax(),
-    },
-  }));
-
-  onReceivablesFilterApply(result: FilterResult): void {
-    this.receivablesAgeing.set(asFilterValue(result, 'ageing'));
-    this.receivablesClientType.set(asFilterValue(result, 'clientType'));
-    this.receivablesDueRange.set(asDateRange(result, 'dueRange'));
-    this.receivablesAmountMin.set(asText(result, 'amountMin'));
-    this.receivablesAmountMax.set(asText(result, 'amountMax'));
-  }
-
-  onReceivablesFilterReset(): void {
-    this.receivablesAgeing.set('');
-    this.receivablesClientType.set('');
-    this.receivablesDueRange.set(null);
-    this.receivablesAmountMin.set('');
-    this.receivablesAmountMax.set('');
-  }
-
-  private readonly filteredReceivables = computed(() => {
-    const q = this.receivablesSearch().trim().toLowerCase();
-    const ageing = this.receivablesAgeing(), clientType = this.receivablesClientType();
-    const range = this.receivablesDueRange();
-    const min = parseAmount(this.receivablesAmountMin()), max = parseAmount(this.receivablesAmountMax());
-    return this.receivables().filter(r =>
-      (!ageing     || r.ageingCategory === ageing) &&
-      (!clientType || r.clientType === clientType) &&
-      inDayRange(r.dueDate, range) &&
-      inAmountRange(r.amountIncTax, min, max) &&
-      (!q || `${r.invoiceNumber} ${r.clientName}`.toLowerCase().includes(q)));
-  });
-
-  /** Rendered in backend order -- not re-sorted client-side (the columns stay sortable). */
-  readonly receivablesRows = computed<TableRow[]>(() => this.filteredReceivables().map(r => ({
-    // The invoice number, not the display index: `tableTools`' rowId pins row heights and
-    // sort to `row.id`, and an index changes with every search/filter.
-    id:             r.invoiceNumber,
-    invoiceNumber:  r.invoiceNumber,
-    clientName:     r.clientName,
-    clientType:     r.clientType,
-    // Créance ouverte à la clôture : solde, taux de fin du mois de la période (comme le P&L).
-    amountIncTax:   this.currency.transform(r.amountIncTax, r.currency, this.periodStockAt()),
-    dueDate:        this.formatDate(r.dueDate),
-    daysAgeing:     String(r.daysAgeing),
-    ageingCategory: this.ageingBadge(r.ageingCategory),
-    _source:        r,
-  })));
-
-  readonly receivablesConfig = computed<TableConfig>(() => ({
-    showHeader:   false,
-    hoverable:    true,
-    loading:      this.isLoadingReceivables(),
-    skeletonRows: 5,
-    emptyMessage: this.emptyText(this.receivables().length, this.filteredReceivables().length,
-                                 'REPORTING.DETAIL.CASH.RECEIVABLES.EMPTY'),
-    ...tableTools(this.translate),
-  }));
-
-  readonly missingCashColumns = computed<TableColumn[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    // Every amount column sorts on its raw figure (`_source`), like the receivables above.
-    const src = (row: TableRow) => row['_source'] as MissingCashRowDto;
-    const amount = (key: keyof MissingCashRowDto, label: string, type: 'text' | 'custom' = 'text'): TableColumn => ({
-      key, label: t(label), type, align: 'right', sortable: true, sortAccessor: row => src(row)[key],
-    });
-    return [
-      { key: 'projectRef', label: t('REPORTING.DETAIL.CASH.MISSING_CASH.PROJECT'), type: 'text', sortable: true },
-      amount('arTotal',          'REPORTING.DETAIL.CASH.MISSING_CASH.AR_TOTAL'),
-      amount('arNotOverdue',     'REPORTING.DETAIL.CASH.MISSING_CASH.AR_NOT_OVERDUE'),
-      amount('arLt1Month',       'REPORTING.DETAIL.CASH.MISSING_CASH.AR_LT_1M'),
-      amount('ar1To2Months',     'REPORTING.DETAIL.CASH.MISSING_CASH.AR_1_2M'),
-      amount('ar2To3Months',     'REPORTING.DETAIL.CASH.MISSING_CASH.AR_2_3M'),
-      amount('ar3To6Months',     'REPORTING.DETAIL.CASH.MISSING_CASH.AR_3_6M'),
-      amount('ar6To12Months',    'REPORTING.DETAIL.CASH.MISSING_CASH.AR_6_12M'),
-      amount('arGt1Year',        'REPORTING.DETAIL.CASH.MISSING_CASH.AR_GT_1Y'),
-      amount('wipTotal',         'REPORTING.DETAIL.CASH.MISSING_CASH.WIP_TOTAL'),
-      amount('missingCashTotal', 'REPORTING.DETAIL.CASH.MISSING_CASH.MISSING_CASH_TOTAL', 'custom'),
-    ];
-  });
-
-  // Missing cash — search on the project, filter on the missing-cash total and two flags.
-  missingCashSearch    = signal('');
-  missingCashAmountMin = signal('');
-  missingCashAmountMax = signal('');
-  missingCashWipOnly   = signal(false);
-  missingCashGt1Year   = signal(false);
-
-  readonly missingCashFilterFields = computed<FilterField[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    return [{
-      name: 'amountMin', label: t('REPORTING.DETAIL.TOOLBAR.MISSING_MIN'), type: 'text',
-      placeholder: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_PH'),
-    }, {
-      name: 'amountMax', label: t('REPORTING.DETAIL.TOOLBAR.MISSING_MAX'), type: 'text',
-      placeholder: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_PH'),
-    }, {
-      name: 'wipOnly', label: t('REPORTING.DETAIL.TOOLBAR.WIP_ONLY'), type: 'checkbox',
-    }, {
-      name: 'gt1Year', label: t('REPORTING.DETAIL.TOOLBAR.GT_1Y_ONLY'), type: 'checkbox',
-    }];
-  });
-
-  readonly missingCashFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
-    ...this.filterConfigBase(),
-    initialValues: {
-      amountMin: this.missingCashAmountMin(),
-      amountMax: this.missingCashAmountMax(),
-      wipOnly:   this.missingCashWipOnly(),
-      gt1Year:   this.missingCashGt1Year(),
-    },
-  }));
-
-  onMissingCashFilterApply(result: FilterResult): void {
-    this.missingCashAmountMin.set(asText(result, 'amountMin'));
-    this.missingCashAmountMax.set(asText(result, 'amountMax'));
-    this.missingCashWipOnly.set(result['wipOnly'] === true);
-    this.missingCashGt1Year.set(result['gt1Year'] === true);
-  }
-
-  onMissingCashFilterReset(): void {
-    this.missingCashAmountMin.set('');
-    this.missingCashAmountMax.set('');
-    this.missingCashWipOnly.set(false);
-    this.missingCashGt1Year.set(false);
-  }
-
-  private readonly filteredMissingCash = computed(() => {
-    const q = this.missingCashSearch().trim().toLowerCase();
-    const min = parseAmount(this.missingCashAmountMin()), max = parseAmount(this.missingCashAmountMax());
-    const wipOnly = this.missingCashWipOnly(), gt1Year = this.missingCashGt1Year();
-    return this.missingCash().filter(m =>
-      inAmountRange(m.missingCashTotal, min, max) &&
-      (!wipOnly || m.wipTotal > 0) &&
-      (!gt1Year || m.arGt1Year > 0) &&
-      (!q || (m.projectRef ?? '').toLowerCase().includes(q)));
-  });
-
-  /** Rendered in backend order -- already sorted descending by `missingCashTotal`
-   *  server-side (`CashPositionService`); never re-sorted client-side. */
-  readonly missingCashRows = computed<TableRow[]>(() => this.filteredMissingCash().map(m => ({
-    // One row per affaire: its reference is the stable id `tableTools` needs (see receivables).
-    id:                m.projectRef,
-    _source:           m,
-    projectRef:        m.projectRef,
-    arTotal:           this.money(m.arTotal, this.periodStockAt()),
-    arNotOverdue:      this.money(m.arNotOverdue, this.periodStockAt()),
-    arLt1Month:        this.money(m.arLt1Month, this.periodStockAt()),
-    ar1To2Months:      this.money(m.ar1To2Months, this.periodStockAt()),
-    ar2To3Months:      this.money(m.ar2To3Months, this.periodStockAt()),
-    ar3To6Months:      this.money(m.ar3To6Months, this.periodStockAt()),
-    ar6To12Months:     this.money(m.ar6To12Months, this.periodStockAt()),
-    arGt1Year:         this.money(m.arGt1Year, this.periodStockAt()),
-    wipTotal:          this.money(m.wipTotal, this.periodStockAt()),
-    missingCashTotal:  this.money(m.missingCashTotal, this.periodStockAt()),
-  })));
-
-  readonly missingCashConfig = computed<TableConfig>(() => ({
-    showHeader:   false,
-    hoverable:    true,
-    loading:      this.isLoadingMissingCash(),
-    skeletonRows: 5,
-    emptyMessage: this.emptyText(this.missingCash().length, this.filteredMissingCash().length,
-                                 'REPORTING.DETAIL.CASH.MISSING_CASH.EMPTY'),
-    ...tableTools(this.translate),
-  }));
 }
