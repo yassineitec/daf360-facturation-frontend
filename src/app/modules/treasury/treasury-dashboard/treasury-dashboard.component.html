@@ -99,6 +99,9 @@
       [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
       [value]="bucketSearch()" [debounce]="200"
       (valueChange)="bucketSearch.set($event)"
+      [filterFields]="bucketFilterFields()"
+      [filterConfig]="bucketFilterConfig()"
+      (filterApply)="applyBucketFilters($event)"
       [table]="bucketTable" />
 
     <daf-data-table #bucketTable data-guide="treasury-table"
@@ -159,6 +162,9 @@
           [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
           [value]="inflowSearch()" [debounce]="200"
           (valueChange)="onInflowSearch($event)"
+          [filterFields]="inflowFilterFields()"
+          [filterConfig]="inflowFilterConfig()"
+          (filterApply)="applyInflowFilters($event)"
           [table]="inflowTable" />
 
         <daf-data-table #inflowTable
@@ -216,6 +222,9 @@
           [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
           [value]="outflowSearch()" [debounce]="200"
           (valueChange)="onOutflowSearch($event)"
+          [filterFields]="outflowFilterFields()"
+          [filterConfig]="outflowFilterConfig()"
+          (filterApply)="applyOutflowFilters($event)"
           [table]="outflowTable" />
 
         <daf-data-table #outflowTable

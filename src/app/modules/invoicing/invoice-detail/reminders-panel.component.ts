@@ -1,3 +1,4 @@
+import { newestFirst } from '../../../shared/table-tools';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormFieldComponent } from '@khalilrebhiitec/daf360';
@@ -94,7 +95,8 @@ export class RemindersPanelComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.svc.getReminders(this.invoiceId()).subscribe({
-      next:  r => { this.reminders.set(r); this.loading.set(false); },
+      next:  r => { this.reminders.set(newestFirst(r, x => x.scheduledDate, x => x.id));   // dernier palier en tête
+      this.loading.set(false); },
       error: () => this.loading.set(false),
     });
   }

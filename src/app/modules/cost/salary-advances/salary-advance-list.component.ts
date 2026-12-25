@@ -20,7 +20,7 @@ import { ExportService } from '../../../core/export.service';
 import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
 import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
 import { TableActionComponent } from '../../../shared/table-action.component';
-import { tableTools } from '../../../shared/table-tools';
+import { newestFirst, tableTools } from '../../../shared/table-tools';
 import { initials } from '../cost-display';
 import {
   ADVANCE_STATUSES, AdvanceStatus, SalaryAdvanceApprovalService, SalaryAdvanceDto,
@@ -198,7 +198,7 @@ export class SalaryAdvanceListComponent implements OnInit {
     this.svc.list().subscribe({
       next: list => {
         if (paysId !== this.headerPaysId()) return;   // réponse de l'ancien pays
-        this.advances.set(list.filter(a => inRhPays(paysId, a.paysId)));
+        this.advances.set(newestFirst(list.filter(a => inRhPays(paysId, a.paysId)), a => a.createdAt, a => a.id));
         this.loading.set(false);
         this.firstLoad.set(false);
       },

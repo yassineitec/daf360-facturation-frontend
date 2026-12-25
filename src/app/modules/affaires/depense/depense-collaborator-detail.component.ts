@@ -72,7 +72,7 @@ export class DepenseCollaboratorDetailComponent {
   protected readonly rows = computed<TableRow[]>(() =>
     this.rowsForUser()
       .slice()
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort((a, b) => b.date.localeCompare(a.date))   // plus récent en tête
       .map((l, i) => ({
         id: i,
         date: this.fmtDate(l.date),

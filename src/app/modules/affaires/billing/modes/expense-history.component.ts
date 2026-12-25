@@ -22,7 +22,7 @@ import { AffaireDetail } from '../../affaire.model';
 import { ListValueDto, localizedLabel } from '../../../cost/cost.model';
 import { DisplayCurrencyPipe } from '../../../../shared/display-currency.pipe';
 import { EXPENSE_STATUT_BADGE, humanise } from '../../../../shared/enum-labels';
-import { tableTools } from '../../../../shared/table-tools';
+import { newestFirst, tableTools } from '../../../../shared/table-tools';
 import { ExcelExportButtonComponent } from '../../../../shared/excel-export-button.component';
 import { ToastService } from '../../../../core/toast.service';
 import { ExpenseFormComponent } from './expense-form.component';
@@ -313,7 +313,7 @@ export class ExpenseHistoryComponent implements OnInit {
     const to   = periode?.length ? toIsoDay(periode[1] ?? periode[0]) : null;
     const sansJustificatif = this.sansJustificatif();
     // Les supprimés (liste vide tant que la case n'est pas cochée) passent par les mêmes filtres.
-    return [...this.expenses(), ...this.deleted()].filter(e => {
+    return newestFirst([...this.expenses(), ...this.deleted()], e => e.expenseDate, e => e.id).filter(e => {
       if (st && e.statut !== st) return false;
       if (catId && String(e.expenseCategoryId) !== catId) return false;
       if (from && to) {

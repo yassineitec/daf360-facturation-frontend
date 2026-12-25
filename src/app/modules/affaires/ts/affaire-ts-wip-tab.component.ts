@@ -1237,7 +1237,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
           id, label: invoiceNumbers.get(id) ?? `${draftLabel} #${id}`,
         })),
       } satisfies TableRow;
-    });
+    }).reverse();   // cumul calculé de l'ancien au récent, affiché du plus récent au plus ancien
   });
 
   readonly historyConfig = computed<TableConfig>(() => ({

@@ -87,7 +87,7 @@ export class WipTmCollaboratorDetailComponent {
   protected readonly rows = computed<TableRow[]>(() =>
     this.rowsForUser()
       .slice()
-      .sort((a, b) => a.workDate.localeCompare(b.workDate))
+      .sort((a, b) => b.workDate.localeCompare(a.workDate))   // plus récent en tête
       .map((h, i) => ({
         id:         i,
         workDate:   this.fmtDate(h.workDate),

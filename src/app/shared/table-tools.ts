@@ -121,3 +121,23 @@ export function searchTableRows<T extends TableRow>(rows: T[], columns: TableCol
     return words.every(w => hay.includes(w));
   });
 }
+
+/**
+ * Ordre par défaut des historiques : le plus RÉCENT en tête. `key` donne la date (ISO
+ * « YYYY-MM-DD… », « YYYY-MM » ou Date) ; à date égale, `tieBreak` (ex. l'id) départage,
+ * plus grand d'abord. Les lignes sans date vont en fin de liste. Le tri d'en-tête de la
+ * lib reste disponible par-dessus.
+ */
+export function newestFirst<T>(items: readonly T[],
+                               key: (item: T) => string | Date | null | undefined,
+                               tieBreak?: (item: T) => number | null | undefined): T[] {
+  const iso = (v: string | Date | null | undefined): string =>
+    v instanceof Date ? v.toISOString() : (v ?? '');
+  return [...items].sort((a, b) => {
+    const ka = iso(key(a)), kb = iso(key(b));
+    if (!ka || !kb) return ka === kb ? 0 : ka ? -1 : 1;
+    const c = kb.localeCompare(ka);
+    if (c !== 0 || !tieBreak) return c;
+    return (tieBreak(b) ?? 0) - (tieBreak(a) ?? 0);
+  });
+}

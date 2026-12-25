@@ -1,3 +1,4 @@
+import { newestFirst } from '../../../shared/table-tools';
 import { DestroyRef } from '@angular/core';
 import { catchError, forkJoin, map, mergeMap, of, switchMap, toArray } from 'rxjs';
 import { CountryPickerService } from '../../../core/country-picker.service';
@@ -263,7 +264,7 @@ export class MissionApprovalQueueComponent implements OnInit {
     this.svc.pending(paysId).subscribe({
       next: list => {
         if (paysId !== this.headerPaysId()) return;   // réponse de l'ancien pays
-        this.missions.set(list.filter(m => inRhPays(paysId, m.paysId)));
+        this.missions.set(newestFirst(list.filter(m => inRhPays(paysId, m.paysId)), m => m.createdAt, m => m.id));
         this.loading.set(false);
         this.firstLoad.set(false);
       },

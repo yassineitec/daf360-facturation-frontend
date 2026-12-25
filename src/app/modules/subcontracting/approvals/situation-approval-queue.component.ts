@@ -11,7 +11,7 @@ import { FinancePaths } from '../../../core/finance-paths';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
-import { tableTools } from '../../../shared/table-tools';
+import { newestFirst, tableTools } from '../../../shared/table-tools';
 import { StExecutionService } from '../st-execution.service';
 import { stErrorText } from '../st-error';
 import { fmtAmt, fmtPct, situationPeriodLabel, StPendingSituationDto } from '../subcontracting.model';
@@ -350,7 +350,7 @@ export class SituationApprovalQueueComponent {
   load(): void {
     this.loading.set(true);
     this.exec.pendingSituations().subscribe({
-      next: r => { this.rows.set(r); this.loading.set(false); this.firstLoad.set(false); },
+      next: r => { this.rows.set(newestFirst(r, x => x.submittedAt, x => x.id)); this.loading.set(false); this.firstLoad.set(false); },
       error: e => {
         this.loading.set(false);
         this.firstLoad.set(false);

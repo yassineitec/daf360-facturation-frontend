@@ -460,7 +460,8 @@ export class OstSituationsSectionComponent {
   }
 
   /** Versions d'une situation (le dialogue « versions » porte toujours une situation). */
-  versionsOf(s: StSituationDto | null): StSituationVersionDto[] { return s?.versions ?? []; }
+  /** Versions d'une situation, la plus récente (numéro le plus haut) en tête. */
+  versionsOf(s: StSituationDto | null): StSituationVersionDto[] { return [...(s?.versions ?? [])].sort((a, b) => b.numero - a.numero); }
 
   /** Montant initial d'une version figée (JSON du serveur). */
   versionAmount(json: string): number | null {

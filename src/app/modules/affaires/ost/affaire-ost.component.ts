@@ -9,7 +9,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { ModalButtonsMemo } from '../../../shared/modal-buttons';
 import { IsoDateCache, isoOf } from '../../../shared/iso-date';
-import { tableTools } from '../../../shared/table-tools';
+import { newestFirst, tableTools } from '../../../shared/table-tools';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DafModalComponent } from '../../../shared/daf-modal.component';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
@@ -146,7 +146,7 @@ export class AffaireOstComponent {
     const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const from = period?.[0] ? day(period[0]) : null;
     const to   = period?.[1] ? day(period[1]) : from;
-    return this.ordres().filter(o =>
+    return newestFirst(this.ordres(), o => o.dateDebut ?? o.createdAt, o => o.id).filter(o =>
       (!q || [o.referenceOst, o.titre, o.sousTraitantName, o.contactName].some(v => (v ?? '').toLowerCase().includes(q)))
       && (!statuts.length || statuts.includes(o.statut))
       && (!sts.length || sts.includes(String(o.sousTraitantId)))

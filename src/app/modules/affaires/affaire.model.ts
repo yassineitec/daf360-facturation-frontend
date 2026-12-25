@@ -222,6 +222,24 @@ export interface AffaireListItem {
   rasTauxPct?:        number | null;
   /** V164 — budget initial × (1 + taux), null sans RAS : le montant du contrat en facturation. */
   budgetMajore?:      number | null;
+  /**
+   * Liste uniquement, filtre « Période WIP » actif (null sinon) : ce que l'affaire a fait
+   * PENDANT la période, dans sa devise. Les montants ci-dessus restent complets.
+   */
+  periode?:           AffairePeriode | null;
+}
+
+/** Montants « sur la période » d'une carte (option C du 2026-12-25). */
+export interface AffairePeriode {
+  /** Bornes ISO ; une borne ouverte vaut 1900-01-01 / 9999-12-31. */
+  from:     string;
+  to:       string;
+  /** Avancements forfait / TS (date de fin dans la période) + lignes de WIP de ses mois. */
+  wip:      number;
+  /** Factures émises dans la période (même base que « Total facturé »). */
+  facture:  number;
+  /** Factures PAID dont le dernier paiement tombe dans la période. */
+  encaisse: number;
 }
 
 export interface AffaireDetail extends AffaireListItem {
@@ -516,6 +534,10 @@ export interface AffairesSummary {
   revenueTotal?:    number | null;
   /** Un des totaux repose sur un taux provisoire (non confirmé, ou repli) : « ≈ ». */
   fxApproximate?:   boolean;
+  /** Filtre « Période WIP » actif uniquement : Σ des montants « sur la période », en EUR. */
+  periodeWipTotal?:      number | null;
+  periodeFactureTotal?:  number | null;
+  periodeEncaisseTotal?: number | null;
 }
 
 export interface AffaireFilter {

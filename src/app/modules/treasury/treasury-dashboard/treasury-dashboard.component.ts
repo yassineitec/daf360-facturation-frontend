@@ -7,8 +7,8 @@ import {
   SearchToolbarComponent, SectionCardComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BarChartBar, BarChartOptions, ButtonOptions, MetricCardOptions, MetricDelta,
-  TableColumn, TableConfig, TableRow,
+  BarChartBar, BarChartOptions, ButtonOptions, FilterField, FilterResult, MetricCardOptions,
+  MetricDelta, SearchToolbarFilterConfig, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { TreasuryService } from '../treasury.service';
@@ -20,7 +20,10 @@ import {
 } from '../treasury.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
-import { TreasuryDashboardStateService } from './treasury-dashboard-state.service';
+import {
+  TreasuryBucketFilter, TreasuryDashboardStateService, TreasuryFlowFilter,
+  EMPTY_BUCKET_FILTER, EMPTY_FLOW_FILTER,
+} from './treasury-dashboard-state.service';
 
 interface KpiTile {
   label:   string;
@@ -344,8 +347,66 @@ export class TreasuryDashboardComponent implements OnInit {
       const key = shown[c.key];
       return { ...c, sortAccessor: key ? row => row[key] as string : undefined };
     });
-    return searchTableRows(this.bucketRows(), columns, this.bucketSearch());
+    const f = this.bucketFilter();
+    const rows = this.bucketRows().filter(row => {
+      const b = row['_bucket'] as TreasuryBucket;
+      if (f.net === 'POS' && !(b.net > 0)) return false;
+      if (f.net === 'NEG' && !(b.net < 0)) return false;
+      if (f.hideEmpty && !b.encaissements && !b.decaissements) return false;
+      return true;
+    });
+    return searchTableRows(rows, columns, this.bucketSearch());
   });
+
+  // ── Filtres du tableau de projection ──────────────────────────────────────
+  //
+  // Locaux, comme la recherche : l'horizon arrive entier. Le cumulé d'une ligne reste
+  // celui de la projection complète — masquer un mois ne le recalcule pas.
+
+  readonly bucketFilter = signal<TreasuryBucketFilter>(EMPTY_BUCKET_FILTER);
+
+  readonly bucketFilterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { name: 'net', label: t('TREASURY.FILTER.NET'), type: 'select', placeholder: t('TREASURY.FILTER.ALL'),
+        options: [
+          { value: 'POS', label: t('TREASURY.FILTER.NET_POS') },
+          { value: 'NEG', label: t('TREASURY.FILTER.NET_NEG') },
+        ] },
+      { name: 'hideEmpty', label: t('TREASURY.FILTER.HIDE_EMPTY'), type: 'checkbox' },
+    ];
+  });
+
+  readonly bucketFilterConfig = computed<SearchToolbarFilterConfig>(() => {
+    const f = this.bucketFilter();
+    return this.filterPanel({ net: f.net, hideEmpty: f.hideEmpty });
+  });
+
+  applyBucketFilters(r: FilterResult): void {
+    this.bucketFilter.set({
+      net:       ((r['net'] as string | null) ?? '') as TreasuryBucketFilter['net'],
+      hideEmpty: r['hideEmpty'] === true,
+    });
+  }
+
+  /** Libellés du panneau « Filtres », communs aux trois tableaux. */
+  private filterPanel(initialValues: FilterResult): SearchToolbarFilterConfig {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      title:              t('TREASURY.FILTER.PANEL_TITLE'),
+      applyLabel:         t('TREASURY.FILTER.APPLY'),
+      cancelLabel:        t('TREASURY.FILTER.CANCEL'),
+      resetLabel:         t('TREASURY.FILTER.RESET'),
+      triggerLabel:       t('TREASURY.FILTER.FILTERS'),
+      clearAllLabel:      t('TREASURY.FILTER.CLEAR_ALL'),
+      removeFilterLabel:  t('TREASURY.FILTER.REMOVE'),
+      activeFiltersLabel: t('TREASURY.FILTER.ACTIVE'),
+      locale:             this.locale(),
+      initialValues,
+    };
+  }
 
   readonly bucketConfig = computed<TableConfig>(() => {
     this.translate.currentLang();
@@ -435,10 +496,89 @@ export class TreasuryDashboardComponent implements OnInit {
     return this.flowColumns().map((c): TableColumn => ({ ...c, sortAccessor: shown[c.key] }));
   });
 
-  private readonly filteredInflows = computed(() =>
-    searchTableRows(this.toFlowRows(this.allInflows()), this.flowSearchColumns(), this.inflowSearch()));
-  private readonly filteredOutflows = computed(() =>
-    searchTableRows(this.toFlowRows(this.allOutflows()), this.flowSearchColumns(), this.outflowSearch()));
+  private readonly filteredInflows = computed(() => {
+    const f = this.inflowFilter();
+    return searchTableRows(this.toFlowRows(this.allInflows().filter(x => this.matchesFlow(x, f))),
+      this.flowSearchColumns(), this.inflowSearch());
+  });
+  private readonly filteredOutflows = computed(() => {
+    const f = this.outflowFilter();
+    return searchTableRows(this.toFlowRows(this.allOutflows().filter(x => this.matchesFlow(x, f))),
+      this.flowSearchColumns(), this.outflowSearch());
+  });
+
+  // ── Filtres des tableaux de flux ──────────────────────────────────────────
+  //
+  // Locaux, appliqués AVANT recherche, tri et découpe ; un nouveau filtre revient en
+  // première page. Les tiers proposés sont ceux du tableau concerné.
+
+  readonly inflowFilter  = signal<TreasuryFlowFilter>(EMPTY_FLOW_FILTER);
+  readonly outflowFilter = signal<TreasuryFlowFilter>(EMPTY_FLOW_FILTER);
+
+  readonly inflowFilterFields  = computed(() => this.flowFilterFields(this.allInflows()));
+  readonly outflowFilterFields = computed(() => this.flowFilterFields(this.allOutflows()));
+
+  readonly inflowFilterConfig  = computed(() => this.filterPanel(this.flowInitialValues(this.inflowFilter())));
+  readonly outflowFilterConfig = computed(() => this.filterPanel(this.flowInitialValues(this.outflowFilter())));
+
+  applyInflowFilters(r: FilterResult): void {
+    this.inflowFilter.set(this.toFlowFilter(r));
+    this.inflowPage.set(0);
+  }
+
+  applyOutflowFilters(r: FilterResult): void {
+    this.outflowFilter.set(this.toFlowFilter(r));
+    this.outflowPage.set(0);
+  }
+
+  private flowFilterFields(flows: TreasuryFlow[]): FilterField[] {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const tiers = [...new Set(flows.map(f => f.tiers).filter((v): v is string => !!v))]
+      .sort((a, b) => a.localeCompare(b, this.locale()));
+    return [
+      { name: 'tiers', label: t('TREASURY.FLOWS.COUNTERPARTY'), type: 'select', searchable: true,
+        placeholder: t('TREASURY.FILTER.ALL'), options: tiers.map(v => ({ value: v, label: v })) },
+      { name: 'dates', label: t('TREASURY.FILTER.DUE_PERIOD'), type: 'daterange',
+        placeholder: t('TREASURY.FILTER.DATE_PH') },
+      { name: 'overdueOnly', label: t('TREASURY.FILTER.OVERDUE_ONLY'), type: 'checkbox' },
+    ];
+  }
+
+  private flowInitialValues(f: TreasuryFlowFilter): FilterResult {
+    return { tiers: f.tiers, dates: f.dates, overdueOnly: f.overdueOnly };
+  }
+
+  private toFlowFilter(r: FilterResult): TreasuryFlowFilter {
+    const dates = r['dates'];
+    return {
+      tiers:       (r['tiers'] as string | null) ?? '',
+      dates:       Array.isArray(dates) && dates.length ? (dates as Date[]) : null,
+      overdueOnly: r['overdueOnly'] === true,
+    };
+  }
+
+  /**
+   * Comparaison en date locale (`yyyy-MM-dd`) : passer la borne par `toISOString()`
+   * la décalerait d'un jour à l'est de Greenwich.
+   */
+  private matchesFlow(flow: TreasuryFlow, f: TreasuryFlowFilter): boolean {
+    if (f.tiers && flow.tiers !== f.tiers) return false;
+    if (f.overdueOnly && !(flow.joursRetard > 0)) return false;
+    if (f.dates) {
+      const [from, to] = f.dates;
+      const due = flow.dateEcheance?.slice(0, 10);
+      if (!due) return false;
+      if (from && due < this.localYmd(from)) return false;
+      if (to && due > this.localYmd(to)) return false;
+    }
+    return true;
+  }
+
+  private localYmd(d: Date): string {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
 
   readonly inflowTotalPages  = computed(() => this.pageCount(this.filteredInflows().length));
   readonly outflowTotalPages = computed(() => this.pageCount(this.filteredOutflows().length));
@@ -553,7 +693,7 @@ export class TreasuryDashboardComponent implements OnInit {
   private readonly pageState = inject(TreasuryDashboardStateService);
 
   /**
-   * Chaque changement d'horizon, de recherche, de tri ou de page est mémorisé, pour que le
+   * Chaque changement d'horizon, de recherche, de filtre, de tri ou de page est mémorisé, pour que le
    * retour depuis la fiche d'une facture retrouve la page telle qu'on l'a quittée. Le tri
    * du tableau de projection, fait par la lib elle-même, n'en fait pas partie. Le premier
    * passage a lieu après `ngOnInit`, donc après la restauration.
@@ -569,6 +709,9 @@ export class TreasuryDashboardComponent implements OnInit {
       inflowPage:    this.inflowPage(),
       outflowPage:   this.outflowPage(),
       flowPageSize:  this.flowPageSize(),
+      bucketFilter:  this.bucketFilter(),
+      inflowFilter:  this.inflowFilter(),
+      outflowFilter: this.outflowFilter(),
     });
   });
 
@@ -588,6 +731,9 @@ export class TreasuryDashboardComponent implements OnInit {
     this.inflowPage.set(s.inflowPage);
     this.outflowPage.set(s.outflowPage);
     this.flowPageSize.set(s.flowPageSize);
+    this.bucketFilter.set(s.bucketFilter ?? EMPTY_BUCKET_FILTER);
+    this.inflowFilter.set(s.inflowFilter ?? EMPTY_FLOW_FILTER);
+    this.outflowFilter.set(s.outflowFilter ?? EMPTY_FLOW_FILTER);
   }
 
   // ═══ Chargement ═══════════════════════════════════════════════════════════

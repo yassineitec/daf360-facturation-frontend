@@ -72,6 +72,14 @@ export interface AgingFilter {
   overdueOnly?: boolean;
   /** Numéro de facture ou nom de client — filtré par le serveur, sur tout l'encours. */
   search?:     string | null;
+  /** Panneau Filtres : statut ouvert (EMITTED, SENT, PARTIALLY_PAID). */
+  statut?:     string | null;
+  /** THIRD_PARTY / INTER_COMPANY. */
+  clientType?: string | null;
+  /** Tranche de retard : NOT_DUE, D1_30, D31_60, D61_90, D90_PLUS. */
+  tranche?:    string | null;
+  /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier. */
+  reminder?:   string | null;
   page?:       number;
   size?:       number;
   /** `colonne,asc|desc` — clé de colonne du tableau, traduite côté serveur (PaymentDashboardService.AGING_SORT_COLUMNS). */

@@ -31,7 +31,7 @@ import {
 // ordinary invoicing lifecycle endpoints instead of BillingService.
 import { InvoiceService } from '../../invoicing/invoice.service';
 import { CREDIT_NOTE_REASONS } from '../../invoicing/invoice.model';
-import { TableSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
+import { TableSort, newestFirst, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { RowSelection } from './row-selection';
 import { BodyPortalDirective } from '../../../shared/body-portal.directive';
 import { ApprovalQueueStateService } from './approval-queue-state.service';
@@ -1369,9 +1369,10 @@ export class ApprovalQueueComponent implements OnInit {
     }).subscribe({
       next: ({ livrableBatches, lines, creditNotes }) => {
         if (seq !== this.dfSeq) return;
-        this.pendingLivrableBatches.set(livrableBatches);
-        this.pendingLines.set(lines);
-        this.pendingCreditNotes.set(creditNotes);
+        // Files de validation : la demande la plus récente en tête, comme les autres tableaux.
+        this.pendingLivrableBatches.set(newestFirst(livrableBatches, b => b.billingDate, b => b.batchId));
+        this.pendingLines.set(newestFirst(lines, l => l.dateBilling, l => l.id));
+        this.pendingCreditNotes.set(newestFirst(creditNotes, c => c.submittedAt, c => c.id));
         this.dfLoading.set(false);
         this.firstLoad.set(false);
       },

@@ -34,6 +34,10 @@ export class PaymentService {
     if (filter.overdueOnly) params = params.set('overdueOnly', 'true');
     if (filter.search?.trim()) params = params.set('search', filter.search.trim());
     if (filter.sort)        params = params.set('sort',        filter.sort);
+    if (filter.statut)      params = params.set('statut',      filter.statut);
+    if (filter.clientType)  params = params.set('clientType',  filter.clientType);
+    if (filter.tranche)     params = params.set('tranche',     filter.tranche);
+    if (filter.reminder)    params = params.set('reminder',    filter.reminder);
     return this.http.get<PageResponse<AgingRow>>(`${this.base}/payments/aging`, { params });
   }
 }

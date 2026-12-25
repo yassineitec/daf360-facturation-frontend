@@ -13,7 +13,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
-import { tableTools } from '../../../shared/table-tools';
+import { newestFirst, tableTools } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
 import { fmtAmt, StCircuitPhase, StPendingApprovalDto } from '../subcontracting.model';
 import { stCircuitLabel } from '../subcontracting-display';
@@ -251,7 +251,7 @@ export class StApprovalsComponent {
 
   load(): void {
     this.loading.set(true);
-    this.wf.pending().subscribe({ next: r => { this.rows.set(r); this.loading.set(false); }, error: e => { this.loading.set(false); this.fail(e); } });
+    this.wf.pending().subscribe({ next: r => { this.rows.set(newestFirst(r, x => x.submittedAt, x => x.stepId)); this.loading.set(false); }, error: e => { this.loading.set(false); this.fail(e); } });
   }
 
   approve(r: StPendingApprovalDto): void {

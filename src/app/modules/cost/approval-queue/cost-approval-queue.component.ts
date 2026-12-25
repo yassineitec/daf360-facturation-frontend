@@ -1,3 +1,4 @@
+import { newestFirst } from '../../../shared/table-tools';
 import { DestroyRef } from '@angular/core';
 import { catchError, map, of } from 'rxjs';
 import { CountryPickerService } from '../../../core/country-picker.service';
@@ -419,7 +420,9 @@ export class CostApprovalQueueComponent implements OnInit {
       };
     });
 
-    return [...costItems, ...hiringItems, ...advanceItems, ...salaryItems];
+    // Toutes files confondues, la demande la plus récente en tête (date de la pièce).
+    return newestFirst([...costItems, ...hiringItems, ...advanceItems, ...salaryItems],
+      i => i.sortDate, i => i.id);
   });
 
   /** Search + the filters, all client-side: each queue arrives whole in one call. */

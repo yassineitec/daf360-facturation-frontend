@@ -32,7 +32,7 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { ToastService } from '../../../core/toast.service';
-import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
+import { TableSort, delegatedSort, newestFirst, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { WipHoursTotals } from './wip-hours-picker.component';
 import { WipHoursPickerModalComponent } from './wip-hours-picker-modal.component';
 import { WipHistoryModalComponent } from './wip-history-modal.component';
@@ -2068,6 +2068,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     const draftLabel = this.translate.instant('AFFAIRES.WIP.INVOICE_DRAFT');
     // Les supprimés (liste vide tant que la case n'est pas cochée) s'intercalent par période,
     // mais n'entrent pas dans le cumul. Tri stable : l'ordre serveur est gardé.
+    // Le cumul se calcule du plus ancien au plus récent ; l'affichage est ensuite inversé
+    // (`.reverse()` en fin) : la dernière période en tête, comme les autres historiques.
     const all = [...this.tauxHistory(), ...this.deletedTauxHistory()]
       .sort((a, b) => a.periodDateFrom.localeCompare(b.periodDateFrom));
     return all.map(t => {
@@ -2122,7 +2124,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
           id, label: invoiceNumbers.get(id) ?? `${draftLabel} #${id}`,
         })),
       } satisfies TableRow;
-    });
+    }).reverse();
   });
 
   /** Recherche + Filtres de la barre ajoutée au-dessus de l'historique des taux (AV). */
@@ -2359,7 +2361,9 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     this.loadingTmHistory.set(true);
     this.billingSvc.getBillingLinesDetailed(this.affaire.id).subscribe({
       next: lines => {
-        this.tmHistory.set(lines);
+        // Plus récente période en tête (historique), comme les autres tableaux de la fiche.
+        this.tmHistory.set(newestFirst(lines,
+          l => l.periodDateFrom ?? `${l.periodYear}-${String(l.periodMonth).padStart(2, '0')}`, l => l.id));
         this.loadingTmHistory.set(false);
         // The client's reply just got recorded for the last pending line and none remain —
         // step 4 is done, so the rail moves on to a fresh cycle. Guarded on wipStep() === 4
@@ -2749,7 +2753,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   loadActiveBatches(): void {
     this.loadingActiveBatches.set(true);
     this.livrableSvc.getActiveBatches(this.affaire.id).subscribe({
-      next: b => { this.activeBatches.set(b); this.loadingActiveBatches.set(false); },
+      next: b => { this.activeBatches.set(newestFirst(b, x => x.billingDate, x => x.batchId)); this.loadingActiveBatches.set(false); },
       error: () => this.loadingActiveBatches.set(false),
     });
   }

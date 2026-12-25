@@ -131,7 +131,7 @@
                         <span class="text-body-md font-bold tabular-nums text-on-surface">{{ money(invoice()?.amountRemaining) }}</span>
                       </div>
 
-                      @for (p of invoice()?.reglements ?? []; track p.id) {
+                      @for (p of reglementsNewestFirst(); track p.id) {
                         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 pt-3"
                              [class.mt-2]="$first">
                           <div class="flex min-w-0 flex-col">

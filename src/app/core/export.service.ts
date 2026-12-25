@@ -123,6 +123,7 @@ export class ExportService {
     statsPaysId?: number | null;
     affaireId: number | null; clientId: number | null; from: string | null; to: string | null;
     overdueOnly: boolean; search: string | null; sort: string | null;
+    statut?: string | null; clientType?: string | null; tranche?: string | null; reminder?: string | null;
   }): Observable<Blob> {
     // `paysId` en paramètre d'URL : c'est là que PaysIsolationInterceptor le contrôle.
     const { paysId, statsPaysId, ...body } = filter;

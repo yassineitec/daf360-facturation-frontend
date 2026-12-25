@@ -20,7 +20,17 @@ import { AgingTableSectionComponent } from './aging-table-section.component';
 import { PaymentsDashboardStateService } from './payments-dashboard-state.service';
 import { ExportService } from '../../../core/export.service';
 import { AffaireService } from '../../affaires/affaire.service';
-import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
+import { AffaireListItem, ClientDto, PaysRefDto, paysLabel } from '../../affaires/affaire.model';
+import { INVOICE_STATUT_CONFIG } from '../../invoicing/invoice.model';
+import { ReminderRuleService } from '../reminder-rule.service';
+import { ReminderRule } from '../reminder-rule.model';
+
+/** Tranches de retard — mêmes bornes que la colonne « Tranche » de l'export (serveur). */
+const AGING_TRANCHES = ['NOT_DUE', 'D1_30', 'D31_60', 'D61_90', 'D90_PLUS'] as const;
+/** Statuts listés par la balance âgée (factures ouvertes). */
+const AGING_STATUTS = ['EMITTED', 'SENT', 'PARTIALLY_PAID'] as const;
+/** Valeur du filtre « Dernière relance » pour une facture jamais relancée (côté serveur aussi). */
+const REMINDER_NONE = '__NONE__';
 
 type ViewMode = 'grid' | 'list';
 
@@ -73,6 +83,7 @@ export class PaymentsDashboardComponent implements OnInit {
   private readonly route     = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly exportSvc = inject(ExportService);
+  private readonly reminderRuleSvc = inject(ReminderRuleService);
 
   /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -136,6 +147,7 @@ export class PaymentsDashboardComponent implements OnInit {
       this.currentPage.set(0);
       this.loadStats();
       this.loadRows();
+      this.loadAffaireOptions();
     });
   });
 
@@ -160,6 +172,14 @@ export class PaymentsDashboardComponent implements OnInit {
   filterClientId  = signal('');
   filterDateRange = signal<Date[] | null>(null);
   filterOverdueOnly = signal(false);
+  /** Statut ouvert (EMITTED, SENT, PARTIALLY_PAID) ; '' = tous. */
+  filterStatut     = signal('');
+  /** THIRD_PARTY / INTER_COMPANY ; '' = tous. */
+  filterClientType = signal('');
+  /** Tranche de retard (NOT_DUE, D1_30…D90_PLUS) ; '' = toutes. */
+  filterTranche    = signal('');
+  /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier ; '' = toutes. */
+  filterReminder   = signal('');
   viewMode        = signal<ViewMode>('grid');
 
   private readonly listState = inject(PaymentsDashboardStateService);
@@ -177,6 +197,10 @@ export class PaymentsDashboardComponent implements OnInit {
       clientId:    this.filterClientId(),
       dateRange:   this.filterDateRange(),
       overdueOnly: this.filterOverdueOnly(),
+      statut:      this.filterStatut(),
+      clientType:  this.filterClientType(),
+      tranche:     this.filterTranche(),
+      reminder:    this.filterReminder(),
       sort:        this.sort(),
       page:        this.currentPage(),
       pageSize:    this.pageSize(),
@@ -196,6 +220,10 @@ export class PaymentsDashboardComponent implements OnInit {
     this.filterClientId.set(s.clientId);
     this.filterDateRange.set(s.dateRange);
     this.filterOverdueOnly.set(s.overdueOnly);
+    this.filterStatut.set(s.statut ?? '');
+    this.filterClientType.set(s.clientType ?? '');
+    this.filterTranche.set(s.tranche ?? '');
+    this.filterReminder.set(s.reminder ?? '');
     this.sort.set(s.sort);
     this.currentPage.set(s.page);
     this.pageSize.set(s.pageSize);
@@ -292,18 +320,68 @@ export class PaymentsDashboardComponent implements OnInit {
   });
 
   /**
-   * Affaire and client are still free-text **database ids** — that is what the
-   * endpoint takes and what the old page asked for with two `<input type="number">`.
-   * They belong in the filter panel rather than loose on the page, but they should
-   * become searchable client/affaire pickers; that needs a lookup call this module
-   * does not have today.
+   * Listes de choix des filtres Affaire et Client : on choisit par nom / référence, la
+   * valeur envoyée reste l'id attendu par GET /payments/aging. Les affaires suivent les
+   * drapeaux de la barre (toutes sur « Tous les pays »).
    */
+  private readonly clients  = signal<ClientDto[]>([]);
+  private readonly affaires = signal<AffaireListItem[]>([]);
+
+  private readonly clientOptions = computed(() =>
+    this.clients()
+      .map(c => ({ value: String(c.id), label: c.clientName }))
+      .sort((a, b) => a.label.localeCompare(b.label)));
+
+  private readonly affaireOptions = computed(() =>
+    this.affaires()
+      .map(a => ({ value: String(a.id), label: a.intitule ? `${a.reference} — ${a.intitule}` : a.reference }))
+      .sort((a, b) => a.label.localeCompare(b.label)));
+
+  private loadAffaireOptions(): void {
+    const paysId = this.rowsPays();
+    this.affaireSvc.getAffaires({ size: 200, paysId }).subscribe({
+      next:  page => { if (paysId === this.rowsPays()) this.affaires.set(page.content); },
+      error: () => this.affaires.set([]),
+    });
+  }
+
+  /**
+   * Paliers de relance (règles configurables, libellés en base) : un code peut exister au
+   * niveau du groupe ET d'une entité — une seule option par code. « Jamais relancée » en tête.
+   */
+  private readonly reminderRules = signal<ReminderRule[]>([]);
+  private readonly reminderOptions = computed(() => {
+    const lang = this.translate.currentLang();
+    const byCode = new Map<string, string>();
+    for (const r of this.reminderRules()) {
+      if (!byCode.has(r.code)) byCode.set(r.code, (lang === 'en' ? r.labelEn : r.labelFr) || r.code);
+    }
+    return [
+      { value: REMINDER_NONE, label: this.translate.instant('PAYMENTS.DASHBOARD.FILTER.REMINDER_NONE') },
+      ...[...byCode].map(([value, label]) => ({ value, label })),
+    ];
+  });
+
   readonly filterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
+    const all = t('PAYMENTS.DASHBOARD.FILTER.ALL');
     return [
-      { name: 'affaireId',   label: t('PAYMENTS.DASHBOARD.FILTER.AFFAIRE'), type: 'text',      placeholder: t('PAYMENTS.DASHBOARD.FILTER.AFFAIRE_PH') },
-      { name: 'clientId',    label: t('PAYMENTS.DASHBOARD.FILTER.CLIENT'),  type: 'text',      placeholder: t('PAYMENTS.DASHBOARD.FILTER.CLIENT_PH')  },
+      { name: 'tranche',     label: t('PAYMENTS.DASHBOARD.FILTER.TRANCHE'), type: 'select', placeholder: all,
+        options: AGING_TRANCHES.map(code => ({ value: code, label: t(`PAYMENTS.DASHBOARD.FILTER.TRANCHE_${code}`) })) },
+      { name: 'reminder',    label: t('PAYMENTS.DASHBOARD.FILTER.REMINDER'), type: 'select', placeholder: all,
+        options: this.reminderOptions() },
+      { name: 'statut',      label: t('PAYMENTS.DASHBOARD.FILTER.STATUT'), type: 'select', placeholder: all,
+        options: AGING_STATUTS.map(s => ({ value: s, label: t(INVOICE_STATUT_CONFIG[s].label) })) },
+      { name: 'clientType',  label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'), type: 'select', placeholder: all,
+        options: [
+          { value: 'THIRD_PARTY',   label: t('CLIENTS.FORM.CLIENT_TYPE_THIRD_PARTY') },
+          { value: 'INTER_COMPANY', label: t('CLIENTS.FORM.CLIENT_TYPE_INTER_COMPANY') },
+        ] },
+      { name: 'affaireId',   label: t('PAYMENTS.DASHBOARD.FILTER.AFFAIRE'), type: 'select', searchable: true,
+        placeholder: all, options: this.affaireOptions() },
+      { name: 'clientId',    label: t('PAYMENTS.DASHBOARD.FILTER.CLIENT'),  type: 'select', searchable: true,
+        placeholder: all, options: this.clientOptions() },
       { name: 'dates',       label: t('PAYMENTS.DASHBOARD.FILTER.PERIOD'),  type: 'daterange', placeholder: t('PAYMENTS.DASHBOARD.FILTER.DATE_PH')    },
       { name: 'overdueOnly', label: t('PAYMENTS.DASHBOARD.FILTER.OVERDUE_ONLY'), type: 'checkbox' },
     ];
@@ -324,6 +402,10 @@ export class PaymentsDashboardComponent implements OnInit {
         clientId:    this.filterClientId(),
         dates:       this.filterDateRange(),
         overdueOnly: this.filterOverdueOnly(),
+        tranche:     this.filterTranche(),
+        reminder:    this.filterReminder(),
+        statut:      this.filterStatut(),
+        clientType:  this.filterClientType(),
       },
     };
   });
@@ -331,6 +413,12 @@ export class PaymentsDashboardComponent implements OnInit {
   ngOnInit(): void {
     this.restoreState();
     this.affaireSvc.getPays().subscribe(list => this.paysList.set(list));
+    this.affaireSvc.getClients().subscribe(list => this.clients.set(list));
+    this.reminderRuleSvc.list().subscribe({
+      next:  list => this.reminderRules.set(list),
+      error: () => this.reminderRules.set([]),   // « Jamais relancée » reste proposé
+    });
+    this.loadAffaireOptions();
     this.loadedPaysKey = this.paysKey();
     this.loadStats();
     this.loadRows();
@@ -371,6 +459,7 @@ export class PaymentsDashboardComponent implements OnInit {
       overdueOnly: this.filterOverdueOnly() || undefined,
       search:      this.searchText().trim() || null,
       sort:        sortParam(this.sort()),
+      ...this.extraFilters(),
     };
     this.svc.getAgingRows(filter).subscribe({
       next: res => {
@@ -420,8 +509,22 @@ export class PaymentsDashboardComponent implements OnInit {
     const dates = result['dates'];
     this.filterDateRange.set(Array.isArray(dates) ? (dates as Date[]) : null);
     this.filterOverdueOnly.set(result['overdueOnly'] === true);
+    this.filterTranche.set((result['tranche'] as string | null) ?? '');
+    this.filterReminder.set((result['reminder'] as string | null) ?? '');
+    this.filterStatut.set((result['statut'] as string | null) ?? '');
+    this.filterClientType.set((result['clientType'] as string | null) ?? '');
     this.currentPage.set(0);
     this.loadRows();
+  }
+
+  /** Statut, type de client, tranche, relance — mêmes valeurs pour la liste et l'export. */
+  private extraFilters(): { statut: string | null; clientType: string | null; tranche: string | null; reminder: string | null } {
+    return {
+      statut:     this.filterStatut() || null,
+      clientType: this.filterClientType() || null,
+      tranche:    this.filterTranche() || null,
+      reminder:   this.filterReminder() || null,
+    };
   }
 
   goToPage(page: number): void {
@@ -457,6 +560,7 @@ export class PaymentsDashboardComponent implements OnInit {
         overdueOnly: this.filterOverdueOnly(),
         search:      this.searchText().trim() || null,
         sort:        sortParam(this.sort()),
+        ...this.extraFilters(),
       }),
       `${this.translate.instant('PAYMENTS.DASHBOARD.TITLE')}_${day}.xlsx`, this.exporting);
   }
@@ -480,9 +584,15 @@ export class PaymentsDashboardComponent implements OnInit {
   }
 }
 
-/** `Date` → `YYYY-MM-DD`, the shape `AgingFilter.from` / `.to` expect. */
+/**
+ * `Date` → `YYYY-MM-DD` (jour LOCAL), la forme attendue par `AgingFilter.from` / `.to`.
+ * Jamais `toISOString()` : il passe en UTC et, en Tunisie (UTC+1), le minuit local choisi
+ * dans le calendrier devenait la veille — la période envoyée était décalée d'un jour.
+ */
 function toIsoDate(d: unknown): string | null {
-  return d instanceof Date ? d.toISOString().split('T')[0] : null;
+  if (!(d instanceof Date)) return null;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /** Free-text id field → a positive number, or null when blank/invalid. */

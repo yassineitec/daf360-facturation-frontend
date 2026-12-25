@@ -8,6 +8,7 @@ import { BankTransaction, ImportSummary, UnmatchedSummaryDto } from '../payment.
 import { ImportDropzoneComponent } from './import-dropzone.component';
 import { TransactionTableComponent } from './transaction-table.component';
 import { ManualTransactionModalComponent } from './manual-transaction-modal.component';
+import { newestFirst } from '../../../shared/table-tools';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -158,7 +159,7 @@ export class ReconciliationComponent implements OnInit {
     this.loadingTx.set(true);
     this.errorTx.set(null);
     this.svc.getTransactions(importId).subscribe({
-      next:  list => { this.transactions.set(list); this.loadingTx.set(false); },
+      next:  list => { this.transactions.set(newestFirst(list, t => t.transactionDate, t => t.id)); this.loadingTx.set(false); },
       error: ()   => {
         this.errorTx.set('Impossible de charger les transactions.');
         this.loadingTx.set(false);

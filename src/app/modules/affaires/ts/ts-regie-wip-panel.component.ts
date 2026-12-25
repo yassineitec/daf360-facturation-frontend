@@ -17,7 +17,7 @@ import { periodFxAt } from '../../../shared/display-sum';
 import { readBlobError, saveBlob } from '../../../shared/blob-download';
 import { BILLING_LINE_STATUT_BADGE, enumLabel } from '../../../shared/enum-labels';
 import {
-  TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort,
+  TableSort, delegatedSort, newestFirst, searchTableRows, sortTableRows, tableTools, toTableSort,
 } from '../../../shared/table-tools';
 import { WipService } from '../wip/wip.service';
 import { WipHistoryModalComponent } from '../wip/wip-history-modal.component';
@@ -512,7 +512,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
   readonly rows = computed<TableRow[]>(() => {
     const numbers = this.invoiceNumbers();
     const draft = this.translate.instant('AFFAIRES.WIP.INVOICE_DRAFT');
-    return this.lines().map(l => ({
+    return newestFirst(this.lines(), l => l.periodDateFrom, l => l.id).map(l => ({
       id:       l.id,
       periode:  this.periodText(l.periodDateFrom, l.periodDateTo),
       heures:   this.hoursText(l.hours),

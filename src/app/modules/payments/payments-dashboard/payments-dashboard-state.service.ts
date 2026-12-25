@@ -9,6 +9,10 @@ export interface PaymentsDashboardState {
   clientId:    string;
   dateRange:   Date[] | null;
   overdueOnly: boolean;
+  statut:      string;
+  clientType:  string;
+  tranche:     string;
+  reminder:    string;
   sort:        TableSort | null;
   page:        number;
   pageSize:    number;

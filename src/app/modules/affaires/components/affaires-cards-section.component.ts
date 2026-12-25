@@ -139,6 +139,24 @@ export class AffairesCardsSectionComponent {
   }
 
   /**
+   * Libellé court de la période des indicateurs « période » : « nov. 2026 » pour un mois
+   * entier, « 03/11/26 → 15/12/26 » sinon ; une borne ouverte (1900 / 9999) devient « … ».
+   */
+  private periodLabel(fromIso: string, toIso: string): string {
+    const lang = this.translate.currentLang() || 'fr';
+    const parse = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+    const from = parse(fromIso), to = parse(toIso);
+    const openFrom = from.getFullYear() <= 1900, openTo = to.getFullYear() >= 9999;
+    const lastDay = new Date(to.getFullYear(), to.getMonth() + 1, 0).getDate();
+    if (!openFrom && !openTo && from.getDate() === 1 && to.getDate() === lastDay
+        && from.getFullYear() === to.getFullYear() && from.getMonth() === to.getMonth()) {
+      return from.toLocaleDateString(lang, { month: 'short', year: 'numeric' });
+    }
+    const fmt = (d: Date) => d.toLocaleDateString(lang, { day: '2-digit', month: '2-digit', year: '2-digit' });
+    return (openFrom ? '…' : fmt(from)) + ' → ' + (openTo ? '…' : fmt(to));
+  }
+
+  /**
    * Built in a computed rather than inline in the template so the options object is
    * memoised per data change instead of per change-detection cycle, and the label
    * translation lives in one place (UI-PLAYBOOK §6). `currentLang()` is read so the
@@ -205,6 +223,18 @@ export class AffairesCardsSectionComponent {
           { label: t('AFFAIRES.DETAIL.KPI.WIP_RESTANT'), value: this.currency.transform(a.wipRestant, this.deviseOf(a), 'stock') },
           { label: t('AFFAIRES.WIP.KPI_TS'),          value: this.currency.transform(a.totalTs, this.deviseOf(a), 'stock') },
           { label: t('AFFAIRES.DETAIL.KPI.REVENUE'),  value: this.currency.transform(a.revenue, this.deviseOf(a), 'stock') },
+          // Filtre « Période WIP » actif (option C du 2026-12-25) : trois indicateurs de plus,
+          // ce que l'affaire a fait PENDANT la période. Ils remplissent la case laissée vide
+          // à côté de Revenue (10 cases = grille 2 colonnes pleine). Les sept montants
+          // ci-dessus restent complets, quel que soit le filtre.
+          ...(a.periode ? [
+            { label: t('AFFAIRES.LIST.TABLE.CARD.PERIOD_WIP',      { period: this.periodLabel(a.periode.from, a.periode.to) }),
+              value: this.currency.transform(a.periode.wip, this.deviseOf(a), 'stock') },
+            { label: t('AFFAIRES.LIST.TABLE.CARD.PERIOD_INVOICED', { period: this.periodLabel(a.periode.from, a.periode.to) }),
+              value: this.currency.transform(a.periode.facture, this.deviseOf(a), 'stock') },
+            { label: t('AFFAIRES.LIST.TABLE.CARD.PERIOD_COLLECTED', { period: this.periodLabel(a.periode.from, a.periode.to) }),
+              value: this.currency.transform(a.periode.encaisse, this.deviseOf(a), 'stock') },
+          ] : []),
         ],
         viewLabel: t('AFFAIRES.LIST.TABLE.SEE_DETAIL'),
       } satisfies EntityCardOptions,

@@ -30,7 +30,7 @@ import { FactListService } from '../../../core/fact-list.service';
 import { ListValueDto, localizedLabel } from '../../cost/cost.model';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { daysPastDue, formatDate, offsetLabel, retardVariant } from '../payments-display';
-import { searchTableRows, tableTools } from '../../../shared/table-tools';
+import { newestFirst, searchTableRows, tableTools } from '../../../shared/table-tools';
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { ExportService } from '../../../core/export.service';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -420,7 +420,7 @@ export class RecouvrementDetailComponent implements OnInit {
     const lang = this.translate.currentLang();
     const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
 
-    return this.reminders().map(r => {
+    return newestFirst(this.reminders(), x => x.scheduledDate, x => x.id).map(r => {
       // Le libellé vient de la règle : les paliers sont configurables, leur liste n'est
       // plus connue à la compilation. Sans règle, la relance vient d'un échéancier retiré
       // depuis — elle est nommée comme telle, avec son code en second plan, plutôt

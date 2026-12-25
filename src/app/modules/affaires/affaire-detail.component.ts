@@ -55,7 +55,7 @@ import { AffaireHistoryTabComponent } from './history/affaire-history-tab.compon
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { CurrencyRateService, FxAt } from '../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
-import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
+import { TableSort, delegatedSort, newestFirst, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../shared/table-tools';
 import { STATUT_BADGE_VARIANT } from './affaire-display';
 import {
   INVOICE_STATUT_BADGE, TS_STATUT_BADGE, enumLabel,
@@ -3400,11 +3400,12 @@ export class AffaireDetailComponent implements OnInit {
     const range = this.tsCreatedRange();
     const min = parseAmount(this.tsAmountMin()), max = parseAmount(this.tsAmountMax());
     // Les supprimés (liste vide tant que la case n'est pas cochée) passent par les mêmes filtres.
-    return [...this.tsList(), ...this.tsDeletedList()].filter(t =>
+    return newestFirst([...this.tsList(), ...this.tsDeletedList()].filter(t =>
       (!statut || t.statut === statut) &&
       inDayRange(t.createdAt, range) &&
       inAmountRange(t.montantEstime, min, max) &&
-      (!q || `${t.referenceTs} ${t.intitule} ${this.tsResponsablesText(t)}`.toLowerCase().includes(q)));
+      (!q || `${t.referenceTs} ${t.intitule} ${this.tsResponsablesText(t)}`.toLowerCase().includes(q))),
+      t => t.createdAt, t => t.id);
   });
 
   /** Responsables d'un TS (configuration V149), en une ligne ; « — » sans configuration. */
@@ -3426,14 +3427,16 @@ export class AffaireDetailComponent implements OnInit {
     const type = this.invoiceType(), range = this.invoiceEmittedRange();
     const overdueOnly = this.invoiceOverdueOnly(), today = toIsoDay(new Date());
     // Les brouillons supprimés (liste vide tant que la case n'est pas cochée) suivent les autres.
-    return [...this.invoices(), ...this.invoiceDeletedList()].filter(i =>
+    return newestFirst([...this.invoices(), ...this.invoiceDeletedList()].filter(i =>
       (!statut || i.statut === statut) &&
       (!type || this.invoiceTypeKey(i) === type) &&
       inDayRange(i.dateEmission, range) &&
       // Même règle que les échéances de la vue d'ensemble : échéance passée, pas soldée.
       (!overdueOnly || (!!i.dateEcheance && i.dateEcheance.slice(0, 10) < today
         && !(i.statut && SETTLED_INVOICE_STATUTS.has(i.statut)))) &&
-      (!q || `${i.invoiceNumber ?? ''} ${this.invoiceTypeKey(i) ?? ''} ${this.invoiceTypeDisplay(i)}`.toLowerCase().includes(q)));
+      (!q || `${i.invoiceNumber ?? ''} ${this.invoiceTypeKey(i) ?? ''} ${this.invoiceTypeDisplay(i)}`.toLowerCase().includes(q))),
+      // Brouillons (sans date d'émission) en tête : ce sont les plus récents.
+      i => i.dateEmission ?? '9999-12-31', i => i.id);
   });
 
   readonly filteredPayments = computed(() => {
@@ -3441,11 +3444,12 @@ export class AffaireDetailComponent implements OnInit {
     const range = this.paymentDateRange();
     const min = parseAmount(this.paymentAmountMin()), max = parseAmount(this.paymentAmountMax());
     // Les paiements supprimés (liste vide tant que la case n'est pas cochée) suivent les autres.
-    return [...this.payments(), ...this.paymentDeletedList()].filter(p =>
+    return newestFirst([...this.payments(), ...this.paymentDeletedList()].filter(p =>
       (!method || p.paymentMethod === method) &&
       inDayRange(p.paymentDate, range) &&
       inAmountRange(p.amountLocal, min, max) &&
-      (!q || `${p.invoiceNumber ?? ''} ${p.bankReference ?? ''}`.toLowerCase().includes(q)));
+      (!q || `${p.invoiceNumber ?? ''} ${p.bankReference ?? ''}`.toLowerCase().includes(q))),
+      p => p.paymentDate, p => p.id);
   });
 
   // Toutes les colonnes sont triables, en local : les TS, factures et paiements de

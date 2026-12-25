@@ -997,7 +997,9 @@ export class SupplierDetailComponent implements OnInit {
     const invoice  = this.ledgerInvoice();
     const category = this.ledgerCategory();
     const byId     = this.costInvoiceById();
-    return (this.ledger()?.rows ?? []).filter(r => {
+    // Soldes calculés par le serveur dans l'ordre chronologique : seul l'affichage (et
+    // l'export, qui suit l'écran) est inversé — l'écriture la plus récente en tête.
+    return [...(this.ledger()?.rows ?? [])].reverse().filter(r => {
       if (!this.inPeriod(r.date, period)) return false;
       if (invoice && String(r.costInvoiceId) !== invoice) return false;
       // Une écriture dont la facture n'est pas parmi les 200 chargées n'a pas de

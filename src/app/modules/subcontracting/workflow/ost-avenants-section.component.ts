@@ -88,7 +88,7 @@ export class OstAvenantsSectionComponent {
 
   private load(id: number): void {
     this.exec.avenants(id).subscribe({
-      next: l => { if (this.ordre().id === id) this.avenants.set(l); },
+      next: l => { if (this.ordre().id === id) this.avenants.set([...l].sort((a, b) => b.numero - a.numero)); },   // dernier avenant en tête
       error: e => this.error.set(stErrorText(this.translate, e)),
     });
   }

@@ -38,7 +38,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { costPeriod, formatEurAt } from '../tabs/cost-invoice-display';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { TableActionComponent } from '../../../shared/table-action.component';
-import { searchTableRows, tableTools } from '../../../shared/table-tools';
+import { newestFirst, searchTableRows, tableTools } from '../../../shared/table-tools';
 import { ReglementModalComponent } from '../modals/reglement-modal.component';
 import { CostInvoiceSort, CostLinesTableSectionComponent } from '../tabs/cost-lines-table-section.component';
 import { CostRemindersPanelComponent } from './cost-reminders-panel.component';
@@ -659,7 +659,8 @@ export class CostLineDetailComponent implements OnInit {
 
   readonly approvalRows = computed<TableRow[]>(() => {
     const t = (k: string) => this.translate.instant(k);
-    return (this.invoice()?.approvals ?? []).map((a, i) => ({
+    // Plus récente décision en tête ; une décision en attente (sans date) passe devant.
+    return newestFirst(this.invoice()?.approvals ?? [], a => a.decisionDate ?? '9999-12-31', a => a.id).map((a, i) => ({
       id:       a.id ?? i,
       _decisionDate: a.decisionDate,
       level:    a.level,
@@ -705,8 +706,12 @@ export class CostLineDetailComponent implements OnInit {
     ];
   });
 
+  /** Règlements de la facture, le plus récent en tête (le serveur les rend du plus ancien). */
+  readonly reglementsNewestFirst = computed(() =>
+    newestFirst(this.invoice()?.reglements ?? [], r => r.datePaiement, r => r.id));
+
   readonly attachmentRows = computed<TableRow[]>(() =>
-    this.attachments().map(a => ({
+    newestFirst(this.attachments(), a => a.uploadedAt, a => a.id).map(a => ({
       id:    a.id,
       name:  a.fileName,
       size:  formatFileSize(a.fileSizeBytes),
@@ -886,7 +891,9 @@ export class CostLineDetailComponent implements OnInit {
   readonly ledgerRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    return this.filteredLedgerRawRows().map(r => ({
+    // Soldes calculés par le serveur dans l'ordre chronologique : seul l'affichage est
+    // inversé, la ligne la plus récente en tête.
+    return [...this.filteredLedgerRawRows()].reverse().map(r => ({
       id:             r.rowId,
       _source:        r,
       date:           formatDate(r.date),
