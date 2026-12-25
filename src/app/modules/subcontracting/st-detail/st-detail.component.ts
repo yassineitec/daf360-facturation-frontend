@@ -225,15 +225,15 @@ export class StDetailComponent implements OnInit {
     const pctPaye = tot && tot.valide ? (tot.paye * 100) / tot.valide : null;
     return [
       { label: t('BUDGET'), value: amt(tot?.budget), delta: null,
-        options: { icon: 'account_balance_wallet', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('BUDGET_HELP'), countUp: true } },
+        options: { icon: 'account_balance_wallet', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('BUDGET_HELP') } },
       { label: t('VALIDE'), value: amt(tot?.valide),
         delta: tot?.pctAvancement != null ? neutral(t('VALIDE_DELTA', { pct: fmtPct(tot.pctAvancement) })) : null,
-        options: { icon: 'task_alt', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-primary', help: t('VALIDE_HELP'), countUp: true } },
+        options: { icon: 'task_alt', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-primary', help: t('VALIDE_HELP') } },
       { label: t('PAYE'), value: amt(tot?.paye),
         delta: pctPaye != null ? neutral(t('PAYE_DELTA', { pct: fmtPct(pctPaye) })) : null,
-        options: { icon: 'payments', iconColor: 'text-secondary', iconBg: 'bg-secondary/10', valueColor: 'text-secondary', help: t('PAYE_HELP'), countUp: true } },
+        options: { icon: 'payments', iconColor: 'text-secondary', iconBg: 'bg-secondary/10', valueColor: 'text-secondary', help: t('PAYE_HELP') } },
       { label: t('RESTE_PAYER'), value: amt(tot?.resteAPayer), delta: null,
-        options: { icon: 'schedule', iconColor: 'text-error', iconBg: 'bg-error/10', help: t('RESTE_PAYER_HELP'), countUp: true } },
+        options: { icon: 'schedule', iconColor: 'text-error', iconBg: 'bg-error/10', help: t('RESTE_PAYER_HELP') } },
     ];
   });
 

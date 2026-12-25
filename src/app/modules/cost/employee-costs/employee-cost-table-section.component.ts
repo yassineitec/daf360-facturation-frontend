@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow,
+  ActionMenuComponent, ActionMenuItem, BadgeCell, DafCellDirective, DataTableComponent, SortDirection,
+  TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { EmployeeCostDto } from './employee-cost.model';
 import { tableTools } from '../../../shared/table-tools';
@@ -31,7 +32,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 @Component({
   selector: 'app-employee-cost-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, ActionMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -40,7 +41,17 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
       [config]="config()"
       (rowClick)="edit.emit($event['_raw'])"
       (sortChange)="sortChange.emit($event)"
-      (resetClick)="sortChange.emit({ key: '', dir: null })" />
+      (resetClick)="sortChange.emit({ key: '', dir: null })">
+      <!-- Actions de ligne (historique, modifier, supprimer) dans le menu « ⋮ » de la lib,
+           comme les tarifs d'un OST. Le clic ne remonte pas à la ligne (qui ouvre la modification). -->
+      <ng-template dafCell="_menu" let-row>
+        <div class="flex justify-end" (click)="$event.stopPropagation()">
+          <daf-action-menu [items]="menuItems()"
+            [config]="{ label: rowActionsLabel(), side: 'left' }"
+            (itemClick)="onMenu($event, row)" />
+        </div>
+      </ng-template>
+    </daf-data-table>
   `,
 })
 export class EmployeeCostTableSectionComponent {
@@ -74,6 +85,7 @@ export class EmployeeCostTableSectionComponent {
       { key: 'external', label: t('COST.EMPLOYEE_COST.COL_EXTERNAL'), type: 'text', sortable: true },
       { key: 'period',   label: t('COST.EMPLOYEE_COST.COL_PERIOD'),   type: 'text', sortable: true },
       { key: 'status',   label: t('COST.EMPLOYEE_COST.COL_STATUS'),   type: 'badge', sortable: true },
+      { key: '_menu',    label: '', type: 'custom', align: 'right', width: '4rem' },
     ];
     // `sortable` here only drives the header arrow — the real, full-set sort lives one
     // level up (see the class doc comment above).
@@ -115,7 +127,6 @@ export class EmployeeCostTableSectionComponent {
 
   protected readonly config = computed<TableConfig>(() => {
     this.translate.currentLang();
-    const t = (key: string) => this.translate.instant(key);
     // Graine lue une seule fois par le tableau — la suivre reconstruirait la config à chaque clic.
     const sort = untracked(this.sort);
     return {
@@ -128,14 +139,29 @@ export class EmployeeCostTableSectionComponent {
       // Rows arrive already sorted by the parent; the header still emits sortChange.
       manualSort:   true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        { id: 'history', icon: 'history', tooltip: t('COST.EMPLOYEE_COST.HISTORY'),
-          onClick: row => this.history.emit(row['_raw']) },
-        { id: 'edit',   icon: 'stylus', tooltip: t('COST.EMPLOYEE_COST.EDIT'),
-          onClick: row => this.edit.emit(row['_raw']) },
-        { id: 'delete', icon: 'delete', tooltip: t('COST.EMPLOYEE_COST.DELETE'), variant: 'danger',
-          onClick: row => this.remove.emit(row['_raw']) },
-      ],
     };
   });
+
+  /** Entrées du menu « ⋮ » — les mêmes pour chaque ligne. */
+  protected readonly menuItems = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      { id: 'history', icon: 'history', label: t('COST.EMPLOYEE_COST.HISTORY') },
+      { id: 'edit',    icon: 'stylus',  label: t('COST.EMPLOYEE_COST.EDIT') },
+      { id: 'delete',  icon: 'delete',  label: t('COST.EMPLOYEE_COST.DELETE'), variant: 'danger' },
+    ];
+  });
+
+  protected readonly rowActionsLabel = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant('COST.EMPLOYEE_COST.ROW_ACTIONS');
+  });
+
+  protected onMenu(item: ActionMenuItem, row: TableRow): void {
+    const raw = row['_raw'] as EmployeeCostDto;
+    if (item.id === 'history') this.history.emit(raw);
+    if (item.id === 'edit')    this.edit.emit(raw);
+    if (item.id === 'delete')  this.remove.emit(raw);
+  }
 }

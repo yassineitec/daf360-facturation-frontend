@@ -104,6 +104,38 @@
         (pressed)="exportExcel()" />
     </daf-search-toolbar>
 
+    <!-- Barre sous la recherche, comme le planning des stages : compteur à gauche (lignes
+         filtrées, hors statut), boutons segmentés Statut à droite. -->
+    <div data-guide="ec-segments" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm">
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- ‹ mois › : coûts valides à un moment du mois choisi ; × revient à tous les mois. -->
+        <div class="cal-nav">
+          <button type="button" class="cal-nav-btn" [attr.aria-label]="'COST.EMPLOYEE_COST.SEG_PREV_MONTH' | translate"
+                  [title]="'COST.EMPLOYEE_COST.SEG_PREV_MONTH' | translate" (click)="shiftMonth(-1)">
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+          <h2 class="cal-nav-month capitalize">{{ monthLabel() }}</h2>
+          <button type="button" class="cal-nav-btn" [attr.aria-label]="'COST.EMPLOYEE_COST.SEG_NEXT_MONTH' | translate"
+                  [title]="'COST.EMPLOYEE_COST.SEG_NEXT_MONTH' | translate" (click)="shiftMonth(1)">
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+          @if (monthFilter()) {
+            <button type="button" class="cal-nav-btn cal-nav-clear" [attr.aria-label]="'COST.EMPLOYEE_COST.SEG_ALL_MONTHS' | translate"
+                    [title]="'COST.EMPLOYEE_COST.SEG_ALL_MONTHS' | translate" (click)="clearMonth()">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
+        </div>
+        <button type="button" class="cal-today-btn" (click)="goToCurrentMonth()">{{ 'COST.EMPLOYEE_COST.SEG_TODAY' | translate }}</button>
+        <span class="ml-1 text-[13px] font-semibold text-teal">
+          {{ 'COST.EMPLOYEE_COST.SEG_COUNT' | translate:{ total: segCount().total, active: segCount().active, expired: segCount().expired } }}
+        </span>
+      </div>
+      <daf-chip-group class="seg-chips seg-status"
+        [options]="statusChips()" [config]="{ multiple: false }"
+        [selected]="statusChipSel()" (selectedChange)="onStatusChips($event)" />
+    </div>
+
     @if (serverError() || actionError()) {
       <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
         <span class="material-symbols-outlined text-[18px]">error</span>

@@ -49,6 +49,19 @@
         }
       </ng-template>
 
+      <!-- Mode de la sous-traitance : forfait, régie ou livrable. -->
+      <ng-template dafCell="type" let-row>
+        @if (raw(row).typeContrat; as ty) {
+          <span class="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-label-sm font-semibold"
+                [class]="typeClass(ty)" [attr.data-type]="ty">
+            <span class="material-symbols-outlined text-[14px]">{{ typeIcon(ty) }}</span>
+            {{ ('SUBCONTRACTING.WF.TYPE.' + ty) | translate }}
+          </span>
+        } @else {
+          <span class="cell-muted">—</span>
+        }
+      </ng-template>
+
       <ng-template dafCell="mois" let-row>
         <span class="cell-nowrap tabular-nums">{{ month(raw(row)) }}</span>
       </ng-template>
@@ -97,7 +110,7 @@
 <ng-template #decisionTpl>
   @if (decision(); as d) {
     @let s = d.situation;
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-4">
       @if (decisionError()) {
         <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
           <span class="material-symbols-outlined text-[18px]">error</span>
@@ -105,26 +118,82 @@
         </div>
       }
       @if (d.kind === 'validate') {
-        <p class="text-body-sm text-on-surface-variant">
-          {{ 'SUBCONTRACTING.SIT_QUEUE.SUBMITTED_AMOUNT' | translate: { amount: fmtAmt(s.montantInitial, s.devise) } }}
-        </p>
-        <!-- Validation par montant seulement (« Par pourcentage » retiré le 2026-12-23). -->
-        <div class="flex flex-wrap items-end gap-2">
-          <!-- Sans flèches (no-spinner) ; « - », « + » et « e » bloqués : pas de montant négatif. -->
-          <daf-form-field class="no-spinner w-56" data-field="montant"
+        <!-- Refonte du 2026-12-24 : montant soumis en carte, champ + écart, jauge du budget. -->
+        <div class="flex items-center gap-3 rounded-xl bg-surface-container-low px-4 py-3" data-block="submitted">
+          <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <span class="material-symbols-outlined text-[20px]">request_quote</span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-label-sm uppercase tracking-wide text-on-surface-variant">
+              {{ 'SUBCONTRACTING.SIT_QUEUE.SUBMITTED_LABEL' | translate }}
+            </p>
+            @if (s.sousTraitantName) {
+              <p class="truncate text-body-sm text-on-surface-variant">{{ s.sousTraitantName }}</p>
+            }
+          </div>
+          <span class="text-title-md font-semibold tabular-nums text-on-surface">{{ fmtAmt(s.montantInitial, s.devise) }}</span>
+        </div>
+
+        <!-- Sans flèches (no-spinner) ; « - », « + » et « e » bloqués : pas de montant négatif. -->
+        <div class="flex flex-col gap-1">
+          <daf-form-field class="no-spinner w-full" data-field="montant"
             [value]="validation.montant"
             (keydown)="blockSign($event)"
             (valueChange)="validation.montant = optNum($event)"
             [options]="{ type: 'number', align: 'end', suffixText: s.devise,
                          label: ('SUBCONTRACTING.SIT.MONTANT_VALIDE' | translate),
                          error: amountInvalid() ? ('SUBCONTRACTING.SIT.MONTANT_POSITIF' | translate) : undefined }" />
+          @if (!amountInvalid() && gapToSubmitted(s) !== 0) {
+            <div class="flex flex-wrap items-center justify-between gap-2 text-body-sm" data-block="gap">
+              <span [class]="gapToSubmitted(s) < 0 ? 'text-warning' : 'text-on-surface-variant'">
+                {{ 'SUBCONTRACTING.SIT_QUEUE.GAP' | translate: { gap: fmtGap(gapToSubmitted(s), s.devise) } }}
+              </span>
+              <button type="button" class="text-primary hover:underline" data-action="use-submitted"
+                (click)="validation.montant = s.montantInitial">
+                {{ 'SUBCONTRACTING.SIT_QUEUE.USE_SUBMITTED' | translate }}
+              </button>
+            </div>
+          }
         </div>
-        <p class="rounded-lg bg-surface-container-low px-3 py-2 text-body-sm font-semibold text-on-surface">
-          {{ 'SUBCONTRACTING.SIT.VALIDATE_PREVIEW' | translate: { amount: fmtAmt(validationPreview(s), s.devise), budget: fmtAmt(s.montantBudget, s.devise) } }}
-          <span class="block font-normal" [class]="remainingAfter(s) < 0 ? 'text-danger' : 'text-on-surface-variant'">
-            {{ 'SUBCONTRACTING.SIT_QUEUE.REMAINING' | translate: { validated: fmtAmt(s.cumulValide, s.devise), remaining: fmtAmt(remainingAfter(s), s.devise) } }}
-          </span>
-        </p>
+
+        <!-- Budget : déjà validé (gris), cette validation (teal), dépassement en rouge. -->
+        <div class="flex flex-col gap-3 rounded-xl border border-outline-variant px-4 py-3" data-block="budget">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-label-md font-semibold text-on-surface">{{ 'SUBCONTRACTING.SIT_QUEUE.BUDGET_TITLE' | translate }}</span>
+            <span class="text-body-sm tabular-nums text-on-surface-variant">{{ fmtAmt(s.montantBudget, s.devise) }}</span>
+          </div>
+          <div class="flex h-2 w-full overflow-hidden rounded-full bg-surface-container-high">
+            <div class="h-full bg-on-surface-variant/40" [style.width.%]="barPct(s, s.cumulValide)"></div>
+            <div class="h-full" [class]="remainingAfter(s) < 0 ? 'bg-danger' : 'bg-teal'"
+                 [style.width.%]="barPct(s, validationPreview(s), s.cumulValide)"></div>
+          </div>
+          <dl class="grid grid-cols-3 gap-2 text-body-sm">
+            <div class="flex flex-col">
+              <dt class="flex items-center gap-1.5 text-on-surface-variant">
+                <span class="size-2 rounded-full bg-on-surface-variant/40"></span>{{ 'SUBCONTRACTING.SIT_QUEUE.ALREADY' | translate }}
+              </dt>
+              <dd class="font-semibold tabular-nums text-on-surface">{{ fmtAmt(s.cumulValide, s.devise) }}</dd>
+            </div>
+            <div class="flex flex-col">
+              <dt class="flex items-center gap-1.5 text-on-surface-variant">
+                <span class="size-2 rounded-full" [class]="remainingAfter(s) < 0 ? 'bg-danger' : 'bg-teal'"></span>{{ 'SUBCONTRACTING.SIT_QUEUE.THIS_ONE' | translate }}
+              </dt>
+              <dd class="font-semibold tabular-nums text-on-surface">{{ fmtAmt(validationPreview(s), s.devise) }}</dd>
+            </div>
+            <div class="flex flex-col text-right">
+              <dt class="text-on-surface-variant">{{ 'SUBCONTRACTING.SIT_QUEUE.LEFT' | translate }}</dt>
+              <dd class="font-semibold tabular-nums" [class]="remainingAfter(s) < 0 ? 'text-danger' : 'text-on-surface'">
+                {{ fmtAmt(remainingAfter(s), s.devise) }}
+              </dd>
+            </div>
+          </dl>
+          @if (remainingAfter(s) < 0) {
+            <p class="flex items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+              <span class="material-symbols-outlined text-[18px]">warning</span>
+              {{ 'SUBCONTRACTING.SIT_QUEUE.OVER' | translate: { amount: fmtAmt(-remainingAfter(s), s.devise) } }}
+            </p>
+          }
+        </div>
       } @else {
         <daf-form-field
           [value]="motif"

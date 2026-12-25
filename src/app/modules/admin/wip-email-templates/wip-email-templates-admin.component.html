@@ -15,10 +15,18 @@
     <span class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
       {{ 'ADMIN.WIP_EMAIL_TPLS.SECTION_TITLE' | translate }}
     </span>
-    <daf-button *appHasPermission="'FACT_SUPER_ADMIN'"
-      [options]="{ variant: 'teal', size: 'sm', iconStart: 'add',
-                   label: 'ADMIN.WIP_EMAIL_TPLS.ADD' | translate }"
-      (onClick)="openCreate()" />
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Filtre « Pays » : prime sur les drapeaux de la barre ; modèles du groupe toujours affichés. -->
+      <daf-select
+        [options]="paysScope.options()"
+        [config]="{ placeholder: ('ADMIN.PAYS_SCOPE.FILTER_ALL' | translate), searchable: true, multiple: true, showSelectAll: false }"
+        [selected]="paysScope.filter()"
+        (selectedChange)="paysScope.filter.set($event)" />
+      <daf-button *appHasPermission="'FACT_SUPER_ADMIN'"
+        [options]="{ variant: 'teal', size: 'sm', iconStart: 'add',
+                     label: 'ADMIN.WIP_EMAIL_TPLS.ADD' | translate }"
+        (onClick)="openCreate()" />
+    </div>
   </div>
 
   <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()">
@@ -52,16 +60,21 @@
         fullWidth: true
       }" />
 
-    <!-- paysId — facultatif: null = règle globale -->
-    <daf-form-field
-      [value]="paysId() !== null ? String(paysId()) : ''"
-      (valueChange)="paysId.set($any($event) ? Number($any($event)) : null)"
-      [options]="{
-        label: ('ADMIN.WIP_EMAIL_TPLS.FIELD_PAYS_ID' | translate),
-        type: 'number',
-        placeholder: ('ADMIN.WIP_EMAIL_TPLS.PAYS_ID_PLACEHOLDER' | translate),
+    <!-- Pays du modèle : pré-rempli avec les pays regardés (« Tout le groupe » si aucun
+         drapeau). Création = un modèle par pays coché ; modification = un seul choix. -->
+    <daf-select
+      [options]="paysScope.formOptions()"
+      [selected]="formPays()"
+      (selectedChange)="onFormPaysChange($event)"
+      [config]="{
+        label: ('ADMIN.PAYS_SCOPE.FIELD' | translate),
+        placeholder: ('ADMIN.PAYS_SCOPE.PLACEHOLDER' | translate),
+        required: true,
+        searchable: true,
+        multiple: !isEdit(),
+        showSelectAll: false,
         fullWidth: true,
-        hint: ('ADMIN.WIP_EMAIL_TPLS.PAYS_ID_HINT' | translate)
+        hint: ((isEdit() ? 'ADMIN.PAYS_SCOPE.HINT_EDIT' : 'ADMIN.PAYS_SCOPE.HINT_TEMPLATE') | translate)
       }" />
 
     <daf-form-field

@@ -167,19 +167,19 @@ export class SubcontractingComponent {
     return [
       { label: t('ENGAGED'), value: d ? String(d.sousTraitants.length) : '—',
         delta: null,
-        options: { icon: 'groups', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('ENGAGED_HELP'), countUp: true } },
+        options: { icon: 'groups', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('ENGAGED_HELP') } },
       { label: t('BUDGET'), value: amt(tot?.budget), delta: null,
-        options: { icon: 'account_balance_wallet', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('BUDGET_HELP'), countUp: true } },
+        options: { icon: 'account_balance_wallet', iconColor: 'text-primary', iconBg: 'bg-primary/10', help: t('BUDGET_HELP') } },
       { label: t('VALIDE'), value: amt(tot?.valide),
         delta: null,
-        options: { icon: 'task_alt', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-primary', help: t('VALIDE_HELP'), countUp: true } },
+        options: { icon: 'task_alt', iconColor: 'text-teal', iconBg: 'bg-teal/10', valueColor: 'text-primary', help: t('VALIDE_HELP') } },
       { label: t('PAYE'), value: amt(tot?.paye),
         delta: null,
-        options: { icon: 'payments', iconColor: 'text-secondary', iconBg: 'bg-secondary/10', valueColor: 'text-secondary', help: t('PAYE_HELP'), countUp: true } },
+        options: { icon: 'payments', iconColor: 'text-secondary', iconBg: 'bg-secondary/10', valueColor: 'text-secondary', help: t('PAYE_HELP') } },
       { label: t('RESTE_FACTURER'), value: amt(tot?.resteAFacturer), delta: null,
-        options: { icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10', help: t('RESTE_FACTURER_HELP'), countUp: true } },
+        options: { icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10', help: t('RESTE_FACTURER_HELP') } },
       { label: t('RESTE_PAYER'), value: amt(tot?.resteAPayer), delta: null,
-        options: { icon: 'schedule', iconColor: 'text-error', iconBg: 'bg-error/10', help: t('RESTE_PAYER_HELP'), countUp: true } },
+        options: { icon: 'schedule', iconColor: 'text-error', iconBg: 'bg-error/10', help: t('RESTE_PAYER_HELP') } },
     ];
   });
 

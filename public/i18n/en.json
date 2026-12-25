@@ -6178,6 +6178,15 @@
       "FILTER_STATUS_ALL": "All",
       "FILTER_STATUS_CURRENT": "Active only",
       "FILTER_STATUS_EXPIRED": "Expired only",
+      "SEG_ALL": "All",
+      "SEG_CURRENT": "Active",
+      "SEG_EXPIRED": "Expired",
+      "SEG_COUNT": "{{total}} cost(s) · {{active}} active · {{expired}} expired",
+      "SEG_ALL_MONTHS": "All months",
+      "SEG_PREV_MONTH": "Previous month",
+      "SEG_NEXT_MONTH": "Next month",
+      "SEG_TODAY": "Today",
+      "ROW_ACTIONS": "Row actions",
       "FILTER_COST_MIN_LABEL": "Min. basic cost",
       "FILTER_COST_MIN_PLACEHOLDER": "e.g. 20000",
       "FILTER_COST_MAX_LABEL": "Max. basic cost",
@@ -8489,12 +8498,21 @@
       "COL": {
         "AFFAIRE": "Project",
         "OST": "Subcontract",
+        "TYPE": "Type",
         "ST": "Subcontractor",
         "MOIS": "Period",
         "PCT": "Progress",
         "MONTANT": "Submitted amount",
         "SUBMITTED": "Submitted on"
-      }
+      },
+      "SUBMITTED_LABEL": "Submitted amount",
+      "GAP": "Difference with the submitted amount: {{gap}}",
+      "USE_SUBMITTED": "Use the submitted amount",
+      "BUDGET_TITLE": "Current budget",
+      "ALREADY": "Already validated",
+      "THIS_ONE": "This validation",
+      "LEFT": "Left after validation",
+      "OVER": "Budget exceeded by {{amount}}"
     },
     "SIT": {
       "TOTAL": "Total",
@@ -9730,6 +9748,16 @@
         "reset": "Reset",
         "trigger": "Filters"
       }
+    },
+    "PAYS_SCOPE": {
+      "GROUP": "Whole group",
+      "FIELD": "Country",
+      "PLACEHOLDER": "Choose the group or countries",
+      "FILTER_ALL": "All countries of the selector",
+      "HINT_RULE": "Pre-filled with the flagged countries (\"Whole group\" when no flag is set). One rule is created per checked country; in that country it replaces the group rule with the same code.",
+      "HINT_TEMPLATE": "Pre-filled with the flagged countries (\"Whole group\" when no flag is set). One template is created per checked country; in that country it takes precedence over the group template of the same mode.",
+      "HINT_EDIT": "The change only affects this row; changing the country moves it to that country.",
+      "ERR_REQUIRED": "Choose \"Whole group\" or at least one country."
     }
   },
   "ENUMS": {

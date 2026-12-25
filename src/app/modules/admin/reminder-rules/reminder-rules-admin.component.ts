@@ -1,7 +1,8 @@
 import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
 import { rememberPageState } from '../../../core/page-state';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import {
   BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
   FieldMessageComponent, FormFieldComponent, ModalRef, ModalService, SelectComponent, SelectOption,
@@ -14,6 +15,7 @@ import {
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { offsetLabel } from '../../payments/payments-display';
+import { injectAdminPaysScope } from '../admin-pays-scope';
 
 /**
  * Administration de l'échéancier de recouvrement — l'onglet « Relances ».
@@ -47,6 +49,14 @@ export class ReminderRulesAdminComponent implements OnInit {
   private readonly svc       = inject(ReminderRuleService);
   private readonly translate = inject(TranslateService);
   private readonly modal     = inject(ModalService);
+
+  /**
+   * Pays affichés et pays de création — même règle que l'onglet Listes (voir
+   * `injectAdminPaysScope`) : les règles du groupe restent toujours visibles.
+   */
+  readonly paysScope = injectAdminPaysScope();
+  /** Pays choisis dans la pop-up (`GROUP_SCOPE` = règle du groupe). */
+  formPays = signal<string[]>([]);
 
   rules         = signal<ReminderRule[]>([]);
   availableRoles = signal<string[]>([]);
@@ -132,7 +142,7 @@ export class ReminderRulesAdminComponent implements OnInit {
     const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
     const orphans = this.orphanRoles();
 
-    return this.rules().map(r => ({
+    return this.rules().filter(r => this.paysScope.shows(r.paysId)).map(r => ({
       id: r.id,
       offset: {
         label:   offsetLabel(r.offsetDays, t),
@@ -146,7 +156,7 @@ export class ReminderRulesAdminComponent implements OnInit {
       _roles:       r.roles,
       _orphans:     orphans.get(r.id) ?? [],
       _notifyClient: r.notifyClient,
-      scope:        r.scope,
+      scope:        this.paysScope.name(r.paysId),
       state: {
         label:   t(r.isActive ? 'ADMIN.REMINDERS.ACTIVE' : 'ADMIN.REMINDERS.INACTIVE'),
         options: { variant: r.isActive ? 'success' : 'neutral', dot: true, size: 'sm' },
@@ -158,7 +168,9 @@ export class ReminderRulesAdminComponent implements OnInit {
   /** Recherche texte côté client (toutes les règles arrivent en un appel). */
   readonly search = signal('');
   /** Recherche gardée en changeant de page Finance. */
-  private readonly memory = rememberPageState('admin.reminder-rules', { search: this.search });
+  private readonly memory = rememberPageState('admin.reminder-rules', {
+    search: this.search, paysFilter: this.paysScope.filter,
+  });
 
   /**
    * Les `sortAccessor` du palier, de la règle et des destinataires rendent un nombre ou un
@@ -238,12 +250,14 @@ export class ReminderRulesAdminComponent implements OnInit {
   openCreate(): void {
     this.editing.set(null);
     this.resetForm();
+    this.formPays.set(this.paysScope.defaultSelection());
     this.openFormModal();
   }
 
   openEdit(rule: ReminderRule): void {
     this.editing.set(rule);
     this.formError.set(null);
+    this.formPays.set(this.paysScope.selectionOf(rule.paysId));
     this.code.set(rule.code);
     this.labelFr.set(rule.labelFr);
     this.labelEn.set(rule.labelEn);
@@ -307,14 +321,18 @@ export class ReminderRulesAdminComponent implements OnInit {
       this.formError.set(this.translate.instant('ADMIN.REMINDERS.ERROR_REQUIRED'));
       return;
     }
+    const paysIds = this.paysScope.toPaysIds(this.formPays());
+    if (!paysIds.length) {
+      this.formError.set(this.translate.instant('ADMIN.PAYS_SCOPE.ERR_REQUIRED'));
+      return;
+    }
     this.saving.set(true);
     this.formError.set(null);
 
-    const dto: SaveReminderRuleRequest = {
-      // Le périmètre reste le groupe : l'API accepte un `paysId` pour surcharger une
-      // règle par entité, mais tant qu'aucun écran ne choisit d'entité, proposer le
-      // champ laisserait créer des règles invisibles depuis cette liste.
-      paysId:       this.editing()?.paysId ?? null,
+    // Groupe (`null`) ou un pays : une règle de pays remplace, dans ce pays, celle du groupe
+    // qui porte le même code.
+    const dtoFor = (paysId: number | null): SaveReminderRuleRequest => ({
+      paysId,
       code:         this.code().trim().toUpperCase(),
       labelFr:      this.labelFr().trim(),
       labelEn:      this.labelEn().trim(),
@@ -324,19 +342,39 @@ export class ReminderRulesAdminComponent implements OnInit {
       emailSubject: this.emailSubject().trim() || null,
       emailBody:    this.emailBody().trim() || null,
       isActive:     this.isActive(),
-    };
+    });
 
     const editing = this.editing();
-    const req = editing ? this.svc.update(editing.id, dto) : this.svc.create(dto);
+    if (editing) {
+      this.svc.update(editing.id, dtoFor(paysIds[0])).subscribe({
+        next: () => { this.saving.set(false); this.closeForm(); this.load(); },
+        error: err => {
+          this.saving.set(false);
+          this.formError.set(err?.error?.message
+            ?? this.translate.instant('ADMIN.REMINDERS.ERROR_SAVE'));
+        },
+      });
+      return;
+    }
 
-    req.subscribe({
-      next: () => { this.saving.set(false); this.closeForm(); this.load(); },
-      error: err => {
-        this.saving.set(false);
-        this.formError.set(err?.error?.message
-          ?? this.translate.instant('ADMIN.REMINDERS.ERROR_SAVE'));
-      },
+    // Création : une règle par pays coché. Un pays refusé (code déjà pris…) n'empêche pas
+    // les autres ; la pop-up reste ouverte sur les seuls pays en échec, avec leur message.
+    forkJoin(paysIds.map(paysId => this.svc.create(dtoFor(paysId)).pipe(
+      map(() => null),
+      catchError(err => of(`${this.paysScope.name(paysId)} : ${err?.error?.message
+        ?? this.translate.instant('ADMIN.REMINDERS.ERROR_SAVE')}`)),
+    ))).subscribe(results => {
+      this.saving.set(false);
+      const failed = paysIds.filter((_, i) => results[i] !== null);
+      if (!failed.length) { this.closeForm(); this.load(); return; }
+      if (failed.length < paysIds.length) this.load();
+      this.formPays.set(failed.map(id => this.paysScope.selectionOf(id)[0]));
+      this.formError.set(results.filter(Boolean).join(' · '));
     });
+  }
+
+  onFormPaysChange(next: string[]): void {
+    this.formPays.set(this.isEdit() ? next.slice(-1) : this.paysScope.normalize(this.formPays(), next));
   }
 
   triggerDispatch(): void {

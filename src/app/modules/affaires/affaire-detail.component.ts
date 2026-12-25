@@ -2445,7 +2445,7 @@ export class AffaireDetailComponent implements OnInit {
     if (sel.length < 2) return [];
     const current = this.currentBucketKey();
     const withRate = sel.includes('INVOICED') && sel.includes('PAYMENTS');
-    return this.chartSeries().map(({ bucket, invoiced, wip, payments, expense }) => {
+    return this.chartSeries().map(({ bucket, invoiced, wip, payments, expense, cumInvoiced, cumExpense }) => {
       const values: Record<ChartSlideId, number> = { WIP: this.wipOf(wip), INVOICED: invoiced, PAYMENTS: payments, EXPENSE: expense };
       const lines = [this.bucketLongLabel(bucket)];
       for (const id of sel) {
@@ -2455,6 +2455,10 @@ export class AffaireDetailComponent implements OnInit {
             { pct: Math.round(payments / invoiced * 100) })}`;
         }
         lines.push(line);
+      }
+      if (sel.includes('EXPENSE')) {
+        const pct = this.resultPct(cumInvoiced, cumExpense);
+        if (pct != null) lines.push(`${this.translate.instant('AFFAIRES.DETAIL.CHARTS.EXP_RESULT_LINE')} : ${this.resultPctText(pct)}`);
       }
       return {
         label:        this.bucketShortLabel(bucket),
@@ -2588,7 +2592,9 @@ export class AffaireDetailComponent implements OnInit {
       valueLabels: s.id === 'COMPARE'
         ? s.bars.map(b => (b.group ?? []).map(g => ({ text: g.dataLabel ?? '', color: VALUE_TEXT_COLOR[g.variant] ?? 'inherit', value: g.value })))
         : this.singleValueLabels(s.bars, s.options.variant),
-      line: s.id === 'EXPENSE' ? this.resultLine() : null })));
+      // Courbe « Résultat » aussi dans le graphique combiné dès que Dépense est cochée (2026-12-24).
+      line: s.id === 'EXPENSE' || (s.id === 'COMPARE' && this.chartSelection().includes('EXPENSE'))
+        ? this.resultLine() : null })));
 
   /**
    * Vues WIP / Facturation / Paiements : un montant par segment non nul (WIP et TS WIP,
@@ -2739,7 +2745,8 @@ export class AffaireDetailComponent implements OnInit {
         bars: this.withDataLabels(this.compareBars()),
         // Montants écrits par ChartValuesDirective (couleur de la barre, empilés s'ils se chevauchent).
         options: { ...this.chartOptions(cmpTitle, cmpAriaTotal, 'tertiary',
-          sel.map(id => ({ label: this.combineLabel(id), variant: COMBINE_VARIANT[id] })),
+          [...sel.map(id => ({ label: this.combineLabel(id), variant: COMBINE_VARIANT[id] })),
+           ...(sel.includes('EXPENSE') ? [{ label: t('EXP_RESULT_LINE'), variant: 'neutral' as const, line: true }] : [])],
           budget, this.chartBudgetLabel()), showValues: false },
       },
     ];

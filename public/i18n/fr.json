@@ -6178,6 +6178,15 @@
       "FILTER_STATUS_ALL": "Tous",
       "FILTER_STATUS_CURRENT": "Actifs seulement",
       "FILTER_STATUS_EXPIRED": "Expirés seulement",
+      "SEG_ALL": "Tous",
+      "SEG_CURRENT": "Actifs",
+      "SEG_EXPIRED": "Expirés",
+      "SEG_COUNT": "{{total}} coût(s) · {{active}} actif(s) · {{expired}} expiré(s)",
+      "SEG_ALL_MONTHS": "Tous les mois",
+      "SEG_PREV_MONTH": "Mois précédent",
+      "SEG_NEXT_MONTH": "Mois suivant",
+      "SEG_TODAY": "Aujourd'hui",
+      "ROW_ACTIONS": "Actions de la ligne",
       "FILTER_COST_MIN_LABEL": "Coût de base min.",
       "FILTER_COST_MIN_PLACEHOLDER": "Ex: 20000",
       "FILTER_COST_MAX_LABEL": "Coût de base max.",
@@ -8489,12 +8498,21 @@
       "COL": {
         "AFFAIRE": "Affaire",
         "OST": "Sous-traitance",
+        "TYPE": "Type",
         "ST": "Sous-traitant",
         "MOIS": "Période",
         "PCT": "Avancement",
         "MONTANT": "Montant soumis",
         "SUBMITTED": "Soumise le"
-      }
+      },
+      "SUBMITTED_LABEL": "Montant soumis",
+      "GAP": "Écart avec le montant soumis : {{gap}}",
+      "USE_SUBMITTED": "Reprendre le montant soumis",
+      "BUDGET_TITLE": "Budget en vigueur",
+      "ALREADY": "Déjà validé",
+      "THIS_ONE": "Cette validation",
+      "LEFT": "Reste après validation",
+      "OVER": "Dépassement du budget : {{amount}}"
     },
     "SIT": {
       "TOTAL": "Total",
@@ -9712,6 +9730,16 @@
         "reset": "Réinitialiser",
         "trigger": "Filtres"
       }
+    },
+    "PAYS_SCOPE": {
+      "GROUP": "Tout le groupe",
+      "FIELD": "Pays",
+      "PLACEHOLDER": "Choisir le groupe ou des pays",
+      "FILTER_ALL": "Tous les pays du sélecteur",
+      "HINT_RULE": "Pré-rempli avec les pays des drapeaux (« Tout le groupe » si aucun drapeau). Une règle est créée par pays coché ; dans un pays, elle remplace la règle du groupe qui porte le même code.",
+      "HINT_TEMPLATE": "Pré-rempli avec les pays des drapeaux (« Tout le groupe » si aucun drapeau). Un modèle est créé par pays coché ; dans un pays, il passe avant le modèle du groupe du même mode.",
+      "HINT_EDIT": "La modification ne touche que cette ligne ; changer de pays la déplace vers ce pays.",
+      "ERR_REQUIRED": "Choisissez « Tout le groupe » ou au moins un pays."
     }
   },
   "ENUMS": {

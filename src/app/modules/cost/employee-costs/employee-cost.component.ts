@@ -6,7 +6,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   selectSelectedCountryId,
-  ButtonComponent, CardComponent, FieldMessageComponent, FilterField,
+  ButtonComponent, CardComponent, ChipGroupComponent, ChipOption, FieldMessageComponent, FilterField,
   FilterResult, FormFieldComponent, MetricCardOptions, ModalRef, ModalService,
   MultiDatePickerComponent, MultiDatePickerConfig, PageComponent, PageHeaderComponent,
   PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig, SelectComponent,
@@ -59,7 +59,7 @@ const GUIDE_STEPS: GuideStep[] = [
   selector: 'app-employee-cost',
   standalone: true,
   imports: [ExcelExportButtonComponent, 
-    TranslatePipe, ButtonComponent, CardComponent,
+    TranslatePipe, ButtonComponent, CardComponent, ChipGroupComponent,
     FieldMessageComponent, FormFieldComponent, MultiDatePickerComponent, PageComponent, PageHeaderComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, EmployeeCostTableSectionComponent,
     EmployeeCostCardsSectionComponent,
@@ -68,6 +68,36 @@ const GUIDE_STEPS: GuideStep[] = [
   // Moyennes des tuiles dans la devise d'affichage au taux mensuel du mois en cours (taux du P&L,
   // voir MonthlyCurrencyRateService) : ce sont des coûts actuels.
   providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
+  // Barre de boutons sous la recherche : mêmes boutons segmentés que le planning des stages
+  // (/rh/internships, vue Calendrier), redessinés à partir du balisage de daf-chip-group.
+  styles: [`
+    .seg-chips ::ng-deep .flex-wrap { gap: 2px !important; padding: 3px; border-radius: 10px; }
+    .seg-chips ::ng-deep button {
+      border: 1.5px solid transparent !important; border-radius: 8px !important; padding: 5px 12px !important; gap: 6px !important;
+      background: transparent !important; box-shadow: none !important; font-size: 13px !important; font-weight: 500 !important;
+      color: var(--color-on-surface-variant, #44474e) !important;
+    }
+    .seg-chips ::ng-deep button:hover { color: var(--color-on-surface, #1d2b3e) !important; }
+    .seg-chips ::ng-deep button .material-symbols-outlined { display: none; }
+    .seg-status ::ng-deep .flex-wrap { background: var(--color-surface-container-low, #f1f3f5); }
+    .seg-status ::ng-deep button.bg-tertiary-container {
+      background: #fff !important; font-weight: 600 !important; color: var(--color-on-surface, #1d2b3e) !important;
+      border-color: var(--color-on-surface, #1d2b3e) !important;
+    }
+
+    /* ‹ mois › + « Aujourd'hui » : mêmes règles que le calendrier des stages. */
+    .cal-nav { display: inline-flex; align-items: center; gap: 4px; padding: 3px;
+      border: 1px solid var(--color-outline-variant, #c4c6cd); border-radius: 10px; background: #fff; }
+    .cal-nav-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
+      border: 0; border-radius: 8px; background: transparent; cursor: pointer; color: var(--color-on-surface, #1d2b3e); }
+    .cal-nav-btn:hover { background: var(--color-surface-container-low, #f3f4f6); }
+    .cal-nav-btn .material-symbols-outlined { font-size: 20px; }
+    .cal-nav-clear .material-symbols-outlined { font-size: 16px; }
+    .cal-nav-month { min-width: 140px; margin: 0; text-align: center; font-size: 15px; font-weight: 700; color: var(--color-on-surface, #1d2b3e); }
+    .cal-today-btn { height: 38px; padding: 0 14px; border-radius: 10px; cursor: pointer; background: #fff;
+      border: 1px solid var(--color-outline-variant, #c4c6cd); font-size: 13px; font-weight: 600; color: var(--color-on-surface, #1d2b3e); }
+    .cal-today-btn:hover { background: var(--color-surface-container-low, #f3f4f6); }
+  `],
   templateUrl: './employee-cost.component.html',
 })
 export class EmployeeCostComponent implements OnInit {
@@ -115,6 +145,11 @@ export class EmployeeCostComponent implements OnInit {
   costMax      = signal<number | null>(null);
   /** Emails (en minuscules) des collaborateurs cochés — vide = tous. */
   employeeFilter = signal<string[]>([]);
+  /** Mois choisi (« yyyy-MM ») : seuls les coûts valides à un moment de ce mois — null = tous les mois. */
+  monthFilter    = signal<string | null>(null);
+  /** Valeur passée aux boutons de statut — un nouveau tableau à chaque clic, pour que
+   *  « Tous » recliqué (que daf-chip-group décoche) se réaffiche coché. */
+  readonly statusChipSel = signal<string[]>(['all']);
   /** Plage `[début, fin]` émise par le `daterange` du panneau, ou null. */
   periodFilter   = signal<Date[] | null>(null);
   viewMode    = signal<ViewMode>('grid');
@@ -149,6 +184,7 @@ export class EmployeeCostComponent implements OnInit {
       costMin:      this.costMin(),
       costMax:      this.costMax(),
       employees:    this.employeeFilter(),
+      month:        this.monthFilter(),
       period:       this.periodFilter(),
       viewMode:     this.viewMode(),
       sortKey:      this.sortKey(),
@@ -168,9 +204,11 @@ export class EmployeeCostComponent implements OnInit {
     if (!s) return;
     this.searchText.set(s.searchText);
     this.statusFilter.set(s.statusFilter);
+    this.statusChipSel.set([s.statusFilter]);
     this.costMin.set(s.costMin);
     this.costMax.set(s.costMax);
     this.employeeFilter.set(s.employees);
+    this.monthFilter.set(s.month ?? null);
     this.periodFilter.set(s.period);
     this.viewMode.set(s.viewMode);
     this.sortKey.set(s.sortKey);
@@ -424,16 +462,6 @@ export class EmployeeCostComponent implements OnInit {
         options: this.employeeOptions(),
       },
       {
-        name: 'status',
-        label: t('COST.EMPLOYEE_COST.FILTER_STATUS_LABEL'),
-        type: 'select',
-        options: [
-          { value: 'all',      label: t('COST.EMPLOYEE_COST.FILTER_STATUS_ALL') },
-          { value: 'current',  label: t('COST.EMPLOYEE_COST.FILTER_STATUS_CURRENT') },
-          { value: 'expired',  label: t('COST.EMPLOYEE_COST.FILTER_STATUS_EXPIRED') },
-        ],
-      },
-      {
         name: 'costMin',
         label: t('COST.EMPLOYEE_COST.FILTER_COST_MIN_LABEL'),
         type: 'text',
@@ -472,10 +500,8 @@ export class EmployeeCostComponent implements OnInit {
       cancelLabel:  t('COST.EMPLOYEE_COST.FILTER_CANCEL'),
       resetLabel:   t('COST.EMPLOYEE_COST.FILTER_RESET'),
       triggerLabel: t('COST.EMPLOYEE_COST.FILTERS'),
-      // Forme interne du panneau : un `select` y est un string[] (§10b) — une chaîne nue
-      // se relit vide, et un statut restauré n'apparaissait pas dans le panneau.
+      // Le statut n'est plus dans le panneau : il a ses boutons sous la recherche.
       initialValues: {
-        status:  [this.statusFilter()],
         costMin: this.costMin() != null ? String(this.costMin()) : '',
         costMax: this.costMax() != null ? String(this.costMax()) : '',
         employees:  this.employeeFilter(),
@@ -490,22 +516,102 @@ export class EmployeeCostComponent implements OnInit {
    * currency (not display-converted) — min/max are numbers someone typed with a
    * currency in mind, converting the row instead of the bound would silently move it
    * across the threshold every time the radial menu changes. */
-  readonly filteredRows = computed<EmployeeCostDto[]>(() => {
+  /** Tous les filtres sauf le statut — base du compteur de la barre sous la recherche
+   *  (combien d'actifs / d'expirés dans ce qui est filtré), puis de `filteredRows`. */
+  private readonly rowsBeforeStatus = computed<EmployeeCostDto[]>(() => {
     const q      = this.searchText().toLowerCase().trim();
-    const status = this.statusFilter();
     const min    = this.costMin();
     const max    = this.costMax();
     const employees  = new Set(this.employeeFilter());
     const [from, to] = this.periodBounds();
+    const [mFrom, mTo] = this.monthBounds();
     return this.rows()
+      // Mois de la barre : même règle de chevauchement que la période du panneau.
+      .filter(r => !mFrom || !mTo || ((!r.dateFin || r.dateFin >= mFrom) && (!r.dateDebut || r.dateDebut <= mTo)))
       .filter(r => !employees.size || employees.has(r.employeeEmail.toLowerCase()))
       // Chevauchement : le coût est valide à un moment de la plage choisie.
       .filter(r => (!from || !r.dateFin || r.dateFin >= from) && (!to || !r.dateDebut || r.dateDebut <= to))
-      .filter(r => status === 'all' || (status === 'current' ? r.sourceStatus === 'Current' : r.sourceStatus === 'Expired'))
       .filter(r => min == null || r.basicCost >= min)
       .filter(r => max == null || r.basicCost <= max)
       .filter(r => !q || displayName(r).toLowerCase().includes(q) || r.employeeEmail.toLowerCase().includes(q));
   });
+
+  readonly filteredRows = computed<EmployeeCostDto[]>(() => {
+    const status = this.statusFilter();
+    return this.rowsBeforeStatus()
+      .filter(r => status === 'all' || (status === 'current' ? r.sourceStatus === 'Current' : r.sourceStatus === 'Expired'));
+  });
+
+  // ── Barre sous la recherche : compteur + boutons Statut / Devise ───────────────
+  /** « N coût(s) · X actif(s) · Y expiré(s) » sur les lignes filtrées (hors statut). */
+  readonly segCount = computed(() => {
+    const rows = this.rowsBeforeStatus();
+    return {
+      total:   rows.length,
+      active:  rows.filter(r => r.sourceStatus === 'Current').length,
+      expired: rows.filter(r => r.sourceStatus === 'Expired').length,
+    };
+  });
+
+  readonly statusChips = computed<ChipOption[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { value: 'all',     label: t('COST.EMPLOYEE_COST.SEG_ALL') },
+      { value: 'current', label: t('COST.EMPLOYEE_COST.SEG_CURRENT') },
+      { value: 'expired', label: t('COST.EMPLOYEE_COST.SEG_EXPIRED') },
+    ];
+  });
+
+  onStatusChips(values: string[]): void {
+    const v = values[0];
+    const status = v === 'current' || v === 'expired' ? v : 'all';
+    this.statusFilter.set(status);
+    this.statusChipSel.set([status]);
+    this.page.set(0);
+  }
+
+  // ── Mois (‹ mois › + « Aujourd'hui »), comme le calendrier des stages ──────────
+  private static currentMonth(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  /** Premier et dernier jour (yyyy-MM-dd) du mois choisi, comparables aux dates ISO des coûts. */
+  private monthBounds(): [string | null, string | null] {
+    const m = this.monthFilter();
+    if (!m) return [null, null];
+    const [y, mo] = m.split('-').map(Number);
+    const last = new Date(y, mo, 0).getDate();
+    return [`${m}-01`, `${m}-${String(last).padStart(2, '0')}`];
+  }
+
+  /** « décembre 2026 » dans la langue de l'interface, ou « Tous les mois ». */
+  readonly monthLabel = computed(() => {
+    const lang = this.translate.currentLang() ?? 'fr';
+    const m = this.monthFilter();
+    if (!m) return this.translate.instant('COST.EMPLOYEE_COST.SEG_ALL_MONTHS');
+    const [y, mo] = m.split('-').map(Number);
+    return new Date(y, mo - 1, 1).toLocaleDateString(lang, { month: 'long', year: 'numeric' });
+  });
+
+  /** ‹ / › : depuis le mois choisi, ou depuis le mois en cours quand aucun n'est choisi. */
+  shiftMonth(delta: number): void {
+    const [y, mo] = (this.monthFilter() ?? EmployeeCostComponent.currentMonth()).split('-').map(Number);
+    const d = new Date(y, mo - 1 + delta, 1);
+    this.monthFilter.set(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+    this.page.set(0);
+  }
+
+  goToCurrentMonth(): void {
+    this.monthFilter.set(EmployeeCostComponent.currentMonth());
+    this.page.set(0);
+  }
+
+  clearMonth(): void {
+    this.monthFilter.set(null);
+    this.page.set(0);
+  }
 
   /** Bornes yyyy-MM-dd (date locale, pour qu'aucun fuseau ne décale le jour) de la plage
    * choisie, comparables directement aux chaînes ISO `dateDebut` / `dateFin`. */
@@ -632,9 +738,6 @@ export class EmployeeCostComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const status = result['status'];
-    this.statusFilter.set(status === 'current' || status === 'expired' ? status : 'all');
-
     const min = Number(result['costMin']);
     const max = Number(result['costMax']);
     this.costMin.set(result['costMin'] && !isNaN(min) ? min : null);
