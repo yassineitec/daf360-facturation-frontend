@@ -57,3 +57,45 @@ export function monthLabelTitle(key: string | null | undefined, locale = 'fr-FR'
 export function ymKey(y: number, m: number): string {
   return `${y}-${String(m).padStart(2, '0')}`;
 }
+
+export interface NiceScale {
+  min: number;
+  max: number;
+  step: number;
+  /** De `min` à `max` inclus, par pas de `step` (contient 0). */
+  ticks: number[];
+}
+
+/**
+ * Échelle « ronde » d'un axe : ~4 intervalles de 1, 2, 2.5 ou 5 × 10ⁿ.
+ * `niceScale(1_780_000)` → `0, 500k, 1M, 1.5M, 2M`. Un `min` négatif étend l'axe sous 0.
+ */
+export function niceScale(max: number, min = 0): NiceScale {
+  const hi = Math.max(0, Number.isFinite(max) ? max : 0);
+  const lo = Math.min(0, Number.isFinite(min) ? min : 0);
+  const range = hi - lo;
+  if (range <= 0) return { min: 0, max: 1, step: 1, ticks: [0, 1] };
+  const raw = range / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const nice = [1, 2, 2.5, 5, 10].find(c => c >= norm - 1e-9) ?? 10;
+  const step = nice * mag;
+  const sMin = Math.floor(lo / step + 1e-9) * step;
+  const sMax = Math.ceil(hi / step - 1e-9) * step;
+  const n = Math.round((sMax - sMin) / step);
+  const ticks = Array.from({ length: n + 1 }, (_, i) => Number((sMin + i * step).toFixed(10)) || 0);
+  return { min: ticks[0], max: ticks[ticks.length - 1], step, ticks };
+}
+
+const round1 = (x: number) => Number(x.toFixed(1));
+
+/** Longueur de l'arc d'un anneau de rayon `r` pour `pct` % (borné 0–100). */
+export function arcLength(pct: number, r: number): number {
+  const p = Math.min(100, Math.max(0, Number.isFinite(pct) ? pct : 0));
+  return round1((2 * Math.PI * r * p) / 100);
+}
+
+/** `stroke-dasharray` d'un segment d'anneau : `"arc circonférence"` (`donutArc(50, 46)` → `144.5 289`). */
+export function donutArc(pct: number, r: number): string {
+  return `${arcLength(pct, r)} ${round1(2 * Math.PI * r)}`;
+}

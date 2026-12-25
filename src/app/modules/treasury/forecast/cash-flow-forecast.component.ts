@@ -10,6 +10,9 @@ import {
 } from './forecast.model';
 import { currencySymbol, monthLabel, ymKey } from './forecast-format';
 import { FcKpiCardsComponent } from './fc-kpi-cards.component';
+import { FcComboChartComponent } from './fc-combo-chart.component';
+import { DonutPart, FcSplitDonutComponent } from './fc-split-donut.component';
+import { FcLiquidityBridgeComponent } from './fc-liquidity-bridge.component';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { UserStore } from '../../../core/user.store';
 import { injectFlagEntity } from '../../../core/flag-entity';
@@ -47,7 +50,10 @@ const KIND_CLS: Record<ForecastMonthKind, string> = {
 @Component({
   selector: 'app-cash-flow-forecast',
   standalone: true,
-  imports: [TranslatePipe, FcKpiCardsComponent, MonthFieldComponent],
+  imports: [
+    TranslatePipe, FcKpiCardsComponent, MonthFieldComponent,
+    FcComboChartComponent, FcSplitDonutComponent, FcLiquidityBridgeComponent,
+  ],
   host: { class: 'block' },
   templateUrl: './cash-flow-forecast.component.html',
   styleUrl: './cash-flow-forecast.component.scss',
@@ -111,6 +117,24 @@ export class CashFlowForecastComponent implements OnInit {
     key: m.key, label: monthLabel(m.key, this.locale()),
     kindKey: `TREASURY_FC.MONTH_KIND.${m.kind}`, cls: KIND_CLS[m.kind] ?? KIND_CLS.FORECAST,
   })));
+
+  // ═══ Répartitions Third Parties / Intercompany (anneaux) ═════════════════
+  readonly inParts = computed<DonutPart[]>(() => {
+    const t = this.data()?.totals ?? [];
+    return [
+      { labelKey: 'TREASURY_FC.CHART.THIRD_PARTIES', color: 'var(--fc-primary)', value: sumOf(t.map(x => x.cashInTp)) },
+      { labelKey: 'TREASURY_FC.CHART.INTERCOMPANY', color: 'var(--fc-primary-container)', value: sumOf(t.map(x => x.cashInIc)) },
+    ];
+  });
+
+  readonly outParts = computed<DonutPart[]>(() => {
+    const t = this.data()?.totals ?? [];
+    return [
+      { labelKey: 'TREASURY_FC.CHART.THIRD_PARTIES', color: 'var(--fc-inverse-surface)',
+        value: Math.abs(sumOf(t.map(x => x.cashOutTp))) },
+      { labelKey: 'TREASURY_FC.CHART.INTERCOMPANY', color: '#94A3B8', value: Math.abs(sumOf(t.map(x => x.cashOutIc))) },
+    ];
+  });
 
   // ═══ Chargement ═══════════════════════════════════════════════════════════
   private requestSeq = 0;
@@ -183,4 +207,8 @@ export class CashFlowForecastComponent implements OnInit {
 function currentYm(): { y: number; m: number } {
   const d = new Date();
   return { y: d.getFullYear(), m: d.getMonth() + 1 };
+}
+
+function sumOf(xs: (number | null)[]): number {
+  return xs.reduce<number>((a, v) => a + (v ?? 0), 0);
 }

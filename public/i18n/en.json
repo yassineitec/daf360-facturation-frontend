@@ -10172,6 +10172,28 @@
       "TP_OUT_PAYROLL": "Salaries & Social Contributions",
       "TP_OUT_OPEX": "Subcontractors, Rent, IT & Consultancy",
       "NONOP": "Capex, Taxes, VAT & Bank Loan Interests"
+    },
+    "CHART": {
+      "COMBO_ALL_TITLE": "Monthly Cash-In vs Cash-Out & Closing Liquidity",
+      "COMBO_ALL_SUB": "Monthly flows and closing liquidity trend ({{from}} – {{to}})",
+      "COMBO_IN_TITLE": "Monthly Cash-In — Third Parties vs Intercompany",
+      "COMBO_IN_SUB": "Monthly receipts by origin ({{from}} – {{to}})",
+      "COMBO_OUT_TITLE": "Monthly Cash-Out — Third Parties vs Intercompany",
+      "COMBO_OUT_SUB": "Monthly payments by destination ({{from}} – {{to}})",
+      "CASH_IN": "Cash-In",
+      "CASH_OUT": "Cash-Out",
+      "CLOSING": "Closing Liquidity",
+      "TOTAL_CASH_IN": "Total Cash-In",
+      "TOTAL_CASH_OUT": "Total Cash-Out",
+      "THIRD_PARTIES": "Third Parties",
+      "INTERCOMPANY": "Intercompany",
+      "CASH_IN_SPLIT": "Cash-In Split",
+      "CASH_OUT_SPLIT": "Cash-Out Split",
+      "BRIDGE_TITLE": "Liquidity Bridge",
+      "BRIDGE_OPENING": "Opening",
+      "BRIDGE_OPERATIVE": "Operative",
+      "BRIDGE_NONOP": "Non-Op",
+      "BRIDGE_CLOSING": "Closing"
     }
   }
 }

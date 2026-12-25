@@ -154,18 +154,40 @@
         @case ('synthese') {
           <app-fc-kpi-cards [kpis]="d.kpis" [currency]="d.currency" [months]="d.months"
                             [approx]="d.fxApproximate" [locale]="locale()" />
-          <section data-slot="combo-chart" class="empty:hidden"></section>
-          <section data-slot="split-charts" class="empty:hidden"></section>
+          <section data-slot="combo-chart">
+            <app-fc-combo-chart [months]="d.months" [totals]="d.totals" [currency]="d.currency" [locale]="locale()" mode="all" />
+          </section>
+          <section data-slot="split-charts" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_IN_SPLIT" [parts]="inParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-secondary)]" />
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_OUT_SPLIT" [parts]="outParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-on-surface-variant)]" />
+            <app-fc-liquidity-bridge [kpis]="d.kpis" [currency]="d.currency" [locale]="locale()" [approx]="d.fxApproximate" />
+          </section>
           <section data-slot="statement" class="empty:hidden"></section>
         }
         @case ('cash-in') {
-          <section data-slot="cash-in" class="empty:hidden"></section>
+          <section data-slot="cash-in" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-combo-chart class="lg:col-span-2" [months]="d.months" [totals]="d.totals" [currency]="d.currency"
+                                [locale]="locale()" mode="in" />
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_IN_SPLIT" [parts]="inParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-secondary)]" />
+          </section>
         }
         @case ('cash-out') {
-          <section data-slot="cash-out" class="empty:hidden"></section>
+          <section data-slot="cash-out" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-combo-chart class="lg:col-span-2" [months]="d.months" [totals]="d.totals" [currency]="d.currency"
+                                [locale]="locale()" mode="out" />
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_OUT_SPLIT" [parts]="outParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-on-surface-variant)]" />
+          </section>
         }
         @case ('cash-flow') {
-          <section data-slot="cash-flow" class="empty:hidden"></section>
+          <section data-slot="cash-flow" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-combo-chart class="lg:col-span-2" [months]="d.months" [totals]="d.totals" [currency]="d.currency"
+                                [locale]="locale()" mode="all" />
+            <app-fc-liquidity-bridge [kpis]="d.kpis" [currency]="d.currency" [locale]="locale()" [approx]="d.fxApproximate" />
+          </section>
         }
         @case ('detail') {
           <section data-slot="statement" class="empty:hidden"></section>
