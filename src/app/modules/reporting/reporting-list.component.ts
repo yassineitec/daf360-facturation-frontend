@@ -21,6 +21,7 @@ import { PaysRefDto, paysLabel } from '../affaires/affaire.model';
 import { PaysFlagOption } from '../../shared/pays-flag-select/pays-flag-select.component';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { flagDataUri } from '../../shared/country-flags';
+import { MonthCalendarComponent, MonthCalendarTaken } from '../../shared/month-calendar.component';
 import { tableTools } from '../../shared/table-tools';
 import { UserStore } from '../../core/user.store';
 import { CurrencyContextService } from '../../core/currency-context.service';
@@ -37,6 +38,15 @@ const PERIOD_STATUS_VARIANT: Record<PlPeriodStatus, NonNullable<BadgeOptions['va
   CLOSED:    'warning',
   SUBMITTED: 'primary',
   APPROVED:  'success',
+};
+
+/** Dot colour of each period status in the create-period calendar — the same colours as the
+ *  `daf-badge` dots of `PERIOD_STATUS_VARIANT` (lib `dotColors`), written out in full for Tailwind. */
+const PERIOD_STATUS_DOT: Record<PlPeriodStatus, string> = {
+  OPEN:      'bg-primary',
+  CLOSED:    'bg-tertiary',
+  SUBMITTED: 'bg-primary',
+  APPROVED:  'bg-secondary',
 };
 
 /** `daf-badge` variant per `PlReport.status`. */
@@ -90,7 +100,7 @@ const GUIDE_STEPS: GuideStep[] = [
     TranslatePipe, DecimalPipe, PageComponent, PageHeaderComponent,
     DataTableComponent, DafCellDirective,
     FormFieldComponent, SelectComponent, MetricCardComponent, SearchToolbarComponent,
-    PlPeriodCardsSectionComponent, PlActionsMenuComponent,
+    PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
     PageGuideComponent,
   ],
   providers: [DisplayCurrencyPipe],
@@ -715,42 +725,109 @@ export class ReportingListComponent implements OnInit {
 
   onNewPeriodPaysSelected(values: string[]): void {
     const id = Number(values[0]);
-    if (Number.isFinite(id) && id > 0) this.newPeriodPaysId.set(id);
+    if (!Number.isFinite(id) || id <= 0 || id === this.newPeriodPaysId()) return;
+    this.newPeriodPaysId.set(id);
+    this.createPeriodError.set(null);
+    this.loadNewPeriodTaken(id);
   }
   creatingPeriod = signal(false);
   createPeriodError = signal<string | null>(null);
 
-  readonly newPeriodYearOptions = computed<SelectOption[]>(() =>
-    [this.currentYear - 1, this.currentYear, this.currentYear + 1]
-      .map(y => ({ value: String(y), label: String(y) })));
+  // Month calendar: same window as the old year select (current year −1 … +1).
+  readonly newPeriodMin = `${this.currentYear - 1}-01`;
+  readonly newPeriodMax = `${this.currentYear + 1}-12`;
 
-  readonly newPeriodMonthOptions = computed<SelectOption[]>(() => {
+  readonly newPeriodLocale = computed(() => (this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR'));
+
+  /** `AAAA-MM` of the picked month — null while none is picked (`newPeriodMonth` = 0). */
+  readonly newPeriodYm = computed<string | null>(() => this.newPeriodMonth() > 0
+    ? `${this.newPeriodYear()}-${String(this.newPeriodMonth()).padStart(2, '0')}` : null);
+
+  /** Periods of the pays picked in the modal when it is not the page's one (fetched on change). */
+  private readonly newPeriodOtherPeriods = signal<PlPeriodDto[]>([]);
+  readonly newPeriodTakenLoading = signal(false);
+  private newPeriodFetchSeq = 0;
+
+  /** Periods that already exist for the modal's pays: the page's list, or the fetched one. */
+  private readonly newPeriodExisting = computed(() =>
+    this.newPeriodPaysId() === this.paysId() ? this.periods() : this.newPeriodOtherPeriods());
+
+  /** Months already holding a period — greyed in the calendar, dot in the table badge's colour. */
+  readonly newPeriodTaken = computed<Record<string, MonthCalendarTaken>>(() => {
     this.translate.currentLang();
-    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
-    return Array.from({ length: 12 }, (_, i) => i + 1).map(m => {
-      const label = new Date(2000, m - 1, 1).toLocaleDateString(locale, { month: 'long' });
-      return { value: String(m), label: label.charAt(0).toUpperCase() + label.slice(1) };
-    });
+    const exists = this.translate.instant('REPORTING.NEW_PERIOD_EXISTS');
+    const map: Record<string, MonthCalendarTaken> = {};
+    for (const p of this.newPeriodExisting()) {
+      map[this.periodAt(p)] = {
+        title: `${exists} (${this.translate.instant(`REPORTING.PERIOD_STATUS.${p.status}`)})`,
+        dot:   PERIOD_STATUS_DOT[p.status] ?? 'bg-outline',
+      };
+    }
+    return map;
   });
 
-  onNewPeriodYearSelected(values: string[]): void {
-    const y = Number(values[0]);
-    if (Number.isFinite(y)) this.newPeriodYear.set(y);
+  /** « Décembre 2026 · Tunisie (TN) » — what « Créer » is about to create. */
+  readonly newPeriodSummary = computed(() => {
+    const v = this.newPeriodYm();
+    if (!v) return null;
+    const month = new Intl.DateTimeFormat(this.newPeriodLocale(), { month: 'long', year: 'numeric' })
+      .format(new Date(this.newPeriodYear(), this.newPeriodMonth() - 1, 1));
+    const pays = this.newPeriodPaysOptions().find(o => o.value === String(this.newPeriodPaysId()))?.label;
+    return `${month.charAt(0).toUpperCase()}${month.slice(1)}${pays ? ` · ${pays}` : ''}`;
+  });
+
+  onNewPeriodMonthPicked(values: string[]): void {
+    const [y, m] = (values[0] ?? '').split('-').map(Number);
+    if (!Number.isFinite(y) || !Number.isFinite(m)) return;
+    this.newPeriodYear.set(y);
+    this.newPeriodMonth.set(m);
+    this.createPeriodError.set(null);
   }
 
-  onNewPeriodMonthSelected(values: string[]): void {
-    const m = Number(values[0]);
-    if (Number.isFinite(m)) this.newPeriodMonth.set(m);
+  /** Current month when it is still free, otherwise nothing (the user picks). */
+  private preselectNewPeriodMonth(): void {
+    const now = `${this.currentYear}-${String(this.currentMonth).padStart(2, '0')}`;
+    const free = !this.newPeriodTaken()[now];
+    this.newPeriodYear.set(this.currentYear);
+    this.newPeriodMonth.set(free ? this.currentMonth : 0);
+  }
+
+  /** The picked month became taken (pays changed): drop it rather than send a duplicate. */
+  private dropTakenNewPeriodMonth(): void {
+    const v = this.newPeriodYm();
+    if (v && this.newPeriodTaken()[v]) this.newPeriodMonth.set(0);
+  }
+
+  private loadNewPeriodTaken(paysId: number): void {
+    const seq = ++this.newPeriodFetchSeq;
+    if (paysId === this.paysId()) {
+      this.newPeriodTakenLoading.set(false);
+      this.dropTakenNewPeriodMonth();
+      return;
+    }
+    this.newPeriodOtherPeriods.set([]);
+    this.newPeriodTakenLoading.set(true);
+    this.periodSvc.getPeriods(paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => {
+        if (seq !== this.newPeriodFetchSeq) return;
+        this.newPeriodOtherPeriods.set(list);
+        this.newPeriodTakenLoading.set(false);
+        this.dropTakenNewPeriodMonth();
+      },
+      // Unknown periods: the server still refuses a duplicate (RG_PERIOD_DUPLICATE).
+      error: () => { if (seq === this.newPeriodFetchSeq) this.newPeriodTakenLoading.set(false); },
+    });
   }
 
   openCreatePeriod(): void {
     this.createPeriodError.set(null);
+    this.newPeriodFetchSeq++;
+    this.newPeriodTakenLoading.set(false);
     this.newPeriodPaysId.set(this.paysId());
-    this.newPeriodYear.set(this.currentYear);
-    this.newPeriodMonth.set(this.currentMonth);
+    this.preselectNewPeriodMonth();
     const t = (k: string) => this.translate.instant(k);
     this.newPeriodRef = this.modal.open({
-      minWidth:    '360px',
+      minWidth:    '420px',
       minHeight:   '260px',
       resizable:   true,
       maximizable: true,
@@ -772,6 +849,11 @@ export class ReportingListComponent implements OnInit {
 
   submitCreatePeriod(): void {
     if (this.creatingPeriod()) return;
+    // Lib modal buttons cannot be disabled once open: the guard lives here.
+    if (!this.newPeriodYm() || this.newPeriodTakenLoading()) {
+      this.createPeriodError.set(this.translate.instant('REPORTING.NEW_PERIOD_PICK_MONTH'));
+      return;
+    }
     this.creatingPeriod.set(true);
     this.createPeriodError.set(null);
     this.periodSvc.createPeriod({
@@ -825,6 +907,12 @@ export class ReportingListComponent implements OnInit {
   openClosePeriod(period: PlPeriodDto, event?: MouseEvent): void {
     event?.stopPropagation();
     this.periodBeingClosed = period;
+    // Reopened after a refused close of this same period: keep what was typed.
+    if (this.closeDraftPeriodId === period.id) {
+      this.openClosePeriodModal();
+      return;
+    }
+    this.closeDraftPeriodId = null;
     this.closeIntersedeInbound.set(null);
     this.closeIntersedeOutbound.set(null);
     this.closeSalaryRecharges.set(null);
@@ -839,6 +927,13 @@ export class ReportingListComponent implements OnInit {
     this.closePayablesVat.set(period.payablesVat ?? null);
     this.closePayablesClaimAtRisk.set(period.payablesClaimAtRisk ?? null);
     this.closeInvoicesToReceive.set(period.invoicesToReceive ?? null);
+    this.openClosePeriodModal();
+  }
+
+  /** Period whose close was refused: its typed inputs are kept for the next try. */
+  private closeDraftPeriodId: number | null = null;
+
+  private openClosePeriodModal(): void {
     const t = (k: string) => this.translate.instant(k);
     this.closePeriodRef = this.modal.open({
       minWidth:    '360px',
@@ -887,6 +982,7 @@ export class ReportingListComponent implements OnInit {
       next: closed => {
         this.periods.update(list => list.map(p => (p.id === closed.id ? closed : p)));
         this.closingId.set(null);
+        this.closeDraftPeriodId = null;
         this.closeClosePeriodModal();
       },
       error: (err: unknown) => {
@@ -897,7 +993,10 @@ export class ReportingListComponent implements OnInit {
         this.error.set(blocking.length
           ? this.translate.instant('REPORTING.CLOSE_BLOCKED', { count: blocking.length })
           : e?.error?.detail ?? e?.error?.message ?? this.translate.instant('REPORTING.CLOSE_PERIOD_ERROR'));
-        if (blocking.length) this.closeClosePeriodModal();
+        // Every refusal closes the modal so the page banner (which sits under it) is read;
+        // the typed inputs are kept for when the user reopens this period's close.
+        this.closeDraftPeriodId = period.id;
+        this.closeClosePeriodModal();
       },
     });
   }

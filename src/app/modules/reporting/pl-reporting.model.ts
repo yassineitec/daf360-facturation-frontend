@@ -199,6 +199,9 @@ export interface PlTemplateViewDto {
   periodMonth: number;
   rows: PlTemplateRowDto[];
   excludedMonths: string[];
+  /** Per catalogue line code, its amount for each month from January to the report's (index 0 =
+   *  January, `null` = period not closed) — the recap's « Comparer avec ». Absent on an older server. */
+  catalogueMonthly?: Record<string, (number | null)[]> | null;
 }
 
 export type ReopenMethod = 'OPTION_1_VERSIONED' | 'OPTION_2_CONSUMED';
@@ -290,43 +293,6 @@ export interface UpsertSubmissionCalendarRequest {
   deadline: string;
 }
 
-// ── Cash position (Receivables / Missing Cash) ──────────────────────────────
-
-/** `GET /api/fact/pl-reports/receivables?paysId=` -- one currently-unpaid invoice, with ageing
- *  against its due date. `clientType` is always `"External"` today (a real, current backend
- *  fact -- see `CashPositionService`'s `CLIENT_TYPE_EXTERNAL` constant -- not a placeholder). */
-export interface ReceivableLineDto {
-  invoiceNumber: string;
-  clientName: string;
-  clientType: string;
-  emittedAt: string;
-  dueDate: string;
-  amountIncTax: number;
-  amountExTax: number;
-  currency: string;
-  daysAgeing: number;
-  ageingCategory: 'Not Overdue' | '<30 Days' | '31-60 Days'
-                | '61-180 Days' | '181-365 Days' | '> 365 Days';
-}
-
-/** `GET /api/fact/pl-reports/missing-cash?paysId=` -- one row per affaire with open receivables
- *  and/or unbilled WIP. `wipTotal` is a single figure, not broken down by age: no per-affaire
- *  WIP-ageing data source exists in the backend today (v1 scope, documented on the Java DTO).
- *  Rows arrive pre-sorted descending by `missingCashTotal` -- do not re-sort client-side. */
-export interface MissingCashRowDto {
-  projectRef: string;
-  arTotal: number;
-  arNotOverdue: number;
-  arLt1Month: number;
-  ar1To2Months: number;
-  ar2To3Months: number;
-  ar3To6Months: number;
-  ar6To12Months: number;
-  arGt1Year: number;
-  wipTotal: number;
-  missingCashTotal: number;
-}
-
 /** One cost line still in the approval chain, returned in the 422 body of a refused period close
  *  (`blockingLines`) so the screen can link straight to its cost invoice. */
 export interface PlCloseBlockingLine {
@@ -356,10 +322,48 @@ export interface TemplateOverrideDto {
   value: number;
   systemValueAtSave: number | null;
   comment: string | null;
-  author: string | null;
+  /** User id of the last writer; `authorName` is their full name (null if unknown). */
+  author: number | null;
+  authorName: string | null;
   at: string | null;
   /** The system value has changed since the override was saved. */
   stale: boolean;
+}
+
+/** One change of one cell, read back from the audit trail
+ *  (`GET /pl-reports/{id}/template-overrides/history?month=&excelRow=`), newest first. */
+export interface TemplateOverrideHistoryEntry {
+  /** CREATED: first custom value · UPDATED: value or comment changed · REVERTED: back to system. */
+  action: 'CREATED' | 'UPDATED' | 'REVERTED';
+  value: number | null;
+  previousValue: number | null;
+  systemValue: number | null;
+  comment: string | null;
+  author: string | null;
+  at: string | null;
+}
+
+export type PlActivityKind = 'VALUE' | 'STATUS' | 'COMMENT' | 'DOWNLOAD';
+
+/**
+ * `GET /pl-reports/{id}/activity` -- one event of the « Activité » timeline, newest first.
+ * VALUE: CREATED | UPDATED | REVERTED (month, excelRow, value, previousValue, comment) ·
+ * STATUS: GENERATED | SUBMITTED | ENDORSED | ACCEPTED | AMENDMENT_REQUESTED (detail = reason) | REOPENED ·
+ * COMMENT: UPDATED (commentaryId, comment = new text) | GENERATED ·
+ * DOWNLOAD: SYSTEM | CUSTOM.
+ */
+export interface PlReportActivityEntry {
+  kind: PlActivityKind;
+  action: string;
+  at: string | null;
+  author: string | null;
+  month: number | null;
+  excelRow: number | null;
+  value: number | null;
+  previousValue: number | null;
+  comment: string | null;
+  commentaryId: number | null;
+  detail: string | null;
 }
 
 /** `GET /pl-reports/{id}/template-grid` -- the grid carries SYSTEM values only; overrides are

@@ -1,0 +1,331 @@
+<!-- Onglet « Template » : la feuille Template du classeur en état financier, avec pour le mois du
+     rapport la valeur système, la valeur personnalisée (modifiable sur les lignes de détail) et
+     le cumul de l'année ; d'autres mois de l'année en colonnes, à la demande, en lecture seule. -->
+<div class="flex flex-col gap-5 p-6">
+
+  <!-- En-tête : titre, devise, choix des mois affichés. -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+      <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">
+        {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.TITLE' | translate }}
+      </p>
+      <p class="mt-1 text-body-sm text-on-surface-variant">
+        {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.SUB' | translate: { month: columns().report, year: year(), currency: currency() } }}
+      </p>
+    </div>
+    @if (reportMonth() > 1) {
+      <daf-button
+        [options]="{ variant: monthsOpen() ? 'primary' : 'secondary', size: 'sm', iconStart: 'calendar_month',
+                     label: shownMonths().length
+                       ? ('REPORTING.DETAIL.TEMPLATE_EDIT.MONTHS_COUNT' | translate: { n: shownMonths().length })
+                       : ('REPORTING.DETAIL.TEMPLATE_EDIT.MONTHS_BUTTON' | translate) }"
+        [attr.aria-expanded]="monthsOpen()"
+        (onClick)="monthsOpen.set(!monthsOpen())" />
+    }
+  </div>
+
+  <!-- Mois affichés : calendrier de l'année du rapport (janvier → mois précédent). -->
+  @if (monthsOpen() && reportMonth() > 1) {
+    <div class="months-panel">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-body-sm font-semibold text-on-surface">
+            {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.MONTHS_TITLE' | translate: { year: year() } }}
+          </p>
+          <p class="mt-0.5 text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.MONTHS_HINT' | translate }}</p>
+        </div>
+        @if (shownMonths().length) {
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', iconStart: 'close',
+                         label: ('REPORTING.DETAIL.TEMPLATE_EDIT.MONTHS_CLEAR' | translate) }"
+            (onClick)="clearMonths()" />
+        }
+      </div>
+      <div class="months-panel__calendar">
+        <app-month-calendar
+          mode="multiple"
+          [years]="1"
+          [min]="monthsMin()"
+          [max]="monthsMax()"
+          [taken]="monthsTaken()"
+          [selected]="monthsSelected()"
+          [locale]="calendarLocale()"
+          (selectedChange)="onMonthsChange($event)" />
+      </div>
+    </div>
+  }
+
+  <daf-tabs #sectionTabsRef
+    variant="pill"
+    [tabs]="sectionTabs()"
+    [(active)]="section"
+    [tabsLabel]="'REPORTING.DETAIL.SECTIONS.TABS_ARIA' | translate"
+    idPrefix="tpl-edit-sections" />
+
+  <div role="tabpanel"
+       [id]="sectionTabsRef.panelId(section())"
+       [attr.aria-labelledby]="sectionTabsRef.tabId(section())">
+    @if (rows().length) {
+      <div class="stmt-wrap">
+        <table class="stmt">
+          <caption class="sr-only">{{ sectionLabel() }}</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="stmt__th stmt__th--label">{{ 'REPORTING.DETAIL.SECTIONS.LINE' | translate }}</th>
+              @for (c of columns().months; track c.month) {
+                <th scope="col" class="stmt__th stmt__th--month"
+                    [attr.title]="'REPORTING.DETAIL.TEMPLATE_EDIT.MONTH_READONLY' | translate: { month: columns().report }">
+                  {{ c.label }}
+                </th>
+              }
+              <th scope="col" class="stmt__th stmt__th--sep">
+                <span class="stmt__th-sub">{{ columns().report }}</span>
+                {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.COL_SYSTEM' | translate }}
+              </th>
+              <th scope="col" class="stmt__th stmt__th--custom">
+                <span class="stmt__th-sub">{{ columns().report }}</span>
+                {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.COL_CUSTOM' | translate }}
+              </th>
+              <th scope="col" class="stmt__th">{{ columns().ytd }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.key) {
+              @if (row.kind === 'header') {
+                <tr class="stmt__group">
+                  <th scope="rowgroup" [attr.colspan]="columns().span">
+                    <button type="button" class="stmt__toggle"
+                            [attr.aria-expanded]="row.open"
+                            (click)="toggleGroup(row.key)">
+                      <span class="material-symbols-outlined stmt__chevron" [class.stmt__chevron--closed]="!row.open"
+                            aria-hidden="true">expand_more</span>
+                      {{ row.label }}
+                      @if (!row.open) {
+                        <span class="stmt__count">{{ 'REPORTING.DETAIL.SECTIONS.LINES' | translate: { n: row.count } }}</span>
+                      }
+                    </button>
+                  </th>
+                </tr>
+              } @else {
+                <tr [class.stmt__line]="row.kind === 'line'"
+                    [class.stmt__line--strong]="row.kind === 'line' && row.strong"
+                    [class.stmt__total]="row.kind === 'total'"
+                    [class.stmt__total--grand]="row.grand">
+                  <th scope="row" class="stmt__label" [class.stmt__label--indent]="row.indent">
+                    {{ row.label }}
+                    @if (row.extra) {
+                      <span class="stmt__chip">{{ row.extra }}</span>
+                    }
+                  </th>
+
+                  <!-- Mois antérieurs : lecture seule. -->
+                  @for (c of row.months; track c.month) {
+                    <td class="stmt__num stmt__num--month" [class.stmt-neg]="c.negative"
+                        [attr.title]="c.custom ? ('REPORTING.DETAIL.TEMPLATE_EDIT.LEGEND_SAVED' | translate) : null">
+                      @if (c.approx) { <span class="stmt__mark" [title]="'REPORTING.DETAIL.TEMPLATE_CUSTOM.APPROX' | translate">≈</span> }
+                      @if (c.custom) { <span class="stmt__dot" aria-hidden="true"></span> }
+                      {{ c.text }}
+                    </td>
+                  }
+
+                  <!-- Mois du rapport : système. -->
+                  <td class="stmt__num stmt__num--sep stmt__num--system" [class.stmt-neg]="row.system.negative">
+                    {{ row.system.text }}
+                  </td>
+
+                  <!-- Mois du rapport : personnalisé (modifiable sur les lignes de détail). -->
+                  @let cu = row.custom;
+                  <td class="stmt__num stmt__custom"
+                      [class.stmt__custom--editable]="cu.editable"
+                      [class.stmt__custom--pending]="cu.state === 'pending'"
+                      [class.stmt__custom--saved]="cu.state === 'saved'"
+                      [class.stmt__custom--derived]="cu.state === 'derived'"
+                      [class.stmt__custom--same]="cu.state === 'same'"
+                      [class.stmt-neg]="cu.negative && cu.state !== 'same'"
+                      [attr.tabindex]="cu.editable && editingRow() !== row.excelRow ? 0 : null"
+                      [attr.aria-label]="cu.editable
+                        ? ('REPORTING.DETAIL.TEMPLATE_EDIT.CELL_ARIA' | translate: { label: row.label, month: columns().report, value: cu.text })
+                        : null"
+                      (click)="onCustomClick(row.excelRow)"
+                      (keydown.enter)="startEdit(row.excelRow)">
+                    @if (editingRow() === row.excelRow) {
+                      <input #cellEditor type="text" inputmode="decimal" class="stmt__input"
+                             [class.stmt__input--invalid]="editInvalid()"
+                             [attr.aria-invalid]="editInvalid() || null"
+                             [attr.aria-label]="row.label"
+                             [value]="editText()"
+                             (input)="onEditInput($event)"
+                             (keydown)="onEditKeydown($event, row.excelRow)"
+                             (blur)="commitEdit()"
+                             (click)="$event.stopPropagation()" />
+                    } @else {
+                      <span class="stmt__custom-inner">
+                        @if (cu.stale) {
+                          <span class="stmt__mark stmt__mark--warn" [title]="'REPORTING.DETAIL.TEMPLATE_CUSTOM.STALE' | translate">⚠</span>
+                        }
+                        @if (cu.approx) {
+                          <span class="stmt__mark" [title]="'REPORTING.DETAIL.TEMPLATE_CUSTOM.APPROX' | translate">≈</span>
+                        }
+                        {{ cu.text }}
+                        @if (cu.state === 'pending' || cu.state === 'saved') {
+                          <button type="button" class="stmt__info"
+                                  [attr.aria-label]="'REPORTING.DETAIL.TEMPLATE_EDIT.DETAILS_OPEN' | translate"
+                                  [title]="'REPORTING.DETAIL.TEMPLATE_EDIT.DETAILS_OPEN' | translate"
+                                  (click)="$event.stopPropagation(); openDetails(row.excelRow)">
+                            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                          </button>
+                        }
+                      </span>
+                    }
+                  </td>
+
+                  <!-- Cumul : avec les valeurs personnalisées. -->
+                  <td class="stmt__num stmt__num--ytd" [class.stmt-neg]="row.ytd.negative"
+                      [attr.title]="row.ytd.systemTitle">
+                    @if (row.ytd.approx) { <span class="stmt__mark" [title]="'REPORTING.DETAIL.TEMPLATE_CUSTOM.APPROX' | translate">≈</span> }
+                    @if (row.ytd.systemTitle) { <span class="stmt__dot stmt__dot--ytd" aria-hidden="true"></span> }
+                    {{ row.ytd.text }}
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="text-body-sm text-on-surface-variant">{{ 'REPORTING.EMPTY' | translate }}</p>
+    }
+  </div>
+
+  <!-- Pied : légende + état des modifications, Annuler / Enregistrer. -->
+  <div class="stmt-foot">
+    <div class="flex min-w-0 flex-col gap-2">
+      @if (dirty()) {
+        <p class="m-0 text-body-sm font-semibold text-on-surface" role="status">
+          {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.UNSAVED_COUNT' | translate: { n: pending().size } }}
+        </p>
+      } @else {
+        <p class="m-0 text-body-sm text-on-surface-variant">
+          {{ (grid().canEdit ? 'REPORTING.DETAIL.TEMPLATE_EDIT.EDIT_HINT' : 'REPORTING.DETAIL.TEMPLATE_EDIT.READONLY_HINT') | translate }}
+        </p>
+      }
+      <ul class="legend" [attr.aria-label]="'REPORTING.DETAIL.TEMPLATE_EDIT.LEGEND_ARIA' | translate">
+        <li><span class="legend__swatch legend__swatch--pending" aria-hidden="true"></span>{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.LEGEND_PENDING' | translate }}</li>
+        <li><span class="legend__swatch legend__swatch--saved" aria-hidden="true"></span>{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.LEGEND_SAVED' | translate: { n: customCount() } }}</li>
+        <li><span class="legend__swatch legend__swatch--derived" aria-hidden="true"></span>{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.LEGEND_DERIVED' | translate }}</li>
+      </ul>
+    </div>
+    @if (grid().canEdit) {
+      <div class="flex flex-wrap items-center gap-2">
+        <daf-button
+          [options]="{ variant: 'secondary', iconStart: 'undo',
+                       label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DISCARD' | translate),
+                       disabled: !dirty() || saving() }"
+          (onClick)="discard()" />
+        <daf-button
+          [options]="{ variant: 'primary', iconStart: 'save',
+                       label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE' | translate),
+                       loading: saving(), disabled: !dirty() || saving() }"
+          (onClick)="emitSave()" />
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Contenu du tiroir « Valeur personnalisée », rendu par la page à sa racine (hors daf-page). -->
+<ng-template #detailsTpl>
+  @if (details(); as d) {
+    <section class="flex flex-col gap-4" aria-labelledby="tpl-details-h">
+      <div class="flex flex-col gap-0.5">
+        <h3 id="tpl-details-h" class="m-0 text-body-md font-bold text-on-surface">{{ d.label }}</h3>
+        <span class="text-body-sm text-on-surface-variant">{{ d.monthLabel }}</span>
+      </div>
+
+      <dl class="det">
+        <div class="det__row">
+          <dt>{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.SYSTEM_VALUE' | translate }}</dt>
+          <dd class="tabular-nums">{{ d.system }}</dd>
+        </div>
+        <div class="det__row">
+          <dt>{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.CUSTOM_VALUE' | translate }}</dt>
+          <dd class="tabular-nums font-bold">
+            {{ d.custom ?? ('REPORTING.DETAIL.TEMPLATE_CUSTOM.BACK_TO_SYSTEM' | translate) }}
+            @if (d.pending) {
+              <span class="det__tag">{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.UNSAVED' | translate }}</span>
+            }
+          </dd>
+        </div>
+        @if (d.override; as o) {
+          <div class="det__row">
+            <dt>{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.AUTHOR' | translate }}</dt>
+            <dd>{{ o.authorName ?? '—' }}</dd>
+          </div>
+          <div class="det__row">
+            <dt>{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.DATE' | translate }}</dt>
+            <dd>{{ d.overrideDate }}</dd>
+          </div>
+        }
+      </dl>
+
+      @if (d.override?.stale) {
+        <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2 text-body-sm text-on-surface">
+          <span class="material-symbols-outlined text-base text-warning" aria-hidden="true">warning</span>
+          <span>{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.STALE' | translate }}
+            ({{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.SYSTEM_AT_SAVE' | translate }} : {{ d.systemAtSave }})</span>
+        </div>
+      }
+
+      <daf-form-field
+        [options]="commentOptions()"
+        [value]="d.comment"
+        (valueChange)="onCommentChange($event)" />
+
+      @if (d.canRevert) {
+        <div class="self-start">
+          <daf-button
+            [options]="{ variant: 'secondary', size: 'sm', iconStart: 'undo',
+                         label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.REVERT' | translate) }"
+            (onClick)="revert()" />
+        </div>
+      }
+      @if (d.pending) {
+        <p class="m-0 text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.DETAILS_SAVE_HINT' | translate }}</p>
+      }
+    </section>
+
+    <div class="h-px bg-outline-variant/50" aria-hidden="true"></div>
+
+    <!-- Historique : chaque enregistrement de la cellule, le plus récent d'abord. -->
+    <section class="flex flex-col gap-3" aria-labelledby="tpl-history-h">
+      <h3 id="tpl-history-h"
+          class="m-0 text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+        {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.HISTORY' | translate }}
+      </h3>
+      @if (history(); as h) {
+        @if (h.loading) {
+          <p class="m-0 text-body-sm text-on-surface-variant" role="status">{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.HISTORY_LOADING' | translate }}</p>
+        } @else if (h.error) {
+          <p class="m-0 text-body-sm text-danger">{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.HISTORY_ERROR' | translate }}</p>
+        } @else if (!h.entries.length) {
+          <p class="m-0 text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.TEMPLATE_EDIT.HISTORY_EMPTY' | translate }}</p>
+        } @else {
+          <ol class="hist">
+            @for (e of h.entries; track $index) {
+              <li class="hist__item" [class.hist__item--revert]="e.action === 'REVERTED'">
+                <span class="hist__dot" aria-hidden="true"></span>
+                <div class="flex min-w-0 flex-col gap-0.5">
+                  <span class="text-body-sm font-semibold text-on-surface">{{ historyAction(e) }}</span>
+                  <span class="text-body-sm tabular-nums text-on-surface">{{ historyValue(e) }}</span>
+                  @if (e.comment) {
+                    <span class="text-body-sm italic text-on-surface-variant">« {{ e.comment }} »</span>
+                  }
+                  <span class="text-label-sm text-on-surface-variant">{{ e.author ?? '—' }} · {{ formatDate(e.at) }}</span>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      }
+    </section>
+  }
+</ng-template>

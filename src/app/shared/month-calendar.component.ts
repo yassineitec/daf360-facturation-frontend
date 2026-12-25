@@ -1,13 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 
 /** Mois au format `AAAA-MM`. */
 type Ym = string;
+
+/** Mois déjà pris (ex. période existante) : non cliquable, point de couleur + infobulle. */
+export interface MonthCalendarTaken {
+  /** Infobulle de la cellule. */
+  title: string;
+  /** Classe de couleur du point, écrite en toutes lettres par l'appelant (ex. `bg-primary`). */
+  dot: string;
+}
 
 interface MonthCell {
   ym: Ym;
   label: string;
   title: string;
   disabled: boolean;
+  /** Point de couleur d'un mois pris (`taken`), sinon null. */
+  dot: string | null;
   selected: boolean;
   /** Mode plage : extrémités (pleines) et intérieur (teinté). */
   edge: boolean;
@@ -29,12 +39,15 @@ const ym = (y: number, m: number): Ym => `${y}-${String(m).padStart(2, '0')}`;
  * Calendrier de mois : une grille de 12 mois par année, plusieurs années côte à côte,
  * flèches pour changer d'années. La lib (`daf-multi-date-picker`) ne sait choisir que des jours.
  *
+ * - `mode="single"` : un clic choisit un mois. `selected` = `[mois]` (ou `[]`) ; la vue
+ *   s'ouvre sur l'année de ce mois.
  * - `mode="multiple"` : chaque clic coche / décoche un mois ; un clic sur l'année coche ou
  *   décoche tous ses mois disponibles. `selected` = liste des mois cochés.
  * - `mode="range"` : 1er clic = début, 2e clic = fin (dans n'importe quel ordre), aperçu au
  *   survol entre les deux. `selected` = `[début, fin]`.
  *
- * `available` (liste blanche) et `min` / `max` limitent les mois cliquables.
+ * `available` (liste blanche) et `min` / `max` limitent les mois cliquables. `taken` marque des
+ * mois déjà pris : non cliquables, mais lisibles (point + infobulle, pas grisés comme hors bornes).
  */
 @Component({
   selector: 'app-month-calendar',
@@ -70,16 +83,23 @@ const ym = (y: number, m: number): Ym => `${y}-${String(m).padStart(2, '0')}`;
         @for (b of blocks(); track b.year) {
           <div class="grid grid-cols-4 gap-1.5">
             @for (c of b.cells; track c.ym) {
+              <!-- Un mois pris reste survolable (aria-disabled, pas disabled) pour que son infobulle s'affiche. -->
               <button type="button" class="mc-cell"
+                      [class.mc-cell--lg]="mode() === 'single'"
                       [class.mc-cell--sel]="c.selected && !c.edge"
                       [class.mc-cell--inner]="c.inner"
                       [class.mc-cell--edge]="c.edge"
                       [class.mc-cell--current]="c.current"
-                      [disabled]="c.disabled"
+                      [class.mc-cell--taken]="!!c.dot"
+                      [disabled]="c.disabled && !c.dot"
+                      [attr.aria-disabled]="c.disabled || null"
                       [attr.title]="c.title"
                       [attr.aria-pressed]="c.selected"
                       (mouseenter)="hover.set(c.ym)"
-                      (click)="pick(c.ym)">{{ c.label }}</button>
+                      (click)="!c.disabled && pick(c.ym)">
+                {{ c.label }}
+                @if (c.dot) { <span class="mc-dot" [class]="c.dot"></span> }
+              </button>
             }
           </div>
         }
@@ -101,8 +121,14 @@ const ym = (y: number, m: number): Ym => `${y}-${String(m).padStart(2, '0')}`;
       color: var(--color-on-surface); border: 1px solid transparent;
       transition: background-color .15s, border-color .15s, color .15s;
     }
-    .mc-cell:hover:not(:disabled) { background: var(--color-surface-container-high); }
+    .mc-cell { position: relative; }
+    .mc-cell--lg { height: 2.75rem; font-size: .875rem; }
+    .mc-cell:hover:not(:disabled):not([aria-disabled]) { background: var(--color-surface-container-high); }
     .mc-cell:disabled { color: var(--color-outline); opacity: .45; cursor: default; }
+    .mc-cell--taken {
+      background: var(--color-surface-container); color: var(--color-on-surface-variant); cursor: not-allowed;
+    }
+    .mc-dot { position: absolute; top: .3125rem; right: .3125rem; width: .375rem; height: .375rem; border-radius: 9999px; }
     .mc-cell--current { text-decoration: underline; text-underline-offset: 3px; }
     .mc-cell--sel, .mc-cell--sel:hover:not(:disabled) {
       background: color-mix(in srgb, var(--color-tertiary) 15%, transparent);
@@ -117,8 +143,10 @@ const ym = (y: number, m: number): Ym => `${y}-${String(m).padStart(2, '0')}`;
   `],
 })
 export class MonthCalendarComponent {
-  readonly mode      = input<'multiple' | 'range'>('multiple');
+  readonly mode      = input<'single' | 'multiple' | 'range'>('multiple');
   readonly selected  = input<Ym[]>([]);
+  /** Mois déjà pris, non cliquables (voir `MonthCalendarTaken`). */
+  readonly taken     = input<Record<Ym, MonthCalendarTaken> | null>(null);
   /** Liste blanche des mois cliquables (ex. mois présents dans un fichier). */
   readonly available = input<Ym[] | null>(null);
   readonly min       = input<Ym | null>(null);
@@ -164,9 +192,18 @@ export class MonthCalendarComponent {
 
   constructor() {
     // Cale la vue sur la dernière année disponible (le cas courant : mois récents).
+    // Mode simple : sur l'année du mois choisi, sinon l'année en cours (dans les bornes).
     effect(() => {
       const { lo, hi } = this.bounds();
       const n = this.shownCount();
+      if (this.mode() === 'single') {
+        const sel = untracked(this.selected)[0];
+        let y = sel ? Number(sel.slice(0, 4)) : new Date().getFullYear();
+        if (hi) y = Math.min(y, Number(hi.slice(0, 4)) - n + 1);
+        if (lo) y = Math.max(y, Number(lo.slice(0, 4)));
+        this.startYear.set(y);
+        return;
+      }
       const end = hi ? Number(hi.slice(0, 4)) : new Date().getFullYear();
       const start = end - n + 1;
       this.startYear.set(lo ? Math.max(start, Number(lo.slice(0, 4))) : start);
@@ -201,6 +238,8 @@ export class MonthCalendarComponent {
     const av = this.available() ? new Set(this.available()) : null;
     const { lo, hi } = this.bounds();
     const sel = new Set(this.selected());
+    const taken = this.taken() ?? {};
+    const single = this.mode() === 'single';
     const r = this.range();
     const now = new Date();
     const today = ym(now.getFullYear(), now.getMonth() + 1);
@@ -209,12 +248,15 @@ export class MonthCalendarComponent {
       const year = this.startYear() + k;
       const cells = names.map((label, i) => {
         const v = ym(year, i + 1);
-        const disabled = (av !== null && !av.has(v)) || (!!lo && v < lo) || (!!hi && v > hi);
+        const tk = taken[v];
+        const disabled = !!tk || (av !== null && !av.has(v)) || (!!lo && v < lo) || (!!hi && v > hi);
         const t = long.format(new Date(year, i, 1));
-        const edge = !!r && (v === r[0] || v === r[1]);
+        // Mode simple : le mois choisi est rempli, comme une extrémité de plage.
+        const edge = single ? sel.has(v) : !!r && (v === r[0] || v === r[1]);
         const inner = !!r && !edge && v > r[0] && v < r[1];
+        const name = t.charAt(0).toUpperCase() + t.slice(1);
         return {
-          ym: v, label, title: t.charAt(0).toUpperCase() + t.slice(1), disabled,
+          ym: v, label, title: tk ? `${name} — ${tk.title}` : name, disabled, dot: tk?.dot ?? null,
           selected: r ? edge || inner : sel.has(v), edge, inner, current: v === today,
         };
       });
@@ -228,6 +270,10 @@ export class MonthCalendarComponent {
   }
 
   protected pick(v: Ym): void {
+    if (this.mode() === 'single') {
+      if (this.selected()[0] !== v) this.selectedChange.emit([v]);
+      return;
+    }
     if (this.mode() === 'multiple') {
       const cur = this.selected();
       this.selectedChange.emit(cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v].sort());
