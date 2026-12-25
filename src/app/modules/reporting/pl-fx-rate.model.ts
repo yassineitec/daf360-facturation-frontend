@@ -38,18 +38,6 @@ export interface PlMonthlyExchangeRateDto {
   updatedAt?: string | null;
 }
 
-/** WP6(h) — one month's "rates used" entry for a closed period, shown in-app before export,
- *  never in the workbook itself. */
-export interface RatesUsedPanelRowDto {
-  currencyPair: string;
-  rateYear: number;
-  rateMonth: number;
-  minRateApplied: number | null;
-  maxRateApplied: number | null;
-  anyFallbackUsed: boolean;
-  frozenLineRateCount: number;
-}
-
 /** Import of the finance FX workbook (Forex.xlsx, "Local currency to EUR" block). `rate` is
  *  already in the table's convention: units of currency per 1 EUR. */
 export type FxImportAction = 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'CONFIRMED_DIFFERS';

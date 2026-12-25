@@ -92,94 +92,67 @@
             </daf-section-card>
 
             <!-- ══════════════════════════════════════════════════════════════
-                 CENTRE D'ACTIONS — trois niveaux, comme la fiche affaire :
-                 1. l'étape suivante du workflow, en grand (une seule s'applique) ;
-                 2. amendement / réouverture, petits boutons ;
-                 3. les exports, en rangée de pied discrète sous un filet.
+                 ACTIONS RAPIDES — même carte que la fiche affaire, de haut en bas :
+                 1. l'action principale (une seule s'applique, confirmée par une modale) ;
+                 2. les actions secondaires (renvoi, réouverture, autres versions) ;
+                 3. sous un filet, les outils : classeur, activité, comparaison.
                  ══════════════════════════════════════════════════════════════ -->
             <daf-section-card>
-            <div class="flex flex-col gap-3 bg-surface-container p-6" data-guide="report-actions">
+            <section class="flex flex-col gap-4 bg-surface-container p-6" data-guide="report-actions"
+                     aria-labelledby="qa-title">
 
-              <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+              <h3 id="qa-title" class="m-0 text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
                 {{ 'REPORTING.DETAIL.ACTIONS.QUICK_TITLE' | translate }}
-              </p>
+              </h3>
 
-              @if (primaryAction(); as action) {
-                <daf-button [options]="action.options" (onClick)="action.run()" />
-              } @else {
-                <p class="text-body-sm text-on-surface-variant">
+              @if (!workflowPrimary() && !workflowSecondary().length) {
+                <p class="m-0 text-body-sm text-on-surface-variant">
                   {{ 'REPORTING.DETAIL.ACTIONS.NOTHING_TO_DO' | translate }}
                 </p>
               }
 
-              @if (canRequestAmendment() || canReopen()) {
-                <div class="grid grid-cols-2 gap-2">
-                  @if (canRequestAmendment()) {
-                    <daf-button [options]="amendmentButtonOptions()" (onClick)="openRequestAmendmentModal()" />
-                  }
-                  @if (canReopen()) {
-                    <daf-button [options]="reopenButtonOptions()" (onClick)="openReopenModal()" />
+              @if (workflowPrimary(); as action) {
+                <div class="flex flex-col gap-2">
+                  <daf-button [options]="action.options" (onClick)="action.run()" />
+                  <!-- Rappel, sans blocage : des commentaires sont encore le texte généré. -->
+                  @if (action.id === 'submit' && commentariesToReview() > 0) {
+                    <p class="wf-hint m-0">
+                      <span class="material-symbols-outlined text-warning" style="font-size:16px" aria-hidden="true">auto_awesome</span>
+                      {{ 'REPORTING.DETAIL.WORKFLOW.TO_REVIEW' | translate: { n: commentariesToReview() } }}
+                      <button type="button" class="wf-hint__link" (click)="goToReview()">
+                        {{ 'REPORTING.DETAIL.WORKFLOW.REVIEW' | translate }}
+                      </button>
+                    </p>
                   }
                 </div>
               }
 
-              <!-- Exports : ce qu'on cherche quand on le cherche. Libellés courts, le
-                   libellé complet en infobulle (`title`). `py-2` : cible tactile ≥ 40 px. -->
-              <div class="mt-1 flex flex-wrap items-center gap-1
-                          border-t border-outline-variant/30 pt-3">
-                <button type="button"
-                        class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-body-sm font-semibold
-                               text-on-surface-variant transition-colors hover:bg-surface-container-high
-                               hover:text-on-surface disabled:opacity-40 disabled:cursor-not-allowed
-                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        [disabled]="exportingXlsx()"
-                        [title]="'REPORTING.DETAIL.ACTIONS.EXPORT_XLSX' | translate"
-                        (click)="exportXlsx()">
-                  <span class="material-symbols-outlined text-base">description</span>
-                  {{ (exportingXlsx() ? 'REPORTING.DETAIL.ACTIONS.EXPORTING_XLSX' : 'REPORTING.DETAIL.ACTIONS.EXPORT_XLSX_SHORT') | translate }}
-                </button>
-                <button type="button"
-                        class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-body-sm font-semibold
-                               text-on-surface-variant transition-colors hover:bg-surface-container-high
-                               hover:text-on-surface disabled:opacity-40 disabled:cursor-not-allowed
-                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        [disabled]="exportingPdf()"
-                        [title]="'REPORTING.DETAIL.ACTIONS.EXPORT_PDF' | translate"
-                        (click)="exportPdf()">
-                  <span class="material-symbols-outlined text-base">picture_as_pdf</span>
-                  {{ (exportingPdf() ? 'REPORTING.DETAIL.ACTIONS.EXPORTING_PDF' : 'REPORTING.DETAIL.ACTIONS.EXPORT_PDF_SHORT') | translate }}
-                </button>
-                <!-- Classeur complet 7 onglets, keyed par PlPeriod.id -- distinct de l'export
-                     technique 1-onglet ci-dessus (keyed par PlReport.id). -->
-                <button type="button"
-                        class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-body-sm font-semibold
-                               text-on-surface-variant transition-colors hover:bg-surface-container-high
-                               hover:text-on-surface disabled:opacity-40 disabled:cursor-not-allowed
-                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                        [disabled]="isExportingWorkbook() || !period()"
-                        [title]="'REPORTING.DETAIL.ACTIONS.EXPORT_WORKBOOK' | translate"
-                        (click)="downloadWorkbook()">
-                  <span class="material-symbols-outlined text-base">table_chart</span>
-                  {{ (isExportingWorkbook() ? 'REPORTING.DETAIL.ACTIONS.EXPORTING_WORKBOOK' : 'REPORTING.DETAIL.ACTIONS.EXPORT_WORKBOOK_SHORT') | translate }}
-                </button>
-                @if (canManageFxRates() && period()) {
-                  <!-- WP6(h) -- Finance-Manager-only, read-only: what rate(s) the export above
-                       actually used, so a stale/missing rate is visible BEFORE exporting, not
-                       discovered later in the workbook (which deliberately carries none of this). -->
-                  <button type="button"
-                          class="flex items-center gap-1.5 rounded-lg px-2 py-2 text-body-sm font-semibold
-                                 text-on-surface-variant transition-colors hover:bg-surface-container-high
-                                 hover:text-on-surface disabled:opacity-40 disabled:cursor-not-allowed
-                                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                          [disabled]="isLoadingRatesUsed()"
-                          [title]="'REPORTING.DETAIL.ACTIONS.RATES_USED' | translate"
-                          (click)="openRatesUsedPanel()">
-                    <span class="material-symbols-outlined text-base">currency_exchange</span>
-                    {{ 'REPORTING.DETAIL.ACTIONS.RATES_USED_SHORT' | translate }}
-                  </button>
-                }
+              @if (workflowSecondary().length) {
+                <div class="flex flex-col gap-2">
+                  @for (a of workflowSecondary(); track a.id) {
+                    <daf-button [options]="a.options" (onClick)="a.run()" />
+                  }
+                </div>
+              }
+
+              <div class="wf-rule" aria-hidden="true"></div>
+
+              <!-- Outils : le classeur complet 7 onglets (libellé complet en infobulle) et le
+                   tiroir « Activité » (commentaires + historique). -->
+              <div class="grid grid-cols-2 gap-2">
+                <daf-button [options]="workbookButtonOptions()" (onClick)="downloadWorkbook()" />
+                <daf-button [options]="activityButtonOptions()" (onClick)="activityOpen.set(true)" />
               </div>
-            </div>
+
+              <!-- « Comparer avec » : pilote l'écart de chaque KPI (au-dessus des onglets, donc
+                   valable partout) et la carte Comparaison de la Vue générale ; toujours vide à l'ouverture. -->
+              <daf-select
+                [options]="compareOptions()"
+                [selected]="[compareWith()]"
+                [config]="{ label: ('REPORTING.DETAIL.SUMMARY.COMPARE_LABEL' | translate) }"
+                [ariaLabel]="'REPORTING.DETAIL.SUMMARY.COMPARE_LABEL' | translate"
+                (selectedChange)="onCompareSelected($event)" />
+            </section>
             </daf-section-card>
           </aside>
 
@@ -207,14 +180,24 @@
           </div>
         }
 
-        <div class="kpi-row" data-guide="report-kpis">
-          @for (k of kpiTiles(); track k.label) {
-            <daf-metric-card class="kpi-cell"
-              [label]="k.label"
-              [value]="k.value"
-              [delta]="k.delta"
-              [options]="k.options" />
-          }
+        <div class="kpi-wrap">
+          <div class="kpi-row" data-guide="report-kpis" [attr.aria-busy]="templatePending() ? 'true' : null">
+            @if (templatePending()) {
+              <!-- Lignes du Template en cours de calcul : 6 tuiles squelette, même grille. -->
+              <span class="sr-only" role="status" aria-live="polite">{{ 'REPORTING.DETAIL.LOADING' | translate }}</span>
+              @for (k of kpiTiles(); track k.label) {
+                <daf-skeleton class="kpi-cell" variant="block" radius="xl" width="100%" height="118px" />
+              }
+            } @else {
+              @for (k of kpiTiles(); track k.label) {
+                <daf-metric-card class="kpi-cell"
+                  [label]="k.label"
+                  [value]="k.value"
+                  [delta]="k.delta"
+                  [options]="k.options" />
+              }
+            }
+          </div>
         </div>
 
         <daf-tabs #tabsRef data-guide="report-tabs"
@@ -231,137 +214,123 @@
 
           <!-- ══ Vue générale ══════════════════════════════════════════════ -->
           @if (activeTab() === 'overview') {
-            <section class="tile-row">
-
-              <!-- Du CA à l'EBITDA : chaque palier, tel que le backend l'a figé à la clôture. -->
-              <daf-section-card class="tile-cell" [options]="{ fullHeight: true }">
-                <div class="flex flex-col gap-4 p-5" style="height:100%; width:100%">
-                  <div class="flex items-start justify-between gap-2">
-                    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-                      {{ 'REPORTING.DETAIL.OVERVIEW.WATERFALL_TITLE' | translate }}
-                    </p>
-                    <span class="material-symbols-outlined text-headline-lg text-tertiary">waterfall_chart</span>
-                  </div>
-                  <div class="flex flex-col gap-2">
-                    <div class="wf-row">
-                      <span>{{ 'REPORTING.WATERFALL.GROSS_REVENUE_1' | translate }}</span>
-                      <span class="wf-row__val">{{ grossRevenue1Display() }}</span>
-                    </div>
-                    <div class="wf-row">
-                      <span>{{ 'REPORTING.WATERFALL.GROSS_REVENUE_2' | translate }}</span>
-                      <span class="wf-row__val">{{ grossRevenue2Display() }}</span>
-                    </div>
-                    <div class="wf-row">
-                      <span>{{ 'REPORTING.WATERFALL.NET_REVENUE' | translate }}</span>
-                      <span class="wf-row__val">{{ netRevenueDisplay() }}</span>
-                    </div>
-                    <div class="wf-row">
-                      <span>{{ 'REPORTING.DETAIL.OVERVIEW.OPERATING_COST' | translate }}</span>
-                      <span class="wf-row__val">{{ costTotalDisplay() }}</span>
-                    </div>
-                    <div class="wf-row wf-row--total" [class.wf-row--neg]="ebitdaNegative()">
-                      <span>{{ 'REPORTING.TABLE.EBITDA' | translate }} · {{ ebitdaPctDisplay() }}</span>
-                      <span class="wf-row__val">{{ ebitdaDisplay() }}</span>
-                    </div>
-                  </div>
-                </div>
-              </daf-section-card>
-
-              <!-- Avancement du workflow F.08. -->
-              <daf-section-card class="tile-cell" [options]="{ fullHeight: true }">
-                <div class="flex flex-col gap-4 p-5" style="height:100%; width:100%">
-                  <div class="flex items-start justify-between gap-2">
-                    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-                      {{ 'REPORTING.DETAIL.OVERVIEW.WORKFLOW_TITLE' | translate }}
-                    </p>
-                    <span class="material-symbols-outlined text-headline-lg text-tertiary">route</span>
-                  </div>
-                  <ol class="flex flex-col">
-                    @for (step of workflowSteps(); track step.label) {
-                      <li class="step"
-                          [class.step--done]="step.state === 'done'"
-                          [class.step--current]="step.state === 'current'"
-                          [class.step--todo]="step.state === 'todo'">
-                        <span class="step__dot" aria-hidden="true"></span>
-                        <div class="flex flex-col">
-                          <span class="step__label">{{ step.label }}</span>
-                          @if (step.date) {
-                            <span class="step__date">{{ step.date }}</span>
-                          }
-                        </div>
-                      </li>
-                    }
-                  </ol>
-                </div>
-              </daf-section-card>
-
-              <!-- Commentaires rédigés / générés. Un clic mène à l'onglet. -->
-              <daf-section-card class="tile-cell" [options]="{ fullHeight: true }">
-                <div class="flex flex-col justify-between gap-4 p-5" style="height:100%; width:100%">
-                  <div class="flex items-start justify-between gap-2">
-                    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-                      {{ 'REPORTING.DETAIL.OVERVIEW.COMMENTARY_TITLE' | translate }}
-                    </p>
-                    <span class="material-symbols-outlined text-headline-lg text-tertiary">edit_note</span>
-                  </div>
-                  <div class="flex flex-col gap-2">
-                    <div class="flex items-end justify-between gap-2">
-                      <span class="text-headline-xl font-extrabold leading-none text-on-surface">
-                        {{ commentaryPct() }}%
-                      </span>
-                      <span class="text-label-caps font-bold text-on-surface-variant">
-                        {{ 'REPORTING.DETAIL.OVERVIEW.COMMENTARY_COUNT' | translate:
-                           { written: commentaryWritten(), total: commentaries().length } }}
-                      </span>
-                    </div>
-                    <daf-progress-bar [value]="commentaryPct()" [options]="commentaryBarOptions()" />
-                  </div>
-                  <daf-button
-                    [options]="{ variant: 'ghost', size: 'sm', iconEnd: 'arrow_forward',
-                                 label: ('REPORTING.DETAIL.OVERVIEW.COMMENTARY_GO' | translate) }"
-                    (onClick)="activeTab.set('commentaires')" />
-                </div>
-              </daf-section-card>
-            </section>
-
-            <!-- Répartition des coûts opérationnels, pleine largeur. -->
-            <daf-section-card>
-              <div class="flex flex-col gap-5 p-6">
-                <div class="flex flex-wrap items-start justify-between gap-4">
+            <!-- Comparaison : les chiffres clés du mois face au mois choisi (ou à la moyenne
+                 mensuelle). Les valeurs elles-mêmes sont dans les KPI : ici, seulement l'écart en
+                 image. Masquée tant qu'aucune comparaison n'est choisie. -->
+            @if (compareLabel()) {
+              <daf-section-card>
+                <div class="flex flex-col gap-5 p-6">
                   <div class="min-w-0">
                     <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">
-                      {{ 'REPORTING.DETAIL.OVERVIEW.COST_TITLE' | translate }}
+                      {{ 'REPORTING.DETAIL.SUMMARY.COMPARE_TITLE' | translate }}
                     </p>
                     <p class="mt-1 text-body-sm text-on-surface-variant">
-                      {{ 'REPORTING.DETAIL.OVERVIEW.COST_SUB' | translate }}
+                      {{ 'REPORTING.DETAIL.SUMMARY.COMPARE_SUB' | translate }}
                     </p>
                   </div>
-                  <div class="text-right">
-                    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-                      {{ 'REPORTING.DETAIL.OVERVIEW.OPERATING_COST' | translate }}
-                    </p>
-                    <p class="text-headline-md font-extrabold text-on-surface">{{ costTotalDisplay() }}</p>
-                  </div>
+
+                  @if (templatePending()) {
+                    <daf-skeleton variant="block" radius="xl" width="100%" height="260px" />
+                  } @else if (templateError()) {
+                    <p class="text-body-sm text-danger">{{ 'REPORTING.DETAIL.TEMPLATE.LOAD_ERROR' | translate }}</p>
+                  } @else {
+                    <daf-bar-chart [bars]="hasComparisonData() ? comparisonBars() : []" [options]="comparisonOptions()" />
+                  }
                 </div>
-                <daf-bar-chart [bars]="hasCosts() ? costBars() : []" [options]="costChartOptions()" />
+              </daf-section-card>
+            }
+
+            <!-- Évolution mensuelle d'un chiffre clé, janvier → mois du rapport ; le mois du rapport
+                 et le mois comparé en surbrillance, la moyenne mensuelle en pointillé. -->
+            <daf-section-card>
+              <div class="flex flex-col gap-5 p-6">
+                <div class="min-w-0">
+                  <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">
+                    {{ 'REPORTING.DETAIL.SUMMARY.CHART_TITLE' | translate }}
+                  </p>
+                  <p class="mt-1 text-body-sm text-on-surface-variant">
+                    {{ 'REPORTING.DETAIL.SUMMARY.CHART_SUB' | translate }}
+                  </p>
+                </div>
+                <daf-tabs #chartTabsRef
+                  variant="pill"
+                  [tabs]="chartMetricTabs()"
+                  [(active)]="chartMetric"
+                  [tabsLabel]="'REPORTING.DETAIL.SUMMARY.CHART_TABS_ARIA' | translate"
+                  idPrefix="report-chart" />
+                <div role="tabpanel"
+                     [id]="chartTabsRef.panelId(chartMetric())"
+                     [attr.aria-labelledby]="chartTabsRef.tabId(chartMetric())">
+                  @if (templatePending()) {
+                    <daf-skeleton variant="block" radius="xl" width="100%" height="260px" />
+                  } @else {
+                    <daf-bar-chart [bars]="hasChartData() ? chartBars() : []" [options]="chartOptions()" />
+                  }
+                </div>
               </div>
             </daf-section-card>
+
+            <!-- Cumul de l'année (cascade du CA à l'EBITDA + encaissements) et répartition des coûts
+                 du mois, côte à côte. -->
+            <div class="ov-grid">
+              <daf-section-card>
+                <div class="flex flex-col gap-5 p-6">
+                  <div class="min-w-0">
+                    <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">
+                      {{ 'REPORTING.DETAIL.SUMMARY.CUMUL_TITLE' | translate: { year: report()?.periodYear } }}
+                    </p>
+                    <p class="mt-1 text-body-sm text-on-surface-variant">
+                      {{ 'REPORTING.DETAIL.SUMMARY.CUMUL_SUB' | translate }}
+                    </p>
+                  </div>
+                  @if (templatePending()) {
+                    <daf-skeleton variant="block" radius="xl" width="100%" height="240px" />
+                  } @else {
+                    <daf-bar-chart [bars]="hasCumulData() ? cumulBars() : []" [options]="cumulOptions()" />
+                  }
+                </div>
+              </daf-section-card>
+
+              <!-- Répartition des coûts opérationnels du mois. -->
+              <daf-section-card>
+                <div class="flex flex-col gap-5 p-6">
+                  <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="min-w-0">
+                      <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">
+                        {{ 'REPORTING.DETAIL.OVERVIEW.COST_TITLE' | translate }}
+                      </p>
+                      <p class="mt-1 text-body-sm text-on-surface-variant">
+                        {{ 'REPORTING.DETAIL.OVERVIEW.COST_SUB' | translate }}
+                      </p>
+                    </div>
+                    <div class="text-right">
+                      <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                        {{ 'REPORTING.DETAIL.OVERVIEW.OPERATING_COST' | translate }}
+                      </p>
+                      @if (periodPending()) {
+                        <div class="mt-1 flex justify-end">
+                          <daf-skeleton variant="text" width="120px" height="28px" />
+                        </div>
+                      } @else {
+                        <p class="text-headline-md font-extrabold text-on-surface">{{ costTotalDisplay() }}</p>
+                      }
+                    </div>
+                  </div>
+                  @if (periodPending()) {
+                    <daf-skeleton variant="block" radius="xl" width="100%" height="240px" />
+                  } @else {
+                    <daf-bar-chart [bars]="hasCosts() ? costBars() : []" [options]="costChartOptions()" />
+                  }
+                </div>
+              </daf-section-card>
+            </div>
           }
 
-          <!-- ══ Template : les lignes de la feuille « Template » du classeur, mêmes libellés,
-               mêmes signes, mêmes montants — mois du rapport et cumul annuel ══ -->
+          <!-- ══ Template : la feuille « Template » du classeur en état financier — mois du rapport
+               (système / personnalisé, modifiable), cumul, et d'autres mois à la demande ══ -->
           @if (activeTab() === 'template') {
-            <!-- « Système » (vue en lecture seule ci-dessous, inchangée) / « Personnalisée » (grille
-                 type Excel : surcharges des mois clôturés) + les deux téléchargements du classeur. -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="self-start w-fit">
-                <daf-tabs #tplModeRef
-                  variant="pill"
-                  [tabs]="templateModeTabs()"
-                  [(active)]="templateMode"
-                  [tabsLabel]="'REPORTING.DETAIL.TEMPLATE_CUSTOM.MODE_ARIA' | translate"
-                  idPrefix="report-tpl-mode" />
-              </div>
+            <!-- Les deux téléchargements du classeur : système et personnalisé. -->
+            <div class="flex flex-wrap items-center justify-end gap-3">
               <div class="flex flex-wrap items-center gap-2">
                 <daf-button
                   [options]="{ variant: 'secondary', iconStart: 'table_chart',
@@ -376,64 +345,64 @@
               </div>
             </div>
 
-            @if (templateMode() === 'custom') {
-              <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.HINT' | translate }}</p>
-              @if (gridError()) {
-                <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
-                  <span class="material-symbols-outlined text-[18px]">error</span>
-                  {{ gridError() }}
-                </div>
-              }
-              @if (isLoadingGrid()) {
-                <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.LOADING' | translate }}</p>
-              }
-              @if (templateGrid()?.canEdit) {
-                <div class="flex flex-wrap justify-end gap-2">
-                  <daf-button
-                    [options]="{ variant: 'secondary', iconStart: 'undo',
-                                 label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DISCARD' | translate),
-                                 disabled: !gridDirty() || savingGrid() }"
-                    (onClick)="discardTemplateGrid()" />
-                  <daf-button
-                    [options]="{ variant: 'primary', iconStart: 'save',
-                                 label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE' | translate),
-                                 loading: savingGrid(), disabled: !gridDirty() || savingGrid() }"
-                    (onClick)="saveTemplateGrid()" />
-                </div>
-              }
+            @if (gridError()) {
+              <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger" role="alert">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
+                {{ gridError() }}
+              </div>
             }
-            <!-- La grille reste montée quand on revient sur « Système » : les modifications non
-                 enregistrées ne sont pas perdues en changeant de vue. -->
-            @if (templateGrid(); as grid) {
-              <app-pl-template-grid
-                [style.display]="templateMode() !== 'custom' ? 'none' : null"
-                [grid]="grid"
-                [canEdit]="grid.canEdit"
-                (save)="saveTemplateOverrides($event)"
-                (dirtyChange)="gridDirty.set($event)" />
-            }
-
-            @if (templateMode() === 'system') {
-              <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE.HINT' | translate }}</p>
-              <daf-data-table
-                [columns]="templateColumns()"
-                [rows]="templateTableRows()"
-                [config]="templateConfig()">
-                <ng-template dafCell="label" let-row>
-                  <span [class.font-bold]="row['_strong']" [class.text-primary]="row['_total']">{{ row['label'] }}</span>
-                </ng-template>
-                <ng-template dafCell="month" let-row>
-                  <span class="tabular-nums" [class.font-bold]="row['_strong']" [class.text-danger]="row['_negative']">{{ row['month'] }}</span>
-                </ng-template>
-                <ng-template dafCell="ytd" let-row>
-                  <span class="tabular-nums" [class.font-bold]="row['_strong']" [class.text-danger]="row['_negativeYtd']">{{ row['ytd'] }}</span>
-                </ng-template>
-              </daf-data-table>
+            @if (isLoadingGrid() && !templateGrid()) {
+              <!-- La grille reconstruit le classeur côté serveur : squelette du tableau. -->
+              <daf-section-card>
+                <div class="flex flex-col gap-4 p-6" aria-busy="true">
+                  <span class="sr-only" role="status" aria-live="polite">{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.LOADING' | translate }}</span>
+                  <daf-skeleton variant="text" width="220px" height="16px" />
+                  <daf-skeleton variant="block" radius="xl" width="420px" height="36px" />
+                  @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
+                    <daf-skeleton variant="block" radius="md" width="100%" height="30px" />
+                  }
+                </div>
+              </daf-section-card>
             }
           }
 
-          <!-- ══ Récap P&L : 13 lignes du catalogue, réel / budget / écart ══ -->
+          <!-- L'état financier reste monté (masqué) une fois l'onglet ouvert : les modifications
+               non enregistrées survivent à un changement d'onglet. -->
+          @if (templateVisited() && templateGrid(); as grid) {
+            <div [style.display]="activeTab() === 'template' ? null : 'none'">
+              <daf-section-card>
+                <app-pl-template-statement
+                  [grid]="grid"
+                  [viewRows]="templateRows()"
+                  [currency]="reportingCurrency()"
+                  [saving]="savingGrid()"
+                  (save)="saveTemplateOverrides($event)"
+                  (dirtyChange)="gridDirty.set($event)" />
+              </daf-section-card>
+            </div>
+          }
+
+          <!-- ══ Récap P&L : les lignes du catalogue, réel / budget / écart. L'écart se lit pour le
+               résultat : un revenu au-dessus du budget est favorable, un coût au-dessus défavorable. ══ -->
           @if (activeTab() === 'recap') {
+            <!-- Revenus / Coûts : réel du mois face au budget. -->
+            <div class="recap-summary">
+              @for (k of recapSummary(); track k.label) {
+                @if (loading()) {
+                  <daf-skeleton variant="block" radius="xl" width="100%" height="118px" />
+                } @else {
+                  <daf-metric-card [label]="k.label" [value]="k.value" [delta]="k.delta" [options]="k.options" />
+                }
+              }
+            </div>
+
+            @if (!loading() && lines().length && !recapHasBudget()) {
+              <div class="flex items-start gap-3 rounded-xl bg-info/10 px-4 py-3 text-body-sm text-on-surface" role="note">
+                <span class="material-symbols-outlined text-[18px] text-info" aria-hidden="true">info</span>
+                {{ 'REPORTING.DETAIL.RECAP.NO_BUDGET' | translate }}
+              </div>
+            }
+
             <!-- Même barre que l'onglet TS de la fiche affaire : recherche + panneau de
                  filtres, le tout côté client (les lignes sont déjà chargées). -->
             <daf-search-toolbar
@@ -451,6 +420,68 @@
               [columns]="recapColumns()"
               [rows]="recapRows()"
               [config]="recapConfig()">
+              <ng-template dafCell="label" let-row>
+                <span class="flex flex-col">
+                  <span class="font-semibold text-on-surface">{{ row['label'] }}</span>
+                  <span class="text-[11px] text-on-surface-variant">{{ row['side'] }}</span>
+                </span>
+              </ng-template>
+              <ng-template dafCell="variance" let-row>
+                <span class="recap-var" [class.recap-var--good]="row['tone'] === 'good'"
+                      [class.recap-var--bad]="row['tone'] === 'bad'">
+                  <span class="tabular-nums">{{ row['varianceAmount'] }}</span>
+                  @if (row['variancePct']) {
+                    <span class="recap-var__pct" [title]="row['toneLabel']">{{ row['variancePct'] }}</span>
+                  }
+                  @if (row['toneLabel']) {
+                    <span class="sr-only">{{ row['toneLabel'] }}</span>
+                  }
+                </span>
+              </ng-template>
+              <!-- Écart face au mois de « Comparer avec » : même rendu que l'écart budgétaire. -->
+              <ng-template dafCell="cmpVariance" let-row>
+                <span class="recap-var" [class.recap-var--good]="row['cmpTone'] === 'good'"
+                      [class.recap-var--bad]="row['cmpTone'] === 'bad'">
+                  <span class="tabular-nums">{{ row['cmpVarianceAmount'] }}</span>
+                  @if (row['cmpVariancePct']) {
+                    <span class="recap-var__pct" [title]="row['cmpToneLabel']">{{ row['cmpVariancePct'] }}</span>
+                  }
+                  @if (row['cmpToneLabel']) {
+                    <span class="sr-only">{{ row['cmpToneLabel'] }}</span>
+                  }
+                </span>
+              </ng-template>
+              <ng-template dafCell="commentary" let-row>
+                @switch (row['commentary']) {
+                  @case ('reviewed') {
+                    <button type="button" class="recap-com recap-com--reviewed"
+                            [title]="'REPORTING.DETAIL.RECAP.COMMENT_REVIEWED_HINT' | translate"
+                            (click)="openLineCommentary(row['_source'])">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
+                      {{ 'REPORTING.DETAIL.RECAP.COMMENT_REVIEWED' | translate }}
+                    </button>
+                  }
+                  @case ('auto') {
+                    <button type="button" class="recap-com recap-com--auto"
+                            [title]="'REPORTING.DETAIL.RECAP.COMMENT_AUTO_HINT' | translate"
+                            (click)="openLineCommentary(row['_source'])">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+                      {{ 'REPORTING.DETAIL.RECAP.COMMENT_AUTO' | translate }}
+                    </button>
+                  }
+                  @case ('todo') {
+                    <button type="button" class="recap-com recap-com--todo"
+                            [title]="'REPORTING.DETAIL.RECAP.COMMENT_TODO' | translate"
+                            (click)="openLineCommentary(row['_source'])">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_note</span>
+                      {{ 'REPORTING.DETAIL.RECAP.COMMENT_WRITE' | translate }}
+                    </button>
+                  }
+                  @default {
+                    <span class="text-on-surface-variant" aria-hidden="true">—</span>
+                  }
+                }
+              </ng-template>
             </daf-data-table>
           }
 
@@ -488,6 +519,8 @@
 
               @for (vm of visibleLineCommentaryVms(); track vm.line.id) {
                 <daf-accordion-card
+                  [attr.id]="'line-commentary-' + vm.line.id"
+                  class="scroll-mt-24"
                   [options]="lineAccordionOptions(vm)"
                   [open]="isLineOpen(vm)"
                   (openChange)="onLineOpenChange(vm, $event)">
@@ -551,69 +584,122 @@
             </div>
           }
 
-          <!-- ══ Trésorerie : deux parties en sous-onglets (`?cash=`), chacune chargée à
-               sa première ouverture ══ -->
-          @if (activeTab() === 'tresorerie') {
-            <div class="self-start w-fit">
-              <daf-tabs #cashTabsRef
-                variant="pill"
-                [tabs]="cashTabs()"
-                [(active)]="cashTab"
-                [tabsLabel]="'REPORTING.DETAIL.CASH.TABS_ARIA' | translate"
-                idPrefix="report-cash" />
-            </div>
-
-            <div role="tabpanel"
-                 [id]="cashTabsRef.panelId(cashTab())"
-                 [attr.aria-labelledby]="cashTabsRef.tabId(cashTab())"
-                 class="flex flex-col gap-6">
-              @if (cashTab() === 'receivables') {
-                <daf-search-toolbar
-                  [placeholder]="'REPORTING.DETAIL.TOOLBAR.SEARCH_RECEIVABLES' | translate"
-                  [value]="receivablesSearch()"
-                  [debounce]="300"
-                  (valueChange)="receivablesSearch.set($event)"
-                  [filterFields]="receivablesFilterFields()"
-                  [filterConfig]="receivablesFilterConfig()"
-                  (filterApply)="onReceivablesFilterApply($event)"
-                  (filterReset)="onReceivablesFilterReset()"
-                  [table]="receivablesTable" />
-
-                <daf-data-table #receivablesTable
-                  [columns]="receivablesColumns()"
-                  [rows]="receivablesRows()"
-                  [config]="receivablesConfig()">
-                </daf-data-table>
-              } @else {
-                <daf-search-toolbar
-                  [placeholder]="'REPORTING.DETAIL.TOOLBAR.SEARCH_MISSING_CASH' | translate"
-                  [value]="missingCashSearch()"
-                  [debounce]="300"
-                  (valueChange)="missingCashSearch.set($event)"
-                  [filterFields]="missingCashFilterFields()"
-                  [filterConfig]="missingCashFilterConfig()"
-                  (filterApply)="onMissingCashFilterApply($event)"
-                  (filterReset)="onMissingCashFilterReset()"
-                  [table]="missingCashTable" />
-
-                <daf-data-table #missingCashTable
-                  [columns]="missingCashColumns()"
-                  [rows]="missingCashRows()"
-                  [config]="missingCashConfig()">
-                  <ng-template dafCell="missingCashTotal" let-row>
-                    <span class="font-extrabold text-primary">{{ row['missingCashTotal'] }}</span>
-                  </ng-template>
-                </daf-data-table>
-              }
-            </div>
-          }
-
         </div><!-- /tabpanel -->
       </div>
     </div>
   }
 
 </daf-page>
+
+<!-- ══ Tiroir « Activité » — à la racine, hors daf-page (la lib l'exige : ses couches sont
+     en position fixe). Ouvert par le bouton « Activité » des actions rapides. ══ -->
+<daf-drawer [(open)]="activityOpen" [config]="activityConfig()">
+
+  <!-- (L'avancement du workflow est dans la carte « Workflow » de la colonne gauche.) -->
+
+  <!-- Commentaires rédigés / générés. Le bouton ouvre l'onglet et ferme le tiroir. -->
+  <section class="flex flex-col gap-3" aria-labelledby="activity-h-commentary">
+    <div class="flex items-center justify-between gap-2">
+      <h3 id="activity-h-commentary"
+          class="m-0 text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+        {{ 'REPORTING.DETAIL.OVERVIEW.COMMENTARY_TITLE' | translate }}
+      </h3>
+      <span class="material-symbols-outlined text-headline-md text-tertiary" aria-hidden="true">edit_note</span>
+    </div>
+    <div class="flex items-end justify-between gap-2">
+      <span class="text-headline-xl font-extrabold leading-none text-on-surface">{{ commentaryPct() }}%</span>
+      <span class="text-label-caps font-bold text-on-surface-variant">
+        {{ 'REPORTING.DETAIL.OVERVIEW.COMMENTARY_COUNT' | translate:
+           { written: commentaryWritten(), total: commentaries().length } }}
+      </span>
+    </div>
+    <daf-progress-bar [value]="commentaryPct()" [options]="commentaryBarOptions()" />
+    <div class="self-start">
+      <daf-button
+        [options]="{ variant: 'ghost', size: 'sm', iconEnd: 'arrow_forward',
+                     label: ('REPORTING.DETAIL.OVERVIEW.COMMENTARY_GO' | translate) }"
+        (onClick)="goToCommentaries()" />
+    </div>
+  </section>
+
+  <div class="h-px bg-outline-variant/50" aria-hidden="true"></div>
+
+  <!-- Historique : valeurs personnalisées, statut, commentaires, téléchargements — le plus récent
+       en premier. Rechargé à chaque ouverture du tiroir. -->
+  <section class="flex flex-col gap-3" aria-labelledby="activity-h-history">
+    <div class="flex items-center justify-between gap-2">
+      <h3 id="activity-h-history"
+          class="m-0 text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+        {{ 'REPORTING.DETAIL.ACTIVITY.HISTORY' | translate }}
+      </h3>
+      <span class="material-symbols-outlined text-headline-md text-tertiary" aria-hidden="true">history</span>
+    </div>
+
+    <daf-tabs #activityTabsRef
+      variant="pill"
+      [tabs]="activityFilterTabs()"
+      [active]="activityFilter()"
+      (activeChange)="onActivityFilter($event)"
+      [tabsLabel]="'REPORTING.DETAIL.ACTIVITY.FILTER.ARIA' | translate"
+      idPrefix="report-activity" />
+
+    <div role="tabpanel"
+         [id]="activityTabsRef.panelId(activityFilter())"
+         [attr.aria-labelledby]="activityTabsRef.tabId(activityFilter())"
+         [attr.aria-busy]="activityLoading() ? 'true' : null">
+      @if (activityLoading() && !activity()) {
+        <span class="sr-only" role="status" aria-live="polite">{{ 'REPORTING.DETAIL.ACTIVITY.LOADING' | translate }}</span>
+        <div class="flex flex-col gap-3">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <daf-skeleton variant="block" radius="md" width="100%" height="52px" />
+          }
+        </div>
+      } @else if (activityError()) {
+        <div class="flex flex-col items-start gap-2">
+          <p class="m-0 text-body-sm text-danger" role="alert">{{ 'REPORTING.DETAIL.ACTIVITY.ERROR' | translate }}</p>
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', iconStart: 'refresh',
+                         label: ('REPORTING.DETAIL.ACTIVITY.RETRY' | translate) }"
+            (onClick)="retryActivity()" />
+        </div>
+      } @else {
+        <ol class="act">
+          @for (item of activityItems(); track item.key) {
+            <li class="act__item">
+              <span class="material-symbols-outlined act__icon"
+                    [class.act__icon--value]="item.tone === 'value'"
+                    [class.act__icon--status]="item.tone === 'status'"
+                    [class.act__icon--comment]="item.tone === 'comment'"
+                    [class.act__icon--download]="item.tone === 'download'"
+                    aria-hidden="true">{{ item.icon }}</span>
+              <div class="act__body">
+                <span class="act__title">{{ item.title }}</span>
+                @if (item.change) {
+                  <span class="act__change">{{ item.change }}</span>
+                }
+                @if (item.quote) {
+                  <p class="act__quote">{{ item.quote }}</p>
+                }
+                <span class="act__meta">{{ item.author }} · {{ item.when }}</span>
+              </div>
+            </li>
+          } @empty {
+            <li class="text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.ACTIVITY.EMPTY' | translate }}</li>
+          }
+        </ol>
+      }
+    </div>
+  </section>
+
+</daf-drawer>
+
+<!-- ══ Tiroir « Valeur personnalisée » de l'onglet Template — à la racine, comme « Activité ».
+     Son contenu (détails, commentaire, historique) vient du composant de l'onglet. ══ -->
+@if (templateStatement(); as ts) {
+  <daf-drawer [open]="ts.detailsOpen()" (openChange)="ts.detailsOpen.set($event)" [config]="ts.detailsConfig()">
+    <ng-container [ngTemplateOutlet]="ts.detailsTpl()" />
+  </daf-drawer>
+}
 
 <!-- ══ Modales — à la racine de la page ══ -->
 
@@ -623,34 +709,6 @@
     [options]="reasonFieldOptions()"
     [value]="reasonText()"
     (valueChange)="onReasonChange($event)" />
-</ng-template>
-
-<!-- WP6(h) -- "rates used" panel body: per month, min/max rate actually applied, whether any
-     month fell back to an earlier rate, and how many lines used a frozen line-level rate.
-     Read-only, app/API only -- never shown in the exported workbook itself (DEC12). -->
-<ng-template #ratesUsedTpl>
-  @if (ratesUsedError()) {
-    <div class="text-sm text-danger">{{ ratesUsedError() }}</div>
-  } @else {
-    <div class="flex flex-col gap-2 max-h-[60vh] overflow-y-auto">
-      @for (row of ratesUsed(); track row.rateYear + '-' + row.rateMonth) {
-        <div class="rounded-lg border border-neutral-200 p-3 text-sm flex flex-col gap-1">
-          <div class="font-semibold">{{ row.currencyPair }} — {{ row.rateYear }}-{{ row.rateMonth.toString().padStart(2, '0') }}</div>
-          <div>{{ 'REPORTING.DETAIL.RATES_USED.MIN_MAX' | translate }}: {{ row.minRateApplied ?? '—' }} – {{ row.maxRateApplied ?? '—' }}</div>
-          <div>{{ 'REPORTING.DETAIL.RATES_USED.FROZEN_LINES' | translate }}: {{ row.frozenLineRateCount }}</div>
-          @if (row.anyFallbackUsed) {
-            <div class="text-warning flex items-center gap-1">
-              <span class="material-symbols-outlined text-[16px]">warning</span>
-              {{ 'REPORTING.DETAIL.RATES_USED.FALLBACK_USED' | translate:{
-                month: row.rateMonth.toString().padStart(2, '0'), year: row.rateYear } }}
-            </div>
-          }
-        </div>
-      } @empty {
-        <div class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.RATES_USED.EMPTY' | translate }}</div>
-      }
-    </div>
-  }
 </ng-template>
 
 <!-- Corps de modale « Rouvrir » : choix de méthode (radio) + justification (texte), requis. -->

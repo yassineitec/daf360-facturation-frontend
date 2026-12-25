@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   FxApiRefreshResult, FxImportApplyRequest, FxImportPreviewDto, FxImportResultDto,
-  ManualFxRateRequest, PlDailyExchangeRateDto, PlMonthlyExchangeRateDto, RatesUsedPanelRowDto,
+  ManualFxRateRequest, PlDailyExchangeRateDto, PlMonthlyExchangeRateDto,
 } from './pl-fx-rate.model';
 
 /** Thin wrapper over `/api/fact/admin/pl-fx-rates` — every call needs `FACT_MANAGE_FX_RATES`
@@ -28,11 +28,6 @@ export class PlFxRateAdminService {
 
   confirm(ids: number[]): Observable<PlMonthlyExchangeRateDto[]> {
     return this.http.post<PlMonthlyExchangeRateDto[]>(`${this.base}/confirm`, ids);
-  }
-
-  /** WP6(h) — the "rates used" panel for one closed period (app/API only, never the workbook). */
-  ratesUsed(plPeriodId: number): Observable<RatesUsedPanelRowDto[]> {
-    return this.http.get<RatesUsedPanelRowDto[]>(`${this.base}/used/${plPeriodId}`);
   }
 
   /** Every pair's rate for one month. */

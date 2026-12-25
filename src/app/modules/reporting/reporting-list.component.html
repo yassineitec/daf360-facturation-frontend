@@ -145,16 +145,50 @@
                     placeholder: ('REPORTING.PAYS.SEARCH' | translate), searchable: true }"
         [ariaLabel]="'REPORTING.PAYS.LABEL' | translate"
         (selectedChange)="onNewPeriodPaysSelected($event)" />
-      <daf-select
-        [options]="newPeriodYearOptions()"
-        [selected]="[newPeriodYear().toString()]"
-        [ariaLabel]="'REPORTING.NEW_PERIOD_YEAR' | translate"
-        (selectedChange)="onNewPeriodYearSelected($event)" />
-      <daf-select
-        [options]="newPeriodMonthOptions()"
-        [selected]="[newPeriodMonth().toString()]"
-        [ariaLabel]="'REPORTING.NEW_PERIOD_MONTH' | translate"
-        (selectedChange)="onNewPeriodMonthSelected($event)" />
+
+      <!-- Month: calendar of 12 months, one year at a time (current year −1 … +1). Months that
+           already hold a period for this pays carry their status dot and cannot be picked. -->
+      <div class="flex flex-col gap-1.5">
+        <span class="text-label-md font-medium text-on-surface">{{ 'REPORTING.NEW_PERIOD_MONTH' | translate }}</span>
+        <div class="flex flex-col gap-3 rounded-xl border border-outline-variant p-3 transition-opacity"
+             [class.opacity-50]="newPeriodTakenLoading()"
+             [class.pointer-events-none]="newPeriodTakenLoading()"
+             [attr.aria-busy]="newPeriodTakenLoading() || null">
+          <app-month-calendar
+            mode="single"
+            [years]="1"
+            [selected]="newPeriodYm() ? [newPeriodYm()!] : []"
+            [taken]="newPeriodTaken()"
+            [min]="newPeriodMin"
+            [max]="newPeriodMax"
+            [locale]="newPeriodLocale()"
+            (selectedChange)="onNewPeriodMonthPicked($event)" />
+          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-outline-variant pt-2.5 text-body-sm text-on-surface-variant">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="h-1.5 w-1.5 rounded-full bg-outline"></span>
+              {{ 'REPORTING.NEW_PERIOD_LEGEND_EXISTS' | translate }}
+            </span>
+            <span class="underline underline-offset-[3px]">{{ 'REPORTING.NEW_PERIOD_LEGEND_CURRENT' | translate }}</span>
+          </div>
+        </div>
+        <span class="text-body-sm text-on-surface-variant">{{ 'REPORTING.NEW_PERIOD_HELP' | translate }}</span>
+      </div>
+
+      <!-- What « Créer » is about to create. -->
+      @if (newPeriodSummary(); as summary) {
+        <div class="flex items-center gap-3 rounded-xl bg-tertiary/10 px-4 py-3">
+          <span class="material-symbols-outlined text-[22px] text-tertiary">event_available</span>
+          <div class="flex min-w-0 flex-col">
+            <span class="text-body-sm text-on-surface-variant">{{ 'REPORTING.NEW_PERIOD_SUMMARY' | translate }}</span>
+            <span class="truncate text-body-md font-semibold text-on-surface">{{ summary }}</span>
+          </div>
+        </div>
+      } @else {
+        <div class="flex items-center gap-3 rounded-xl bg-surface-container px-4 py-3 text-body-sm text-on-surface-variant">
+          <span class="material-symbols-outlined text-[22px]">touch_app</span>
+          {{ 'REPORTING.NEW_PERIOD_PICK_MONTH' | translate }}
+        </div>
+      }
     </div>
   </ng-template>
 
