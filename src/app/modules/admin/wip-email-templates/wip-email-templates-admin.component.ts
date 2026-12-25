@@ -1,5 +1,7 @@
 import { Component, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import {
   BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
   FieldMessageComponent, FormFieldComponent, ModalRef, ModalService, SelectComponent, SelectOption,
@@ -12,6 +14,8 @@ import {
 } from './wip-email-template.model';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { tableTools } from '../../../shared/table-tools';
+import { rememberPageState } from '../../../core/page-state';
+import { injectAdminPaysScope } from '../admin-pays-scope';
 
 @Component({
   selector: 'app-wip-email-templates-admin',
@@ -29,6 +33,14 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
   private readonly translate = inject(TranslateService);
   private readonly modal     = inject(ModalService);
 
+  /**
+   * Pays affichés et pays de création — même règle que l'onglet Listes
+   * (`injectAdminPaysScope`). Les modèles du groupe (défaut de tous les pays) restent visibles.
+   */
+  readonly paysScope = injectAdminPaysScope();
+  /** Filtre « Pays » gardé en changeant de page Finance. */
+  private readonly memory = rememberPageState('admin.wip-email-templates', { paysFilter: this.paysScope.filter });
+
   templates  = signal<WipEmailTemplate[]>([]);
   loading    = signal(true);
   error      = signal<string | null>(null);
@@ -45,16 +57,13 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
   formError   = signal<string | null>(null);
 
   mode            = signal<WipEmailMode>('TM');
-  paysId          = signal<number | null>(null);
+  /** Pays choisis dans la pop-up (`GROUP_SCOPE` = modèle du groupe, utilisé à défaut). */
+  formPays        = signal<string[]>([]);
   subjectTemplate = signal('');
   bodyTemplate    = signal('');
   active          = signal(true);
 
   readonly isEdit = computed(() => this.editing() !== null);
-
-  /** Exposed so the template can call them without the Angular compiler complaining. */
-  protected readonly String = String;
-  protected readonly Number = Number;
 
   readonly modeOptions = computed<SelectOption[]>(() => [
     { value: 'TM',       label: this.translate.instant('ADMIN.WIP_EMAIL_TPLS.MODE_TM') },
@@ -84,13 +93,13 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
   readonly rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    return this.templates().map(tpl => ({
+    return this.templates().filter(tpl => this.paysScope.shows(tpl.paysId)).map(tpl => ({
       id:      tpl.id,
       mode: {
         label:   t(`ADMIN.WIP_EMAIL_TPLS.MODE_${tpl.mode}`),
         options: { variant: tpl.mode === 'TM' ? 'info' : tpl.mode === 'AV' ? 'teal' : 'warning', size: 'sm' },
       } satisfies BadgeCell,
-      scope:   tpl.paysId ? t('ADMIN.WIP_EMAIL_TPLS.SCOPE_COUNTRY') + ` (id ${tpl.paysId})` : t('ADMIN.WIP_EMAIL_TPLS.SCOPE_GLOBAL'),
+      scope:   this.paysScope.name(tpl.paysId),
       subject: tpl.subjectTemplate,
       state: {
         label:   t(tpl.active ? 'ADMIN.WIP_EMAIL_TPLS.ACTIVE' : 'ADMIN.WIP_EMAIL_TPLS.INACTIVE'),
@@ -146,6 +155,7 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
   openCreate(): void {
     this.editing.set(null);
     this.resetForm();
+    this.formPays.set(this.paysScope.defaultSelection());
     this.openModal();
   }
 
@@ -153,7 +163,7 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
     this.editing.set(tpl);
     this.formError.set(null);
     this.mode.set(tpl.mode);
-    this.paysId.set(tpl.paysId);
+    this.formPays.set(this.paysScope.selectionOf(tpl.paysId));
     this.subjectTemplate.set(tpl.subjectTemplate);
     this.bodyTemplate.set(tpl.bodyTemplate);
     this.active.set(tpl.active);
@@ -182,7 +192,7 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
   private resetForm(): void {
     this.formError.set(null);
     this.mode.set('TM');
-    this.paysId.set(null);
+    this.formPays.set([]);
     this.subjectTemplate.set('');
     this.bodyTemplate.set('');
     this.active.set(true);
@@ -196,29 +206,55 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
       this.formError.set(this.translate.instant('ADMIN.WIP_EMAIL_TPLS.ERROR_REQUIRED'));
       return;
     }
+    const paysIds = this.paysScope.toPaysIds(this.formPays());
+    if (!paysIds.length) {
+      this.formError.set(this.translate.instant('ADMIN.PAYS_SCOPE.ERR_REQUIRED'));
+      return;
+    }
     this.saving.set(true);
     this.formError.set(null);
-    const dto: SaveWipEmailTemplateRequest = {
+    // Un modèle de pays passe avant celui du groupe pour ce pays (même mode).
+    const dtoFor = (paysId: number | null): SaveWipEmailTemplateRequest => ({
       mode:            this.mode(),
-      paysId:          this.paysId(),
+      paysId,
       subjectTemplate: this.subjectTemplate().trim(),
       bodyTemplate:    this.bodyTemplate().trim(),
       active:          this.active(),
+    });
+    const done = () => {
+      this.saving.set(false);
+      this.modalRef?.close();
+      this.modalRef = null;
+      this.load();
     };
     const editing = this.editing();
-    const req = editing ? this.svc.update(editing.id, dto) : this.svc.create(dto);
-    req.subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.modalRef?.close();
-        this.modalRef = null;
-        this.load();
-      },
-      error: err => {
-        this.saving.set(false);
-        this.formError.set(err?.error?.message ?? this.translate.instant('ADMIN.WIP_EMAIL_TPLS.ERROR_SAVE'));
-      },
+    if (editing) {
+      this.svc.update(editing.id, dtoFor(paysIds[0])).subscribe({
+        next: done,
+        error: err => {
+          this.saving.set(false);
+          this.formError.set(err?.error?.message ?? this.translate.instant('ADMIN.WIP_EMAIL_TPLS.ERROR_SAVE'));
+        },
+      });
+      return;
+    }
+    // Création : un modèle par pays coché ; la pop-up reste ouverte sur les pays en échec.
+    forkJoin(paysIds.map(paysId => this.svc.create(dtoFor(paysId)).pipe(
+      map(() => null),
+      catchError(err => of(`${this.paysScope.name(paysId)} : ${err?.error?.message
+        ?? this.translate.instant('ADMIN.WIP_EMAIL_TPLS.ERROR_SAVE')}`)),
+    ))).subscribe(results => {
+      const failed = paysIds.filter((_, i) => results[i] !== null);
+      if (!failed.length) { done(); return; }
+      this.saving.set(false);
+      if (failed.length < paysIds.length) this.load();
+      this.formPays.set(failed.map(id => this.paysScope.selectionOf(id)[0]));
+      this.formError.set(results.filter(Boolean).join(' · '));
     });
+  }
+
+  onFormPaysChange(next: string[]): void {
+    this.formPays.set(this.isEdit() ? next.slice(-1) : this.paysScope.normalize(this.formPays(), next));
   }
 
   remove(tpl: WipEmailTemplate): void {

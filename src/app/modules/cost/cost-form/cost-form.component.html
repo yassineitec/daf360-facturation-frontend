@@ -121,14 +121,17 @@
             }
 
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem">
-              <daf-form-field
-                [options]="{ type: 'date', label: ('COST.FORM.INVOICE_DATE_LABEL' | translate), required: true }"
-                [(value)]="invoiceDate">
-              </daf-form-field>
-              <daf-form-field
-                [options]="{ type: 'date', label: ('COST.FORM.DUE_DATE_LABEL' | translate) }"
-                [(value)]="paymentDueDate">
-              </daf-form-field>
+              <!-- Calendrier de la lib (mode single) ; l'échéance ne peut pas précéder la date de facture. -->
+              <daf-multi-date-picker
+                [value]="dates.dateOf(invoiceDate())" (valueChange)="invoiceDate.set(isoOf($event)); schedulePreview()"
+                [config]="{ selectionMode: 'single', required: true, fullWidth: true, allowPastDays: true, allowWeekends: true,
+                            label: ('COST.FORM.INVOICE_DATE_LABEL' | translate),
+                            maxDate: dates.dateOf(paymentDueDate()) ?? undefined }" />
+              <daf-multi-date-picker
+                [value]="dates.dateOf(paymentDueDate())" (valueChange)="paymentDueDate.set(isoOf($event))"
+                [config]="{ selectionMode: 'single', fullWidth: true, allowPastDays: true, allowWeekends: true,
+                            label: ('COST.FORM.DUE_DATE_LABEL' | translate),
+                            minDate: dates.dateOf(invoiceDate()) ?? undefined }" />
               <daf-select
                 [options]="currencyOptions()"
                 [config]="{ label: ('COST.FORM.CURRENCY_LABEL' | translate), placeholder: ('COST.FORM.CURRENCY_PLACEHOLDER' | translate), required: true }"

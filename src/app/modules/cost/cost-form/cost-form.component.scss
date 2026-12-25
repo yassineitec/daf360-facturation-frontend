@@ -1,5 +1,21 @@
 :host { display: block; }
 
+// ── Champs numériques sans flèches (ascenseur) ──────────────────────────────
+//
+// Montants saisis au clavier : les flèches du navigateur gênent et changent la valeur
+// par erreur (molette). Vaut pour tous les champs numériques de la page, y compris ceux
+// rendus par daf-form-field (d'où ::ng-deep). La valeur reste un nombre.
+:host ::ng-deep input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
 // ── Cartes de section ───────────────────────────────────────────────────────
 //
 // daf-card pose `overflow-hidden` sur son conteneur (pour sa bande d'accent). La carte

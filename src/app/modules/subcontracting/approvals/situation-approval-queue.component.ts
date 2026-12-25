@@ -94,6 +94,31 @@ export class SituationApprovalQueueComponent {
     return (Number(s.montantBudget) || 0) - (Number(s.cumulValide) || 0) - this.validationPreview(s);
   }
 
+  /** Pastille du mode de sous-traitance (colonne « Type »). */
+  typeClass(t: string): string {
+    return t === 'REGIE' ? 'bg-primary/10 text-primary'
+      : t === 'LIVRABLE' ? 'bg-warning/10 text-warning' : 'bg-teal/10 text-teal';
+  }
+  typeIcon(t: string): string {
+    return t === 'REGIE' ? 'schedule' : t === 'LIVRABLE' ? 'inventory_2' : 'payments';
+  }
+
+  /** Écart entre le montant validé et le montant soumis (négatif = réduction). */
+  gapToSubmitted(s: StPendingSituationDto): number {
+    return Math.round((this.validationPreview(s) - (Number(s.montantInitial) || 0)) * 1000) / 1000;
+  }
+  fmtGap(v: number, devise: string): string {
+    return (v > 0 ? '+' : '\u2212') + this.fmtAmt(Math.abs(v), devise);
+  }
+  /** Largeur (%) d'un segment de la jauge budget, après `offset` déjà occupé. */
+  barPct(s: StPendingSituationDto, value: number, offset = 0): number {
+    const budget = Number(s.montantBudget) || 0;
+    if (budget <= 0) return 0;
+    const start = Math.min(100, Math.max(0, (Number(offset) || 0) / budget * 100));
+    const w = Math.max(0, (Number(value) || 0) / budget * 100);
+    return Math.min(100 - start, w);
+  }
+
   // ── KPI ─────────────────────────────────────────────────────────────────
   readonly kpis = computed<{ label: string; value: number; options: MetricCardOptions }[]>(() => {
     this.translate.currentLang();
@@ -113,6 +138,7 @@ export class SituationApprovalQueueComponent {
   readonly search = signal('');
   readonly filterSt = signal('');
   readonly filterAffaire = signal('');
+  readonly filterType = signal('');
 
   onSearch(v: string): void { this.search.set(v); this.page.set(0); }
 
@@ -129,6 +155,11 @@ export class SituationApprovalQueueComponent {
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'), options: this.uniqueOptions(this.rows().map(r => r.sousTraitantName)) },
       { name: 'affaire', label: t('SUBCONTRACTING.SIT_QUEUE.COL.AFFAIRE'), type: 'select', searchable: true,
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'), options: this.uniqueOptions(this.rows().map(r => r.affaireReference)) },
+      { name: 'type', label: t('SUBCONTRACTING.SIT_QUEUE.COL.TYPE'), type: 'select',
+        placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'),
+        options: (['FORFAIT', 'REGIE', 'LIVRABLE'] as const)
+          .filter(v => this.rows().some(r => r.typeContrat === v))
+          .map(v => ({ value: v, label: t('SUBCONTRACTING.WF.TYPE.' + v) })) },
     ];
   });
 
@@ -144,6 +175,7 @@ export class SituationApprovalQueueComponent {
       initialValues: {
         st:      this.filterSt() ? [this.filterSt()] : [],
         affaire: this.filterAffaire() ? [this.filterAffaire()] : [],
+        type:    this.filterType() ? [this.filterType()] : [],
       },
     };
   });
@@ -151,6 +183,7 @@ export class SituationApprovalQueueComponent {
   onFilterApply(r: FilterResult): void {
     this.filterSt.set((r['st'] as string | null) ?? '');
     this.filterAffaire.set((r['affaire'] as string | null) ?? '');
+    this.filterType.set((r['type'] as string | null) ?? '');
     this.page.set(0);
   }
 
@@ -158,11 +191,14 @@ export class SituationApprovalQueueComponent {
     const q = this.search().trim().toLowerCase();
     const st = this.filterSt();
     const aff = this.filterAffaire();
+    const type = this.filterType();
     return this.rows().filter(r => {
       if (st && (r.sousTraitantName ?? '').trim() !== st) return false;
       if (aff && r.affaireReference !== aff) return false;
+      if (type && r.typeContrat !== type) return false;
       if (!q) return true;
-      return [r.affaireReference, r.sousTraitantName, r.referenceOst, r.titre, this.month(r), r.createdByName]
+      const typeLabel = r.typeContrat ? this.translate.instant('SUBCONTRACTING.WF.TYPE.' + r.typeContrat) : '';
+      return [r.affaireReference, r.sousTraitantName, r.referenceOst, r.titre, typeLabel, this.month(r), r.createdByName]
         .some(v => (v ?? '').toLowerCase().includes(q));
     });
   });
@@ -184,6 +220,7 @@ export class SituationApprovalQueueComponent {
     return [
       { key: 'affaire',   label: t('AFFAIRE'),   type: 'custom', sortable: true, sortAccessor: r => raw(r).affaireReference },
       { key: 'ost',       label: t('OST'),       type: 'custom', sortable: true, sortAccessor: r => raw(r).referenceOst },
+      { key: 'type',      label: t('TYPE'),      type: 'custom', sortable: true, sortAccessor: r => raw(r).typeContrat ?? '' },
       { key: 'st',        label: t('ST'),        type: 'text',   sortable: true },
       { key: 'mois',      label: t('MOIS'),      type: 'custom', sortable: true, sortAccessor: r => raw(r).dateDebut ?? raw(r).periode },
       { key: 'pct',       label: t('PCT'),       type: 'text',   align: 'right', sortable: true,

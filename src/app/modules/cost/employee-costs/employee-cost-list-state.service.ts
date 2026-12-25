@@ -9,6 +9,8 @@ export interface EmployeeCostListState {
   costMin:      number | null;
   costMax:      number | null;
   employees:    string[];
+  /** Mois choisi dans la barre sous la recherche (« yyyy-MM »), null = tous les mois. */
+  month:        string | null;
   period:       Date[] | null;
   viewMode:     'list' | 'grid';
   sortKey:      string | null;

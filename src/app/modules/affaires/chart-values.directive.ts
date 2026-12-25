@@ -318,7 +318,7 @@ export class ChartValuesDirective implements AfterViewInit, OnDestroy {
     let run: string[] = [];
     const flush = () => {
       if (run.length > 1) el('polyline', { points: run.join(' '), fill: 'none', stroke: line.color,
-        'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+        'stroke-width': 1.25, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
       run = [];
     };
     // Départ à l'origine : un point au bord gauche, relié au premier point s'il existe.
@@ -326,16 +326,17 @@ export class ChartValuesDirective implements AfterViewInit, OnDestroy {
     if (start) run.push(`${start.x},${start.y}`);
     pts.forEach(pt => { if (pt) run.push(`${pt.x},${pt.y}`); else flush(); });
     flush();
-    if (start) el('circle', { cx: start.x, cy: start.y, r: 3, fill: line.color, stroke: line.color, 'stroke-width': 1 });
+    if (start) el('circle', { cx: start.x, cy: start.y, r: 2.5, fill: line.color });
     for (const pt of pts) {
       if (!pt) continue;
-      el('circle', { cx: pt.x, cy: pt.y, r: 4, fill: '#fff', stroke: line.pointColors[pt.i] ?? line.color, 'stroke-width': 2 });
+      // Point plein (demande du 2026-12-25), plus un cercle évidé.
+      el('circle', { cx: pt.x, cy: pt.y, r: 3, fill: line.pointColors[pt.i] ?? line.color });
       const text = line.labels[pt.i];
       if (!text) continue;
       const tag = document.createElement('span');
       tag.textContent = text;
       Object.assign(tag.style, {
-        position: 'absolute', left: `${pt.x}px`, top: `${pt.y - 8}px`, transform: 'translate(-50%, -100%)',
+        position: 'absolute', left: `${pt.x}px`, top: `${pt.y - 6}px`, transform: 'translate(-50%, -100%)',
         fontSize: '0.625rem', lineHeight: '1', fontWeight: '700', whiteSpace: 'nowrap', padding: '2px 4px',
         borderRadius: '4px', background: 'rgba(255,255,255,0.9)', color: line.pointColors[pt.i] ?? line.color,
       });

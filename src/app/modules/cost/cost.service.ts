@@ -231,10 +231,12 @@ export class CostService {
 
   // ── D3-127: Forex preview ──────────────────────────────────────────────────
 
-  getForexPreview(amount: number, currency: string): Observable<ForexPreviewDto> {
-    const params = new HttpParams()
+  /** `invoiceDate` (AAAA-MM-JJ) : taux mensuel de ce mois, comme à l'enregistrement ; absente = mois en cours. */
+  getForexPreview(amount: number, currency: string, invoiceDate?: string | null): Observable<ForexPreviewDto> {
+    let params = new HttpParams()
       .set('amount', String(amount))
       .set('currency', currency);
+    if (invoiceDate) params = params.set('invoiceDate', invoiceDate.slice(0, 10));
     return this.http.get<ForexPreviewDto>(`${this.base}/cost-lines/forex-preview`, { params });
   }
 

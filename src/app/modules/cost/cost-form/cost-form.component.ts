@@ -19,8 +19,9 @@ import {
 import { UserStore } from '../../../core/user.store';
 import {
   ButtonComponent, ButtonOptions, CardComponent, CheckboxComponent, FieldMessageComponent, FileUploadComponent,
-  FormFieldComponent, PageComponent, PageHeaderComponent, SelectComponent, SelectOption,
+  FormFieldComponent, MultiDatePickerComponent, PageComponent, PageHeaderComponent, SelectComponent, SelectOption,
 } from '@khalilrebhiitec/daf360';
+import { IsoDateCache, isoOf } from '../../../shared/iso-date';
 import type {
   BreadcrumbItem, CardOptions, FileUploadConfig, PageHeaderBadge, UploadedFile,
 } from '@khalilrebhiitec/daf360';
@@ -108,7 +109,7 @@ const EDIT_GUIDE = costFormGuide('COST_EDIT');
   imports: [
     CommonModule, FormsModule, TranslatePipe,
     PageComponent, PageHeaderComponent, CardComponent, ButtonComponent, CheckboxComponent, FieldMessageComponent,
-    SelectComponent, FormFieldComponent, FileUploadComponent, PageGuideComponent,
+    SelectComponent, FormFieldComponent, FileUploadComponent, PageGuideComponent, MultiDatePickerComponent,
   ],
   templateUrl: './cost-form.component.html',
   styleUrl:    './cost-form.component.scss',
@@ -171,6 +172,9 @@ export class CostFormComponent implements OnInit {
   supplierInvoiceNumber = signal<string>('');
   invoiceDate           = signal<string>('');
   paymentDueDate        = signal<string>('');
+  /** Pont « AAAA-MM-JJ » ↔ Date pour le calendrier de la lib. */
+  readonly dates = new IsoDateCache();
+  readonly isoOf = isoOf;
   currencyId            = signal<number | null>(null);
   notes                 = signal<string>('');
 
@@ -525,7 +529,7 @@ export class CostFormComponent implements OnInit {
       this.editId.set(+idStr);
       this.loadExisting(+idStr);
     } else {
-      this.invoiceDate.set(new Date().toISOString().slice(0, 10));
+      this.invoiceDate.set(isoOf(new Date()));
       this.prefillFromQueryParams();
     }
 
@@ -906,7 +910,10 @@ export class CostFormComponent implements OnInit {
       return;
     }
     this.previewLoading.set(true);
-    this.costSvc.getForexPreview(t.ht, curr.code).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    // Taux mensuel du mois de la date de facture (Admin Finance → Taux de change), le même
+    // mois que l'enregistrement : l'aperçu et le circuit affiché concordent avec la soumission.
+    const fxDate = this.invoiceDate() || null;
+    this.costSvc.getForexPreview(t.ht, curr.code, fxDate).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: fx => { this.forexPreview.set(fx); this.forexPreviewError.set(null); },
       error: err => {
         this.forexPreview.set(null);
@@ -915,7 +922,7 @@ export class CostFormComponent implements OnInit {
       },
     });
     const categoryIds = this.lines().map(l => l.costCategoryId);
-    this.costSvc.getForexPreview(t.ttc, curr.code).pipe(
+    this.costSvc.getForexPreview(t.ttc, curr.code, fxDate).pipe(
       switchMap(fx => this.costSvc.getCircuitPreview(fx.montantEur, pid, categoryIds)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
