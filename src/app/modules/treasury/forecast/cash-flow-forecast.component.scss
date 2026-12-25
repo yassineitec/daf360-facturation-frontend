@@ -1,0 +1,98 @@
+// Jetons du template Stitch « treso » (DESIGN.md / config Tailwind de code.html),
+// déclarés en variables CSS : les composants enfants (cartes KPI, graphiques, tableau,
+// saisie) les héritent par la cascade et les lisent via `text-[var(--fc-…)]`.
+:host {
+  --fc-primary: #006b58;
+  --fc-on-primary: #ffffff;
+  --fc-primary-container: #79d7be;
+  --fc-on-primary-container: #005d4d;
+  --fc-secondary: #006c49;
+  --fc-secondary-container: #9af2c5;
+  --fc-on-secondary-container: #0c714d;
+  --fc-on-surface: #0b1c30;
+  --fc-on-surface-variant: #3e4945;
+  --fc-outline: #6e7a75;
+  --fc-outline-variant: #bdc9c4;
+  --fc-surface: #f8f9fb;
+  --fc-surface-lowest: #ffffff;
+  --fc-surface-low: #eff4ff;
+  --fc-surface-container: #e5eeff;
+  --fc-surface-container-high: #dce9ff;
+  --fc-inverse-surface: #213145;
+  --fc-inverse-on-surface: #eaf1ff;
+  --fc-error: #ba1a1a;
+  --fc-error-container: #ffdad6;
+  --fc-warning: #d97706;
+  --fc-warning-soft: #fffbeb;
+  --fc-slate-800: #1e293b;
+  --fc-slate-500: #64748b;
+
+  display: block;
+  // Inter = police du template ; elle n'est pas chargée par l'application (Manrope) :
+  // on la prend si elle est installée, sinon on reste sur la police de l'app.
+  font-family: Inter, var(--font-sans, 'Manrope', sans-serif);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  color: var(--fc-on-surface);
+}
+
+// Chip de filtre (même habillage que les <select> du template).
+.fc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--fc-outline-variant) 30%, transparent);
+  background: var(--fc-surface-lowest);
+  box-shadow: 0 1px 2px rgba(11, 28, 48, 0.05);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--fc-on-surface);
+  white-space: nowrap;
+}
+button.fc-chip { cursor: pointer; transition: background-color .15s, color .15s; }
+button.fc-chip:hover { background: var(--fc-surface-container); }
+.fc-chip-on {
+  background: color-mix(in srgb, var(--fc-primary-container) 50%, transparent);
+  color: var(--fc-on-primary-container);
+  border-color: color-mix(in srgb, var(--fc-primary) 30%, transparent);
+}
+
+// Bandeaux d'information au-dessus du contenu.
+.fc-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  font-size: 13px;
+  line-height: 18px;
+  border: 1px solid transparent;
+}
+.fc-banner-warning {
+  background: var(--fc-warning-soft);
+  color: #92400e;
+  border-color: color-mix(in srgb, var(--fc-warning) 30%, transparent);
+}
+.fc-banner-info {
+  background: var(--fc-surface-low);
+  color: var(--fc-inverse-surface);
+  border-color: color-mix(in srgb, var(--fc-outline-variant) 50%, transparent);
+}
+.fc-banner-error {
+  background: color-mix(in srgb, var(--fc-error-container) 60%, transparent);
+  color: var(--fc-error);
+  border-color: color-mix(in srgb, var(--fc-error) 25%, transparent);
+}
+.fc-banner-btn {
+  flex-shrink: 0;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  background: var(--fc-surface-lowest);
+  border: 1px solid currentColor;
+  cursor: pointer;
+}
+.fc-banner-btn:hover { opacity: .85; }

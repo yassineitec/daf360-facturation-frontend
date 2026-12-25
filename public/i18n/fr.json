@@ -10068,5 +10068,92 @@
     },
     "WARN_NO_RATE": "Aucun taux de change n'est configuré pour : {{devises}}. Les flux dans ces devises sont exclus de tous les totaux de cette page. Ajoutez le taux dans Administration › Devises pour les réintégrer.",
     "DISCLAIMER": "Projection de flux, pas un solde bancaire : le module ne porte aucune position de trésorerie d'ouverture, le cumulé se lit donc comme une variation à partir d'aujourd'hui. Les décaissements sont des engagements de dépense — les lignes de coût n'ont pas d'indicateur de règlement — et les échéances déjà passées ne sont reprises que sur {{lookback}} jours, à l'encaissement comme au décaissement. Les montants sont convertis en {{devise}} au taux courant. Repère réalisé : {{collected}} encaissés sur les 30 derniers jours."
+  },
+  "TREASURY_FC": {
+    "TITLE": "Cash Flow Forecast",
+    "SUBTITLE": "Liquidité, flux opérationnels et intragroupe",
+    "LOADING": "Calcul du prévisionnel de trésorerie…",
+    "ERROR_LOAD": "Impossible de charger le prévisionnel de trésorerie.",
+    "RETRY": "Réessayer",
+    "HORIZON": "Horizon",
+    "HORIZON_MONTHS": "{{n}} mois",
+    "ENTITY": "Entité",
+    "ENTITY_HINT": "L'entité suit les drapeaux de la barre du haut.",
+    "CURRENCY": "Devise",
+    "CURRENCY_HINT": "La devise d'affichage se change avec le sélecteur de devise de la barre du haut.",
+    "START_MONTH": "Mois de début",
+    "FORECAST_CHIP": "Prévisionnel",
+    "EXPORT": "Export Excel",
+    "EXPORT_SOON": "L'export Excel du prévisionnel arrive dans une prochaine version.",
+    "TAB": {
+      "SYNTHESE": "Synthèse",
+      "CASH_IN": "Cash-In",
+      "CASH_OUT": "Cash-Out",
+      "CASH_FLOW": "Cash Flow",
+      "DETAIL": "Détail mensuel",
+      "MANUAL": "Saisie manuelle"
+    },
+    "MONTH_KIND": {
+      "ACTUAL": "Réel",
+      "CURRENT": "En cours",
+      "FORECAST": "Prévu"
+    },
+    "NO_OPENING": "Aucune trésorerie d'ouverture n'est saisie : la liquidité part de 0. Saisissez le solde bancaire d'un mois pour ancrer le prévisionnel.",
+    "NO_OPENING_ACTION": "Saisir la trésorerie d'ouverture",
+    "PAYROLL_UNAVAILABLE": "Le service de paie ne répond pas : les salaires réels ne sont pas repris pour cette période.",
+    "WARN_NO_RATE": "Aucun taux de change n'est configuré pour : {{devises}}. Les montants dans ces devises sont exclus des totaux de cette page. Ajoutez le taux dans Administration › Devises.",
+    "ACCURACY_SOON": "La précision du prévisionnel (prévu vs réel) sera calculée quand l'historique des prévisions sera conservé.",
+    "KPI": {
+      "OPENING": "Opening Liquidity",
+      "OPENING_SUB": "Solde initial {{month}}",
+      "CASH_IN": "Total Cash-In",
+      "CASH_IN_SUB": "Encaissements prévus ({{months}} mois)",
+      "CASH_OUT": "Total Cash-Out",
+      "CASH_OUT_SUB": "Décaissements engagés ({{months}} mois)",
+      "OPERATIVE": "Operative Cash Flow",
+      "OPERATIVE_SUB": "Flux opérationnel net",
+      "NON_OPERATIVE": "Non Operative Cash Flow",
+      "NON_OPERATIVE_SUB": "Capex, impôts & financement",
+      "TOTAL": "Total Cash Flow",
+      "TOTAL_SUB": "Variation nette sur la période",
+      "CLOSING": "Closing Liquidity",
+      "CLOSING_SUB": "Trésorerie finale {{month}}",
+      "MINIMUM": "Minimum Cash Balance",
+      "MINIMUM_SUB": "Point bas atteint en {{month}}",
+      "RUNWAY": "Cash Runway",
+      "RUNWAY_VALUE": "{{n}} mois",
+      "IC_NET": "Intercompany Net Flow",
+      "TP_DEPENDENCY": "Third Party Dependency",
+      "COVERAGE": "Cash-In Coverage",
+      "COVERAGE_HINT": "Encaissements ÷ décaissements sur la période (au-dessus de 1x, les entrées couvrent les sorties).",
+      "ACCURACY": "Forecast Accuracy"
+    },
+    "BADGE": {
+      "HEALTHY": "Sain",
+      "WATCH": "Attention",
+      "CRITICAL": "Critique"
+    },
+    "ROW": {
+      "OPENING": "Opening Liquidity",
+      "CASH_IN": "CASH-IN",
+      "CASH_OUT": "CASH-OUT",
+      "THIRD_PARTIES": "Third Parties",
+      "INTERCO_IN": "Intercompany (ARX Group SA, Pini France, ARX Egypt…)",
+      "INTERCO_OUT": "Intercompany (ARX Group SA, Pini France, ARX Dubai…)",
+      "NON_OPERATIVE": "NON OPERATIVE CASH FLOW",
+      "NON_OPERATIVE_DETAIL": "Capex, Taxes, VAT & Bank Loan Interests",
+      "OPERATIVE": "Operative Cash Flow",
+      "TOTAL": "Total Cash Flow",
+      "CLOSING": "Closing Liquidity"
+    },
+    "GROUP": {
+      "TP_IN_INVOICES": "Factures émises",
+      "TP_IN_WIP": "WIP déclaré",
+      "TP_IN_BACKLOG": "Backlog & Pipeline",
+      "TP_IN_OTHER": "Acomptes / Factoring / Autres",
+      "TP_OUT_PAYROLL": "Salaires & charges sociales",
+      "TP_OUT_OPEX": "Sous-traitance, loyers, IT & conseil",
+      "NONOP": "Capex, impôts, TVA & emprunts"
+    }
   }
 }

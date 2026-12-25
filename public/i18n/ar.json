@@ -484,5 +484,92 @@
       "SORT_BY": "ترتيب حسب {column}",
       "SEARCH_PLACEHOLDER": "بحث…"
     }
+  },
+  "TREASURY_FC": {
+    "TITLE": "Cash Flow Forecast",
+    "SUBTITLE": "Liquidity, operating and intercompany flows",
+    "LOADING": "Computing the cash flow forecast…",
+    "ERROR_LOAD": "Unable to load the cash flow forecast.",
+    "RETRY": "Retry",
+    "HORIZON": "Horizon",
+    "HORIZON_MONTHS": "{{n}} months",
+    "ENTITY": "Entity",
+    "ENTITY_HINT": "The entity follows the flags in the top bar.",
+    "CURRENCY": "Currency",
+    "CURRENCY_HINT": "Change the display currency with the currency switcher in the top bar.",
+    "START_MONTH": "Start month",
+    "FORECAST_CHIP": "Forecast",
+    "EXPORT": "Excel export",
+    "EXPORT_SOON": "The forecast Excel export is coming in a future version.",
+    "TAB": {
+      "SYNTHESE": "Summary",
+      "CASH_IN": "Cash-In",
+      "CASH_OUT": "Cash-Out",
+      "CASH_FLOW": "Cash Flow",
+      "DETAIL": "Monthly detail",
+      "MANUAL": "Manual entry"
+    },
+    "MONTH_KIND": {
+      "ACTUAL": "Actual",
+      "CURRENT": "Current",
+      "FORECAST": "Forecast"
+    },
+    "NO_OPENING": "No opening liquidity has been entered: liquidity starts from 0. Enter the bank balance of a month to anchor the forecast.",
+    "NO_OPENING_ACTION": "Enter opening liquidity",
+    "PAYROLL_UNAVAILABLE": "The payroll service is not responding: actual salaries are not included for this period.",
+    "WARN_NO_RATE": "No exchange rate is configured for: {{devises}}. Amounts in these currencies are excluded from every total on this page. Add the rate in Administration › Currencies.",
+    "ACCURACY_SOON": "Forecast accuracy (forecast vs actual) will be computed once forecast history is kept.",
+    "KPI": {
+      "OPENING": "Opening Liquidity",
+      "OPENING_SUB": "Opening balance {{month}}",
+      "CASH_IN": "Total Cash-In",
+      "CASH_IN_SUB": "Expected receipts ({{months}} months)",
+      "CASH_OUT": "Total Cash-Out",
+      "CASH_OUT_SUB": "Committed disbursements ({{months}} months)",
+      "OPERATIVE": "Operative Cash Flow",
+      "OPERATIVE_SUB": "Net operating flow",
+      "NON_OPERATIVE": "Non Operative Cash Flow",
+      "NON_OPERATIVE_SUB": "Capex, taxes & financing",
+      "TOTAL": "Total Cash Flow",
+      "TOTAL_SUB": "Net change over the period",
+      "CLOSING": "Closing Liquidity",
+      "CLOSING_SUB": "Closing cash {{month}}",
+      "MINIMUM": "Minimum Cash Balance",
+      "MINIMUM_SUB": "Low point reached in {{month}}",
+      "RUNWAY": "Cash Runway",
+      "RUNWAY_VALUE": "{{n}} months",
+      "IC_NET": "Intercompany Net Flow",
+      "TP_DEPENDENCY": "Third Party Dependency",
+      "COVERAGE": "Cash-In Coverage",
+      "COVERAGE_HINT": "Cash-in ÷ cash-out over the period (above 1x, receipts cover disbursements).",
+      "ACCURACY": "Forecast Accuracy"
+    },
+    "BADGE": {
+      "HEALTHY": "Healthy",
+      "WATCH": "Watch",
+      "CRITICAL": "Critical"
+    },
+    "ROW": {
+      "OPENING": "Opening Liquidity",
+      "CASH_IN": "CASH-IN",
+      "CASH_OUT": "CASH-OUT",
+      "THIRD_PARTIES": "Third Parties",
+      "INTERCO_IN": "Intercompany (ARX Group SA, Pini France, ARX Egypt…)",
+      "INTERCO_OUT": "Intercompany (ARX Group SA, Pini France, ARX Dubai…)",
+      "NON_OPERATIVE": "NON OPERATIVE CASH FLOW",
+      "NON_OPERATIVE_DETAIL": "Capex, Taxes, VAT & Bank Loan Interests",
+      "OPERATIVE": "Operative Cash Flow",
+      "TOTAL": "Total Cash Flow",
+      "CLOSING": "Closing Liquidity"
+    },
+    "GROUP": {
+      "TP_IN_INVOICES": "Invoices issued",
+      "TP_IN_WIP": "WIP booked",
+      "TP_IN_BACKLOG": "Backlog & Pipeline",
+      "TP_IN_OTHER": "Advance payments / Factoring / Other",
+      "TP_OUT_PAYROLL": "Salaries & Social Contributions",
+      "TP_OUT_OPEX": "Subcontractors, Rent, IT & Consultancy",
+      "NONOP": "Capex, Taxes, VAT & Bank Loan Interests"
+    }
   }
 }
