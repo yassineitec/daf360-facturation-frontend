@@ -1,0 +1,213 @@
+<!-- Trésorerie — Cash Flow Forecast (port du <main> du template Stitch « treso »).
+     La barre du haut et le menu latéral du template sont ceux du shell : non repris. -->
+<div class="fc-page pb-12 max-w-[1600px] mx-auto flex flex-col gap-6">
+
+  <!-- ═══ En-tête & barre de filtres ═══════════════════════════════════════ -->
+  <section class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+    <div>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-[24px] leading-8 font-extrabold text-[var(--fc-on-surface)] tracking-tight">
+          {{ 'TREASURY_FC.TITLE' | translate }}
+        </h1>
+        @if (entity(); as e) {
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--fc-primary-container)]/60
+                       text-[var(--fc-on-primary-container)] text-[11px] leading-[14px] tracking-[0.05em] font-bold">
+            <span class="w-2 h-2 rounded-full bg-[var(--fc-primary)]"></span>
+            {{ e.label }}
+          </span>
+        }
+      </div>
+      <p class="text-[14px] leading-5 font-medium text-[var(--fc-on-surface-variant)] mt-1">
+        {{ 'TREASURY_FC.SUBTITLE' | translate }}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <!-- Horizon -->
+      <div class="inline-flex bg-[var(--fc-surface-lowest)] p-1 rounded-xl shadow-sm border border-[var(--fc-outline-variant)]/30"
+           role="group" [attr.aria-label]="'TREASURY_FC.HORIZON' | translate" data-guide="fc-horizon">
+        @for (h of horizons; track h) {
+          <button type="button" class="px-3 py-1.5 rounded-lg text-[12px] leading-4 transition-colors"
+                  [class]="horizon() === h
+                    ? 'font-bold bg-[var(--fc-inverse-surface)] text-[var(--fc-inverse-on-surface)] shadow-sm'
+                    : 'font-medium text-[var(--fc-on-surface-variant)] hover:text-[var(--fc-on-surface)]'"
+                  [attr.aria-pressed]="horizon() === h" (click)="setHorizon(h)">
+            {{ 'TREASURY_FC.HORIZON_MONTHS' | translate: { n: h } }}
+          </button>
+        }
+      </div>
+
+      <!-- Entité : suit les drapeaux de la barre du shell -->
+      <span class="fc-chip" [attr.title]="'TREASURY_FC.ENTITY_HINT' | translate">
+        @if (entity(); as e) {
+          @if (e.iso) { <span [class]="'fi fi-' + e.iso" style="border-radius:2px"></span> }
+          {{ 'TREASURY_FC.ENTITY' | translate }} : {{ e.label }}
+        } @else {
+          {{ 'TREASURY_FC.ENTITY' | translate }} : —
+        }
+      </span>
+
+      <!-- Devise : lecture seule, le sélecteur du shell la change -->
+      <span class="fc-chip" [attr.title]="'TREASURY_FC.CURRENCY_HINT' | translate">
+        {{ 'TREASURY_FC.CURRENCY' | translate }} : {{ currencyLabel() }}
+      </span>
+
+      <!-- Mois de début -->
+      <div class="w-48" [attr.title]="'TREASURY_FC.START_MONTH' | translate">
+        <app-month-field [value]="startKey()" [locale]="locale()"
+                         [placeholder]="'TREASURY_FC.START_MONTH' | translate"
+                         (valueChange)="onStartChange($event)" />
+      </div>
+
+      <!-- Prévisionnel : légende réel / en cours / prévu -->
+      <button type="button" class="fc-chip" [class.fc-chip-on]="showMonthKinds()"
+              [attr.aria-pressed]="showMonthKinds()" (click)="toggleMonthKinds()">
+        <span class="material-symbols-outlined text-[16px]">event_note</span>
+        {{ 'TREASURY_FC.FORECAST_CHIP' | translate }}
+      </button>
+
+      <!-- Export Excel : V1 -->
+      <span [attr.title]="'TREASURY_FC.EXPORT_SOON' | translate">
+        <button type="button" disabled
+                class="inline-flex items-center gap-2 bg-[var(--fc-surface-lowest)] border border-[var(--fc-outline-variant)]/40
+                       text-[var(--fc-on-surface)] text-[12px] leading-4 font-semibold px-3.5 py-2 rounded-xl shadow-sm
+                       opacity-60 cursor-not-allowed">
+          <span class="material-symbols-outlined text-[18px] text-[var(--fc-primary)]">download</span>
+          <span>{{ 'TREASURY_FC.EXPORT' | translate }}</span>
+        </button>
+      </span>
+    </div>
+  </section>
+
+  @if (showMonthKinds() && monthBadges().length) {
+    <div class="flex flex-wrap items-center gap-2 -mt-3">
+      @for (b of monthBadges(); track b.key) {
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] leading-[14px] font-bold" [class]="b.cls">
+          {{ b.label }} · {{ b.kindKey | translate }}
+        </span>
+      }
+    </div>
+  }
+
+  <!-- ═══ Onglets ═════════════════════════════════════════════════════════ -->
+  <nav class="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[var(--fc-outline-variant)]/40" role="tablist">
+    @for (t of tabs(); track t.id) {
+      <button type="button" role="tab" [attr.aria-selected]="tab() === t.id"
+              class="px-4 py-2 rounded-t-lg text-[14px] leading-5 whitespace-nowrap transition-colors -mb-[5px] border-b-2"
+              [class]="tab() === t.id
+                ? 'font-bold text-[var(--fc-primary)] border-[var(--fc-primary)]'
+                : 'font-medium text-[var(--fc-on-surface-variant)] hover:text-[var(--fc-on-surface)] border-transparent'"
+              (click)="setTab(t.id)">
+        {{ t.labelKey | translate }}
+      </button>
+    }
+  </nav>
+
+  <!-- ═══ Bandeaux ═══════════════════════════════════════════════════════ -->
+  @if (error()) {
+    <div class="fc-banner fc-banner-error">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      <span class="flex-1">{{ error() }}</span>
+      <button type="button" class="fc-banner-btn" (click)="load()">{{ 'TREASURY_FC.RETRY' | translate }}</button>
+    </div>
+  }
+
+  @if (data(); as d) {
+    @if (!d.hasOpeningAnchor) {
+      <div class="fc-banner fc-banner-warning">
+        <span class="material-symbols-outlined text-[18px]">account_balance</span>
+        <span class="flex-1">{{ 'TREASURY_FC.NO_OPENING' | translate }}</span>
+        @if (canEdit()) {
+          <button type="button" class="fc-banner-btn" (click)="setTab('saisie')">
+            {{ 'TREASURY_FC.NO_OPENING_ACTION' | translate }}
+          </button>
+        }
+      </div>
+    }
+    @if (d.payrollUnavailable) {
+      <div class="fc-banner fc-banner-info">
+        <span class="material-symbols-outlined text-[18px]">info</span>
+        <span class="flex-1">{{ 'TREASURY_FC.PAYROLL_UNAVAILABLE' | translate }}</span>
+      </div>
+    }
+    @if (d.ignoredCurrencies.length) {
+      <div class="fc-banner fc-banner-warning">
+        <span class="material-symbols-outlined text-[18px]">currency_exchange</span>
+        <span class="flex-1">{{ 'TREASURY_FC.WARN_NO_RATE' | translate: { devises: d.ignoredCurrencies.join(', ') } }}</span>
+      </div>
+    }
+  }
+
+  @if (loading() && !data()) {
+    <div class="flex items-center justify-center gap-3 py-24 text-[14px] text-[var(--fc-on-surface-variant)]">
+      <span class="material-symbols-outlined animate-spin text-[22px] text-[var(--fc-primary)]">progress_activity</span>
+      {{ 'TREASURY_FC.LOADING' | translate }}
+    </div>
+  }
+
+  <!-- ═══ Contenu des onglets ═════════════════════════════════════════════ -->
+  @if (data(); as d) {
+    <div class="flex flex-col gap-6 transition-opacity" [class.opacity-60]="loading()">
+      @switch (tab()) {
+        @case ('synthese') {
+          <app-fc-kpi-cards [kpis]="d.kpis" [currency]="d.currency" [months]="d.months"
+                            [approx]="d.fxApproximate" [locale]="locale()" />
+          <section data-slot="combo-chart">
+            <app-fc-combo-chart [months]="d.months" [totals]="d.totals" [currency]="d.currency" [locale]="locale()" mode="all" />
+          </section>
+          <section data-slot="split-charts" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_IN_SPLIT" [parts]="inParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-secondary)]" />
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_OUT_SPLIT" [parts]="outParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-on-surface-variant)]" />
+            <app-fc-liquidity-bridge [kpis]="d.kpis" [currency]="d.currency" [locale]="locale()" [approx]="d.fxApproximate" />
+          </section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" />
+          </section>
+        }
+        @case ('cash-in') {
+          <section data-slot="cash-in" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-combo-chart class="lg:col-span-2" [months]="d.months" [totals]="d.totals" [currency]="d.currency"
+                                [locale]="locale()" mode="in" />
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_IN_SPLIT" [parts]="inParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-secondary)]" />
+          </section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" only="CASH_IN" />
+          </section>
+        }
+        @case ('cash-out') {
+          <section data-slot="cash-out" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-combo-chart class="lg:col-span-2" [months]="d.months" [totals]="d.totals" [currency]="d.currency"
+                                [locale]="locale()" mode="out" />
+            <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_OUT_SPLIT" [parts]="outParts()" [currency]="d.currency"
+                                [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-on-surface-variant)]" />
+          </section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" only="CASH_OUT" />
+          </section>
+        }
+        @case ('cash-flow') {
+          <section data-slot="cash-flow" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <app-fc-combo-chart class="lg:col-span-2" [months]="d.months" [totals]="d.totals" [currency]="d.currency"
+                                [locale]="locale()" mode="all" />
+            <app-fc-liquidity-bridge [kpis]="d.kpis" [currency]="d.currency" [locale]="locale()" [approx]="d.fxApproximate" />
+          </section>
+        }
+        @case ('detail') {
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" />
+          </section>
+        }
+        @case ('saisie') {
+          @if (canEdit()) {
+            <section data-slot="manual-grid">
+              <app-fc-manual-grid [data]="d" [locale]="locale()" [paysId]="paysId()" (saved)="load()" />
+            </section>
+          }
+        }
+      }
+    </div>
+  }
+</div>
