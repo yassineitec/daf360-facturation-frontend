@@ -10211,6 +10211,27 @@
         "COST_PAYMENT": "Règlement",
         "PAYSLIP": "Paie"
       }
+    },
+    "MANUAL": {
+      "TITLE": "Saisie manuelle du prévisionnel",
+      "HINT": "Montants en {{currency}} (devise de l'entité), en valeur positive dans le sens de la ligne (encaissement ou décaissement). Sur une ligne « ajustement », la saisie s'ajoute au montant CORE360 affiché en grisé. Videz une cellule pour supprimer la saisie.",
+      "OTHER_CURRENCY": "Les saisies se font en {{entity}} alors que la page s'affiche en {{display}} : les montants CORE360 ne sont pas repris en grisé.",
+      "OPENING_ROW": "Opening liquidity (solde bancaire)",
+      "ADJUSTMENT": "ajustement",
+      "ADJUSTMENT_HINT": "Ligne alimentée par CORE360 : la saisie est un ajustement ajouté au montant automatique.",
+      "SIGNED_HINT": "Ligne signée : positif = entrée de trésorerie, négatif = sortie.",
+      "COPY_LAST_ACTUAL": "Reprendre le dernier réel",
+      "COPY_LAST_ACTUAL_HINT": "Remplit les mois prévus avec le dernier net de paie réel.",
+      "AID_OTHER_CURRENCY": "Disponible seulement quand la page s'affiche dans la devise de l'entité.",
+      "PAYSLIP_HINT": "Bulletins : {{amount}}",
+      "COMMENT": "Commentaire",
+      "COMMENT_NEEDS_AMOUNT": "Saisissez un montant pour ajouter un commentaire",
+      "OK": "Valider",
+      "CANCEL": "Annuler",
+      "SAVE": "Enregistrer",
+      "CHANGES": "{{n}} modification(s) non enregistrée(s)",
+      "SAVED": "{{n}} saisie(s) enregistrée(s).",
+      "SAVE_ERROR": "Impossible d'enregistrer les saisies."
     }
   }
 }

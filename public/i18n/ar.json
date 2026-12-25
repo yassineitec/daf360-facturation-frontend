@@ -627,6 +627,27 @@
         "COST_PAYMENT": "Supplier payment",
         "PAYSLIP": "Payroll"
       }
+    },
+    "MANUAL": {
+      "TITLE": "Forecast manual entry",
+      "HINT": "Amounts in {{currency}} (entity currency), as positive values in the line's direction (receipt or payment). On an \"adjustment\" line, the entry is added to the CORE360 amount shown in grey. Clear a cell to delete its entry.",
+      "OTHER_CURRENCY": "Entries are made in {{entity}} while the page is displayed in {{display}}: CORE360 amounts are not shown in grey.",
+      "OPENING_ROW": "Opening liquidity (bank balance)",
+      "ADJUSTMENT": "adjustment",
+      "ADJUSTMENT_HINT": "Line fed by CORE360: the entry is an adjustment added to the automatic amount.",
+      "SIGNED_HINT": "Signed line: positive = cash inflow, negative = outflow.",
+      "COPY_LAST_ACTUAL": "Copy last actual",
+      "COPY_LAST_ACTUAL_HINT": "Fills the forecast months with the last actual net payroll.",
+      "AID_OTHER_CURRENCY": "Only available when the page is displayed in the entity currency.",
+      "PAYSLIP_HINT": "Payslips: {{amount}}",
+      "COMMENT": "Comment",
+      "COMMENT_NEEDS_AMOUNT": "Enter an amount to add a comment",
+      "OK": "Apply",
+      "CANCEL": "Cancel",
+      "SAVE": "Save",
+      "CHANGES": "{{n}} unsaved change(s)",
+      "SAVED": "{{n}} entry(ies) saved.",
+      "SAVE_ERROR": "Unable to save the entries."
     }
   }
 }
