@@ -1,6 +1,8 @@
 import {
-  Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild,
+  Component, DestroyRef, Injector, OnInit, TemplateRef, afterNextRender, computed, effect, inject, input, signal,
+  untracked, viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -29,10 +31,10 @@ import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
 import { PlReportService } from '../pl-report.service';
 import { PlPeriodService } from '../pl-period.service';
 import { VarianceCommentaryService } from '../variance-commentary.service';
-import { PlTemplateGridComponent } from '../pl-template-grid/pl-template-grid.component';
+import { PlTemplateStatementComponent } from '../pl-template-statement/pl-template-statement.component';
 import { ToastService } from '../../../core/toast.service';
 import {
-  PlPeriodDto, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
+  PlActivityKind, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
   ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
   VarianceSectionType, WorkbookVersion,
 } from '../pl-reporting.model';
@@ -94,15 +96,21 @@ function asText(result: FilterResult, key: string): string {
   return typeof v === 'string' ? v : '';
 }
 
-/** Recap "Écart" filter values. */
-type VarianceFilter = '' | 'over' | 'under' | 'no-budget';
+/** Recap "Écart" filter values: favourable / unfavourable to the result, or no budget. */
+type VarianceFilter = '' | 'good' | 'bad' | 'no-budget' | 'cmp-good' | 'cmp-bad';
+
+/** How a line's variance reads: good for the result, bad, or nothing to say. */
+type RecapTone = 'good' | 'bad' | 'neutral';
+
+/** Revenue-side catalogue lines (above budget = good); every other line is a cost. */
+const REVENUE_CODES = new Set(['REVENUE', 'WIP', 'WIP_PREVIOUS_YEARS', 'INTERCOMPANY', 'INTERSEDE']);
 
 interface LineCommentaryVm {
   line: PlReportLineDto;
   commentary: VarianceCommentaryDto | null;
 }
 
-type ReportTab = 'overview' | 'template' | 'recap' | 'commentaires' | 'reserve';
+type ReportTab = 'overview' | 'template' | 'recap' | 'commentaires';
 type CommentaryTab = 'lines' | 'sections';
 
 interface KpiTile {
@@ -119,22 +127,15 @@ interface DetailRow {
   ok?: boolean;
 }
 
-/** One step of the workflow tile: done (date known), current (where the report sits), todo. */
-interface WorkflowStep {
-  label: string;
-  date: string | null;
-  state: 'done' | 'current' | 'todo';
+/** One button of the « Workflow » card. */
+interface WorkflowActionVm {
+  id: string;
+  options: ButtonOptions;
+  run: () => void;
 }
 
-/** Position of each status on the F.08 path; AMENDMENT_REQUESTED sits back at the draft step. */
-const WORKFLOW_POSITION: Record<PlReportStatus, number> = {
-  DRAFT:               0,
-  AMENDMENT_REQUESTED: 0,
-  SUBMITTED:           1,
-  CD_ENDORSED:         2,
-  GROUP_ACCEPTED:      3,
-  SUPERSEDED:          3,
-};
+/** The workflow transitions that ask for a confirmation first. */
+type ConfirmedStep = 'SUBMIT' | 'ENDORSE' | 'ACCEPT';
 
 // ── Vue générale : les sections de la feuille « Template » ──────────────────────────────────
 //
@@ -179,94 +180,29 @@ const SUMMARY_METRICS: SummaryMetricDef[] = [
 type CompareId = 'none' | 'avg' | `m${number}`;
 
 
-type TplSectionId = 'kpis' | 'income' | 'assets' | 'liabilities' | 'cash';
+/** « Activité » timeline: all events, or one kind. */
+type ActivityFilter = 'all' | PlActivityKind;
 
-/**
- * How a group of the sheet reads in the statement:
- * - `group` — a header (the column-D label, collapsible) with its lines indented under it;
- * - `lead`  — the group's first row IS its total (« Total Receivables »), the « of which » rows
- *             indented under it (balance sheet);
- * - `total` — a cascade subtotal (GR1, GR2, Net Revenue, Total Costs, EBITDA): a coloured band;
- * - `line`  — a lone row outside any group (Normalization).
- */
-type TplGroupKind = 'group' | 'lead' | 'total' | 'line';
-
-interface TplGroupDef {
-  /** Suffixe i18n `REPORTING.DETAIL.SECTIONS.GROUP.<key>` (titre d'en-tête de groupe). */
+/** One row of the timeline, ready to print. `tone` paints its icon dot. */
+interface ActivityItemVm {
   key: string;
-  kind: TplGroupKind;
-  rows: number[];
-}
-
-interface TplSectionDef {
-  id: TplSectionId;
   icon: string;
-  /** `tiles`: a few headline figures (KPIs, cash-in); `statement`: the P&L / balance table. */
-  layout: 'tiles' | 'statement';
-  groups: TplGroupDef[];
+  tone: 'value' | 'status' | 'comment' | 'download';
+  title: string;
+  change: string | null;
+  quote: string | null;
+  author: string;
+  when: string;
 }
 
-const TEMPLATE_SECTIONS: TplSectionDef[] = [
-  { id: 'kpis', icon: 'speed', layout: 'tiles', groups: [
-    { key: 'KPIS', kind: 'line', rows: [4, 5, 6, 7, 8] },
-  ] },
-  { id: 'income', icon: 'receipt_long', layout: 'statement', groups: [
-    { key: 'THIRD_PARTY',   kind: 'group', rows: [11, 12, 13] },
-    { key: 'GR1',           kind: 'total', rows: [15] },
-    { key: 'INTERNAL_COGS', kind: 'group', rows: [17, 18, 19, 20] },
-    { key: 'NORMALIZATION', kind: 'line',  rows: [22] },
-    { key: 'GR2',           kind: 'total', rows: [24] },
-    { key: 'EXTERNAL_COGS', kind: 'group', rows: [26, 27] },
-    { key: 'NET_REVENUE',   kind: 'total', rows: [29] },
-    { key: 'SALARY',        kind: 'group', rows: [31, 32] },
-    { key: 'OTHER_COSTS',   kind: 'group', rows: [34, 35, 36] },
-    { key: 'TOTAL_COSTS',   kind: 'total', rows: [38] },
-    { key: 'EBITDA',        kind: 'total', rows: [40, 42] },
-    { key: 'EXTRAORDINARY', kind: 'group', rows: [44, 45] },
-  ] },
-  { id: 'assets', icon: 'account_balance', layout: 'statement', groups: [
-    { key: 'RECEIVABLES', kind: 'lead', rows: [47, 48, 49, 50] },
-    { key: 'WIP',         kind: 'lead', rows: [52, 53, 54] },
-  ] },
-  { id: 'liabilities', icon: 'request_quote', layout: 'statement', groups: [
-    { key: 'PAYABLES',   kind: 'lead', rows: [56, 57, 58, 59] },
-    { key: 'TO_RECEIVE', kind: 'lead', rows: [61, 62, 63] },
-  ] },
-  // `point_of_sale`, never `savings` (the piggy bank is banned from the app).
-  { id: 'cash', icon: 'point_of_sale', layout: 'tiles', groups: [
-    { key: 'CASH_IN', kind: 'line', rows: [65] },
-  ] },
-];
-
-/** One formatted figure of a row: the month's value, the YTD and their signs. */
-interface StmtFigure {
-  month: string;
-  ytd: string;
-  negative: boolean;
-  negativeYtd: boolean;
-}
-
-/** One row of the statement table. */
-type StmtRowVm =
-  | ({ kind: 'header'; key: string; label: string; open: boolean; count: number })
-  | ({ kind: 'line'; key: string; label: string; indent: boolean; strong: boolean } & StmtFigure)
-  | ({ kind: 'total'; key: string; label: string; grand: boolean; extra: string | null } & StmtFigure);
-
-/** One headline tile (KPIs, cash-in). */
-interface StatTileVm {
-  key: string;
-  label: string;
-  month: string;
-  ytd: string;
-  negative: boolean;
-}
-
-interface TplSectionVm {
-  id: TplSectionId;
-  layout: 'tiles' | 'statement';
-  rows: StmtRowVm[];
-  tiles: StatTileVm[];
-}
+const STATUS_ICON: Record<string, string> = {
+  GENERATED:           'note_add',
+  SUBMITTED:           'send',
+  ENDORSED:            'verified',
+  ACCEPTED:            'task_alt',
+  AMENDMENT_REQUESTED: 'undo',
+  REOPENED:            'lock_open',
+};
 
 /** Cost buckets of the snapshotted `PlPeriodDto`, in the order the cost chart draws them. */
 const COST_BUCKETS: { key: keyof PlPeriodDto; label: string }[] = [
@@ -326,7 +262,7 @@ const GUIDE_STEPS: GuideStep[] = [
     DataTableComponent, DafCellDirective, RadioGroupComponent,
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
     SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent,
-    PageGuideComponent, PlTemplateGridComponent,
+    PageGuideComponent, PlTemplateStatementComponent, NgTemplateOutlet,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -471,174 +407,125 @@ const GUIDE_STEPS: GuideStep[] = [
     .dp-flag--ok               { color: var(--color-tertiary, #00c1ad); }
     .dp-flag--ok .dp-flag__dot { background: var(--color-tertiary, #00c1ad); }
 
-    /* ══ Vue générale : état financier (compte de résultat, bilan) et tuiles (KPI, cash-in) ══ */
-    .stmt-wrap { overflow-x: auto; }
-    .stmt {
-      width:           100%;
-      border-collapse: separate;
-      border-spacing:  0;
-      font-size:       13px;
-      font-variant-numeric: tabular-nums;
+    /* ══ Récap P&L ══ */
+    .recap-summary {
+      display:               grid;
+      gap:                   .75rem;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     }
-    .stmt__th {
-      padding:        0 12px 10px;
-      font-size:      10px;
-      font-weight:    800;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      text-align:     right;
-      white-space:    nowrap;
-      color:          var(--color-on-surface-variant, #44474c);
-      border-bottom:  2px solid var(--color-outline-variant, #c5c6cd);
+    .recap-var {
+      display:         inline-flex;
+      align-items:     center;
+      justify-content: flex-end;
+      gap:             8px;
+      font-weight:     600;
+      color:           var(--color-on-surface, #191c1e);
+      white-space:     nowrap;
     }
-    .stmt__th--label  { text-align: left; padding-left: 4px; width: 50%; }
-    .stmt td, .stmt th[scope='row'] {
-      padding:       9px 12px;
-      border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
-    }
-    .stmt__label {
-      text-align:  left;
-      font-weight: 500;
-      color:       var(--color-on-surface, #191c1e);
-      padding-left: 4px !important;
-    }
-    .stmt__label--indent { padding-left: 30px !important; font-weight: 400; color: var(--color-on-surface-variant, #44474c); }
-    .stmt__num {
-      text-align:  right;
-      white-space: nowrap;
-      font-weight: 600;
-      color:       var(--color-on-surface, #191c1e);
-    }
-    .stmt__num--ytd { font-weight: 500; color: var(--color-on-surface-variant, #44474c); }
-    .stmt__line:hover td, .stmt__line:hover th { background: var(--color-surface-container-low, #f2f4f6); }
-    .stmt__line--strong .stmt__label, .stmt__line--strong .stmt__num { font-weight: 700; color: var(--color-on-surface, #191c1e); }
-
-    /* En-tête de groupe (colonne D du classeur), repliable. */
-    .stmt__group th {
-      padding:       14px 0 4px;
-      text-align:    left;
-      border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
-    }
-    .stmt__toggle {
-      display:        inline-flex;
-      align-items:    center;
-      gap:            4px;
-      padding:        2px 6px 2px 0;
-      border-radius:  6px;
-      font-size:      11px;
-      font-weight:    800;
-      letter-spacing: .1em;
-      text-transform: uppercase;
-      color:          var(--color-on-surface-variant, #44474c);
-      cursor:         pointer;
-    }
-    .stmt__toggle:hover { color: var(--color-on-surface, #191c1e); }
-    .stmt__toggle:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: 2px; }
-    .stmt__chevron { font-size: 18px; transition: transform .15s; }
-    .stmt__chevron--closed { transform: rotate(-90deg); }
-    @media (prefers-reduced-motion: reduce) { .stmt__chevron { transition: none; } }
-    .stmt__count { margin-left: 4px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-
-    /* Sous-totaux de la cascade : bandeau teinté ; EBITDA : bandeau plein. */
-    .stmt__total td, .stmt__total th {
-      background:    color-mix(in srgb, var(--color-tertiary, #00c1ad) 9%, transparent);
-      border-top:    1px solid color-mix(in srgb, var(--color-tertiary, #00c1ad) 35%, transparent);
-      border-bottom: 1px solid color-mix(in srgb, var(--color-tertiary, #00c1ad) 35%, transparent);
-    }
-    .stmt__total .stmt__label, .stmt__total .stmt__num { font-weight: 800; color: var(--color-on-surface, #191c1e); }
-    .stmt__total .stmt__num--ytd { font-weight: 700; }
-    .stmt__total--grand td, .stmt__total--grand th {
-      background: var(--color-primary, #1d2b3e);
-      border-color: var(--color-primary, #1d2b3e);
-    }
-    .stmt__total--grand .stmt__label, .stmt__total--grand .stmt__num { color: #fff; font-size: 14px; }
-    /* Négatif sur le bandeau sombre : rouge clair lisible (et non le rouge de .stmt-neg). */
-    .stmt__total--grand .stmt-neg { color: #ffb4ab !important; }
-    .stmt__total td:first-child, .stmt__total th:first-child { border-radius: 8px 0 0 8px; }
-    .stmt__total td:last-child { border-radius: 0 8px 8px 0; }
-    .stmt__chip {
-      display:       inline-block;
-      margin-left:   8px;
+    .recap-var__pct {
       padding:       1px 8px;
       border-radius: 999px;
       font-size:     11px;
       font-weight:   700;
-      background:    rgba(255, 255, 255, .18);
+      background:    var(--color-surface-container-high, #e6e8ea);
+      color:         var(--color-on-surface-variant, #44474c);
     }
+    .recap-var--good { color: var(--color-success, #1b7f4c); }
+    .recap-var--good .recap-var__pct {
+      background: color-mix(in srgb, var(--color-success, #1b7f4c) 14%, transparent);
+      color:      var(--color-success, #1b7f4c);
+    }
+    .recap-var--bad { color: var(--color-danger, #ba1a1a); }
+    .recap-var--bad .recap-var__pct {
+      background: color-mix(in srgb, var(--color-danger, #ba1a1a) 12%, transparent);
+      color:      var(--color-danger, #ba1a1a);
+    }
+    .recap-com {
+      display:       inline-flex;
+      align-items:   center;
+      gap:           4px;
+      padding:       4px 8px;
+      border-radius: 8px;
+      font-size:     12px;
+      font-weight:   600;
+      cursor:        pointer;
+    }
+    .recap-com:hover { background: var(--color-surface-container-high, #e6e8ea); }
+    .recap-com:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: 2px; }
+    .recap-com--reviewed { color: var(--color-tertiary, #00a594); }
+    .recap-com--auto     { color: var(--color-on-surface-variant, #44474c); }
+    .recap-com--todo     { color: var(--color-warning, #8a5a00); }
 
-    .stmt-neg { color: var(--color-danger, #ba1a1a) !important; }
-
-    @media (max-width: 720px) {
-      .stmt__th--label { width: auto; }
+    /* ══ Tiroir « Activité » : historique daté ══ */
+    .act { display: flex; flex-direction: column; }
+    .act__item {
+      position: relative;
+      display:  flex;
+      gap:      12px;
+      padding-bottom: 16px;
     }
-
-    /* Tuiles : indicateurs opérationnels, encaissements. */
-    .stat-grid {
-      display:               grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap:                   1rem;
-    }
-    .stat {
-      display:        flex;
-      flex-direction: column;
-      gap:            4px;
-      padding:        16px 18px;
-      border-radius:  12px;
-      background:     var(--color-surface-container-low, #f2f4f6);
-    }
-    .stat__label {
-      font-size:      10px;
-      font-weight:    800;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      color:          var(--color-on-surface-variant, #44474c);
-    }
-    .stat__value {
-      font-size:   22px;
-      font-weight: 800;
-      line-height: 1.2;
-      color:       var(--color-on-surface, #191c1e);
-      font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
-    }
-    .stat__ytd { font-size: 11px; color: var(--color-on-surface-variant, #44474c); }
-
-    /* ══ Tiroir « Activité » : étapes verticales reliées par un trait ══ */
-    .step {
-      position:    relative;
-      display:     flex;
-      gap:         10px;
-      align-items: flex-start;
-      padding-bottom: 10px;
-    }
-    .step:last-child { padding-bottom: 0; }
-    .step::before {
+    .act__item:last-child { padding-bottom: 0; }
+    .act__item::before {
       content:    '';
       position:   absolute;
-      left:       5px;
-      top:        14px;
-      bottom:     -2px;
+      left:       13px;
+      top:        30px;
+      bottom:     2px;
       width:      2px;
       background: var(--color-outline-variant, #c5c6cd);
+      opacity:    .6;
     }
-    .step:last-child::before { display: none; }
-    .step--done::before { background: var(--color-tertiary, #00c1ad); }
-    .step__dot {
-      position:      relative;
-      z-index:       1;
-      width:         12px;
-      height:        12px;
-      margin-top:    2px;
-      border-radius: 50%;
-      border:        2px solid var(--color-outline, #75777d);
-      background:    var(--color-surface, #fff);
-      flex-shrink:   0;
+    .act__item:last-child::before { display: none; }
+    .act__icon {
+      display:         flex;
+      align-items:     center;
+      justify-content: center;
+      width:           28px;
+      height:          28px;
+      border-radius:   50%;
+      flex-shrink:     0;
+      font-size:       16px;
     }
-    .step--done .step__dot    { border-color: var(--color-tertiary, #00c1ad); background: var(--color-tertiary, #00c1ad); }
-    .step--current .step__dot { border-color: var(--color-tertiary, #00c1ad); box-shadow: 0 0 0 3px rgba(0, 193, 173, .2); }
-    .step__label { font-size: 12.5px; font-weight: 600; color: var(--color-on-surface, #191c1e); }
-    .step--todo .step__label { font-weight: 500; color: var(--color-on-surface-variant, #44474c); }
-    .step__date  { font-size: 11px; color: var(--color-on-surface-variant, #44474c); }
+    .act__icon--value    { background: color-mix(in srgb, var(--color-info, #2563eb) 14%, transparent);     color: var(--color-info, #2563eb); }
+    .act__icon--status   { background: color-mix(in srgb, var(--color-tertiary, #00c1ad) 16%, transparent); color: var(--color-tertiary, #00a594); }
+    .act__icon--comment  { background: color-mix(in srgb, var(--color-warning, #b7791f) 16%, transparent);  color: var(--color-warning, #8a5a00); }
+    .act__icon--download { background: var(--color-surface-container-high, #e6e8ea);                        color: var(--color-on-surface-variant, #44474c); }
+    .act__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .act__title  { font-size: 13px; font-weight: 600; color: var(--color-on-surface, #191c1e); }
+    .act__change { font-size: 12.5px; font-weight: 700; color: var(--color-on-surface, #191c1e); font-variant-numeric: tabular-nums; }
+    .act__quote {
+      margin:        2px 0 0;
+      padding:       6px 10px;
+      border-left:   3px solid var(--color-outline-variant, #c5c6cd);
+      border-radius: 0 8px 8px 0;
+      background:    var(--color-surface-container-low, #f2f4f6);
+      font-size:     12px;
+      color:         var(--color-on-surface-variant, #44474c);
+      overflow-wrap: anywhere;
+      white-space:   pre-line;
+    }
+    .act__meta { font-size: 11px; color: var(--color-on-surface-variant, #44474c); }
+
+    /* Rappel « commentaires encore automatiques » sous l'action principale. */
+    .wf-hint {
+      display:     flex;
+      gap:         6px;
+      align-items: center;
+      font-size:   12px;
+      color:       var(--color-on-surface-variant, #44474c);
+    }
+    .wf-hint__link {
+      margin-left: auto;
+      font-weight: 700;
+      color:       var(--color-primary, #1d2b3e);
+      white-space: nowrap;
+      border-radius: 6px;
+      padding:     2px 4px;
+    }
+    .wf-hint__link:hover { text-decoration: underline; }
+    .wf-hint__link:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: 2px; }
+
+    .wf-rule { height: 1px; background: var(--color-outline-variant, #c5c6cd); opacity: .5; }
   `],
 })
 export class ReportDetailComponent implements OnInit {
@@ -673,6 +560,7 @@ export class ReportDetailComponent implements OnInit {
   private readonly router        = inject(Router);
   private readonly route         = inject(ActivatedRoute);
   private readonly destroyRef    = inject(DestroyRef);
+  private readonly injector      = inject(Injector);
 
   private readonly reasonTpl  = viewChild.required<TemplateRef<unknown>>('reasonTpl');
   private readonly reopenTpl  = viewChild.required<TemplateRef<unknown>>('reopenTpl');
@@ -692,20 +580,28 @@ export class ReportDetailComponent implements OnInit {
   isExportingWorkbook = signal(false);
   isExportingCustomWorkbook = signal(false);
 
-  // ── « Excel personnalisé » : grille du Template, lazy-loaded on first switch to « Personnalisée » ──
+  // ── Onglet Template : grille système + valeurs personnalisées, chargée à la 1re ouverture ──
   private templateGridLoadedFor: number | null = null;
   readonly templateGrid      = signal<TemplateGridDto | null>(null);
   readonly isLoadingGrid     = signal(false);
   readonly gridError         = signal<string | null>(null);
   readonly savingGrid        = signal(false);
   readonly gridDirty         = signal(false);
-  private readonly templateGridCmp = viewChild(PlTemplateGridComponent);
+  /** The statement stays mounted (hidden) once the tab was opened: unsaved edits survive a
+   *  switch to another tab, and its details drawer is rendered at the page root. */
+  readonly templateVisited   = signal(false);
+  readonly templateStatement = viewChild(PlTemplateStatementComponent);
 
   // ── Workbook Template rows -- lazy-loaded when the tab first opens, per report id ──────────
   private templateLoadedFor: number | null = null;
   isLoadingTemplate = signal(false);
   templateRows      = signal<PlTemplateRowDto[]>([]);
   templateError     = signal(false);
+  /** Catalogue line code → amount of each month up to the report's (null = period not closed):
+   *  the recap's comparison with another month, from the same Template call. */
+  readonly catalogueMonthly = signal<Record<string, (number | null)[]>>({});
+  /** The report id last loaded — a new id resets « Comparer avec ». */
+  private loadedId: number | null = null;
   /** Les lignes du Template n'ont encore jamais été reçues : KPI et graphiques de la vue
    *  générale montrent un squelette (et pas « … » ni un graphique vide qui se lirait « 0 »). */
   readonly templatePending = computed(() => this.isLoadingTemplate() && !this.templateRows().length);
@@ -774,12 +670,36 @@ export class ReportDetailComponent implements OnInit {
       untracked(() => this.loadTemplate(id));
     });
 
-    // « Personnalisée » grid: fetched the first time that mode is shown for a given report.
+    // Template tab: the grid is fetched the first time the tab is shown for a given report
+    // (it builds the whole workbook server-side, hence not with the report).
     effect(() => {
       const id = this.report()?.id;
-      if (this.activeTab() !== 'template' || this.templateMode() !== 'custom'
-          || id == null || id === this.templateGridLoadedFor) return;
-      untracked(() => this.loadTemplateGrid(id));
+      if (this.activeTab() !== 'template' || id == null) return;
+      untracked(() => {
+        this.templateVisited.set(true);
+        if (id !== this.templateGridLoadedFor) this.loadTemplateGrid(id);
+      });
+    });
+
+    // « Activité » drawer: its timeline is fetched at every opening (a save or a download made
+    // since is there). Another report's list is dropped first, so it never shows stale.
+    effect(() => {
+      const r = this.report();
+      if (!this.activityOpen() || !r) return;
+      if (r.id !== this.activityLoadedFor) this.activity.set(null);
+      this.activityLoadedFor = r.id;
+      untracked(() => this.loadActivity(r.id));
+    });
+
+    // Superseded version: find the version that replaced it (one list call, only then).
+    effect(() => {
+      const r = this.report();
+      this.newerVersion.set(null);
+      if (r?.status !== 'SUPERSEDED') return;
+      untracked(() => this.reportSvc.getReports(r.paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: list => this.newerVersion.set(list.find(x => x.previousVersionId === r.id) ?? null),
+        error: () => this.newerVersion.set(null),
+      }));
     });
   }
 
@@ -822,13 +742,6 @@ export class ReportDetailComponent implements OnInit {
     });
   }
 
-  saveTemplateGrid(): void { this.templateGridCmp()?.emitSave(); }
-
-  discardTemplateGrid(): void {
-    this.templateGridCmp()?.discard();
-    this.gridError.set(null);
-  }
-
   private loadTemplate(reportId: number): void {
     this.templateLoadedFor = reportId;
     this.isLoadingTemplate.set(true);
@@ -836,11 +749,13 @@ export class ReportDetailComponent implements OnInit {
     this.reportSvc.getTemplate(reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: view => {
         this.templateRows.set(view.rows);
+        this.catalogueMonthly.set(view.catalogueMonthly ?? {});
         this.isLoadingTemplate.set(false);
       },
       error: () => {
         this.templateLoadedFor = null;
         this.templateRows.set([]);
+        this.catalogueMonthly.set({});
         this.templateError.set(true);
         this.isLoadingTemplate.set(false);
       },
@@ -861,6 +776,10 @@ export class ReportDetailComponent implements OnInit {
   }
 
   load(id: number): void {
+    // « Comparer avec » always starts empty on a report — a refresh after an action on the
+    // same report keeps the user's choice.
+    if (id !== this.loadedId) this.compareWith.set('none');
+    this.loadedId = id;
     this.loading.set(true);
     this.error.set(null);
     this.actionError.set(null);
@@ -1020,15 +939,100 @@ export class ReportDetailComponent implements OnInit {
 
   // ── Recap table ──────────────────────────────────────────────────────────
 
-  private formatVariancePct(v: number | null): string {
-    if (v == null) return '—';
-    const sign = v > 0 ? '+' : '';
-    return `${sign}${v.toFixed(2)}%`;
-  }
-
   /** Lines pre-sorted by `sortOrder` per the DTO contract — re-sorted defensively here since
    *  nothing enforces that order survives a future `commentaries.update` re-assignment. */
   private readonly sortedLines = computed(() => [...this.lines()].sort((a, b) => a.sortOrder - b.sortOrder));
+
+  /** A catalogue line's name in the UI language. */
+  lineLabel(line: PlReportLineDto): string {
+    return (this.translate.currentLang() === 'en' ? line.catalogueLineLabelEn : line.catalogueLineLabelFr)
+      || line.catalogueLineLabelFr || line.catalogueLineCode;
+  }
+
+  /** Revenue side of the catalogue: above budget is good there, bad on every cost line. */
+  private isRevenue(line: PlReportLineDto): boolean {
+    return REVENUE_CODES.has(line.catalogueLineCode);
+  }
+
+  /** Real − budget, null without a budget. */
+  private varianceAmount(line: PlReportLineDto): number | null {
+    return line.budgetAmountLocal == null ? null : (line.amountLocal ?? 0) - line.budgetAmountLocal;
+  }
+
+  /** favourable / unfavourable / neutral (no budget, or on target). */
+  private varianceTone(line: PlReportLineDto): RecapTone {
+    const d = this.varianceAmount(line);
+    if (d == null || Math.abs(d) < 0.005) return 'neutral';
+    return (d > 0) === this.isRevenue(line) ? 'good' : 'bad';
+  }
+
+  /** Months (1-based, up to the report's) whose period is closed, read off the server's
+   *  per-line series (all share the same nulls). The report month always counts. */
+  private readonly closedMonths = computed(() => {
+    const ym = this.reportYm();
+    const set = new Set<number>();
+    if (!ym) return set;
+    const series = Object.values(this.catalogueMonthly());
+    for (let m = 1; m <= ym.month; m++) {
+      if (m === ym.month || series.some(s => s?.[m - 1] != null)) set.add(m);
+    }
+    return set;
+  });
+
+  /** A line's raw amount for month `m`: its own for the report month; for a closed month the
+   *  server's series (0 when the line had nothing); null for a month not closed. */
+  private lineAmountAt(line: PlReportLineDto, m: number): number | null {
+    const ym = this.reportYm();
+    if (!ym) return null;
+    if (m === ym.month) return line.amountLocal ?? 0;
+    if (!this.closedMonths().has(m)) return null;
+    return this.catalogueMonthly()[line.catalogueLineCode]?.[m - 1] ?? 0;
+  }
+
+  /**
+   * A line against « Comparer avec », in display currency, each month at its own average rate
+   * (same rule as the KPI cards): the compared amount (a month, or the mean of the months with
+   * a figure), the variance and its tone — favourable/unfavourable like the budget variance.
+   * Null without a comparison; `cmp` null when the compared month is not closed.
+   */
+  private lineCompare(line: PlReportLineDto):
+      { cmp: number | null; diff: number | null; pct: number | null; tone: RecapTone; approximate: boolean } | null {
+    const c = this.compareWith(), ym = this.reportYm();
+    if (c === 'none' || !ym) return null;
+    const none = { cmp: null, diff: null, pct: null, tone: 'neutral' as RecapTone, approximate: false };
+    let cmp: number | null = null, approximate = false;
+    if (c === 'avg') {
+      const months = Array.from({ length: ym.month }, (_, i) => i + 1).filter(m => this.lineAmountAt(line, m) != null);
+      if (!months.length) return none;
+      let sum = 0;
+      for (const m of months) {
+        const d = this.toDisplay(this.lineAmountAt(line, m)!, m);
+        sum += d.amount;
+        approximate ||= d.approximate;
+      }
+      cmp = sum / months.length;
+    } else {
+      const m = Number(c.slice(1));
+      const raw = this.lineAmountAt(line, m);
+      if (raw == null) return none;
+      const d = this.toDisplay(raw, m);
+      cmp = d.amount;
+      approximate = d.approximate;
+    }
+    const cur = this.toDisplay(line.amountLocal ?? 0, ym.month);
+    const diff = cur.amount - cmp;
+    const pct = Math.abs(cmp) > 0.005 ? (diff / Math.abs(cmp)) * 100 : null;
+    const tone: RecapTone = Math.abs(diff) < 0.005 ? 'neutral' : (diff > 0) === this.isRevenue(line) ? 'good' : 'bad';
+    return { cmp, diff, pct, tone, approximate: approximate || cur.approximate };
+  }
+
+  /** « +1 234,00 TND » / « −… » — a signed display-currency amount. */
+  private signedDisplay(v: number, approximate: boolean): string {
+    return `${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${this.fmtDisplay(Math.abs(v), approximate)}`;
+  }
+
+  /** At least one line carries a budget: otherwise the Budget / Écart columns say nothing. */
+  readonly recapHasBudget = computed(() => this.lines().some(l => l.budgetAmountLocal != null));
 
   readonly recapColumns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
@@ -1036,34 +1040,107 @@ export class ReportDetailComponent implements OnInit {
     // Sorted on the raw figures (`_source`), not on the formatted strings — same pattern as
     // the affaire page's TS table.
     const src = (row: TableRow) => row['_source'] as PlReportLineDto;
-    return [
-      { key: 'label',    label: t('REPORTING.DETAIL.RECAP.LINE'),     type: 'text', sortable: true,
+    const cols: TableColumn[] = [
+      { key: 'label',    label: t('REPORTING.DETAIL.RECAP.LINE'),     type: 'custom', sortable: true,
         sortAccessor: row => src(row).sortOrder },
       { key: 'amount',   label: t('REPORTING.DETAIL.RECAP.ACTUAL'),   type: 'text', align: 'right', sortable: true,
         sortAccessor: row => src(row).amountLocal },
-      { key: 'budget',   label: t('REPORTING.DETAIL.RECAP.BUDGET'),   type: 'text', align: 'right', sortable: true,
-        sortAccessor: row => src(row).budgetAmountLocal },
-      { key: 'variance', label: t('REPORTING.DETAIL.RECAP.VARIANCE'), type: 'text', align: 'right', sortable: true,
-        sortAccessor: row => src(row).variancePct },
     ];
+    if (this.recapHasBudget()) {
+      cols.push(
+        { key: 'budget',   label: t('REPORTING.DETAIL.RECAP.BUDGET'),   type: 'text', align: 'right', sortable: true,
+          sortAccessor: row => src(row).budgetAmountLocal },
+        { key: 'variance', label: t('REPORTING.DETAIL.RECAP.VARIANCE'), type: 'custom', align: 'right', sortable: true,
+          sortAccessor: row => this.varianceAmount(src(row)) },
+      );
+    }
+    // « Comparer avec » chosen: the compared amount and the variance against it.
+    const cmpLabel = this.compareLabel(), cmpShort = this.compareShortLabel();
+    if (cmpLabel) {
+      cols.push(
+        { key: 'cmpAmount',   label: cmpLabel, type: 'text', align: 'right', sortable: true,
+          sortAccessor: row => this.lineCompare(src(row))?.cmp ?? null },
+        { key: 'cmpVariance', label: this.translate.instant('REPORTING.DETAIL.RECAP.VARIANCE_VS', { label: cmpShort ?? cmpLabel }),
+          type: 'custom', align: 'right', sortable: true,
+          sortAccessor: row => this.lineCompare(src(row))?.diff ?? null },
+      );
+    }
+    cols.push({ key: 'commentary', label: t('REPORTING.DETAIL.RECAP.COMMENTARY'), type: 'custom', align: 'center', width: '120px' });
+    return cols;
   });
+
+  /** Revenus / Coûts: real against budget, each line in its own sign convention. */
+  readonly recapSummary = computed<KpiTile[]>(() => {
+    this.translate.currentLang();
+    this.displaySvc.selectedCurrency();
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const hasBudget = this.recapHasBudget();
+    const sides: { key: 'REVENUE' | 'COSTS'; revenue: boolean; icon: string }[] = [
+      { key: 'REVENUE', revenue: true,  icon: 'trending_up' },
+      { key: 'COSTS',   revenue: false, icon: 'trending_down' },
+    ];
+    return sides.map(side => {
+      const lines = this.lines().filter(l => this.isRevenue(l) === side.revenue);
+      const actual = lines.reduce((s, l) => s + (l.amountLocal ?? 0), 0);
+      const budgeted = lines.filter(l => l.budgetAmountLocal != null);
+      const budget = budgeted.reduce((s, l) => s + (l.budgetAmountLocal ?? 0), 0);
+      let delta: MetricDelta | null = null, deltaColor: string | undefined;
+      const cmpShort = this.compareShortLabel();
+      if (cmpShort) {
+        // « Comparer avec » chosen: the side against the compared month (or average), each
+        // line at its own month's rate — the budget stays in the table.
+        const compared = lines.map(l => this.lineCompare(l)).filter(c => c?.cmp != null);
+        if (!compared.length) {
+          delta = { value: t('REPORTING.DETAIL.SUMMARY.NO_COMPARE_DATA', { label: cmpShort }), direction: 'neutral' };
+          deltaColor = 'text-on-surface-variant';
+        } else {
+          const diff = compared.reduce((s, c) => s + (c!.diff ?? 0), 0);
+          const base = compared.reduce((s, c) => s + (c!.cmp ?? 0), 0);
+          const approximate = compared.some(c => c!.approximate);
+          const flat = Math.abs(diff) < 0.005;
+          const pct = Math.abs(base) > 0.005 ? ` (${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff / base * 100).toFixed(1)} %)` : '';
+          delta = {
+            value: t('REPORTING.DETAIL.RECAP.VS_COMPARE', { diff: this.signedDisplay(diff, approximate), label: cmpShort }) + pct,
+            direction: flat ? 'neutral' : diff > 0 ? 'up' : 'down',
+          };
+          deltaColor = flat ? 'text-on-surface-variant' : (diff > 0) === side.revenue ? 'text-success' : 'text-danger';
+        }
+      } else if (hasBudget && budgeted.length) {
+        const diff = actual - budget;
+        const pct = Math.abs(budget) > 0.005 ? ` (${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff / budget * 100).toFixed(1)} %)` : '';
+        const good = Math.abs(diff) < 0.005 ? null : (diff > 0) === side.revenue;
+        delta = {
+          value: t('REPORTING.DETAIL.RECAP.VS_BUDGET', { budget: this.money(budget) }) + pct,
+          direction: Math.abs(diff) < 0.005 ? 'neutral' : diff > 0 ? 'up' : 'down',
+        };
+        // Literal class names only (Tailwind).
+        deltaColor = good == null ? 'text-on-surface-variant' : good ? 'text-success' : 'text-danger';
+      }
+      return {
+        label: t(`REPORTING.DETAIL.RECAP.SUMMARY_${side.key}`, { n: lines.length }),
+        value: this.money(actual),
+        delta,
+        options: { icon: side.icon,
+                   iconColor: side.revenue ? 'text-teal' : 'text-secondary',
+                   iconBg:    side.revenue ? 'bg-teal/10' : 'bg-secondary/10',
+                   ...(deltaColor ? { deltaColor } : {}) },
+      };
+    });
+  });
+
+  /** Open the Commentaires tab on this line's card: opened, every other card closed, and
+   *  scrolled into view once the tab has rendered. */
+  openLineCommentary(line: PlReportLineDto): void {
+    this.commentaryTab.set('lines');
+    this.lineOpen.set({ [line.id]: true });
+    this.activeTab.set('commentaires');
+    afterNextRender({
+      read: () => document.getElementById(`line-commentary-${line.id}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+    }, { injector: this.injector });
+  }
 
   // ── Template table — the workbook's own rows, labels and signs, month + YTD ──
-
-  readonly templateColumns = computed<TableColumn[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    const month = this.report()?.periodMonth;
-    const year = this.report()?.periodYear;
-    const monthLabel = month && year
-      ? new Date(year, month - 1, 1).toLocaleDateString(this.translate.currentLang() || 'fr', { month: 'long', year: 'numeric' })
-      : t('REPORTING.DETAIL.TEMPLATE.MONTH');
-    return [
-      { key: 'label', label: t('REPORTING.DETAIL.TEMPLATE.LINE'),  type: 'custom' },
-      { key: 'month', label: monthLabel,                            type: 'custom', align: 'right' },
-      { key: 'ytd',   label: t('REPORTING.DETAIL.TEMPLATE.YTD'),   type: 'custom', align: 'right' },
-    ];
-  });
 
   private formatTemplateValue(row: PlTemplateRowDto, v: number | null): string {
     if (v == null) return '—';
@@ -1073,45 +1150,6 @@ export class ReportDetailComponent implements OnInit {
     if (row.style === 'BALANCE') return this.money(v, this.periodStockAt());
     return this.money(v);
   }
-
-  /** YTD d'une ligne de flux : chaque mois converti à son propre taux moyen puis additionné, comme
-   *  le P&L ; sans détail mensuel (ancien serveur), au taux du mois de la période. */
-  private formatTemplateYtd(row: PlTemplateRowDto): string {
-    const v = row.ytd;
-    const months = row.monthly;
-    const y = this.period()?.periodYear ?? this.report()?.periodYear;
-    if (v == null || row.style === 'PERCENT' || row.style === 'COUNT' || row.style === 'BALANCE'
-        || !months?.length || !y) {
-      return this.formatTemplateValue(row, v);
-    }
-    const target = this.displaySvc.selectedCurrency();
-    const sum = sumInCurrency(this.rates, target, months
-      .map((amount, i) => ({ amount: amount ?? 0, currency: this.reportingCurrency(),
-                             at: `${y}-${String(i + 1).padStart(2, '0')}` }))
-      .filter(m => m.amount !== 0));
-    return this.currency.transform(sum.amount, target, undefined, sum.approximate);
-  }
-
-  readonly templateTableRows = computed<TableRow[]>(() => this.templateRows().map(row => ({
-    id:     row.excelRow,
-    label:  row.label,
-    month:  this.formatTemplateValue(row, row.month),
-    ytd:    this.formatTemplateYtd(row),
-    _strong: row.style === 'SUBTOTAL' || row.style === 'TOTAL',
-    _total:  row.style === 'TOTAL',
-    _negative: (row.month ?? 0) < 0,
-    _negativeYtd: (row.ytd ?? 0) < 0,
-  })));
-
-  readonly templateConfig = computed<TableConfig>(() => ({
-    showHeader:   false,
-    hoverable:    true,
-    loading:      this.isLoadingTemplate(),
-    skeletonRows: 22,
-    emptyMessage: this.translate.instant(this.templateError()
-      ? 'REPORTING.DETAIL.TEMPLATE.LOAD_ERROR'
-      : 'REPORTING.EMPTY'),
-  }));
 
   // ── Toolbars (search + filter panel) of the three tables ─────────────────
 
@@ -1147,15 +1185,21 @@ export class ReportDetailComponent implements OnInit {
 
   readonly recapFilterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    // With « Comparer avec », the variance against that month can be filtered too.
+    const cmpShort = this.compareShortLabel();
     return [{
       name:    'variance',
       label:   t('REPORTING.DETAIL.TOOLBAR.VARIANCE'),
       type:    'select',
       options: [
-        { value: 'over',      label: t('REPORTING.DETAIL.TOOLBAR.VARIANCE_OVER') },
-        { value: 'under',     label: t('REPORTING.DETAIL.TOOLBAR.VARIANCE_UNDER') },
+        { value: 'good',      label: t('REPORTING.DETAIL.RECAP.FAVOURABLE') },
+        { value: 'bad',       label: t('REPORTING.DETAIL.RECAP.UNFAVOURABLE') },
         { value: 'no-budget', label: t('REPORTING.DETAIL.TOOLBAR.NO_BUDGET') },
+        ...(cmpShort ? [
+          { value: 'cmp-good', label: t('REPORTING.DETAIL.RECAP.FAVOURABLE_VS', { label: cmpShort }) },
+          { value: 'cmp-bad',  label: t('REPORTING.DETAIL.RECAP.UNFAVOURABLE_VS', { label: cmpShort }) },
+        ] : []),
       ],
     }, {
       name: 'amountMin', label: t('REPORTING.DETAIL.TOOLBAR.AMOUNT_MIN'), type: 'text',
@@ -1191,21 +1235,54 @@ export class ReportDetailComponent implements OnInit {
     const q = this.recapSearch().trim().toLowerCase(), variance = this.recapVariance();
     const min = parseAmount(this.recapAmountMin()), max = parseAmount(this.recapAmountMax());
     return this.sortedLines().filter(l =>
-      (variance !== 'over'      || (l.variancePct ?? 0) > 0) &&
-      (variance !== 'under'     || (l.variancePct ?? 0) < 0) &&
+      (variance !== 'good'      || this.varianceTone(l) === 'good') &&
+      (variance !== 'bad'       || this.varianceTone(l) === 'bad') &&
       (variance !== 'no-budget' || l.budgetAmountLocal == null) &&
+      // The « vs month » filters only bite while a comparison is chosen.
+      (variance !== 'cmp-good'  || !this.compareLabel() || this.lineCompare(l)?.tone === 'good') &&
+      (variance !== 'cmp-bad'   || !this.compareLabel() || this.lineCompare(l)?.tone === 'bad') &&
       inAmountRange(l.amountLocal, min, max) &&
-      (!q || `${l.catalogueLineLabelFr} ${l.catalogueLineCode}`.toLowerCase().includes(q)));
+      (!q || `${this.lineLabel(l)} ${l.catalogueLineCode}`.toLowerCase().includes(q)));
   });
 
-  readonly recapRows = computed<TableRow[]>(() => this.filteredLines().map(line => ({
-    id:       line.id,
-    label:    line.catalogueLineLabelFr,
-    amount:   this.money(line.amountLocal),
-    budget:   line.budgetAmountLocal != null ? this.money(line.budgetAmountLocal) : '—',
-    variance: this.formatVariancePct(line.variancePct),
-    _source:  line,
-  })));
+  readonly recapRows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    this.displaySvc.selectedCurrency();
+    const t = (k: string) => this.translate.instant(k);
+    const commentaries = this.commentaries();
+    return this.filteredLines().map(line => {
+      const d = this.varianceAmount(line);
+      const tone = this.varianceTone(line);
+      const pct = line.variancePct;
+      const c = commentaries.find(x => x.catalogueLineId === line.catalogueLineId) ?? null;
+      const empty = !c?.narrative?.trim();
+      // « Comparer avec »: the compared amount and the variance, toned like the budget one.
+      const cp = this.lineCompare(line);
+      const cmpTone: RecapTone = cp?.tone ?? 'neutral';
+      return {
+        cmpAmount:          cp?.cmp != null ? this.fmtDisplay(cp.cmp, cp.approximate) : '—',
+        cmpVarianceAmount:  cp?.diff != null ? this.signedDisplay(cp.diff, cp.approximate) : '—',
+        cmpVariancePct:     cp?.pct != null ? `${cp.pct > 0 ? '+' : cp.pct < 0 ? '−' : ''}${Math.abs(cp.pct).toFixed(1)} %` : null,
+        cmpTone,
+        cmpToneLabel: cmpTone === 'neutral' ? ''
+          : t(cmpTone === 'good' ? 'REPORTING.DETAIL.RECAP.FAVOURABLE' : 'REPORTING.DETAIL.RECAP.UNFAVOURABLE'),
+        id:        line.id,
+        label:     this.lineLabel(line),
+        side:      t(this.isRevenue(line) ? 'REPORTING.DETAIL.RECAP.SIDE_REVENUE' : 'REPORTING.DETAIL.RECAP.SIDE_COST'),
+        amount:    this.money(line.amountLocal),
+        budget:    line.budgetAmountLocal != null ? this.money(line.budgetAmountLocal) : '—',
+        varianceAmount: d == null ? '—'
+          : `${d > 0.005 ? '+' : d < -0.005 ? '−' : ''}${this.money(Math.abs(d))}`,
+        variancePct: pct == null ? null : `${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toFixed(1)} %`,
+        tone,
+        toneLabel: tone === 'neutral' ? '' : t(tone === 'good' ? 'REPORTING.DETAIL.RECAP.FAVOURABLE' : 'REPORTING.DETAIL.RECAP.UNFAVOURABLE'),
+        // Commentary state: none generated / emptied (to write) / reviewed by a person /
+        // still the automatic text.
+        commentary: !c ? 'none' : empty ? 'todo' : this.isReviewed(c) ? 'reviewed' : 'auto',
+        _source:   line,
+      };
+    });
+  });
 
   /** Same table setup as the affaire page's TS tab: `tableTools` brings resizable columns
    *  and rows, the column picker, the reset button and a stable `rowId`. */
@@ -1275,7 +1352,7 @@ export class ReportDetailComponent implements OnInit {
   }
 
   /** « Comparer avec » — none by default (no delta); the year's earlier months; the monthly
-   *  average. Kept in the address (`?cmp=`). */
+   *  average. Starts empty on every report (see `compareWith`). */
   readonly compareOptions = computed<SelectOption[]>(() => {
     this.translate.currentLang();
     const ym = this.reportYm();
@@ -1289,11 +1366,9 @@ export class ReportDetailComponent implements OnInit {
     return opts;
   });
 
-  // Empty list until the report is known: `tabParam` only validates a non-empty list, so a
-  // shared `?cmp=m11` survives the load instead of falling back to « none » meanwhile.
-  compareWith = tabParam<CompareId>(
-    computed(() => this.reportYm() ? this.compareOptions().map(o => o.value as CompareId) : []),
-    'none', { param: 'cmp' });
+  /** Always starts empty (« Aucune »), on every report: not kept in the address, so neither a
+   *  reload nor a shared link opens the page on a comparison. `load` resets it per report. */
+  readonly compareWith = signal<CompareId>('none');
 
   onCompareSelected(values: string[]): void {
     const v = values[0] as CompareId | undefined;
@@ -1398,11 +1473,15 @@ export class ReportDetailComponent implements OnInit {
       const r = rows.get(def.row);
       const neg = (r?.month ?? 0) < 0;
       const d = cmpLabel ? this.delta(def) : null;
+      // A month is chosen but has no figure (period not closed): say so instead of nothing.
+      const noData = !!cmpLabel && !d && r?.month != null;
       return {
         // Short label (« CA brut 1 ») so the 7 cards hold on one row.
         label: this.translate.instant(`REPORTING.DETAIL.SUMMARY.SHORT.${def.key}`),
         value: loading && !r ? '…' : r ? this.accounting(this.formatTemplateValue(r, r.month), neg && !def.pct) : '—',
-        delta: d ? { value: `${d.rel ?? d.abs} vs ${cmpLabel}`, direction: d.trend === 'flat' ? 'neutral' : d.trend } : null,
+        delta: d ? { value: `${d.rel ?? d.abs} vs ${cmpLabel}`, direction: d.trend === 'flat' ? 'neutral' : d.trend }
+          : noData ? { value: this.translate.instant('REPORTING.DETAIL.SUMMARY.NO_COMPARE_DATA', { label: cmpLabel }), direction: 'neutral' }
+          : null,
         options: neg
           ? { icon: def.icon, iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
           : { icon: def.icon, ...TONES[def.tone] },
@@ -1581,151 +1660,12 @@ export class ReportDetailComponent implements OnInit {
 
   readonly hasChartData = computed(() => this.chartBars().some(b => b.value !== 0));
 
-  // ── Vue générale : sections du classeur (colonne B), groupes (colonne D) en cartes ──
-
-  /** Section shown in the overview's pill bar (`?section=`), Income Statement first. */
-  overviewSection = tabParam<TplSectionId>(TEMPLATE_SECTIONS.map(s => s.id), 'income', { param: 'section' });
-
-  readonly overviewSectionTabs = computed<TabItem[]>(() => {
-    this.translate.currentLang();
-    return TEMPLATE_SECTIONS.map(s => ({
-      id: s.id, icon: s.icon, label: this.translate.instant(`REPORTING.DETAIL.SECTIONS.${s.id.toUpperCase()}`),
-    }));
-  });
-
-  /** Collapsed statement groups (`<section>.<group>` keys) — all open by default. */
-  private readonly collapsedGroups = signal<ReadonlySet<string>>(new Set());
-
-  toggleGroup(key: string): void {
-    this.collapsedGroups.update(set => {
-      const next = new Set(set);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  }
-
-  /** A Template row's label in the UI language (`SECTIONS.ROW.<excelRow>`), the server's
-   *  English workbook label when no translation exists. */
-  private rowLabel(r: PlTemplateRowDto): string {
-    const key = `REPORTING.DETAIL.SECTIONS.ROW.${r.excelRow}`;
-    const t = this.translate.instant(key);
-    return t && t !== key ? t : r.label;
-  }
-
   /** Excel's accounting format: a negative amount in parentheses, without its minus sign. */
   private accounting(formatted: string, negative: boolean): string {
     if (!negative) return formatted;
     const unsigned = formatted.replace(/[-−‐]/, '').trim();
     return `(${unsigned})`;
   }
-
-  private figure(r: PlTemplateRowDto): StmtFigure {
-    const money = r.style !== 'PERCENT' && r.style !== 'COUNT';
-    const negative = (r.month ?? 0) < 0;
-    const negativeYtd = (r.ytd ?? 0) < 0;
-    return {
-      month: this.accounting(this.formatTemplateValue(r, r.month), money && negative),
-      ytd:   this.accounting(this.formatTemplateYtd(r), money && negativeYtd),
-      negative, negativeYtd,
-    };
-  }
-
-  /** Every section as a statement table (or headline tiles), formatted like the Template tab.
-   *  Rows the server did not send are skipped; a group left without rows disappears. */
-  readonly overviewSections = computed<TplSectionVm[]>(() => {
-    this.translate.currentLang();
-    const byRow = this.templateByRow();
-    const collapsed = this.collapsedGroups();
-    const t = (k: string) => this.translate.instant(k);
-
-    return TEMPLATE_SECTIONS.map(s => {
-      const present = (rows: number[]) =>
-        rows.map(n => byRow.get(n)).filter((r): r is PlTemplateRowDto => !!r);
-
-      if (s.layout === 'tiles') {
-        const tiles = s.groups.flatMap(g => present(g.rows)).map(r => ({
-          key: String(r.excelRow),
-          label: this.rowLabel(r),
-          month: this.formatTemplateValue(r, r.month),
-          ytd: this.formatTemplateYtd(r),
-          negative: (r.month ?? 0) < 0,
-        }));
-        return { id: s.id, layout: s.layout, rows: [], tiles };
-      }
-
-      const rows: StmtRowVm[] = [];
-      for (const g of s.groups) {
-        const lines = present(g.rows);
-        if (!lines.length) continue;
-        const key = `${s.id}.${g.key}`;
-
-        if (g.kind === 'total') {
-          // EBITDA's band carries EBITDA % (row 42) as a chip instead of a row of its own.
-          const [main, pct] = lines;
-          rows.push({
-            kind: 'total', key, label: this.rowLabel(main), grand: g.key === 'EBITDA',
-            extra: pct ? this.formatTemplateValue(pct, pct.month) : null,
-            ...this.figure(main),
-          });
-        } else if (g.kind === 'line') {
-          for (const r of lines) {
-            rows.push({ kind: 'line', key: `${key}.${r.excelRow}`, label: this.rowLabel(r),
-                        indent: false, strong: false, ...this.figure(r) });
-          }
-        } else if (g.kind === 'lead') {
-          // The group's own total first, in bold; its « of which » rows indented below.
-          const [lead, ...rest] = lines;
-          rows.push({ kind: 'line', key: `${key}.${lead.excelRow}`, label: this.rowLabel(lead),
-                      indent: false, strong: true, ...this.figure(lead) });
-          for (const r of rest) {
-            rows.push({ kind: 'line', key: `${key}.${r.excelRow}`, label: this.rowLabel(r),
-                        indent: true, strong: false, ...this.figure(r) });
-          }
-        } else {
-          const open = !collapsed.has(key);
-          rows.push({ kind: 'header', key, label: t(`REPORTING.DETAIL.SECTIONS.GROUP.${g.key}`),
-                      open, count: lines.length });
-          if (open) {
-            for (const r of lines) {
-              rows.push({ kind: 'line', key: `${key}.${r.excelRow}`, label: this.rowLabel(r),
-                          indent: true, strong: false, ...this.figure(r) });
-            }
-          }
-        }
-      }
-      return { id: s.id, layout: s.layout, rows, tiles: [] };
-    });
-  });
-
-  /** Column headings of the statement: « Déc. 2026 » / « Cumul 2026 ». */
-  readonly statementColumns = computed(() => {
-    this.translate.currentLang();
-    const r = this.report();
-    if (!r) return { month: '', ytd: '' };
-    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
-    const m = new Date(r.periodYear, r.periodMonth - 1, 1).toLocaleDateString(locale, { month: 'short', year: 'numeric' });
-    return {
-      month: m.charAt(0).toUpperCase() + m.slice(1),
-      ytd:   this.translate.instant('REPORTING.DETAIL.SECTIONS.YTD_YEAR', { year: r.periodYear }),
-    };
-  });
-
-  readonly activeOverviewSection = computed(() =>
-    this.overviewSections().find(s => s.id === this.overviewSection()) ?? null);
-
-  /** The open section's name — the statement table's `<caption>` (screen readers). */
-  readonly activeSectionLabel = computed(() =>
-    this.overviewSectionTabs().find(t => t.id === this.overviewSection())?.label ?? '');
-
-  /** « Décembre 2026 » — the month the section cards' main values belong to. */
-  readonly overviewMonthLabel = computed(() => {
-    this.translate.currentLang();
-    const r = this.report();
-    if (!r) return '';
-    const s = new Date(r.periodYear, r.periodMonth - 1, 1).toLocaleDateString(
-      this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' });
-    return s.charAt(0).toUpperCase() + s.slice(1);
-  });
 
   // ── Drawer « Activité » : avancement du workflow + commentaires rédigés ──
 
@@ -1737,7 +1677,7 @@ export class ReportDetailComponent implements OnInit {
       title:      this.translate.instant('REPORTING.DETAIL.ACTIVITY.TITLE'),
       icon:       'timeline',
       side:       'right',
-      width:      '400px',
+      width:      '440px',
       showToggle: false,
       closeLabel: this.translate.instant('REPORTING.DETAIL.CLOSE'),
     };
@@ -1748,6 +1688,146 @@ export class ReportDetailComponent implements OnInit {
     this.activityOpen.set(false);
     this.activeTab.set('commentaires');
   }
+
+  // ── Historique du tiroir « Activité » : valeurs, statut, commentaires, téléchargements ──
+
+  readonly activity        = signal<PlReportActivityEntry[] | null>(null);
+  readonly activityLoading = signal(false);
+  readonly activityError   = signal(false);
+  readonly activityFilter  = signal<ActivityFilter>('all');
+  /** The report id the timeline was last fetched for. */
+  private activityLoadedFor: number | null = null;
+
+  /** Reloaded at every opening: what happened since (a save, a download) is there. */
+  private loadActivity(reportId: number): void {
+    this.activityLoading.set(true);
+    this.activityError.set(false);
+    this.reportSvc.getActivity(reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => {
+        this.activity.set(list);
+        this.activityLoading.set(false);
+      },
+      error: () => {
+        this.activityError.set(true);
+        this.activityLoading.set(false);
+      },
+    });
+  }
+
+  retryActivity(): void {
+    const id = this.report()?.id;
+    if (id != null) this.loadActivity(id);
+  }
+
+  readonly activityFilterTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const list = this.activity() ?? [];
+    const count = (k: PlActivityKind) => {
+      const n = list.filter(e => e.kind === k).length;
+      return n ? { count: n } : {};
+    };
+    return [
+      { id: 'all',      label: t('REPORTING.DETAIL.ACTIVITY.FILTER.ALL') },
+      { id: 'VALUE',    label: t('REPORTING.DETAIL.ACTIVITY.FILTER.VALUE'),    ...count('VALUE') },
+      { id: 'STATUS',   label: t('REPORTING.DETAIL.ACTIVITY.FILTER.STATUS'),   ...count('STATUS') },
+      { id: 'COMMENT',  label: t('REPORTING.DETAIL.ACTIVITY.FILTER.COMMENT'),  ...count('COMMENT') },
+      { id: 'DOWNLOAD', label: t('REPORTING.DETAIL.ACTIVITY.FILTER.DOWNLOAD'), ...count('DOWNLOAD') },
+    ];
+  });
+
+  onActivityFilter(id: string): void {
+    this.activityFilter.set(id as ActivityFilter);
+  }
+
+  /** A Template row's name in the UI language, the workbook's English label otherwise. */
+  private templateRowName(excelRow: number | null): string {
+    if (excelRow == null) return '—';
+    const key = `REPORTING.DETAIL.SECTIONS.ROW.${excelRow}`;
+    const t = this.translate.instant(key);
+    if (t && t !== key) return t;
+    return this.templateByRow().get(excelRow)?.label
+      ?? this.translate.instant('REPORTING.DETAIL.ACTIVITY.ROW_N', { n: excelRow });
+  }
+
+  /** An override value in the entity currency (what was typed), like the Template tab. */
+  private activityValue(excelRow: number | null, v: number | null): string {
+    if (v == null) return '—';
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const style = excelRow == null ? null : this.templateByRow().get(excelRow)?.style;
+    if (style === 'PERCENT') {
+      return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(v * 100)} %`;
+    }
+    if (style === 'COUNT') return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v);
+    const n = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(v));
+    return `${v < 0 ? `(${n})` : n} ${this.reportingCurrency()}`;
+  }
+
+  /** The commentary's line (or cross-cutting section) name. */
+  private commentaryTarget(id: number | null): string {
+    const c = id == null ? null : this.commentaries().find(x => x.id === id);
+    if (!c) return this.translate.instant('REPORTING.DETAIL.ACTIVITY.A_COMMENTARY');
+    if (c.catalogueLineId != null) {
+      const line = this.lines().find(l => l.catalogueLineId === c.catalogueLineId);
+      if (line) return this.lineLabel(line);
+    }
+    return this.sectionLabel(c.sectionType as VarianceSectionType | null)
+      || this.translate.instant('REPORTING.DETAIL.ACTIVITY.A_COMMENTARY');
+  }
+
+  private dateTime(iso: string | null): string {
+    if (!iso) return '';
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    return new Date(iso).toLocaleString(locale, {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+  }
+
+  readonly activityItems = computed<ActivityItemVm[]>(() => {
+    this.translate.currentLang();
+    const list = this.activity() ?? [];
+    const filter = this.activityFilter();
+    const ym = this.reportYm();
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    return list
+      .filter(e => filter === 'all' || e.kind === filter)
+      .map((e, i) => {
+        const base = { key: `${i}-${e.kind}-${e.at}`, author: e.author ?? t('REPORTING.DETAIL.ACTIVITY.SYSTEM_USER'),
+                       when: this.dateTime(e.at), change: null as string | null, quote: null as string | null };
+        switch (e.kind) {
+          case 'VALUE': {
+            const month = ym && e.month ? this.monthName(ym.year, e.month, 'long') : '';
+            const before = this.activityValue(e.excelRow, e.previousValue);
+            const after = this.activityValue(e.excelRow, e.value);
+            return {
+              ...base, icon: e.action === 'REVERTED' ? 'undo' : 'edit', tone: 'value' as const,
+              title: t(`REPORTING.DETAIL.ACTIVITY.VALUE.${e.action}`, { row: this.templateRowName(e.excelRow), month }),
+              change: e.action === 'CREATED' ? after : e.action === 'REVERTED' ? before : `${before} → ${after}`,
+              quote: e.comment,
+            };
+          }
+          case 'STATUS':
+            return {
+              ...base, icon: STATUS_ICON[e.action] ?? 'flag', tone: 'status' as const,
+              title: t(`REPORTING.DETAIL.ACTIVITY.STATUS.${e.action}`), quote: e.detail,
+            };
+          case 'COMMENT': {
+            const text = (e.comment ?? '').trim();
+            return {
+              ...base, icon: 'rate_review', tone: 'comment' as const,
+              title: t(`REPORTING.DETAIL.ACTIVITY.COMMENT.${e.action}`, { target: this.commentaryTarget(e.commentaryId) }),
+              quote: text ? (text.length > 160 ? `${text.slice(0, 160)}…` : text)
+                          : (e.action === 'UPDATED' ? t('REPORTING.DETAIL.ACTIVITY.COMMENT_EMPTIED') : null),
+            };
+          }
+          default:
+            return {
+              ...base, icon: 'download', tone: 'download' as const,
+              title: t(`REPORTING.DETAIL.ACTIVITY.DOWNLOAD.${e.action}`),
+            };
+        }
+      });
+  });
 
   // ── Tabs — the active one lives in `?tab=` (same as the affaire / supplier pages) ──
 
@@ -1763,27 +1843,11 @@ export class ReportDetailComponent implements OnInit {
       { id: 'template',     label: t('REPORTING.DETAIL.TABS.TEMPLATE') },
       { id: 'recap',        label: t('REPORTING.DETAIL.TABS.RECAP'),        ...count(this.lines().length) },
       { id: 'commentaires', label: t('REPORTING.DETAIL.TABS.COMMENTARIES'), ...count(this.commentaries().length) },
-      // « Réserve » : le classeur par sections (ex-Vue générale), gardé tel quel en attendant
-      // sa fusion avec la grille « Personnalisée ».
-      { id: 'reserve',      label: t('REPORTING.DETAIL.TABS.RESERVE') },
     ];
   });
 
   /** `tabParam` and not a bare signal: a link to one tab can be shared and survives a reload. */
   activeTab = tabParam<ReportTab>(computed(() => this.tabs().map(t => t.id as ReportTab)), 'overview');
-
-  /** Template tab: « Système » (the read-only view above, unchanged) or « Personnalisée »
-   *  (Excel-like grid with overrides of closed months). Own URL key (`?tpl=`). */
-  readonly templateModeTabs = computed<TabItem[]>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    return [
-      { id: 'system', icon: 'lock',      label: t('REPORTING.DETAIL.TEMPLATE_CUSTOM.MODE_SYSTEM') },
-      { id: 'custom', icon: 'edit_note', label: t('REPORTING.DETAIL.TEMPLATE_CUSTOM.MODE_CUSTOM') },
-    ];
-  });
-
-  templateMode = tabParam<'system' | 'custom'>(['system', 'custom'], 'system', { param: 'tpl' });
 
   /** The two parts of the commentary tab, same pill sub-tabs as the treasury one (`?comment=`).
    *  Both lists are already loaded with the report — switching costs no call. */
@@ -1804,26 +1868,125 @@ export class ReportDetailComponent implements OnInit {
 
   // ── Overview tab ─────────────────────────────────────────────────────────
 
-  readonly workflowSteps = computed<WorkflowStep[]>(() => {
+  // ── Carte « Workflow » : étapes, état, prochaine action — par statut et par droit ──
+
+  /** The version that replaced this one (SUPERSEDED only), found in the pays' report list. */
+  readonly newerVersion = signal<PlReportDto | null>(null);
+
+  /** Commentaries a person still has to look at: empty, or the generated text never saved. */
+  readonly commentariesToReview = computed(() =>
+    this.commentaries().filter(c => !(c.narrative ?? '').trim() || !this.isReviewed(c)).length);
+
+  /** The large button: the one workflow step the viewer may take (statuses are exclusive). */
+  readonly workflowPrimary = computed<WorkflowActionVm | null>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const base = { variant: 'primary' as const, size: 'lg' as const, fullWidth: true,
+                   loading: this.actionSaving(), disabled: this.actionSaving() };
+    if (this.canSubmit()) {
+      const again = this.status() === 'AMENDMENT_REQUESTED';
+      return { id: 'submit', run: () => this.confirmStep('SUBMIT'),
+               options: { ...base, iconStart: 'send',
+                          label: t(again ? 'REPORTING.DETAIL.WORKFLOW.RESUBMIT' : 'REPORTING.DETAIL.ACTIONS.SUBMIT') } };
+    }
+    if (this.canEndorse()) {
+      return { id: 'endorse', run: () => this.confirmStep('ENDORSE'),
+               options: { ...base, iconStart: 'verified', label: t('REPORTING.DETAIL.ACTIONS.ENDORSE') } };
+    }
+    if (this.canAccept()) {
+      return { id: 'accept', run: () => this.confirmStep('ACCEPT'),
+               options: { ...base, iconStart: 'task_alt', label: t('REPORTING.DETAIL.ACTIONS.ACCEPT') } };
+    }
+    return null;
+  });
+
+  /** Smaller buttons under it: send back, reopen, and the links between versions. */
+  readonly workflowSecondary = computed<WorkflowActionVm[]>(() => {
     const r = this.report();
     if (!r) return [];
     this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    const pos = WORKFLOW_POSITION[r.status] ?? 0;
-    const accepted = r.status === 'GROUP_ACCEPTED' || r.status === 'SUPERSEDED';
-    const steps: [string, string | null][] = [
-      ['REPORTING.DETAIL.OVERVIEW.STEP.DRAFT',    r.createdAt],
-      ['REPORTING.DETAIL.OVERVIEW.STEP.SUBMITTED', r.submittedAt],
-      ['REPORTING.DETAIL.OVERVIEW.STEP.ENDORSED',  r.cdEndorsedAt],
-      ['REPORTING.DETAIL.OVERVIEW.STEP.ACCEPTED',  r.groupAcceptedAt],
-    ];
-    return steps.map(([key, at], i) => ({
-      label: t(key),
-      date:  at && i <= pos ? this.formatDate(at) : null,
-      // The last step is "done", not "current", once Group accepted: nothing is pending.
-      state: i < pos || (accepted && i === pos) ? 'done' : i === pos ? 'current' : 'todo',
-    }));
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const saving = this.actionSaving();
+    const list: WorkflowActionVm[] = [];
+    if (this.canRequestAmendment()) {
+      list.push({ id: 'amend', run: () => this.openRequestAmendmentModal(),
+                  options: { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'undo', disabled: saving,
+                             label: t('REPORTING.DETAIL.ACTIONS.REQUEST_AMENDMENT') } });
+    }
+    const next = this.newerVersion();
+    if (r.status === 'SUPERSEDED' && next) {
+      list.push({ id: 'newer', run: () => this.openVersion(next.id),
+                  options: { variant: 'primary', size: 'md', fullWidth: true, iconEnd: 'arrow_forward',
+                             label: t('REPORTING.DETAIL.WORKFLOW.OPEN_NEWER', { n: next.version }) } });
+    }
+    if (this.canReopen()) {
+      list.push({ id: 'reopen', run: () => this.openReopenModal(),
+                  options: { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'lock_open', disabled: saving,
+                             label: t('REPORTING.DETAIL.ACTIONS.REOPEN') } });
+    }
+    if (r.previousVersionId != null) {
+      const prevId = r.previousVersionId;
+      list.push({ id: 'previous', run: () => this.openVersion(prevId),
+                  options: { variant: 'ghost', size: 'sm', fullWidth: true, iconStart: 'history',
+                             label: t('REPORTING.DETAIL.WORKFLOW.OPEN_PREVIOUS', { n: r.version - 1 }) } });
+    }
+    return list;
   });
+
+  /** Tools row under the rule: the full workbook (full name as tooltip) and the drawer. */
+  readonly workbookButtonOptions = computed<ButtonOptions>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const busy = this.isExportingWorkbook();
+    return { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'table_chart',
+             loading: busy, disabled: busy || !this.period(),
+             title: t('REPORTING.DETAIL.ACTIONS.EXPORT_WORKBOOK'),
+             label: t('REPORTING.DETAIL.ACTIONS.EXPORT_WORKBOOK_SHORT') };
+  });
+
+  readonly activityButtonOptions = computed<ButtonOptions>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'timeline',
+             title: t('REPORTING.DETAIL.ACTIVITY.TITLE'), label: t('REPORTING.DETAIL.ACTIVITY.BUTTON') };
+  });
+
+  /** Another version of this report, on the same route (the id effect reloads). */
+  openVersion(id: number): void {
+    this.router.navigate(['..', id], { relativeTo: this.route });
+  }
+
+  /** « Revoir » next to the reminder: the line commentaries, first one to review open. */
+  goToReview(): void {
+    const first = this.lineCommentaryVms()
+      .find(vm => vm.commentary && (!(vm.commentary.narrative ?? '').trim() || !this.isReviewed(vm.commentary)));
+    if (first) {
+      this.openLineCommentary(first.line);
+    } else {
+      this.commentaryTab.set('sections');
+      this.activeTab.set('commentaires');
+    }
+  }
+
+  /** Submit / endorse / accept go through a short confirmation: each hands the report on. */
+  private confirmStep(step: ConfirmedStep): void {
+    const t = (k: string) => this.translate.instant(k);
+    const run = { SUBMIT: () => this.submit(), ENDORSE: () => this.endorse(), ACCEPT: () => this.accept() }[step];
+    const again = step === 'SUBMIT' && this.status() === 'AMENDMENT_REQUESTED';
+    this.modals.open({
+      title: t(`REPORTING.DETAIL.WORKFLOW.CONFIRM.${step}_TITLE`),
+      body:  t(`REPORTING.DETAIL.WORKFLOW.CONFIRM.${step}_TEXT`),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        {
+          label: t(again ? 'REPORTING.DETAIL.WORKFLOW.RESUBMIT' : `REPORTING.DETAIL.ACTIONS.${step}`),
+          variant: 'primary',
+          action: ref => { ref.close(); run(); },
+        },
+      ],
+    });
+  }
 
   readonly amendmentRequested = computed(() => this.status() === 'AMENDMENT_REQUESTED');
 
@@ -1997,12 +2160,20 @@ export class ReportDetailComponent implements OnInit {
     const preview = text.length > SECTION_PREVIEW_LENGTH
       ? `${text.slice(0, SECTION_PREVIEW_LENGTH).trimEnd()}…`
       : text;
+    // The server never moves a commentary past DRAFT, so `status` says nothing: what tells
+    // apart the generated text from a checked one is whether a person has saved it.
     const statusLabel =
-      this.isDirty(c)               ? t('REPORTING.DETAIL.SECTION.MODIFIED')
-      : !text                       ? t('REPORTING.DETAIL.SECTION.TO_WRITE')
-      : c.status === 'UNDER_REVIEW' ? t('REPORTING.DETAIL.COMMENTARY.STATUS.UNDER_REVIEW')
-      :                               t('REPORTING.DETAIL.COMMENTARY.STATUS.DRAFT');
+      this.isDirty(c)         ? t('REPORTING.DETAIL.SECTION.MODIFIED')
+      : !text                 ? t('REPORTING.DETAIL.SECTION.TO_WRITE')
+      : this.isReviewed(c)    ? t('REPORTING.DETAIL.COMMENTARY.STATUS.REVIEWED')
+      :                         t('REPORTING.DETAIL.COMMENTARY.STATUS.AUTO');
     return { title, subtitle: preview || undefined, icon, statusLabel };
+  }
+
+  /** A person has saved this commentary at least once: the server stamps `reviewedBy` on the
+   *  first human save (the generated text has no author), `authoredBy` covers hand-written rows. */
+  isReviewed(c: VarianceCommentaryDto): boolean {
+    return c.reviewedBy != null || c.authoredBy != null;
   }
 
   // ── Per-line commentary accordions — same cards, same neutral look ──────
@@ -2029,7 +2200,7 @@ export class ReportDetailComponent implements OnInit {
   /** A line without a generated commentary (only listed with "Afficher toutes les lignes")
    *  has nothing to edit: its card is disabled and says so. */
   lineAccordionOptions(vm: LineCommentaryVm): AccordionCardOptions {
-    const title = vm.line.catalogueLineLabelFr;
+    const title = this.lineLabel(vm.line);
     if (!vm.commentary) {
       return { title, icon: 'notes', disabled: true,
                statusLabel: this.translate.instant('REPORTING.DETAIL.COMMENTARY.NO_COMMENTARY') };
@@ -2057,40 +2228,6 @@ export class ReportDetailComponent implements OnInit {
 
   readonly canReopen = computed(() =>
     this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT') && this.status() === 'GROUP_ACCEPTED');
-
-  /**
-   * The quick-actions card's single large button: the next step of the workflow the viewer
-   * may take. The three statuses are mutually exclusive (DRAFT/AMENDMENT → submit,
-   * SUBMITTED → endorse, CD_ENDORSED → accept), so at most one ever applies.
-   */
-  readonly primaryAction = computed<{ run: () => void; options: ButtonOptions } | null>(() => {
-    this.translate.currentLang();
-    const t = (k: string) => this.translate.instant(k);
-    const base = { variant: 'primary' as const, size: 'lg' as const, fullWidth: true,
-                   loading: this.actionSaving(), disabled: this.actionSaving() };
-    if (this.canSubmit()) {
-      return { run: () => this.submit(),  options: { ...base, iconStart: 'send',         label: t('REPORTING.DETAIL.ACTIONS.SUBMIT') } };
-    }
-    if (this.canEndorse()) {
-      return { run: () => this.endorse(), options: { ...base, iconStart: 'verified',     label: t('REPORTING.DETAIL.ACTIONS.ENDORSE') } };
-    }
-    if (this.canAccept()) {
-      return { run: () => this.accept(),  options: { ...base, iconStart: 'check_circle', label: t('REPORTING.DETAIL.ACTIONS.ACCEPT') } };
-    }
-    return null;
-  });
-
-  readonly amendmentButtonOptions = computed<ButtonOptions>(() => {
-    this.translate.currentLang();
-    return { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'undo', disabled: this.actionSaving(),
-             label: this.translate.instant('REPORTING.DETAIL.ACTIONS.REQUEST_AMENDMENT_SHORT') };
-  });
-
-  readonly reopenButtonOptions = computed<ButtonOptions>(() => {
-    this.translate.currentLang();
-    return { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'lock_open', disabled: this.actionSaving(),
-             label: this.translate.instant('REPORTING.DETAIL.ACTIONS.REOPEN') };
-  });
 
   private runAction(call: (id: number) => { subscribe: (o: { next: (v: PlReportDto) => void; error: (e: unknown) => void }) => void }): void {
     const report = this.report();

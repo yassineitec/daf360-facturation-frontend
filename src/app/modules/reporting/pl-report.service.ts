@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   PlReportDetailDto, PlReportDto, PlTemplateViewDto,
   ReopenReportRequest, RequestAmendmentRequest, TemplateGridDto, TemplateOverrideChange,
+  TemplateOverrideHistoryEntry, PlReportActivityEntry,
 } from './pl-reporting.model';
 
 /**
@@ -44,6 +45,17 @@ export class PlReportService {
    *  Business-rule violations come back as HTTP 422 `{ detail, rule }`. */
   saveTemplateOverrides(id: number, changes: TemplateOverrideChange[]): Observable<TemplateGridDto> {
     return this.http.put<TemplateGridDto>(`${this.base}/pl-reports/${id}/template-overrides`, { changes });
+  }
+
+  /** Every change of one cell (month × Template row of the report's year), newest first. */
+  getTemplateOverrideHistory(id: number, month: number, excelRow: number): Observable<TemplateOverrideHistoryEntry[]> {
+    return this.http.get<TemplateOverrideHistoryEntry[]>(
+      `${this.base}/pl-reports/${id}/template-overrides/history`, { params: { month, excelRow } });
+  }
+
+  /** The « Activité » timeline: values, status changes, commentaries, downloads -- newest first. */
+  getActivity(id: number): Observable<PlReportActivityEntry[]> {
+    return this.http.get<PlReportActivityEntry[]>(`${this.base}/pl-reports/${id}/activity`);
   }
 
   /** Generates a new DRAFT report from a CLOSED period. `FACT_MANAGE_PL_REPORT`. */

@@ -2166,19 +2166,19 @@
       "IDENTITY_TITLE": "Report and workflow",
       "IDENTITY_TEXT": "Country, period, period status, version and creation date; then the submission, endorsement (CD) and acceptance (Group) dates.",
       "ACTIONS_TITLE": "The action at hand",
-      "ACTIONS_TEXT": "The main button depends on the status and your rights: « Submit » (draft or amendment requested), « Endorse » (submitted, Country Director), « Accept » (endorsed, Group). If nothing is yours to do, the card says so.",
-      "AMEND_TITLE": "Amendment and reopening",
-      "AMEND_TEXT": "« Amendment » sends a submitted or endorsed report back to preparation, with a reason. « Reopen » an accepted report: new version (the current one is archived) or correction absorbed by the next month, with a justification.",
+      "ACTIONS_TEXT": "The main button depends on the status and your rights: \"Submit\" (draft or amendment requested), \"Endorse\" (submitted, Country Director), \"Accept\" (endorsed, Group), each with a confirmation. When nothing is yours to do, the card says so.",
+      "AMEND_TITLE": "Amendment, reopening and versions",
+      "AMEND_TEXT": "\"Request an amendment\" sends a submitted or endorsed report back to preparation with a reason (shown in the Activity drawer history). \"Reopen\" an accepted report: new version (the current one is archived) or a correction absorbed by the next month. An archived version links to the current one, and back.",
       "EXPORTS_TITLE": "Export and activity",
-      "EXPORTS_TEXT": "« Full workbook » downloads the 7-sheet P&L. « Activity » opens a panel with the workflow's progress and the commentaries written.",
+      "EXPORTS_TEXT": "\"Full workbook\" downloads the 7-tab P&L. \"Activity\" opens a panel with the workflow progress, the written commentaries and the report history: changed values, status changes, commentaries and downloads. \"Compare with\" picks the month (or the average) the indicators are compared to.",
       "KPIS_TITLE": "The indicators",
       "KPIS_TEXT": "The month's gross revenue 1, gross revenue 2, net revenue, total costs, EBITDA and EBITDA % — rows 15, 24, 29, 38, 40 and 42 of the Template sheet. When a comparison month is picked, each card shows its variance.",
       "TABS_TITLE": "The tabs",
-      "TABS_TEXT": "Overview, Template (workbook), P&L recap, Commentaries and Reserve (the workbook by section). The open tab is kept in the page's address.",
+      "TABS_TEXT": "Overview, Template, P&L recap and Commentaries. Template: the workbook by section, with for the report month the system value, the custom value (editable, with its history) and the year to date; other months of the year can be added as columns. The open tab is kept in the page address.",
       "OVERVIEW_TITLE": "Overview",
       "OVERVIEW_TEXT": "The month compared with another month of the year or the monthly average (« Compare with » also adds the variance on each metric, green = better), a metric's monthly trend, the year to date from revenue to EBITDA and the month's cost breakdown.",
       "RECAP_TITLE": "P&L recap",
-      "RECAP_TEXT": "Each catalogue line: actual, budget and variance. Search and filters (positive, negative variance, no budget, amount).",
+      "RECAP_TEXT": "Each catalogue line: actual, budget and variance. The variance is green when it helps the result (revenue above budget, cost below), red otherwise. With \"Compare with\", two columns add the chosen month's amount (or the average) and the variance against it, same colours; the totals at the top then compare with that month. A month not closed has no figures (\"—\"). Search and filters (favourable, unfavourable, no budget, amount).",
       "COMMENTS_TITLE": "Commentaries",
       "COMMENTS_TEXT": "Variance commentaries, line by line, then the cross-cutting summary (revenue, costs, EBITDA, other points). A text is proposed; with the right to manage the P&L, you correct it then save it.",
       "END_TITLE": "Need help?",
@@ -7239,8 +7239,6 @@
         "SEARCH_RECAP": "Search a line…",
         "NO_MATCH": "No line matches the filter.",
         "VARIANCE": "Variance",
-        "VARIANCE_OVER": "Positive variance",
-        "VARIANCE_UNDER": "Negative variance",
         "NO_BUDGET": "No budget",
         "AMOUNT_MIN": "Min amount",
         "AMOUNT_MAX": "Max amount",
@@ -7249,13 +7247,13 @@
       "PANEL": {
         "ARIA": "P&L report information",
         "REPORT": "Report",
-        "WORKFLOW": "Workflow",
         "PAYS": "Country",
         "PERIOD": "Period",
         "PERIOD_STATUS": "Period status",
         "VERSION": "Version",
         "CREATED": "Created on",
         "PENDING": "Pending",
+        "WORKFLOW": "Workflow",
         "SUBMITTED": "Submitted on",
         "ENDORSED": "Endorsed (CD) on",
         "ACCEPTED": "Accepted (Group) on",
@@ -7266,8 +7264,7 @@
         "OVERVIEW": "Overview",
         "TEMPLATE": "Template (workbook)",
         "RECAP": "P&L recap",
-        "COMMENTARIES": "Commentary",
-        "RESERVE": "Reserve"
+        "COMMENTARIES": "Commentary"
       },
       "TEMPLATE": {
         "HINT": "The rows of the Excel workbook's \"Template\" sheet, with the same labels, signs and amounts: the report's month and the year to date.",
@@ -7277,10 +7274,6 @@
         "LOAD_ERROR": "The Template rows could not be loaded."
       },
       "TEMPLATE_CUSTOM": {
-        "MODE_ARIA": "Template view",
-        "MODE_SYSTEM": "System",
-        "MODE_CUSTOM": "Custom",
-        "HINT": "Only closed months can be edited. System values do not change; the custom Excel applies your values.",
         "LOADING": "Loading the grid…",
         "LOAD_ERROR": "Unable to load the custom grid.",
         "SAVE": "Save",
@@ -7303,11 +7296,8 @@
         "REVERT": "Revert to system value"
       },
       "SECTIONS": {
-        "TITLE": "P&L workbook",
-        "SUB": "{{month}} values and year to date — the same figures as the Template tab and the exported workbook.",
         "TABS_ARIA": "Workbook sections",
         "LINE": "Line",
-        "YTD_YEAR": "YTD {{year}}",
         "LINES": "{{n}} lines",
         "KPIS": "Operational KPIs",
         "INCOME": "Income statement",
@@ -7366,11 +7356,48 @@
       },
       "ACTIVITY": {
         "BUTTON": "Activity",
-        "TITLE": "Report activity"
+        "TITLE": "Report activity",
+        "HISTORY": "History",
+        "LOADING": "Loading the history…",
+        "ERROR": "The history could not be loaded.",
+        "RETRY": "Retry",
+        "EMPTY": "No activity for this filter.",
+        "SYSTEM_USER": "System",
+        "ROW_N": "Row {{n}}",
+        "A_COMMENTARY": "a commentary",
+        "COMMENT_EMPTIED": "Text cleared.",
+        "FILTER": {
+          "ARIA": "Filter the history",
+          "ALL": "All",
+          "VALUE": "Values",
+          "STATUS": "Status",
+          "COMMENT": "Commentaries",
+          "DOWNLOAD": "Downloads"
+        },
+        "VALUE": {
+          "CREATED": "{{row}} · {{month}}: custom value",
+          "UPDATED": "{{row}} · {{month}}: value changed",
+          "REVERTED": "{{row}} · {{month}}: back to the system value"
+        },
+        "STATUS": {
+          "GENERATED": "Report generated",
+          "SUBMITTED": "Report submitted",
+          "ENDORSED": "Endorsed by the CD",
+          "ACCEPTED": "Accepted by the Group",
+          "AMENDMENT_REQUESTED": "Amendment requested",
+          "REOPENED": "Report reopened"
+        },
+        "COMMENT": {
+          "UPDATED": "Commentary changed: {{target}}",
+          "GENERATED": "Commentary drafts generated"
+        },
+        "DOWNLOAD": {
+          "SYSTEM": "System workbook downloaded",
+          "CUSTOM": "Custom workbook downloaded"
+        }
       },
       "OVERVIEW": {
         "OPERATING_COST": "Operating costs",
-        "WORKFLOW_TITLE": "Progress",
         "STEP": {
           "DRAFT": "Draft",
           "SUBMITTED": "Submitted",
@@ -7394,10 +7421,29 @@
       },
       "RECAP": {
         "TITLE": "Recap",
-        "LINE": "Catalogue line",
-        "ACTUAL": "Actual amount",
+        "LINE": "Line",
+        "ACTUAL": "Actual",
         "BUDGET": "Budget",
-        "VARIANCE": "Variance %"
+        "VARIANCE": "Variance",
+        "COMMENTARY": "Commentary",
+        "VS_BUDGET": "Budget {{budget}}",
+        "SUMMARY_REVENUE": "Revenue ({{n}} lines)",
+        "SUMMARY_COSTS": "Costs ({{n}} lines)",
+        "SIDE_REVENUE": "Revenue",
+        "SIDE_COST": "Cost",
+        "FAVOURABLE": "Favourable variance",
+        "UNFAVOURABLE": "Unfavourable variance",
+        "COMMENT_TODO": "Commentary to write: open it in the Commentaries tab",
+        "COMMENT_WRITE": "Write",
+        "NO_BUDGET": "No reference budget is loaded for this month: only the actuals are shown. The Budget and Variance columns appear once a budget is approved.",
+        "COMMENT_AUTO": "Auto",
+        "COMMENT_AUTO_HINT": "Generated text, not reviewed yet: open it in the Commentary tab",
+        "COMMENT_REVIEWED": "Reviewed",
+        "COMMENT_REVIEWED_HINT": "Commentary reviewed by a person: open it in the Commentary tab",
+        "VARIANCE_VS": "Variance vs {{label}}",
+        "VS_COMPARE": "{{diff}} vs {{label}}",
+        "FAVOURABLE_VS": "Favourable vs {{label}}",
+        "UNFAVOURABLE_VS": "Unfavourable vs {{label}}"
       },
       "COMMENTARY": {
         "TITLE": "Variance commentary",
@@ -7411,7 +7457,9 @@
         "NO_LINE_COMMENTARY": "No line carries a commentary yet.",
         "STATUS": {
           "DRAFT": "Draft",
-          "UNDER_REVIEW": "Under review"
+          "UNDER_REVIEW": "Under review",
+          "AUTO": "Auto, to review",
+          "REVIEWED": "Reviewed"
         }
       },
       "SECTION": {
@@ -7432,11 +7480,9 @@
         "REOPEN": "Reopen",
         "REASON_LABEL": "Reason",
         "EXPORT_WORKBOOK": "Export full workbook (7 tabs)",
-        "EXPORTING_WORKBOOK": "Generating workbook…",
+        "EXPORT_WORKBOOK_SHORT": "Full workbook",
         "QUICK_TITLE": "Quick actions",
-        "NOTHING_TO_DO": "No workflow action is yours at this stage.",
-        "REQUEST_AMENDMENT_SHORT": "Amendment",
-        "EXPORT_WORKBOOK_SHORT": "Full workbook"
+        "NOTHING_TO_DO": "No workflow action is yours at this stage."
       },
       "REOPEN": {
         "METHOD_LABEL": "Reopen method",
@@ -7511,7 +7557,58 @@
         "COMPARE_TITLE": "Comparison",
         "COMPARE_SUB": "The report month against another month of the year or the monthly average. Hover a column for the values and the variance.",
         "CUMUL_TITLE": "Year to date {{year}}",
-        "CUMUL_SUB": "From gross revenue to EBITDA since January, then cash-in. Costs in red."
+        "CUMUL_SUB": "From gross revenue to EBITDA since January, then cash-in. Costs in red.",
+        "NO_COMPARE_DATA": "No data · {{label}} (period not closed)"
+      },
+      "TEMPLATE_EDIT": {
+        "TITLE": "P&L workbook",
+        "SUB": "{{month}} values and {{year}} year to date, in {{currency}} — the workbook's currency, not converted. Only the report month's values can be changed.",
+        "COL_SYSTEM": "System",
+        "COL_CUSTOM": "Custom",
+        "COL_YTD": "YTD {{year}}",
+        "MONTHS_BUTTON": "Show other months",
+        "MONTHS_COUNT": "Other months ({{n}})",
+        "MONTHS_TITLE": "Months of {{year}} to show",
+        "MONTHS_HINT": "Each month you pick is added as a read-only column. A month that is not closed has no figures.",
+        "MONTHS_CLEAR": "Remove months",
+        "MONTH_READONLY": "Read only: only the {{month}} values can be changed here",
+        "CELL_ARIA": "Edit {{label}}, {{month}}: {{value}}",
+        "YTD_SYSTEM": "With your custom values — system: {{value}}",
+        "EDIT_HINT": "Click a value in the « Custom » column to change it: Enter confirms and moves to the next line, Esc cancels, an empty field goes back to the system value.",
+        "READONLY_HINT": "Read only: you are not allowed to change custom values.",
+        "UNSAVED_COUNT": "{{n}} unsaved change(s)",
+        "LEGEND_ARIA": "Legend",
+        "LEGEND_PENDING": "Unsaved",
+        "LEGEND_SAVED": "Custom value ({{n}} this month)",
+        "LEGEND_DERIVED": "Calculated line that moves",
+        "DETAILS_OPEN": "Details and history",
+        "DETAILS_TITLE": "Custom value",
+        "DETAILS_SAVE_HINT": "Unsaved change: use « Save » under the table.",
+        "HISTORY": "History",
+        "HISTORY_LOADING": "Loading history…",
+        "HISTORY_EMPTY": "No saved change for this value.",
+        "HISTORY_ERROR": "Could not load the history.",
+        "HISTORY_FROM": "{{from}} → {{to}}",
+        "ACTION": {
+          "CREATED": "Custom value created",
+          "UPDATED": "Value changed",
+          "REVERTED": "Back to the system value"
+        }
+      },
+      "WORKFLOW": {
+        "RESUBMIT": "Submit again",
+        "OPEN_NEWER": "Open the current version (v{{n}})",
+        "OPEN_PREVIOUS": "See the previous version (v{{n}})",
+        "TO_REVIEW": "Commentary still auto-generated: {{n}}",
+        "REVIEW": "Review",
+        "CONFIRM": {
+          "SUBMIT_TITLE": "Submit the report?",
+          "SUBMIT_TEXT": "The report moves to \"Submitted\" and waits for the Country Director's endorsement. Only an endorser or the Group can send it back to preparation.",
+          "ENDORSE_TITLE": "Endorse the report?",
+          "ENDORSE_TEXT": "The report moves to \"Endorsed (CD)\" and waits for Group acceptance.",
+          "ACCEPT_TITLE": "Accept the report?",
+          "ACCEPT_TEXT": "The report becomes the month's reference version. Correcting it afterwards will need a reopening."
+        }
       }
     }
   },

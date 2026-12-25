@@ -199,6 +199,9 @@ export interface PlTemplateViewDto {
   periodMonth: number;
   rows: PlTemplateRowDto[];
   excludedMonths: string[];
+  /** Per catalogue line code, its amount for each month from January to the report's (index 0 =
+   *  January, `null` = period not closed) — the recap's « Comparer avec ». Absent on an older server. */
+  catalogueMonthly?: Record<string, (number | null)[]> | null;
 }
 
 export type ReopenMethod = 'OPTION_1_VERSIONED' | 'OPTION_2_CONSUMED';
@@ -319,10 +322,48 @@ export interface TemplateOverrideDto {
   value: number;
   systemValueAtSave: number | null;
   comment: string | null;
-  author: string | null;
+  /** User id of the last writer; `authorName` is their full name (null if unknown). */
+  author: number | null;
+  authorName: string | null;
   at: string | null;
   /** The system value has changed since the override was saved. */
   stale: boolean;
+}
+
+/** One change of one cell, read back from the audit trail
+ *  (`GET /pl-reports/{id}/template-overrides/history?month=&excelRow=`), newest first. */
+export interface TemplateOverrideHistoryEntry {
+  /** CREATED: first custom value · UPDATED: value or comment changed · REVERTED: back to system. */
+  action: 'CREATED' | 'UPDATED' | 'REVERTED';
+  value: number | null;
+  previousValue: number | null;
+  systemValue: number | null;
+  comment: string | null;
+  author: string | null;
+  at: string | null;
+}
+
+export type PlActivityKind = 'VALUE' | 'STATUS' | 'COMMENT' | 'DOWNLOAD';
+
+/**
+ * `GET /pl-reports/{id}/activity` -- one event of the « Activité » timeline, newest first.
+ * VALUE: CREATED | UPDATED | REVERTED (month, excelRow, value, previousValue, comment) ·
+ * STATUS: GENERATED | SUBMITTED | ENDORSED | ACCEPTED | AMENDMENT_REQUESTED (detail = reason) | REOPENED ·
+ * COMMENT: UPDATED (commentaryId, comment = new text) | GENERATED ·
+ * DOWNLOAD: SYSTEM | CUSTOM.
+ */
+export interface PlReportActivityEntry {
+  kind: PlActivityKind;
+  action: string;
+  at: string | null;
+  author: string | null;
+  month: number | null;
+  excelRow: number | null;
+  value: number | null;
+  previousValue: number | null;
+  comment: string | null;
+  commentaryId: number | null;
+  detail: string | null;
 }
 
 /** `GET /pl-reports/{id}/template-grid` -- the grid carries SYSTEM values only; overrides are
