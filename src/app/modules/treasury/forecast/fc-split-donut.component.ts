@@ -21,7 +21,7 @@ const R = 46;
   standalone: true,
   imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  host: { class: 'block min-w-0' },
   template: `
     <div class="bg-[var(--fc-surface-lowest)] rounded-xl p-5 border border-[var(--fc-outline-variant)]/30 shadow-sm h-full">
       <div class="flex items-center justify-between gap-2 mb-4">

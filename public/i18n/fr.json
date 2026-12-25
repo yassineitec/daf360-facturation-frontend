@@ -10176,6 +10176,41 @@
       "BRIDGE_OPERATIVE": "Operative",
       "BRIDGE_NONOP": "Non-Op",
       "BRIDGE_CLOSING": "Closing"
+    },
+    "TABLE": {
+      "TITLE": "Détail mensuel — Cash Flow Statement",
+      "TITLE_IN": "Cash-In — détail mensuel",
+      "TITLE_OUT": "Cash-Out — détail mensuel",
+      "HINT": "Cliquez sur une section pour développer/réduire ou sur un montant pour afficher le détail",
+      "HEADING": "Rubrique",
+      "TOTAL": "Total",
+      "EXPAND_ALL": "Tout développer",
+      "COLLAPSE_ALL": "Tout réduire",
+      "SHOW_EMPTY_IC": "Afficher les entités sans montant",
+      "AUTO_HINT": "Ligne alimentée par CORE360 (une saisie manuelle s'y ajoute comme ajustement)",
+      "DRILL_HINT": "Afficher les éléments CORE360 de ce montant",
+      "MANUAL_HINT": "Saisie manuelle"
+    },
+    "DRILL": {
+      "SUBTITLE": "{{n}} élément(s) CORE360",
+      "EMPTY": "Aucun élément CORE360 pour ce mois : le montant vient uniquement de la saisie manuelle.",
+      "ERROR": "Impossible de charger le détail.",
+      "SOURCE_COL": "Source",
+      "REFERENCE": "Référence",
+      "LABEL": "Libellé",
+      "TIERS": "Tiers",
+      "DATE": "Date",
+      "AMOUNT": "Montant",
+      "TOTAL": "Total des éléments",
+      "ADJUSTMENT": "Ajustement manuel inclus dans la cellule : {{amount}}",
+      "SOURCE": {
+        "PAYMENT": "Paiement",
+        "INVOICE": "Facture",
+        "WIP": "WIP",
+        "COST": "Coût",
+        "COST_PAYMENT": "Règlement",
+        "PAYSLIP": "Paie"
+      }
     }
   }
 }

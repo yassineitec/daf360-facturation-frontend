@@ -10194,6 +10194,41 @@
       "BRIDGE_OPERATIVE": "Operative",
       "BRIDGE_NONOP": "Non-Op",
       "BRIDGE_CLOSING": "Closing"
+    },
+    "TABLE": {
+      "TITLE": "Monthly detail — Cash Flow Statement",
+      "TITLE_IN": "Cash-In — monthly detail",
+      "TITLE_OUT": "Cash-Out — monthly detail",
+      "HINT": "Click a section to expand/collapse it or an amount to see its detail",
+      "HEADING": "Item",
+      "TOTAL": "Total",
+      "EXPAND_ALL": "Expand all",
+      "COLLAPSE_ALL": "Collapse all",
+      "SHOW_EMPTY_IC": "Show entities without amounts",
+      "AUTO_HINT": "Line fed by CORE360 (a manual entry is added to it as an adjustment)",
+      "DRILL_HINT": "Show the CORE360 items behind this amount",
+      "MANUAL_HINT": "Manual entry"
+    },
+    "DRILL": {
+      "SUBTITLE": "{{n}} CORE360 item(s)",
+      "EMPTY": "No CORE360 item for this month: the amount comes from the manual entry only.",
+      "ERROR": "Unable to load the detail.",
+      "SOURCE_COL": "Source",
+      "REFERENCE": "Reference",
+      "LABEL": "Label",
+      "TIERS": "Counterparty",
+      "DATE": "Date",
+      "AMOUNT": "Amount",
+      "TOTAL": "Items total",
+      "ADJUSTMENT": "Manual adjustment included in the cell: {{amount}}",
+      "SOURCE": {
+        "PAYMENT": "Payment",
+        "INVOICE": "Invoice",
+        "WIP": "WIP",
+        "COST": "Cost",
+        "COST_PAYMENT": "Supplier payment",
+        "PAYSLIP": "Payroll"
+      }
     }
   }
 }

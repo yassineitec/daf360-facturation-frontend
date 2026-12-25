@@ -24,7 +24,7 @@ const n0 = (v: number | null | undefined) => v ?? 0;
   standalone: true,
   imports: [TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  host: { class: 'block min-w-0' },
   template: `
     <div class="bg-[var(--fc-surface-lowest)] rounded-xl p-5 border border-[var(--fc-outline-variant)]/30 shadow-sm h-full">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">

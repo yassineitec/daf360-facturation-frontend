@@ -13,6 +13,7 @@ import { FcKpiCardsComponent } from './fc-kpi-cards.component';
 import { FcComboChartComponent } from './fc-combo-chart.component';
 import { DonutPart, FcSplitDonutComponent } from './fc-split-donut.component';
 import { FcLiquidityBridgeComponent } from './fc-liquidity-bridge.component';
+import { FcStatementTableComponent } from './fc-statement-table.component';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { UserStore } from '../../../core/user.store';
 import { injectFlagEntity } from '../../../core/flag-entity';
@@ -52,7 +53,7 @@ const KIND_CLS: Record<ForecastMonthKind, string> = {
   standalone: true,
   imports: [
     TranslatePipe, FcKpiCardsComponent, MonthFieldComponent,
-    FcComboChartComponent, FcSplitDonutComponent, FcLiquidityBridgeComponent,
+    FcComboChartComponent, FcSplitDonutComponent, FcLiquidityBridgeComponent, FcStatementTableComponent,
   ],
   host: { class: 'block' },
   templateUrl: './cash-flow-forecast.component.html',

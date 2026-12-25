@@ -164,7 +164,9 @@
                                 [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-on-surface-variant)]" />
             <app-fc-liquidity-bridge [kpis]="d.kpis" [currency]="d.currency" [locale]="locale()" [approx]="d.fxApproximate" />
           </section>
-          <section data-slot="statement" class="empty:hidden"></section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" />
+          </section>
         }
         @case ('cash-in') {
           <section data-slot="cash-in" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -173,6 +175,9 @@
             <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_IN_SPLIT" [parts]="inParts()" [currency]="d.currency"
                                 [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-secondary)]" />
           </section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" only="CASH_IN" />
+          </section>
         }
         @case ('cash-out') {
           <section data-slot="cash-out" class="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -180,6 +185,9 @@
                                 [locale]="locale()" mode="out" />
             <app-fc-split-donut titleKey="TREASURY_FC.CHART.CASH_OUT_SPLIT" [parts]="outParts()" [currency]="d.currency"
                                 [locale]="locale()" [approx]="d.fxApproximate" totalCls="text-[var(--fc-on-surface-variant)]" />
+          </section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" only="CASH_OUT" />
           </section>
         }
         @case ('cash-flow') {
@@ -190,7 +198,9 @@
           </section>
         }
         @case ('detail') {
-          <section data-slot="statement" class="empty:hidden"></section>
+          <section data-slot="statement">
+            <app-fc-statement-table [data]="d" [locale]="locale()" [showMonthKinds]="showMonthKinds()" [paysId]="paysId()" />
+          </section>
         }
         @case ('saisie') {
           <section data-slot="manual-grid" class="empty:hidden"></section>
