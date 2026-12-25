@@ -31,10 +31,12 @@ import { PlPeriodService } from '../pl-period.service';
 import { PlFxRateAdminService } from '../pl-fx-rate-admin.service';
 import { RatesUsedPanelRowDto } from '../pl-fx-rate.model';
 import { VarianceCommentaryService } from '../variance-commentary.service';
+import { PlTemplateGridComponent } from '../pl-template-grid/pl-template-grid.component';
+import { ToastService } from '../../../core/toast.service';
 import {
   MissingCashRowDto, PlPeriodDto, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
-  ReceivableLineDto, ReopenMethod, VarianceCommentaryDto,
-  VarianceSectionType,
+  ReceivableLineDto, ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
+  VarianceSectionType, WorkbookVersion,
 } from '../pl-reporting.model';
 
 /** `daf-badge` variant per `PlReport.status` — same mapping as `reporting-list.component.ts`
@@ -235,7 +237,7 @@ const GUIDE_STEPS: GuideStep[] = [
     DataTableComponent, DafCellDirective, RadioGroupComponent,
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
     SearchToolbarComponent,
-    PageGuideComponent,
+    PageGuideComponent, PlTemplateGridComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -447,6 +449,7 @@ export class ReportDetailComponent implements OnInit {
   private readonly fxRateSvc     = inject(PlFxRateAdminService);
   private readonly rates         = inject(CurrencyRateService);
   private readonly displaySvc    = inject(CurrencyDisplayService);
+  private readonly toast         = inject(ToastService);
 
   /** WP6(h) -- gates the "rates used" button's very existence, same reasoning as the FX-rates
    *  admin tab (`pl-catalogue-admin.component.ts`): Finance-internal, not a general
@@ -476,6 +479,16 @@ export class ReportDetailComponent implements OnInit {
   exportingXlsx = signal(false);
   exportingPdf  = signal(false);
   isExportingWorkbook = signal(false);
+  isExportingCustomWorkbook = signal(false);
+
+  // ── « Excel personnalisé » : grille du Template, lazy-loaded on first switch to « Personnalisée » ──
+  private templateGridLoadedFor: number | null = null;
+  readonly templateGrid      = signal<TemplateGridDto | null>(null);
+  readonly isLoadingGrid     = signal(false);
+  readonly gridError         = signal<string | null>(null);
+  readonly savingGrid        = signal(false);
+  readonly gridDirty         = signal(false);
+  private readonly templateGridCmp = viewChild(PlTemplateGridComponent);
 
   // ── Workbook Template rows -- lazy-loaded when the tab first opens, per report id ──────────
   private templateLoadedFor: number | null = null;
@@ -561,6 +574,60 @@ export class ReportDetailComponent implements OnInit {
       if (this.activeTab() !== 'template' || id == null || id === this.templateLoadedFor) return;
       untracked(() => this.loadTemplate(id));
     });
+
+    // « Personnalisée » grid: fetched the first time that mode is shown for a given report.
+    effect(() => {
+      const id = this.report()?.id;
+      if (this.activeTab() !== 'template' || this.templateMode() !== 'custom'
+          || id == null || id === this.templateGridLoadedFor) return;
+      untracked(() => this.loadTemplateGrid(id));
+    });
+  }
+
+  private loadTemplateGrid(reportId: number): void {
+    this.templateGridLoadedFor = reportId;
+    this.isLoadingGrid.set(true);
+    this.gridError.set(null);
+    this.reportSvc.getTemplateGrid(reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: grid => {
+        this.templateGrid.set(grid);
+        this.isLoadingGrid.set(false);
+      },
+      error: () => {
+        this.templateGridLoadedFor = null;
+        this.templateGrid.set(null);
+        this.gridError.set(this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.LOAD_ERROR'));
+        this.isLoadingGrid.set(false);
+      },
+    });
+  }
+
+  /** The grid's `save` output: PUT the pending changes, then show the returned grid (which
+   *  resets the grid's pending edits). 422 = business rule, its `detail` is shown as is. */
+  saveTemplateOverrides(changes: TemplateOverrideChange[]): void {
+    const report = this.report();
+    if (!report || !changes.length) return;
+    this.savingGrid.set(true);
+    this.gridError.set(null);
+    this.reportSvc.saveTemplateOverrides(report.id, changes).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: grid => {
+        this.savingGrid.set(false);
+        this.templateGrid.set(grid);
+        this.toast.success(this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVED'));
+      },
+      error: (e: { status?: number; error?: { detail?: string; message?: string } }) => {
+        this.savingGrid.set(false);
+        this.gridError.set(e?.error?.detail ?? e?.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE_ERROR'));
+      },
+    });
+  }
+
+  saveTemplateGrid(): void { this.templateGridCmp()?.emitSave(); }
+
+  discardTemplateGrid(): void {
+    this.templateGridCmp()?.discard();
+    this.gridError.set(null);
   }
 
   private loadTemplate(reportId: number): void {
@@ -1024,6 +1091,19 @@ export class ReportDetailComponent implements OnInit {
   });
 
   cashTab = tabParam<CashTab>(['receivables', 'missing-cash'], 'receivables', { param: 'cash' });
+
+  /** Template tab: « Système » (the read-only view above, unchanged) or « Personnalisée »
+   *  (Excel-like grid with overrides of closed months). Own URL key (`?tpl=`). */
+  readonly templateModeTabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'system', icon: 'lock',      label: t('REPORTING.DETAIL.TEMPLATE_CUSTOM.MODE_SYSTEM') },
+      { id: 'custom', icon: 'edit_note', label: t('REPORTING.DETAIL.TEMPLATE_CUSTOM.MODE_CUSTOM') },
+    ];
+  });
+
+  templateMode = tabParam<'system' | 'custom'>(['system', 'custom'], 'system', { param: 'tpl' });
 
   /** The two parts of the commentary tab, same pill sub-tabs as the treasury one (`?comment=`).
    *  Both lists are already loaded with the report — switching costs no call. */
@@ -1533,18 +1613,20 @@ export class ReportDetailComponent implements OnInit {
    *  `report.id` like `exportXlsx()`/`exportPdf()` above: distinct id space, distinct backend
    *  endpoint (`PlPeriodService.exportWorkbook`), distinct button -- see class doc. Reuses the
    *  same `downloadBlob()`/`readBlobError()` helpers as the two methods above. */
-  downloadWorkbook(): void {
+  downloadWorkbook(version: WorkbookVersion = 'system'): void {
     const period = this.period();
     if (!period) return;
-    this.isExportingWorkbook.set(true);
+    const busy = version === 'custom' ? this.isExportingCustomWorkbook : this.isExportingWorkbook;
+    busy.set(true);
     this.actionError.set(null);
-    this.periodSvc.exportWorkbook(period.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.periodSvc.exportWorkbook(period.id, version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
-        this.isExportingWorkbook.set(false);
-        this.downloadBlob(blob, `P_L_Workbook_${period.periodYear}_${period.periodMonth}.xlsx`);
+        busy.set(false);
+        const suffix = version === 'custom' ? '_personnalise' : '';
+        this.downloadBlob(blob, `P_L_Workbook_${period.periodYear}_${period.periodMonth}${suffix}.xlsx`);
       },
       error: (err: unknown) => {
-        this.isExportingWorkbook.set(false);
+        busy.set(false);
         this.readBlobError(err).then(msg => this.actionError.set(msg));
       },
     });

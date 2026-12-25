@@ -1,3 +1,5 @@
+import type { GridRow } from './pl-template-grid/template-formula';
+
 /**
  * P&L Reporting (F.08) — shared TypeScript interfaces for the whole `reporting` module.
  *
@@ -337,3 +339,48 @@ export interface PlCloseBlockingLine {
   currency: string | null;
   label: string | null;
 }
+
+// ── « Excel personnalisé » : grille du Template avec surcharges des mois clôturés ──────────
+
+/** One month column of the custom Template grid (index 0 = January). */
+export interface TemplateGridMonthDto {
+  month: number;
+  periodId: number | null;
+  status: PlPeriodStatus | null;
+}
+
+/** A saved override of one value cell (month × Template row). */
+export interface TemplateOverrideDto {
+  month: number;
+  excelRow: number;
+  value: number;
+  systemValueAtSave: number | null;
+  comment: string | null;
+  author: string | null;
+  at: string | null;
+  /** The system value has changed since the override was saved. */
+  stale: boolean;
+}
+
+/** `GET /pl-reports/{id}/template-grid` -- the grid carries SYSTEM values only; overrides are
+ *  separate and applied client-side as edits. */
+export interface TemplateGridDto {
+  reportId: number;
+  year: number;
+  reportMonth: number;
+  months: TemplateGridMonthDto[];
+  rows: GridRow[];
+  refs: Record<string, number>;
+  overrides: TemplateOverrideDto[];
+  canEdit: boolean;
+}
+
+/** One change of `PUT /pl-reports/{id}/template-overrides`; `value: null` = back to system. */
+export interface TemplateOverrideChange {
+  month: number;
+  excelRow: number;
+  value: number | null;
+  comment: string | null;
+}
+
+export type WorkbookVersion = 'system' | 'custom';

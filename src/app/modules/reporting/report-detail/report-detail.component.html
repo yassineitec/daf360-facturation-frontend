@@ -351,21 +351,85 @@
           <!-- ══ Template : les lignes de la feuille « Template » du classeur, mêmes libellés,
                mêmes signes, mêmes montants — mois du rapport et cumul annuel ══ -->
           @if (activeTab() === 'template') {
-            <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE.HINT' | translate }}</p>
-            <daf-data-table
-              [columns]="templateColumns()"
-              [rows]="templateTableRows()"
-              [config]="templateConfig()">
-              <ng-template dafCell="label" let-row>
-                <span [class.font-bold]="row['_strong']" [class.text-primary]="row['_total']">{{ row['label'] }}</span>
-              </ng-template>
-              <ng-template dafCell="month" let-row>
-                <span class="tabular-nums" [class.font-bold]="row['_strong']" [class.text-danger]="row['_negative']">{{ row['month'] }}</span>
-              </ng-template>
-              <ng-template dafCell="ytd" let-row>
-                <span class="tabular-nums" [class.font-bold]="row['_strong']" [class.text-danger]="row['_negativeYtd']">{{ row['ytd'] }}</span>
-              </ng-template>
-            </daf-data-table>
+            <!-- « Système » (vue en lecture seule ci-dessous, inchangée) / « Personnalisée » (grille
+                 type Excel : surcharges des mois clôturés) + les deux téléchargements du classeur. -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="self-start w-fit">
+                <daf-tabs #tplModeRef
+                  variant="pill"
+                  [tabs]="templateModeTabs()"
+                  [(active)]="templateMode"
+                  [tabsLabel]="'REPORTING.DETAIL.TEMPLATE_CUSTOM.MODE_ARIA' | translate"
+                  idPrefix="report-tpl-mode" />
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <daf-button
+                  [options]="{ variant: 'secondary', iconStart: 'table_chart',
+                               label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DOWNLOAD_SYSTEM' | translate),
+                               loading: isExportingWorkbook(), disabled: !period() }"
+                  (onClick)="downloadWorkbook('system')" />
+                <daf-button
+                  [options]="{ variant: 'secondary', iconStart: 'edit_document',
+                               label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DOWNLOAD_CUSTOM' | translate),
+                               loading: isExportingCustomWorkbook(), disabled: !period() }"
+                  (onClick)="downloadWorkbook('custom')" />
+              </div>
+            </div>
+
+            @if (templateMode() === 'custom') {
+              <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.HINT' | translate }}</p>
+              @if (gridError()) {
+                <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+                  <span class="material-symbols-outlined text-[18px]">error</span>
+                  {{ gridError() }}
+                </div>
+              }
+              @if (isLoadingGrid()) {
+                <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE_CUSTOM.LOADING' | translate }}</p>
+              }
+              @if (templateGrid()?.canEdit) {
+                <div class="flex flex-wrap justify-end gap-2">
+                  <daf-button
+                    [options]="{ variant: 'secondary', iconStart: 'undo',
+                                 label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DISCARD' | translate),
+                                 disabled: !gridDirty() || savingGrid() }"
+                    (onClick)="discardTemplateGrid()" />
+                  <daf-button
+                    [options]="{ variant: 'primary', iconStart: 'save',
+                                 label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE' | translate),
+                                 loading: savingGrid(), disabled: !gridDirty() || savingGrid() }"
+                    (onClick)="saveTemplateGrid()" />
+                </div>
+              }
+            }
+            <!-- La grille reste montée quand on revient sur « Système » : les modifications non
+                 enregistrées ne sont pas perdues en changeant de vue. -->
+            @if (templateGrid(); as grid) {
+              <app-pl-template-grid
+                [style.display]="templateMode() !== 'custom' ? 'none' : null"
+                [grid]="grid"
+                [canEdit]="grid.canEdit"
+                (save)="saveTemplateOverrides($event)"
+                (dirtyChange)="gridDirty.set($event)" />
+            }
+
+            @if (templateMode() === 'system') {
+              <p class="text-sm text-neutral-500">{{ 'REPORTING.DETAIL.TEMPLATE.HINT' | translate }}</p>
+              <daf-data-table
+                [columns]="templateColumns()"
+                [rows]="templateTableRows()"
+                [config]="templateConfig()">
+                <ng-template dafCell="label" let-row>
+                  <span [class.font-bold]="row['_strong']" [class.text-primary]="row['_total']">{{ row['label'] }}</span>
+                </ng-template>
+                <ng-template dafCell="month" let-row>
+                  <span class="tabular-nums" [class.font-bold]="row['_strong']" [class.text-danger]="row['_negative']">{{ row['month'] }}</span>
+                </ng-template>
+                <ng-template dafCell="ytd" let-row>
+                  <span class="tabular-nums" [class.font-bold]="row['_strong']" [class.text-danger]="row['_negativeYtd']">{{ row['ytd'] }}</span>
+                </ng-template>
+              </daf-data-table>
+            }
           }
 
           <!-- ══ Récap P&L : 13 lignes du catalogue, réel / budget / écart ══ -->
