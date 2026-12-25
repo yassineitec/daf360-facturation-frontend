@@ -507,7 +507,7 @@ export class FcManualGridComponent {
         } else if (l.auto) {
           // Montant CORE360 seul = valeur affichée − saisie (signée), remis en valeur naturelle.
           const autoSigned = (l.values[i] ?? 0) - (saved == null ? 0 : sign * saved);
-          placeholder = nf.format(sign * autoSigned);
+          placeholder = nf.format(sign * autoSigned + 0);  // + 0 : jamais « -0 »
         }
       }
       const aid = social?.[m.key];
