@@ -3,10 +3,11 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonComponent, SectionCardComponent } from '@khalilrebhiitec/daf360';
 import { TreasuryForecastService } from './forecast.service';
-import type { ForecastLine, ForecastMonthKind, ManualEntry, TreasuryForecast } from './forecast.model';
+import type { ForecastLine, ManualEntry, TreasuryForecast } from './forecast.model';
 import { StatementNode, buildStatementTree } from './forecast-tree';
-import { currencySymbol, monthLabelTitle } from './forecast-format';
+import { currencySymbol, monthLabelTitle, translateLineLabel } from './forecast-format';
 import { cellKey, parseAmount, toEntries } from './forecast-manual';
 import { ToastService } from '../../../core/toast.service';
 
@@ -58,17 +59,14 @@ interface CommentEdit {
 
 const INDENT: Record<number, string> = { 0: 'pl-4', 1: 'pl-8', 2: 'pl-12', 3: 'pl-16' };
 
-const KIND_CLS: Record<ForecastMonthKind, string> = {
-  ACTUAL:   'bg-[var(--fc-surface-container)] text-[var(--fc-inverse-surface)]',
-  CURRENT:  'bg-[var(--fc-warning-soft)] text-[var(--fc-warning)]',
-  FORECAST: 'bg-[var(--fc-primary-container)]/50 text-[var(--fc-on-primary-container)]',
-};
-
 /**
  * Onglet « Saisie manuelle » : une cellule par ligne de l'Excel et par mois affiché, en
  * devise de l'entité et en valeur naturelle (positive dans le sens de la ligne ; signée pour
  * l'ouverture et les lignes non opérationnelles). Sur une ligne auto, la saisie est un
  * ajustement ajouté au montant CORE360 (affiché en placeholder).
+ *
+ * Présentation du classeur P&L : montants en texte (saisie en gras sur fond ambré, CORE360 en
+ * grisé), clic ou Entrée = champ dans la cellule, Tab passe au mois suivant.
  *
  * Les modifications restent locales jusqu'à « Enregistrer » (lot `PUT manual-entries`) ;
  * `saved` demande alors à la page de recharger le prévisionnel.
@@ -76,202 +74,11 @@ const KIND_CLS: Record<ForecastMonthKind, string> = {
 @Component({
   selector: 'app-fc-manual-grid',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, SectionCardComponent, ButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block relative min-w-0' },
-  template: `
-    <section class="bg-[var(--fc-surface-lowest)] rounded-xl border border-[var(--fc-outline-variant)]/30 shadow-sm overflow-hidden">
-      <div class="p-5 border-b border-[var(--fc-outline-variant)]/30 flex flex-col lg:flex-row lg:items-start justify-between gap-3">
-        <div class="min-w-0">
-          <h2 class="text-[16px] leading-6 font-semibold text-[var(--fc-on-surface)]">{{ 'TREASURY_FC.MANUAL.TITLE' | translate }}</h2>
-          <p class="text-[12px] leading-4 text-[var(--fc-on-surface-variant)] max-w-3xl">
-            {{ 'TREASURY_FC.MANUAL.HINT' | translate: { currency: entityCurrency() } }}
-          </p>
-          @if (!sameCurrency()) {
-            <p class="mt-1 text-[12px] leading-4 text-[var(--fc-warning)] flex items-center gap-1">
-              <span class="material-symbols-outlined text-[16px]">currency_exchange</span>
-              {{ 'TREASURY_FC.MANUAL.OTHER_CURRENCY' | translate: { entity: entityCurrency(), display: data()?.currency } }}
-            </p>
-          }
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <button type="button" class="fc-tbtn" (click)="setAllIc(false)">{{ 'TREASURY_FC.TABLE.EXPAND_ALL' | translate }}</button>
-          <button type="button" class="fc-tbtn" (click)="setAllIc(true)">{{ 'TREASURY_FC.TABLE.COLLAPSE_ALL' | translate }}</button>
-        </div>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="fc-mg w-full text-left border-collapse min-w-[1000px] tabular-nums">
-          <thead>
-            <tr class="border-b border-[var(--fc-outline-variant)]/40">
-              <th class="fc-sticky py-3 px-4 text-[11px] leading-[14px] tracking-[0.05em] font-bold text-[var(--fc-on-surface-variant)] uppercase w-80 min-w-[18rem]">
-                {{ 'TREASURY_FC.TABLE.HEADING' | translate }}
-              </th>
-              @for (m of monthHeads(); track m.key) {
-                <th class="py-2 px-2 text-right align-bottom whitespace-nowrap min-w-[8.5rem]">
-                  <span class="inline-flex mb-1 px-1.5 py-0.5 rounded-full text-[10px] leading-3 font-bold" [class]="m.cls">{{ m.kindKey | translate }}</span><br>
-                  <span class="text-[11px] leading-[14px] tracking-[0.05em] font-bold text-[var(--fc-on-surface-variant)] uppercase">{{ m.label }}</span>
-                </th>
-              }
-            </tr>
-          </thead>
-          <tbody class="text-[12px] leading-4">
-            @for (r of rows(); track r.id + ':' + gen()) {
-              @if (r.kind === 'line') {
-                <tr class="r-line" [class.r-opening]="r.lineCode === OPENING">
-                  <td class="fc-sticky px-4 py-1.5" [class]="r.indent">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span>{{ r.labelKey ? (r.labelKey | translate) : r.label }}</span>
-                      @if (r.auto) {
-                        <span class="px-1.5 py-0.5 rounded-full text-[10px] leading-3 font-bold bg-[var(--fc-surface-container)] text-[var(--fc-inverse-surface)]"
-                              [attr.title]="'TREASURY_FC.MANUAL.ADJUSTMENT_HINT' | translate">{{ 'TREASURY_FC.MANUAL.ADJUSTMENT' | translate }}</span>
-                      }
-                      @if (r.signed) {
-                        <span class="material-symbols-outlined text-[14px] text-[var(--fc-outline)]"
-                              [attr.title]="'TREASURY_FC.MANUAL.SIGNED_HINT' | translate">exposure</span>
-                      }
-                    </div>
-                    @if (r.copyLastActual) {
-                      <button type="button" class="mt-1 inline-flex items-center gap-1 text-[11px] leading-[14px] font-semibold text-[var(--fc-primary)] hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
-                              [disabled]="!sameCurrency()"
-                              [attr.title]="sameCurrency() ? ('TREASURY_FC.MANUAL.COPY_LAST_ACTUAL_HINT' | translate) : ('TREASURY_FC.MANUAL.AID_OTHER_CURRENCY' | translate)"
-                              (click)="copyLastActual(r)">
-                        <span class="material-symbols-outlined text-[14px]">content_copy</span>
-                        {{ 'TREASURY_FC.MANUAL.COPY_LAST_ACTUAL' | translate }}
-                      </button>
-                    }
-                  </td>
-                  @for (c of r.cells; track c.key) {
-                    <td class="px-2 py-1 align-top" [class.fc-dirty]="dirtyKeys().has(c.key)">
-                      <div class="flex items-center gap-1">
-                        <input type="number" step="0.001" class="fc-input" [value]="initialValue(c)"
-                               [placeholder]="c.placeholder" [attr.aria-label]="(r.label ?? '') + ' ' + c.monthKey"
-                               (input)="onInput(r, c, $any($event.target).value)" />
-                        <button type="button" class="fc-cmt" [class.fc-cmt-on]="!!commentOf(c)"
-                                [disabled]="currentAmount(c) == null"
-                                [attr.title]="commentOf(c) || ((currentAmount(c) == null ? 'TREASURY_FC.MANUAL.COMMENT_NEEDS_AMOUNT' : 'TREASURY_FC.MANUAL.COMMENT') | translate)"
-                                (click)="openComment(r, c, $event)">
-                          <span class="material-symbols-outlined text-[16px]">{{ commentOf(c) ? 'chat' : 'add_comment' }}</span>
-                        </button>
-                      </div>
-                      @if (c.hint) {
-                        <div class="mt-0.5 text-[10px] leading-3 text-[var(--fc-on-surface-variant)] text-right pr-6">{{ c.hint }}</div>
-                      }
-                    </td>
-                  }
-                </tr>
-              } @else {
-                <tr [class]="'r-' + r.kind + ' t-' + r.tone" [class.cursor-pointer]="r.collapsible"
-                    (click)="r.collapsible && toggle(r.id)">
-                  <td class="fc-sticky px-4" [class]="r.indent + (r.kind === 'section' ? ' py-2.5' : ' py-2')">
-                    <span class="flex items-center gap-2">
-                      @if (r.collapsible) {
-                        <span class="material-symbols-outlined text-[18px] transition-transform"
-                              [style.transform]="r.collapsed ? 'rotate(-90deg)' : null">expand_more</span>
-                      }
-                      {{ r.labelKey ? (r.labelKey | translate) : r.label }}
-                    </span>
-                  </td>
-                  <td [attr.colspan]="monthHeads().length"></td>
-                </tr>
-              }
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    @if (comment(); as ce) {
-      <div class="fixed inset-0 z-40" (click)="closeComment()"></div>
-      <div class="absolute z-50 w-72 rounded-xl border border-[var(--fc-outline-variant)]/50 bg-[var(--fc-surface-lowest)] shadow-xl p-3"
-           [style.top.px]="ce.top" [style.left.px]="ce.left" role="dialog">
-        <div class="text-[12px] leading-4 font-semibold text-[var(--fc-on-surface)] mb-2">{{ ce.title }}</div>
-        <textarea class="w-full h-24 rounded-lg border border-[var(--fc-outline-variant)] p-2 text-[12px] leading-4 resize-none
-                         focus:outline-none focus:ring-2 focus:ring-[var(--fc-primary)]/30"
-                  maxlength="500" [value]="commentDraft()" (input)="commentDraft.set($any($event.target).value)"
-                  [attr.aria-label]="'TREASURY_FC.MANUAL.COMMENT' | translate"></textarea>
-        <div class="flex items-center justify-between mt-2">
-          <span class="text-[10px] text-[var(--fc-on-surface-variant)]">{{ commentDraft().length }}/500</span>
-          <div class="flex gap-2">
-            <button type="button" class="fc-tbtn" (click)="closeComment()">{{ 'TREASURY_FC.MANUAL.CANCEL' | translate }}</button>
-            <button type="button" class="fc-pbtn" (click)="applyComment()">{{ 'TREASURY_FC.MANUAL.OK' | translate }}</button>
-          </div>
-        </div>
-      </div>
-    }
-
-    @if (pending().length || saving() || saveError()) {
-      <div class="sticky bottom-0 z-30 mt-3 rounded-xl border border-[var(--fc-outline-variant)]/40 bg-[var(--fc-surface-lowest)]/95
-                  backdrop-blur shadow-lg px-4 py-3 flex flex-wrap items-center gap-3">
-        <span class="material-symbols-outlined text-[20px] text-[var(--fc-primary)]">edit_note</span>
-        <span class="text-[13px] font-semibold text-[var(--fc-on-surface)]">
-          {{ 'TREASURY_FC.MANUAL.CHANGES' | translate: { n: pending().length } }}
-        </span>
-        @if (saveError()) {
-          <span class="text-[12px] text-[var(--fc-error)] flex items-center gap-1">
-            <span class="material-symbols-outlined text-[16px]">error</span>{{ saveError() }}
-          </span>
-        }
-        <span class="flex-1"></span>
-        <button type="button" class="fc-tbtn" [disabled]="saving()" (click)="cancel()">{{ 'TREASURY_FC.MANUAL.CANCEL' | translate }}</button>
-        <button type="button" class="fc-pbtn" [disabled]="saving() || !pending().length" (click)="save()">
-          @if (saving()) { <span class="material-symbols-outlined animate-spin text-[16px]">progress_activity</span> }
-          {{ 'TREASURY_FC.MANUAL.SAVE' | translate }}
-        </button>
-      </div>
-    }
-  `,
-  styles: [`
-    .fc-tbtn {
-      display: inline-flex; align-items: center; gap: .375rem;
-      padding: .375rem .75rem; border-radius: .5rem;
-      background: var(--fc-surface-low); color: var(--fc-on-surface);
-      font-size: 12px; line-height: 16px; font-weight: 500;
-    }
-    .fc-tbtn:hover:not(:disabled) { background: var(--fc-surface-container); }
-    .fc-pbtn {
-      display: inline-flex; align-items: center; gap: .375rem;
-      padding: .375rem .9rem; border-radius: .5rem;
-      background: var(--fc-primary); color: var(--fc-on-primary);
-      font-size: 12px; line-height: 16px; font-weight: 700;
-    }
-    .fc-pbtn:hover:not(:disabled) { filter: brightness(1.08); }
-    .fc-tbtn:disabled, .fc-pbtn:disabled { opacity: .5; cursor: not-allowed; }
-
-    .fc-mg tbody tr + tr td { border-top: 1px solid color-mix(in srgb, var(--fc-outline-variant) 20%, transparent); }
-    .fc-sticky { position: sticky; left: 0; z-index: 10; }
-    thead th { background: var(--fc-surface-low); }
-    td { background: var(--fc-surface-lowest, #fff); }
-    .r-line td.fc-sticky { color: var(--fc-on-surface-variant); }
-    .r-opening td { background: color-mix(in srgb, var(--fc-inverse-surface) 5%, white); }
-    .r-opening td.fc-sticky { color: var(--fc-on-surface); font-weight: 700; }
-    .r-section td { font-weight: 700; }
-    .r-section.t-in td    { background: color-mix(in srgb, var(--fc-secondary-container) 20%, white); color: var(--fc-secondary); }
-    .r-section.t-out td   { background: color-mix(in srgb, var(--fc-warning-soft) 70%, white); color: #744800; }
-    .r-section.t-nonop td { background: color-mix(in srgb, var(--fc-error-container) 30%, white); color: #93000a; }
-    .r-group td { background: color-mix(in srgb, var(--fc-surface-low) 40%, white); font-weight: 600; color: var(--fc-on-surface); }
-    .r-sub td   { font-weight: 500; color: var(--fc-on-surface); font-size: 11.5px; }
-    td.fc-dirty { background: color-mix(in srgb, var(--fc-primary-container) 18%, white); }
-
-    .fc-input {
-      width: 100%; min-width: 0; height: 1.875rem;
-      padding: 0 .5rem; border-radius: .5rem; text-align: right;
-      border: 1px solid color-mix(in srgb, var(--fc-outline-variant) 70%, transparent);
-      background: var(--fc-surface-lowest, #fff); color: var(--fc-on-surface);
-      font-size: 12px; font-variant-numeric: tabular-nums;
-      -moz-appearance: textfield; appearance: textfield;
-    }
-    .fc-input::-webkit-outer-spin-button, .fc-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-    .fc-input::placeholder { color: var(--fc-outline); font-style: italic; }
-    .fc-input:focus { outline: none; border-color: var(--fc-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--fc-primary) 20%, transparent); }
-
-    .fc-cmt { flex-shrink: 0; width: 1.25rem; display: inline-flex; justify-content: center;
-              color: var(--fc-outline); opacity: 0; transition: opacity .15s; cursor: pointer; }
-    td:hover .fc-cmt, td:focus-within .fc-cmt, .fc-cmt-on { opacity: 1; }
-    .fc-cmt-on { color: var(--fc-warning); }
-    .fc-cmt:disabled { cursor: not-allowed; opacity: 0; }
-    td:hover .fc-cmt:disabled { opacity: .35; }
-  `],
+  templateUrl: './fc-manual-grid.component.html',
+  styleUrl: './fc-manual-grid.component.scss',
 })
 export class FcManualGridComponent {
   private readonly svc = inject(TreasuryForecastService);
@@ -306,21 +113,16 @@ export class FcManualGridComponent {
 
   readonly monthHeads = computed(() => (this.data()?.months ?? []).map(m => ({
     key: m.key, label: monthLabelTitle(m.key, this.locale()),
-    kindKey: `TREASURY_FC.MONTH_KIND.${m.kind}`, cls: KIND_CLS[m.kind] ?? KIND_CLS.FORECAST,
+    kind: m.kind, kindKey: `TREASURY_FC.MONTH_KIND.${m.kind}`,
   })));
 
   private readonly lineByCode = computed(() => new Map((this.data()?.lines ?? []).map(l => [l.code, l])));
-
-  /** Valeurs des champs au moment de leur (re)création : la frappe ne réécrit pas le champ. */
-  private readonly snapshot = computed(() => {
-    this.gen();
-    return untracked(() => new Map(this.edits()));
-  });
 
   readonly pending = computed(() => toEntries([...this.edits().values()], e => this.savedOf(e.lineCode, e.year, e.month)));
   readonly dirtyKeys = computed(() => new Set(this.pending().map(e => cellKey(e.lineCode, e.year, e.month))));
 
   readonly rows = computed<GridRow[]>(() => {
+    this.translate.currentLang();
     const d = this.data();
     if (!d) return [];
     const collapsed = this.collapsed();
@@ -338,8 +140,9 @@ export class FcManualGridComponent {
       const kids = node.children ?? [];
       const promoted = kids.length === 1 && kids[0].level === 2 ? (kids[0].children ?? []) : kids;
       // Seuls les groupes intercompany (une ligne par entité, nombreuses) se replient.
-      const collapsible = node.level === 1 && promoted.length > 0 && promoted.every(k => k.level === 3)
-        && (node.id === 'IC_IN' || node.id === 'IC_OUT');
+      // Sections (Cash-In, Cash-Out, non opérationnel) et groupes intercompany se replient.
+      const collapsible = node.level === 0 || (node.level === 1 && promoted.length > 0 && promoted.every(k => k.level === 3)
+        && (node.id === 'IC_IN' || node.id === 'IC_OUT'));
       const isCollapsed = collapsible && collapsed.has(node.id);
       out.push({
         id: node.id, kind: node.level === 0 ? 'section' : node.level === 1 ? 'group' : 'sub', tone: node.tone,
@@ -357,6 +160,7 @@ export class FcManualGridComponent {
     this.data();
     untracked(() => {
       this.edits.set(new Map());
+      this.cancelEdit();
       this.comment.set(null);
       this.saveError.set(null);
       this.gen.update(g => g + 1);
@@ -364,11 +168,84 @@ export class FcManualGridComponent {
   });
 
   // ─── Lecture des cellules ─────────────────────────────────────────────────
-  initialValue(c: GridCell): string {
-    const e = this.snapshot().get(c.key);
-    const v = e ? e.amount : c.saved;
-    return v == null ? '' : String(v);
+  /** État d'affichage : modifié (non enregistré), saisi, montant CORE360 seul, vide. */
+  cellState(c: GridCell): 'pending' | 'saved' | 'auto' | 'empty' {
+    if (this.dirtyKeys().has(c.key)) return 'pending';
+    if (this.currentAmount(c) != null) return 'saved';
+    return c.placeholder ? 'auto' : 'empty';
   }
+
+  /** Texte de la cellule : la saisie, sinon le montant CORE360 en grisé, sinon rien. */
+  cellText(c: GridCell): string {
+    const v = this.currentAmount(c);
+    return v != null ? new Intl.NumberFormat(this.locale(), { maximumFractionDigits: 3 }).format(v) : c.placeholder;
+  }
+
+  // ─── Saisie dans la cellule (comme le classeur P&L) ───────────────────────
+  readonly editing = signal<string | null>(null);
+  readonly editText = signal('');
+  readonly editInvalid = signal(false);
+  private editTarget: { r: GridRow; c: GridCell } | null = null;
+
+  startEdit(r: GridRow, c: GridCell): void {
+    if (this.editing() === c.key) return;
+    if (this.editing()) this.commitEdit();
+    const v = this.currentAmount(c);
+    this.editTarget = { r, c };
+    this.editText.set(v == null ? '' : String(v).replace('.', this.decimalSep()));
+    this.editInvalid.set(false);
+    this.editing.set(c.key);
+    setTimeout(() => {
+      const el = (this.host.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input.stmt__input');
+      el?.focus();
+      el?.select();
+    });
+  }
+
+  onEditInput(raw: string): void {
+    this.editText.set(raw);
+    this.editInvalid.set(raw.trim() !== '' && parseAmount(raw) == null);
+  }
+
+  /** Entrée valide, Échap annule, Tab valide et passe à la cellule suivante (Maj+Tab : précédente). */
+  onEditKeydown(ev: KeyboardEvent, r: GridRow, c: GridCell): void {
+    if (ev.key === 'Enter') { ev.preventDefault(); this.commitEdit(); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); this.cancelEdit(); }
+    else if (ev.key === 'Tab') {
+      ev.preventDefault();
+      const next = this.neighbour(c, ev.shiftKey ? -1 : 1);
+      this.commitEdit();
+      if (next) this.startEdit(next.r, next.c);
+    }
+  }
+
+  commitEdit(): void {
+    const t = this.editTarget;
+    if (!t || !this.editing()) return;
+    const raw = this.editText();
+    const amount = parseAmount(raw);
+    if (raw.trim() !== '' && amount == null) { this.cancelEdit(); return; }
+    this.editing.set(null);
+    this.editTarget = null;
+    if (amount !== this.currentAmount(t.c)) this.onInput(t.r, t.c, raw);
+  }
+
+  cancelEdit(): void {
+    this.editing.set(null);
+    this.editTarget = null;
+    this.editInvalid.set(false);
+  }
+
+  private neighbour(c: GridCell, step: 1 | -1): { r: GridRow; c: GridCell } | null {
+    const flat = this.rows().filter(x => x.kind === 'line').flatMap(row => row.cells.map(cell => ({ r: row, c: cell })));
+    const i = flat.findIndex(x => x.c.key === c.key);
+    return i < 0 ? null : flat[i + step] ?? null;
+  }
+
+  private decimalSep(): string {
+    return (1.5).toLocaleString(this.locale()).charAt(1);
+  }
+
 
   currentAmount(c: GridCell): number | null {
     const e = this.edits().get(c.key);
@@ -439,11 +316,16 @@ export class FcManualGridComponent {
     });
   }
 
-  setAllIc(collapse: boolean): void {
-    this.collapsed.set(collapse ? new Set(['IC_IN', 'IC_OUT']) : new Set());
+  /** Tout réduire : sections et groupes intercompany ; tout développer : rien de replié. */
+  setAll(collapse: boolean): void {
+    if (!collapse) { this.collapsed.set(new Set()); return; }
+    const d = this.data();
+    const sections = d ? buildStatementTree(d.lines, d.months.length, { showEmpty: true }).map(n => n.id) : [];
+    this.collapsed.set(new Set([...sections, 'IC_IN', 'IC_OUT']));
   }
 
   cancel(): void {
+    this.cancelEdit();
     this.edits.set(new Map());
     this.saveError.set(null);
     this.comment.set(null);
@@ -460,6 +342,7 @@ export class FcManualGridComponent {
       .subscribe({
         next: () => {
           this.saving.set(false);
+          this.cancelEdit();
           this.toast.success(this.translate.instant('TREASURY_FC.MANUAL.SAVED', { n: entries.length }));
           this.saved.emit();
         },
@@ -520,7 +403,7 @@ export class FcManualGridComponent {
     });
 
     return {
-      id: l.code, kind: 'line', tone, label: l.label, labelKey, indent: INDENT[Math.min(depth, 3)],
+      id: l.code, kind: 'line', tone, label: translateLineLabel(this.translate, l.code, l.label), labelKey, indent: INDENT[Math.min(depth, 3)],
       collapsible: false, collapsed: false, auto: l.auto, signed: l.direction === 'SIGNED', lineCode: l.code, cells,
       copyLastActual: l.code === SALARIES
         && d.months.some(m => m.kind === 'FORECAST' && salariesAid[m.key] != null),

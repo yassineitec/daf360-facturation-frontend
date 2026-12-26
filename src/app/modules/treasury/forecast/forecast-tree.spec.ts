@@ -50,14 +50,22 @@ describe('buildStatementTree', () => {
 describe('forecast-format', () => {
   const nbsp = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
 
-  it('fmtAmount groups thousands, suffixes the symbol, optional sign', () => {
-    expect(nbsp(fmtAmount(1250000, 'EUR'))).toBe('1 250 000 €');
-    expect(nbsp(fmtAmount(680000, 'EUR', { sign: true }))).toBe('+680 000 €');
-    expect(nbsp(fmtAmount(-150000, 'EUR', { sign: true }))).toBe('-150 000 €');
-    expect(nbsp(fmtAmount(0, 'EUR', { sign: true }))).toBe('0 €');
-    expect(nbsp(fmtAmount(1000, 'USD'))).toBe('1 000 $');
-    expect(nbsp(fmtAmount(1000, 'TND'))).toBe('1 000 TND');
+  it('fmtAmount (whole) groups thousands, suffixes the symbol, optional sign', () => {
+    const w = { whole: true };
+    expect(nbsp(fmtAmount(1250000, 'EUR', w))).toBe('1 250 000 €');
+    expect(nbsp(fmtAmount(680000, 'EUR', { ...w, sign: true }))).toBe('+680 000 €');
+    expect(nbsp(fmtAmount(-150000, 'EUR', { ...w, sign: true }))).toBe('-150 000 €');
+    expect(nbsp(fmtAmount(0, 'EUR', { ...w, sign: true }))).toBe('0 €');
+    expect(nbsp(fmtAmount(1000, 'USD', w))).toBe('1 000 $US');
+    expect(nbsp(fmtAmount(1000, 'TND', w))).toBe('1 000 TND');
     expect(fmtAmount(null, 'EUR')).toBe('—');
+  });
+
+  it('fmtAmount uses the currency decimals by default, like the displayCurrency pipe', () => {
+    expect(nbsp(fmtAmount(1250.5, 'EUR'))).toBe('1 250,50 €');
+    expect(nbsp(fmtAmount(1000, 'TND'))).toBe('1 000,000 TND');
+    expect(nbsp(fmtAmount(-42, 'EUR', { approx: true }))).toBe('≈ -42,00 €');
+    expect(nbsp(fmtAmount(1000, 'IHE', { whole: true }))).toBe('1 000 IHE');
   });
 
   it('fmtCompact abbreviates', () => {

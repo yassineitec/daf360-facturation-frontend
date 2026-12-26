@@ -1,0 +1,114 @@
+/* Cash Flow Statement : mêmes règles que le classeur P&L (reporting/pl-template-statement)
+   et la saisie manuelle (fc-manual-grid). */
+
+:host ::ng-deep daf-section-card daf-card > div { transform: none !important; translate: none !important; scale: none !important; }
+
+.stmt-wrap { overflow-x: auto; max-height: 760px; overflow-y: auto; }
+.stmt {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* En-tête figé en haut. */
+.stmt__th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 12px 10px;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-align: right;
+  white-space: nowrap;
+  vertical-align: bottom;
+  min-width: 110px;
+  color: var(--color-on-surface-variant, #44474c);
+  border-bottom: 2px solid var(--color-outline-variant, #c5c6cd);
+}
+.stmt__th--label { left: 0; z-index: 3; text-align: left; padding-left: 4px; min-width: 300px; }
+.stmt__th--sep { border-left: 1px solid var(--color-outline-variant, #c5c6cd); }
+.stmt__th--total { color: var(--color-on-surface, #191c1e); }
+.stmt__th-sub {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: none;
+  color: var(--color-on-surface-variant, #44474c);
+}
+.stmt__th--current .stmt__th-sub { color: var(--color-on-surface, #191c1e); font-weight: 700; }
+
+/* Première colonne figée au défilement horizontal. */
+.stmt__sticky { position: sticky; left: 0; z-index: 1; background: #fff; }
+
+.stmt td, .stmt th[scope='row'] {
+  padding: 9px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
+}
+.stmt__label { text-align: left; font-weight: 400; color: var(--color-on-surface-variant, #44474c); white-space: nowrap; }
+.stmt__num { text-align: right; white-space: nowrap; font-weight: 500; color: var(--color-on-surface, #191c1e); }
+.stmt__num--sep { border-left: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 70%, transparent); }
+.stmt__num--total { font-weight: 700; }
+.stmt__num--zero { color: var(--color-outline, #74777d); font-weight: 400; }
+/* Négatifs : pas de rouge, les parenthèses suffisent (comme demandé pour la trésorerie). */
+.stmt-neg { color: inherit; }
+
+.stmt__line:hover td, .stmt__line:hover th { background: var(--color-surface-container-low, #f2f4f6); }
+.stmt__line--group .stmt__label, .stmt__line--group .stmt__num { font-weight: 700; color: var(--color-on-surface, #191c1e); }
+.stmt__line--sub .stmt__label { font-weight: 600; color: var(--color-on-surface, #191c1e); }
+.stmt__line--sub .stmt__num { font-weight: 600; }
+.stmt__line--opening .stmt__label, .stmt__line--opening .stmt__num { font-weight: 700; color: var(--color-on-surface, #191c1e); }
+
+/* Sections (Cash-In, Cash-Out, non opérationnel), repliables. */
+.stmt__group th {
+  padding: 14px 0 4px;
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
+}
+.stmt__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--color-on-surface-variant, #44474c);
+  cursor: pointer;
+}
+.stmt__toggle--plain { font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: inherit; color: inherit; }
+.stmt__toggle:hover { color: var(--color-on-surface, #191c1e); }
+.stmt__toggle:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: 2px; }
+.stmt__chevron { font-size: 18px; transition: transform .15s; }
+.stmt__chevron--closed { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .stmt__chevron { transition: none; } }
+
+/* Sous-totaux en bandeau teinté ; clôture en bandeau plein. */
+.stmt__band td, .stmt__band th {
+  background: color-mix(in srgb, var(--color-tertiary, #00c1ad) 9%, #fff);
+  border-top: 1px solid color-mix(in srgb, var(--color-tertiary, #00c1ad) 35%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-tertiary, #00c1ad) 35%, transparent);
+}
+.stmt__band .stmt__label, .stmt__band .stmt__num { font-weight: 800; color: var(--color-on-surface, #191c1e); }
+.stmt__band th:first-child { border-radius: 8px 0 0 8px; }
+.stmt__band td:last-child { border-radius: 0 8px 8px 0; }
+.stmt__grand td, .stmt__grand th { background: #315B70; border-color: #315B70; }
+.stmt__grand .stmt__label, .stmt__grand .stmt__num { color: #fff !important; font-weight: 800; font-size: 14px; }
+.stmt__grand th:first-child { border-radius: 8px 0 0 8px; }
+.stmt__grand td:last-child { border-radius: 0 8px 8px 0; }
+
+/* Montant cliquable (détail CORE360), saisie manuelle, ligne automatique. */
+.stmt__link { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.stmt__link:hover { color: var(--color-primary, #1d2b3e); text-decoration-style: solid; }
+.stmt__manual { margin-left: 2px; font-size: 14px; vertical-align: -3px; color: var(--color-on-surface-variant, #44474c); }
+.stmt__bolt { font-size: 14px; color: var(--color-outline, #74777d); }
+.stmt__empty { padding: 24px; text-align: center; color: var(--color-outline, #74777d); }

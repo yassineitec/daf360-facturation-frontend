@@ -1,47 +1,58 @@
 import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import {
+  ButtonComponent, ChipGroupComponent, PageComponent, PageHeaderComponent, TabsComponent,
+} from '@khalilrebhiitec/daf360';
+import type { BreadcrumbItem, ButtonOptions, ChipOption, TabItem } from '@khalilrebhiitec/daf360';
+import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
+import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { ForecastStateService } from './forecast-state.service';
 
 import { TreasuryForecastService } from './forecast.service';
 import {
-  FORECAST_HORIZONS, FORECAST_TABS, ForecastHorizon, ForecastMonthKind, ForecastTab, TreasuryForecast,
+  FORECAST_HORIZONS, FORECAST_TABS, ForecastHorizon, ForecastTab, TreasuryForecast,
 } from './forecast.model';
-import { currencySymbol, monthLabel, ymKey } from './forecast-format';
+import { monthLabelTitle, ymKey } from './forecast-format';
 import { FcKpiCardsComponent } from './fc-kpi-cards.component';
-import { FcComboChartComponent } from './fc-combo-chart.component';
-import { DonutPart, FcSplitDonutComponent } from './fc-split-donut.component';
-import { FcLiquidityBridgeComponent } from './fc-liquidity-bridge.component';
 import { FcStatementTableComponent } from './fc-statement-table.component';
 import { FcManualGridComponent } from './fc-manual-grid.component';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { UserStore } from '../../../core/user.store';
 import { injectFlagEntity } from '../../../core/flag-entity';
 import { ClientService } from '../../clients/client.service';
-import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
-import { MonthFieldComponent } from '../../../shared/month-field.component';
 
-interface TabDef { id: ForecastTab; labelKey: string; }
-
-const TAB_LABELS: Record<ForecastTab, string> = {
-  'synthese':  'TREASURY_FC.TAB.SYNTHESE',
-  'cash-in':   'TREASURY_FC.TAB.CASH_IN',
-  'cash-out':  'TREASURY_FC.TAB.CASH_OUT',
-  'cash-flow': 'TREASURY_FC.TAB.CASH_FLOW',
-  'detail':    'TREASURY_FC.TAB.DETAIL',
-  'saisie':    'TREASURY_FC.TAB.MANUAL',
+const TAB_DEFS: Record<ForecastTab, { labelKey: string; icon: string }> = {
+  'synthese':  { labelKey: 'TREASURY_FC.TAB.SYNTHESE',  icon: 'dashboard' },
+  'cash-in':   { labelKey: 'TREASURY_FC.TAB.CASH_IN',   icon: 'trending_up' },
+  'cash-out':  { labelKey: 'TREASURY_FC.TAB.CASH_OUT',  icon: 'trending_down' },
+  'cash-flow': { labelKey: 'TREASURY_FC.TAB.CASH_FLOW', icon: 'swap_vert' },
+  'detail':    { labelKey: 'TREASURY_FC.TAB.DETAIL',    icon: 'table_rows' },
+  'saisie':    { labelKey: 'TREASURY_FC.TAB.MANUAL',    icon: 'edit_note' },
 };
 
-const KIND_CLS: Record<ForecastMonthKind, string> = {
-  ACTUAL:   'bg-[var(--fc-surface-container)] text-[var(--fc-inverse-surface)]',
-  CURRENT:  'bg-[var(--fc-warning-soft)] text-[var(--fc-warning)]',
-  FORECAST: 'bg-[var(--fc-primary-container)]/50 text-[var(--fc-on-primary-container)]',
-};
+/** Guide de la page — `target` = un `data-guide` du gabarit, `tab` = onglet à afficher. */
+/** Onglets retirés de la page (gardés dans le modèle pour pouvoir les remettre) :
+ *  « Flux de trésorerie » retiré le 2026-12-26, ses cartes sont dans la Vue générale. */
+const HIDDEN_TABS: readonly ForecastTab[] = ['cash-flow'];
+
+const step = (key: string, icon: string, target?: string, tab?: ForecastTab): GuideStep => ({
+  icon, titleKey: `GUIDE.TREASURY_FC.${key}_TITLE`, textKey: `GUIDE.TREASURY_FC.${key}_TEXT`, target, tab,
+});
+const GUIDE_STEPS: GuideStep[] = [
+  step('INTRO', 'account_balance'),
+  step('PERIOD', 'date_range', 'fc-period'),
+  step('TABS', 'tab', 'fc-tabs'),
+  step('KPIS', 'insights', 'fc-kpis', 'synthese'),
+  step('TABLE', 'table_rows', 'fc-statement', 'detail'),
+  step('MANUAL', 'edit_note', 'fc-manual', 'saisie'),
+  step('END', 'help'),
+];
 
 /**
- * Trésorerie — « Cash Flow Forecast » (port du template Stitch, contenu du `<main>` seulement :
- * la barre du haut et le menu latéral sont ceux du shell).
+ * Trésorerie — « Cash Flow Forecast », habillé avec la lib DAF (page, en-tête, onglets,
+ * cartes KPI, cartes de section) comme les autres pages Finance.
  *
  * Une seule requête rend toute la page (`GET /api/fact/treasury/forecast`) : lignes de
  * l'Excel de référence auto-alimentées par CORE360 + saisies manuelles, totaux et KPI
@@ -53,9 +64,10 @@ const KIND_CLS: Record<ForecastMonthKind, string> = {
   selector: 'app-cash-flow-forecast',
   standalone: true,
   imports: [
-    TranslatePipe, FcKpiCardsComponent, MonthFieldComponent,
-    FcComboChartComponent, FcSplitDonutComponent, FcLiquidityBridgeComponent, FcStatementTableComponent,
-    FcManualGridComponent,
+    TranslatePipe, FcKpiCardsComponent,
+    PageComponent, PageHeaderComponent, ButtonComponent, ChipGroupComponent, TabsComponent,
+    FcStatementTableComponent,
+    FcManualGridComponent, PageGuideComponent,
   ],
   host: { class: 'block' },
   templateUrl: './cash-flow-forecast.component.html',
@@ -70,73 +82,108 @@ export class CashFlowForecastComponent implements OnInit {
   private readonly router     = inject(Router);
   private readonly route      = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly stateSvc   = inject(ForecastStateService);
 
   readonly horizons = FORECAST_HORIZONS;
+  readonly guideSteps = GUIDE_STEPS;
 
-  // ═══ État ═════════════════════════════════════════════════════════════════
-  readonly horizon = signal<ForecastHorizon>(6);
-  readonly start   = signal(currentYm());
+  // ═══ État (repris de la dernière visite dans le module, voir ForecastStateService) ══
+  private readonly saved = this.stateSvc.restore();
+  readonly horizon = signal<ForecastHorizon>(this.saved?.horizon ?? 6);
+  readonly start   = signal(this.saved?.start ?? currentYm());
   readonly tab     = signal<ForecastTab>('synthese');
   readonly data    = signal<TreasuryForecast | null>(null);
   readonly loading = signal(false);
   readonly error   = signal<string | null>(null);
-  /** Chip « Prévisionnel » : montre la nature de chaque mois (réel / en cours / prévu). */
-  readonly showMonthKinds = signal(false);
+  /** Bouton « Prévisionnel » : montre la nature de chaque mois (réel / en cours / prévu). */
+  readonly showMonthKinds = signal(this.saved?.showMonthKinds ?? false);
+
+  private readonly persist = effect(() => {
+    this.stateSvc.save({ horizon: this.horizon(), start: this.start(), showMonthKinds: this.showMonthKinds() });
+  });
 
   readonly canEdit = computed(() => {
     this.userStore.permissions();
     return this.userStore.hasPermission('FACT_MANAGE_PAYMENT');
   });
 
-  readonly tabs = computed<TabDef[]>(() =>
-    FORECAST_TABS.filter(t => t !== 'saisie' || this.canEdit()).map(id => ({ id, labelKey: TAB_LABELS[id] })));
+  readonly tabItems = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    return FORECAST_TABS.filter(t => !HIDDEN_TABS.includes(t) && (t !== 'saisie' || this.canEdit()))
+      .map(id => ({ id, label: this.translate.instant(TAB_DEFS[id].labelKey), icon: TAB_DEFS[id].icon }));
+  });
 
   // ═══ Entité (drapeaux de la barre) ════════════════════════════════════════
-  private readonly paysList  = signal<PaysRefDto[]>([]);
+  // Entité et devise ne sont pas répétées dans l'en-tête : le menu latéral les affiche déjà
+  // (« Pays » et « Devise »), et la page les suit.
   private readonly ownPaysId = signal(0);
   private readonly flagEntity = injectFlagEntity(this.ownPaysId);
-  /** Vrai une fois `/ref/me` et `/ref/pays` arrivés : avant, l'entité n'est pas connue. */
+  /** Vrai une fois `/ref/me` arrivé : avant, l'entité n'est pas connue. */
   private readonly paysReady = signal(false);
   readonly paysId = computed(() => this.flagEntity() || null);
 
-  readonly entity = computed(() => {
-    const id = this.data()?.paysId ?? this.paysId();
-    const p = this.paysList().find(x => x.id === id);
-    return p ? { label: paysLabel(p, this.translate.currentLang()), iso: (p.isoCode ?? '').toLowerCase() } : null;
+  /** Horizon en boutons segmentés (3 / 6 / 12 mois). */
+  readonly horizonChips = computed<ChipOption[]>(() => {
+    this.translate.currentLang();
+    return this.horizons.map(h => ({ value: String(h), label: this.translate.instant('TREASURY_FC.HORIZON_MONTHS', { n: h }) }));
   });
 
-  // ═══ Devise ═══════════════════════════════════════════════════════════════
-  readonly currency = computed(() => this.data()?.currency ?? this.displaySvc.selectedCurrency());
-  readonly currencyLabel = computed(() => {
-    const c = this.currency();
-    const s = currencySymbol(c);
-    return s && s !== c ? `${c} (${s})` : c;
+  onHorizonChips(values: string[]): void {
+    const h = Number(values[0]) as ForecastHorizon;
+    if ((this.horizons as readonly number[]).includes(h)) this.horizon.set(h);
+  }
+
+  readonly monthKindsOptions = computed<ButtonOptions>(() => {
+    this.translate.currentLang();
+    return {
+      variant: 'toggle', size: 'sm', active: this.showMonthKinds(), iconStart: 'event_note',
+      label: this.translate.instant('TREASURY_FC.FORECAST_CHIP'),
+    };
+  });
+
+  /** Trésorerie › onglet actif ; le titre (sans lien) ramène au premier onglet via onCrumb. */
+  readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
+    const tab = this.tabItems().find(t => t.id === this.tab());
+    return [
+      { label: this.translate.instant('TREASURY_FC.TITLE') },
+      ...(tab ? [{ label: tab.label }] : []),
+    ];
+  });
+
+  onCrumb(crumb: BreadcrumbItem): void {
+    if (!crumb.link) this.setTab('synthese');
+  }
+
+  /** Le guide demande un onglet pour son étape. */
+  onGuideTab(id: string): void {
+    if ((FORECAST_TABS as readonly string[]).includes(id) && !HIDDEN_TABS.includes(id as ForecastTab)) this.setTab(id as ForecastTab);
+  }
+
+  readonly retryOptions = computed<ButtonOptions>(() => {
+    this.translate.currentLang();
+    return { variant: 'secondary', size: 'sm', iconStart: 'refresh', label: this.translate.instant('TREASURY_FC.RETRY') };
+  });
+
+  readonly noOpeningOptions = computed<ButtonOptions>(() => {
+    this.translate.currentLang();
+    return { variant: 'teal', iconStart: 'edit', label: this.translate.instant('TREASURY_FC.NO_OPENING_ACTION') };
   });
 
   readonly locale = computed(() => (this.translate.currentLang() ?? '').startsWith('en') ? 'en-GB' : 'fr-FR');
   readonly startKey = computed(() => ymKey(this.start().y, this.start().m));
 
-  readonly monthBadges = computed(() => (this.data()?.months ?? []).map(m => ({
-    key: m.key, label: monthLabel(m.key, this.locale()),
-    kindKey: `TREASURY_FC.MONTH_KIND.${m.kind}`, cls: KIND_CLS[m.kind] ?? KIND_CLS.FORECAST,
-  })));
+  /** Mois de début affiché entre ‹ et ›. */
+  readonly startLabel = computed(() => monthLabelTitle(this.startKey(), this.locale()));
 
-  // ═══ Répartitions Third Parties / Intercompany (anneaux) ═════════════════
-  readonly inParts = computed<DonutPart[]>(() => {
-    const t = this.data()?.totals ?? [];
-    return [
-      { labelKey: 'TREASURY_FC.CHART.THIRD_PARTIES', color: 'var(--fc-primary)', value: sumOf(t.map(x => x.cashInTp)) },
-      { labelKey: 'TREASURY_FC.CHART.INTERCOMPANY', color: 'var(--fc-primary-container)', value: sumOf(t.map(x => x.cashInIc)) },
-    ];
-  });
-
-  readonly outParts = computed<DonutPart[]>(() => {
-    const t = this.data()?.totals ?? [];
-    return [
-      { labelKey: 'TREASURY_FC.CHART.THIRD_PARTIES', color: 'var(--fc-inverse-surface)',
-        value: Math.abs(sumOf(t.map(x => x.cashOutTp))) },
-      { labelKey: 'TREASURY_FC.CHART.INTERCOMPANY', color: '#94A3B8', value: Math.abs(sumOf(t.map(x => x.cashOutIc))) },
-    ];
+  /** Période couverte, à droite de la barre : « 6 mois · déc. 2026 → mai 2027 ». */
+  readonly periodRange = computed(() => {
+    const months = this.data()?.months ?? [];
+    if (!months.length) return null;
+    return {
+      n: months.length,
+      from: monthLabelTitle(months[0].key, this.locale()),
+      to: monthLabelTitle(months[months.length - 1].key, this.locale()),
+    };
   });
 
   // ═══ Chargement ═══════════════════════════════════════════════════════════
@@ -151,12 +198,11 @@ export class CashFlowForecastComponent implements OnInit {
 
   ngOnInit(): void {
     const qTab = this.route.snapshot.queryParamMap.get('tab') as ForecastTab | null;
-    if (qTab && (FORECAST_TABS as readonly string[]).includes(qTab)) this.tab.set(qTab);
+    if (qTab && (FORECAST_TABS as readonly string[]).includes(qTab) && !HIDDEN_TABS.includes(qTab)) this.tab.set(qTab);
 
-    forkJoin({ myPays: this.clientSvc.getMyPays(), pays: this.clientSvc.getPays() })
+    this.clientSvc.getMyPays()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ myPays, pays }) => {
-        this.paysList.set(pays);
+      .subscribe(myPays => {
         this.ownPaysId.set(myPays ?? 0);
         this.paysReady.set(true);
       });
@@ -188,9 +234,15 @@ export class CashFlowForecastComponent implements OnInit {
     this.horizon.set(h);
   }
 
-  onStartChange(key: string): void {
-    const [y, m] = key.split('-').map(Number);
-    if (y && m) this.start.set({ y, m });
+  /** ‹ / › : décale le mois de début d'un mois. */
+  shiftStart(delta: number): void {
+    const { y, m } = this.start();
+    const d = new Date(y, m - 1 + delta, 1);
+    this.start.set({ y: d.getFullYear(), m: d.getMonth() + 1 });
+  }
+
+  goToCurrentMonth(): void {
+    this.start.set(currentYm());
   }
 
   setTab(t: ForecastTab): void {
@@ -210,8 +262,4 @@ export class CashFlowForecastComponent implements OnInit {
 function currentYm(): { y: number; m: number } {
   const d = new Date();
   return { y: d.getFullYear(), m: d.getMonth() + 1 };
-}
-
-function sumOf(xs: (number | null)[]): number {
-  return xs.reduce<number>((a, v) => a + (v ?? 0), 0);
 }

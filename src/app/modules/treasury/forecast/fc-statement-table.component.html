@@ -1,0 +1,101 @@
+<!-- Cash Flow Statement, présenté comme le classeur P&L (reporting/pl-template-statement) :
+     sections repliables, sous-totaux en bandeau, clôture en bandeau plein, montants à droite
+     sans devise (rappelée en tête), négatifs entre parenthèses. -->
+<daf-section-card class="block" [options]="{ hoverable: false }"><div class="flex flex-col gap-4 p-6">
+
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+      <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">{{ titleKey() | translate }}</p>
+      <p class="mt-1 text-body-sm text-on-surface-variant">
+        {{ 'TREASURY_FC.TABLE.CURRENCY_NOTE' | translate: { currency: data()?.currency } }} · {{ 'TREASURY_FC.TABLE.HINT' | translate }}
+      </p>
+    </div>
+  </div>
+
+  <daf-search-toolbar [card]="false"
+    [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
+    [value]="search()" [debounce]="200"
+    (valueChange)="search.set($event)">
+    <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'unfold_more',
+                             label: ('TREASURY_FC.TABLE.EXPAND_ALL' | translate) }" (onClick)="expandAll()" />
+    <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'unfold_less',
+                             label: ('TREASURY_FC.TABLE.COLLAPSE_ALL' | translate) }" (onClick)="collapseAll()" />
+    <app-excel-export-button [title]="'TREASURY_FC.TABLE.EXPORT_EXCEL' | translate"
+                             [disabled]="!rows().length" [loading]="exporting()" (pressed)="exportExcel()" />
+  </daf-search-toolbar>
+
+  <div class="stmt-wrap">
+    <table class="stmt">
+      <caption class="sr-only">{{ titleKey() | translate }}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="stmt__th stmt__th--label">{{ 'TREASURY_FC.TABLE.HEADING' | translate }}</th>
+          @for (m of monthHeads(); track m.key; let first = $first) {
+            <th scope="col" class="stmt__th" [class.stmt__th--sep]="first" [class.stmt__th--current]="m.kind === 'CURRENT'">
+              <span class="stmt__th-sub">{{ m.kindKey | translate }}</span>
+              {{ m.label }}
+            </th>
+          }
+          <th scope="col" class="stmt__th stmt__th--sep stmt__th--total">{{ 'TREASURY_FC.TABLE.TOTAL_PERIOD' | translate }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.id) {
+          @if (r.kind === 'section') {
+            <tr class="stmt__group">
+              <th scope="rowgroup" class="stmt__sticky" [attr.colspan]="monthHeads().length + 2">
+                <button type="button" class="stmt__toggle" [attr.aria-expanded]="r.expanded" (click)="toggle(r.id)">
+                  <span class="material-symbols-outlined stmt__chevron" [class.stmt__chevron--closed]="!r.expanded"
+                        aria-hidden="true">expand_more</span>
+                  {{ r.label }}
+                </button>
+              </th>
+            </tr>
+          } @else {
+            <tr [class]="rowCls(r)">
+              <th scope="row" class="stmt__label stmt__sticky" [style.padding-left.px]="4 + r.indent * 16">
+                <span class="inline-flex items-center gap-1">
+                  @if (r.toggle) {
+                    <button type="button" class="stmt__toggle stmt__toggle--plain" [attr.aria-expanded]="r.expanded"
+                            (click)="toggle(r.id)">
+                      <span class="material-symbols-outlined stmt__chevron" [class.stmt__chevron--closed]="!r.expanded"
+                            aria-hidden="true">expand_more</span>
+                      {{ r.label }}
+                    </button>
+                  } @else {
+                    {{ r.label }}
+                  }
+                  @if (r.kind === 'line' && r.auto) {
+                    <span class="material-symbols-outlined stmt__bolt" [attr.title]="'TREASURY_FC.TABLE.AUTO_HINT' | translate">bolt</span>
+                  }
+                </span>
+              </th>
+              @for (c of r.cells; track $index; let i = $index; let first = $first) {
+                <td class="stmt__num" [class.stmt__num--sep]="first" [class.stmt-neg]="c.negative" [class.stmt__num--zero]="c.zero">
+                  @if (c.clickable) {
+                    <button type="button" class="stmt__link" (click)="openDrill(r, i)"
+                            [attr.title]="'TREASURY_FC.TABLE.DRILL_HINT' | translate">{{ c.text }}</button>
+                  } @else {
+                    {{ c.text }}
+                  }
+                  @if (c.manual) {
+                    <span class="material-symbols-outlined stmt__manual"
+                          [attr.title]="c.comment || ('TREASURY_FC.TABLE.MANUAL_HINT' | translate)">edit_note</span>
+                  }
+                </td>
+              }
+              <td class="stmt__num stmt__num--sep stmt__num--total" [class.stmt-neg]="r.total.negative"
+                  [class.stmt__num--zero]="r.total.zero"
+                  [attr.title]="r.total.title">{{ r.total.text }}</td>
+            </tr>
+          }
+        } @empty {
+          <tr><td class="stmt__empty" [attr.colspan]="monthHeads().length + 2">{{ 'TREASURY_FC.DRILL.EMPTY' | translate }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div></daf-section-card>
+
+<app-fc-drilldown-panel [request]="drill()" [currency]="data()?.currency ?? ''" [paysId]="paysId()"
+                        [locale]="locale()" (closed)="drill.set(null)" />
