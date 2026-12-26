@@ -154,6 +154,16 @@ export interface PlReportDto {
   reopenRationale: string | null;
   createdAt: string;
   updatedAt: string | null;
+  /** Archivé depuis la liste (V174) ; null = non archivé. */
+  archivedAt?: string | null;
+  archivedBy?: number | null;
+  /** Chiffres du mois de CETTE version, valeurs personnalisées comprises (V174) ; null tant
+   *  qu'ils n'ont pas été calculés — la liste reprend alors ceux de la période. */
+  netRevenue?: number | null;
+  grossRevenue2?: number | null;
+  ebitda?: number | null;
+  ebitdaPct?: number | null;
+  figuresModified?: boolean;
 }
 
 export interface PlReportLineDto {
@@ -169,6 +179,11 @@ export interface PlReportLineDto {
   budgetAmountLocal: number | null;
   /** Already ×100 — e.g. `12.34` means +12.34%. */
   variancePct: number | null;
+  /** Montant système, avant valeurs personnalisées (V174) ; amountLocal = montant retenu. */
+  systemAmountLocal?: number | null;
+  modified?: boolean;
+  /** Valeur personnalisée d'une ligne du Template alimentée par plusieurs lignes : répartie au prorata. */
+  approximate?: boolean;
 }
 
 /** `GET /api/fact/pl-reports/{id}` — lines pre-sorted by `sortOrder` (REVENUE first). */
@@ -202,6 +217,18 @@ export interface PlTemplateViewDto {
   /** Per catalogue line code, its amount for each month from January to the report's (index 0 =
    *  January, `null` = period not closed) — the recap's « Comparer avec ». Absent on an older server. */
   catalogueMonthly?: Record<string, (number | null)[]> | null;
+  /** Lignes changées par des valeurs personnalisées, avec leurs valeurs système (V174). */
+  modifiedRows?: PlModifiedRowDto[] | null;
+  /** false : ancienne version dont les chiffres n'ont jamais été enregistrés (chiffres actuels du mois). */
+  figuresSaved?: boolean;
+  overrideCount?: number;
+}
+
+export interface PlModifiedRowDto {
+  excelRow: number;
+  systemMonth: number | null;
+  systemYtd: number | null;
+  systemMonthly?: (number | null)[] | null;
 }
 
 export type ReopenMethod = 'OPTION_1_VERSIONED' | 'OPTION_2_CONSUMED';
@@ -234,6 +261,8 @@ export interface VarianceCommentaryDto {
   authoredBy: number | null;
   reviewedBy: number | null;
   status: VarianceCommentaryStatus;
+  /** Commentaire revu dont les chiffres ont changé depuis (V174) : à relire. */
+  figuresChangedAfterReview?: boolean;
 }
 
 export interface UpdateCommentaryRequest {
@@ -364,7 +393,22 @@ export interface PlReportActivityEntry {
   comment: string | null;
   commentaryId: number | null;
   detail: string | null;
+  /** The month's version the event belongs to (logged on, or current at that time). */
+  version?: number | null;
+  reportId?: number | null;
 }
+
+/** `POST /pl-reports/{id}/restore-version/{sourceId}`: the new version and the custom values put back. */
+export interface RestoreVersionResult {
+  report: PlReportDto;
+  /** Months whose custom values became the restored version's. */
+  changedMonths: number[];
+  /** Earlier months left as they are: their own report is already submitted. */
+  skippedMonths: number[];
+}
+
+/** Where the grid's custom values come from: the month now, or the version's own saved ones. */
+export type TemplateValuesSource = 'LIVE' | 'SNAPSHOT' | 'SNAPSHOT_OWN_MONTH';
 
 /** `GET /pl-reports/{id}/template-grid` -- the grid carries SYSTEM values only; overrides are
  *  separate and applied client-side as edits. */
@@ -377,6 +421,9 @@ export interface TemplateGridDto {
   refs: Record<string, number>;
   overrides: TemplateOverrideDto[];
   canEdit: boolean;
+  /** LIVE: an editable report (or an old version never saved); SNAPSHOT*: the version's own values. */
+  valuesSource?: TemplateValuesSource;
+  valuesVersion?: number | null;
 }
 
 /** One change of `PUT /pl-reports/{id}/template-overrides`; `value: null` = back to system. */

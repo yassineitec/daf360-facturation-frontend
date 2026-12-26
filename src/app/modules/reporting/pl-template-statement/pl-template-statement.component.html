@@ -320,6 +320,12 @@
                     <span class="text-body-sm italic text-on-surface-variant">« {{ e.comment }} »</span>
                   }
                   <span class="text-label-sm text-on-surface-variant">{{ e.author ?? '—' }} · {{ formatDate(e.at) }}</span>
+                  @if (canRestoreHistory(e)) {
+                    <div class="self-start">
+                      <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'settings_backup_restore', label: restoreLabel(e) }"
+                                  (onClick)="restoreHistory(e)" />
+                    </div>
+                  }
                 </div>
               </li>
             }

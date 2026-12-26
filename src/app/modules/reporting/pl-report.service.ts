@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   PlReportDetailDto, PlReportDto, PlTemplateViewDto,
   ReopenReportRequest, RequestAmendmentRequest, TemplateGridDto, TemplateOverrideChange,
-  TemplateOverrideHistoryEntry, PlReportActivityEntry,
+  TemplateOverrideHistoryEntry, PlReportActivityEntry, RestoreVersionResult,
 } from './pl-reporting.model';
 
 /**
@@ -86,5 +86,23 @@ export class PlReportService {
   /** Only valid on a GROUP_ACCEPTED report. `FACT_ACCEPT_PL_REPORT`. */
   reopen(id: number, dto: ReopenReportRequest): Observable<PlReportDto> {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/reopen`, dto);
+  }
+
+  /** « Nouvelle version » d'un rapport encore dans le circuit : le mois est recalculé, N+1 en brouillon. */
+  newVersion(id: number, reason: string): Observable<PlReportDto> {
+    return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/new-version`, { reason });
+  }
+
+  /** « Restaurer cette version » : N+1 reprend les chiffres de la version `sourceId`. */
+  restoreVersion(id: number, sourceId: number): Observable<RestoreVersionResult> {
+    return this.http.post<RestoreVersionResult>(`${this.base}/pl-reports/${id}/restore-version/${sourceId}`, {});
+  }
+
+  archive(id: number): Observable<PlReportDto> {
+    return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/archive`, {});
+  }
+
+  unarchive(id: number): Observable<PlReportDto> {
+    return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/unarchive`, {});
   }
 }

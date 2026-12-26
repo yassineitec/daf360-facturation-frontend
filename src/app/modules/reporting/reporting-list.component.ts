@@ -24,6 +24,7 @@ import { flagDataUri } from '../../shared/country-flags';
 import { MonthCalendarComponent, MonthCalendarTaken } from '../../shared/month-calendar.component';
 import { tableTools } from '../../shared/table-tools';
 import { UserStore } from '../../core/user.store';
+import { ToastService } from '../../core/toast.service';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { CurrencyRateService } from '../../core/currency-rate.service';
 import { CurrencyDisplayService } from '../../core/currency-display.service';
@@ -64,6 +65,16 @@ const PENDING_REPORT_STATUSES: PlReportStatus[] = ['SUBMITTED', 'CD_ENDORSED', '
 
 /** Filter value for "period without any report" in the report-status filter. */
 const NO_REPORT_FILTER = 'NONE';
+
+/** Archive filter: hidden by default, only the archived ones, or everything (V174). */
+const ARCHIVE_ACTIVE = '';
+const ARCHIVE_ONLY = 'ARCHIVED';
+const ARCHIVE_ALL = 'ALL';
+
+/** A report can be archived once finished: accepted (Groupe) or replaced. */
+const ARCHIVABLE_STATUSES: PlReportStatus[] = ['GROUP_ACCEPTED', 'SUPERSEDED'];
+/** Custom values (« Modifier ») only change while the report is a draft or sent back. */
+const EDITABLE_STATUSES: PlReportStatus[] = ['DRAFT', 'AMENDMENT_REQUESTED'];
 
 /** Lifecycle order of a period — the Statut column sorts on it. */
 const PERIOD_STATUS_ORDER: PlPeriodStatus[] = ['OPEN', 'CLOSED', 'SUBMITTED', 'APPROVED'];
@@ -124,6 +135,7 @@ export class ReportingListComponent implements OnInit {
   private readonly route     = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly modal     = inject(ModalService);
+  private readonly toast     = inject(ToastService);
 
   // ── Pays selector — same pattern as admin-list.component.ts ────────────────
   paysList = signal<PaysRefDto[]>([]);
@@ -279,6 +291,21 @@ export class ReportingListComponent implements OnInit {
     return pool.reduce((a, b) => (b.version > a.version ? b : a));
   }
 
+  /**
+   * A period's month figures as its current report shows them (V174: custom values included,
+   * frozen per version); the period's own figures while the report has none computed yet.
+   */
+  private figuresOf(p: PlPeriodDto): { netRevenue: number | null; ebitda: number | null;
+                                       grossRevenue2: number | null; ebitdaPct: number | null; modified: boolean } {
+    const r = this.currentReportFor(p.id);
+    if (r && r.ebitda != null) {
+      return { netRevenue: r.netRevenue ?? null, ebitda: r.ebitda, grossRevenue2: r.grossRevenue2 ?? null,
+               ebitdaPct: r.ebitdaPct ?? null, modified: !!r.figuresModified };
+    }
+    return { netRevenue: p.netRevenueLocal, ebitda: p.ebitda, grossRevenue2: p.grossRevenue2Local,
+             ebitdaPct: p.ebitdaPct, modified: false };
+  }
+
   private periodLabel(p: PlPeriodDto): string {
     const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
     const label = new Date(p.periodYear, p.periodMonth - 1, 1)
@@ -309,12 +336,12 @@ export class ReportingListComponent implements OnInit {
   private readonly sum = (pick: (p: PlPeriodDto) => number | null | undefined) =>
     this.closedPeriodsOfYear().reduce((acc, p) => acc + (pick(p) ?? 0), 0);
 
-  readonly kpiNetRevenue = computed(() => this.sum(p => p.netRevenueLocal));
-  readonly kpiEbitda     = computed(() => this.sum(p => p.ebitda));
+  readonly kpiNetRevenue = computed(() => this.sum(p => this.figuresOf(p).netRevenue));
+  readonly kpiEbitda     = computed(() => this.sum(p => this.figuresOf(p).ebitda));
 
   /** Same base as the backend's per-period `ebitdaPct`: EBITDA / Gross Revenue 2. */
   readonly kpiMargin = computed<number | null>(() => {
-    const gr2 = this.sum(p => p.grossRevenue2Local);
+    const gr2 = this.sum(p => this.figuresOf(p).grossRevenue2);
     return gr2 === 0 ? null : (this.kpiEbitda() / gr2) * 100;
   });
 
@@ -343,8 +370,8 @@ export class ReportingListComponent implements OnInit {
     return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 
-  readonly kpiNetRevenueDisplay = computed(() => this.yearTotalDisplay(p => p.netRevenueLocal));
-  readonly kpiEbitdaDisplay = computed(() => this.yearTotalDisplay(p => p.ebitda));
+  readonly kpiNetRevenueDisplay = computed(() => this.yearTotalDisplay(p => this.figuresOf(p).netRevenue));
+  readonly kpiEbitdaDisplay = computed(() => this.yearTotalDisplay(p => this.figuresOf(p).ebitda));
   readonly kpiMarginDisplay = computed(() => {
     const m = this.kpiMargin();
     return m == null ? '—' : `${m.toFixed(1)}%`;
@@ -410,9 +437,10 @@ export class ReportingListComponent implements OnInit {
 
   /** EBITDA % of the last closed month minus the one before it, in points. */
   private readonly marginVariation = computed<number | null>(() => {
-    const closed = this.closedPeriodsOfYear().filter(p => p.ebitdaPct != null);
+    const closed = this.closedPeriodsOfYear().map(p => this.figuresOf(p).ebitdaPct)
+      .filter((v): v is number => v != null);
     if (closed.length < 2) return null;
-    return closed[closed.length - 1].ebitdaPct! - closed[closed.length - 2].ebitdaPct!;
+    return closed[closed.length - 1] - closed[closed.length - 2];
   });
 
   readonly kpiMarginDelta = computed<MetricDelta | null>(() => {
@@ -442,6 +470,8 @@ export class ReportingListComponent implements OnInit {
   filterYear         = signal('');
   filterPeriodStatus = signal('');
   filterReportStatus = signal('');
+  /** Archived reports hidden by default (V174). */
+  filterArchive      = signal(ARCHIVE_ACTIVE);
 
   readonly filterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
@@ -460,6 +490,12 @@ export class ReportingListComponent implements OnInit {
           ...(Object.keys(REPORT_STATUS_VARIANT) as PlReportStatus[])
             .filter(s => s !== 'SUPERSEDED')
             .map(s => ({ value: s, label: t(`REPORTING.REPORT_STATUS.${s}`) }))] },
+      { name: 'archive', label: t('REPORTING.FILTER.ARCHIVE'), type: 'select',
+        options: [
+          { value: ARCHIVE_ACTIVE, label: t('REPORTING.FILTER.ARCHIVE_ACTIVE') },
+          { value: ARCHIVE_ONLY,   label: t('REPORTING.FILTER.ARCHIVE_ONLY') },
+          { value: ARCHIVE_ALL,    label: t('REPORTING.FILTER.ARCHIVE_ALL') },
+        ] },
     ];
   });
 
@@ -477,6 +513,7 @@ export class ReportingListComponent implements OnInit {
         year:         this.filterYear()         ? [this.filterYear()]         : [],
         periodStatus: this.filterPeriodStatus() ? [this.filterPeriodStatus()] : [],
         reportStatus: this.filterReportStatus() ? [this.filterReportStatus()] : [],
+        archive:      this.filterArchive()      ? [this.filterArchive()]      : [],
       },
     };
   });
@@ -485,23 +522,30 @@ export class ReportingListComponent implements OnInit {
     this.filterYear.set((result['year'] as string | null) ?? '');
     this.filterPeriodStatus.set((result['periodStatus'] as string | null) ?? '');
     this.filterReportStatus.set((result['reportStatus'] as string | null) ?? '');
+    this.filterArchive.set((result['archive'] as string | null) ?? ARCHIVE_ACTIVE);
   }
 
   resetFilters(): void {
     this.filterYear.set('');
     this.filterPeriodStatus.set('');
     this.filterReportStatus.set('');
+    this.filterArchive.set(ARCHIVE_ACTIVE);
   }
 
   private readonly filteredPeriods = computed(() => {
     const year   = Number(this.filterYear());
     const status = this.filterPeriodStatus();
     const report = this.filterReportStatus();
+    const archive = this.filterArchive();
     const q      = this.searchText().trim().toLowerCase();
     this.translate.currentLang();
     return this.periods().filter(p => {
       if (year > 0 && p.periodYear !== year) return false;
       if (status && p.status !== status) return false;
+      if (archive !== ARCHIVE_ALL) {
+        const archived = !!this.currentReportFor(p.id)?.archivedAt;
+        if (archive === ARCHIVE_ONLY ? !archived : archived) return false;
+      }
       if (report) {
         const current = this.currentReportFor(p.id);
         if (report === NO_REPORT_FILTER ? current != null : current?.status !== report) return false;
@@ -517,7 +561,7 @@ export class ReportingListComponent implements OnInit {
   private readonly memory = rememberPageState('reporting.list', {
     searchText: this.searchText, filterYear: this.filterYear,
     filterPeriodStatus: this.filterPeriodStatus, filterReportStatus: this.filterReportStatus,
-    viewMode: this.viewMode,
+    filterArchive: this.filterArchive, viewMode: this.viewMode,
   });
 
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
@@ -561,6 +605,8 @@ export class ReportingListComponent implements OnInit {
         const report = this.currentReportFor(period.id);
         // An OPEN period has no snapshot yet: its amounts are not figures, show a dash.
         const open = period.status === 'OPEN';
+        const fig = this.figuresOf(period);
+        const archived = !!report?.archivedAt;
         const reportBadge: BadgeCell | null = report
           ? {
               label:   t(`REPORTING.REPORT_STATUS.${report.status}`),
@@ -574,28 +620,37 @@ export class ReportingListComponent implements OnInit {
             label:   t(`REPORTING.PERIOD_STATUS.${period.status}`),
             options: { variant: PERIOD_STATUS_VARIANT[period.status] ?? 'neutral', dot: true, size: 'sm' },
           } satisfies BadgeCell,
-          report: reportBadge ?? ({
-            label:   t('REPORTING.NO_REPORT'),
-            options: { variant: 'neutral', size: 'sm' },
-          } satisfies BadgeCell),
-          netRevenue: open ? '—' : this.currency.transform(period.netRevenueLocal, this.reportingCurrency(), this.periodAt(period)),
-          ebitda:     open ? '—' : this.currency.transform(period.ebitda, this.reportingCurrency(), this.periodAt(period)),
-          ebitdaPct:  open || period.ebitdaPct == null ? '—' : `${period.ebitdaPct.toFixed(1)}%`,
+          report: archived && reportBadge
+            ? ({ label: `${reportBadge.label} · ${t('REPORTING.ARCHIVED')}`, options: { ...reportBadge.options, variant: 'neutral' } } satisfies BadgeCell)
+            : reportBadge ?? ({
+                label:   t('REPORTING.NO_REPORT'),
+                options: { variant: 'neutral', size: 'sm' },
+              } satisfies BadgeCell),
+          netRevenue: open ? '—' : this.currency.transform(fig.netRevenue, this.reportingCurrency(), this.periodAt(period)),
+          ebitda:     open ? '—' : this.currency.transform(fig.ebitda, this.reportingCurrency(), this.periodAt(period)),
+          ebitdaPct:  open || fig.ebitdaPct == null ? '—' : `${fig.ebitdaPct.toFixed(1)}%`,
+          _figuresModified: !open && fig.modified,
 
           // Sort keys (the displayed values are formatted strings) and the EBITDA % cell's colour.
           _periodSort:     period.periodYear * 100 + period.periodMonth,
           _statusSort:     PERIOD_STATUS_ORDER.indexOf(period.status),
           _reportSort:     report?.status ?? '',
-          _netRevenueSort: open ? -Infinity : period.netRevenueLocal ?? 0,
-          _ebitdaSort:     open ? -Infinity : period.ebitda ?? 0,
-          _ebitdaPctSort:  open || period.ebitdaPct == null ? -Infinity : period.ebitdaPct,
-          _ebitdaNegative: !open && (period.ebitdaPct ?? 0) < 0,
+          _netRevenueSort: open ? -Infinity : fig.netRevenue ?? 0,
+          _ebitdaSort:     open ? -Infinity : fig.ebitda ?? 0,
+          _ebitdaPctSort:  open || fig.ebitdaPct == null ? -Infinity : fig.ebitdaPct,
+          _ebitdaNegative: !open && (fig.ebitdaPct ?? 0) < 0,
 
           // Read by the card view's subtitle.
           _reportBadge: reportBadge,
           _reportId:     report?.id ?? null,
           _canGenerate:  period.status === 'CLOSED' && !report && this.canManage(),
           _canClose:     period.status === 'OPEN' && this.canManagePeriod(),
+          // V174: « Modifier » opens the Template tab (custom values need FACT_MANAGE_COST);
+          // archive / restore a finished report (FACT_MANAGE_PL_REPORT).
+          _canEdit:      !!report && report.status !== 'SUPERSEDED' && this.canManagePeriod(),
+          _canArchive:   !!report && !archived && ARCHIVABLE_STATUSES.includes(report.status) && this.canManage(),
+          _canUnarchive: !!report && archived && this.canManage(),
+          _report:       report,
           _period:       period,
         };
       });
@@ -632,6 +687,26 @@ export class ReportingListComponent implements OnInit {
         hidden:   row => !row['_canGenerate'],
         disabled: () => this.generatingId() != null,
         onClick:  row => this.onGenerate(row['_period'] as PlPeriodDto),
+      }, {
+        id:       'edit',
+        icon:     'edit',
+        tooltip:  this.translate.instant('REPORTING.EDIT_REPORT'),
+        hidden:   row => !row['_canEdit'],
+        onClick:  row => this.onReportAction('edit', row),
+      }, {
+        id:       'archive',
+        icon:     'inventory_2',
+        tooltip:  this.translate.instant('REPORTING.ARCHIVE'),
+        hidden:   row => !row['_canArchive'],
+        disabled: () => this.archivingId() != null,
+        onClick:  row => this.onReportAction('archive', row),
+      }, {
+        id:       'unarchive',
+        icon:     'unarchive',
+        tooltip:  this.translate.instant('REPORTING.UNARCHIVE'),
+        hidden:   row => !row['_canUnarchive'],
+        disabled: () => this.archivingId() != null,
+        onClick:  row => this.onReportAction('unarchive', row),
       }],
       ...tableTools(this.translate),
     };
@@ -640,6 +715,72 @@ export class ReportingListComponent implements OnInit {
   onRowClick(row: TableRow): void {
     const reportId = row['_reportId'] as number | null;
     if (reportId != null) this.router.navigate([reportId], { relativeTo: this.route });
+  }
+
+  // ── Modifier / Archiver / Restaurer (V174) — table row actions and card actions ──
+
+  /** Report being archived or restored — disables those buttons meanwhile. */
+  archivingId = signal<number | null>(null);
+
+  onReportAction(id: string, row: TableRow): void {
+    const report = row['_report'] as PlReportDto | null;
+    if (!report) return;
+    if (id === 'edit') this.editReport(report);
+    else if (id === 'archive') this.confirmArchive(report, true);
+    else if (id === 'unarchive') this.confirmArchive(report, false);
+  }
+
+  /** Straight to the Template tab when its values may change; otherwise say why and offer the
+   *  report, where « Nouvelle version » (or « Réouvrir » once accepted) is. */
+  private editReport(report: PlReportDto): void {
+    if (EDITABLE_STATUSES.includes(report.status)) {
+      this.router.navigate([report.id], { relativeTo: this.route, queryParams: { tab: 'template' } });
+      return;
+    }
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    this.modal.open({
+      title: t('REPORTING.EDIT_LOCKED.TITLE'),
+      body:  t(report.status === 'GROUP_ACCEPTED' ? 'REPORTING.EDIT_LOCKED.TEXT_ACCEPTED' : 'REPORTING.EDIT_LOCKED.TEXT',
+               { status: t(`REPORTING.REPORT_STATUS.${report.status}`) }),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t('REPORTING.VIEW_REPORT'), variant: 'primary', action: ref => {
+            ref.close();
+            this.router.navigate([report.id], { relativeTo: this.route });
+          } },
+      ],
+    });
+  }
+
+  private confirmArchive(report: PlReportDto, archive: boolean): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const month = this.periods().find(p => p.id === report.plPeriodId);
+    const label = month ? this.periodLabel(month) : '';
+    this.modal.open({
+      title: t(archive ? 'REPORTING.ARCHIVE_CONFIRM.TITLE' : 'REPORTING.UNARCHIVE_CONFIRM.TITLE'),
+      body:  t(archive ? 'REPORTING.ARCHIVE_CONFIRM.TEXT' : 'REPORTING.UNARCHIVE_CONFIRM.TEXT', { period: label, n: report.version }),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t(archive ? 'REPORTING.ARCHIVE' : 'REPORTING.UNARCHIVE'), variant: 'primary', action: ref => {
+            ref.close();
+            this.archivingId.set(report.id);
+            const call = archive ? this.reportSvc.archive(report.id) : this.reportSvc.unarchive(report.id);
+            call.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: updated => {
+                this.archivingId.set(null);
+                this.reports.update(list => list.map(r => (r.id === updated.id ? { ...r, ...updated } : r)));
+                this.toast.success(t(archive ? 'REPORTING.ARCHIVED_TOAST' : 'REPORTING.UNARCHIVED_TOAST', { period: label }));
+              },
+              error: (err: { error?: { detail?: string; message?: string } }) => {
+                this.archivingId.set(null);
+                this.error.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.ARCHIVE_ERROR'));
+              },
+            });
+          } },
+      ],
+    });
   }
 
   // ── Header "Actions" menu ─────────────────────────────────────────────────

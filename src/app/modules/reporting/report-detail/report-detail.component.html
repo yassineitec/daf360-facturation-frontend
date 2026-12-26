@@ -52,7 +52,10 @@
                     <div class="dp-row" [class.dp-row--last]="last">
                       <dt class="dp-row__key">{{ row.label }}</dt>
                       <dd class="dp-row__val">
-                        @if (row.ok !== undefined) {
+                        @if (switching()) {
+                          <!-- Autre version en chargement : pas de valeur de la précédente. -->
+                          <daf-skeleton variant="text" width="96px" height="14px" />
+                        } @else if (row.ok !== undefined) {
                           <span class="dp-flag" [class.dp-flag--ok]="row.ok">
                             <span class="dp-flag__dot" aria-hidden="true"></span>{{ row.value }}
                           </span>
@@ -74,14 +77,18 @@
                     <div class="dp-row" [class.dp-row--last]="last">
                       <dt class="dp-row__key">{{ row.label }}</dt>
                       <dd class="dp-row__val">
-                        <span class="dp-flag" [class.dp-flag--ok]="row.ok">
-                          <span class="dp-flag__dot" aria-hidden="true"></span>{{ row.value }}
-                        </span>
+                        @if (switching()) {
+                          <daf-skeleton variant="text" width="96px" height="14px" />
+                        } @else {
+                          <span class="dp-flag" [class.dp-flag--ok]="row.ok">
+                            <span class="dp-flag__dot" aria-hidden="true"></span>{{ row.value }}
+                          </span>
+                        }
                       </dd>
                     </div>
                   }
                 </dl>
-                @if (reopenNote(); as note) {
+                @if (!switching() && reopenNote(); as note) {
                   <p class="text-body-sm text-on-surface-variant">
                     <span class="font-semibold">{{ 'REPORTING.DETAIL.PANEL.REOPEN_NOTE' | translate }}</span> {{ note }}
                   </p>
@@ -105,6 +112,14 @@
                 {{ 'REPORTING.DETAIL.ACTIONS.QUICK_TITLE' | translate }}
               </h3>
 
+              @if (switching()) {
+                <!-- Autre version en chargement : ses actions ne sont pas encore connues, celles
+                     de la précédente ne doivent pas rester cliquables. -->
+                <div class="flex flex-col gap-2">
+                  <daf-skeleton variant="block" radius="md" width="100%" height="44px" />
+                  <daf-skeleton variant="block" radius="md" width="100%" height="32px" />
+                </div>
+              } @else {
               @if (!workflowPrimary() && !workflowSecondary().length) {
                 <p class="m-0 text-body-sm text-on-surface-variant">
                   {{ 'REPORTING.DETAIL.ACTIONS.NOTHING_TO_DO' | translate }}
@@ -134,6 +149,7 @@
                   }
                 </div>
               }
+              }
 
               <div class="wf-rule" aria-hidden="true"></div>
 
@@ -162,11 +178,14 @@
       <!-- ══════════════════════════════════════════════════════════════════
            COLONNE DROITE — les 4 indicateurs, puis les onglets.
            ══════════════════════════════════════════════════════════════ -->
-      <div class="detail-main">
+      <div class="detail-main" [attr.aria-busy]="switching() ? 'true' : null">
+        @if (switching()) {
+          <span class="sr-only" role="status" aria-live="polite">{{ 'REPORTING.DETAIL.SWITCHING' | translate }}</span>
+        }
 
         <!-- Amendement demandé : le dire en haut de la colonne de contenu, c'est ce qui
              explique que le rapport soit revenu en préparation. -->
-        @if (amendmentRequested()) {
+        @if (!switching() && amendmentRequested()) {
           <div class="flex items-start gap-3 rounded-xl bg-warning/10 px-5 py-4">
             <span class="material-symbols-outlined text-headline-lg text-warning">undo</span>
             <div class="flex flex-col gap-1">
@@ -180,6 +199,25 @@
           </div>
         }
 
+        <!-- Chiffres de la version (V174) : valeurs personnalisées comprises, ou ancienne version
+             sans chiffres enregistrés (elle montre ceux du mois aujourd'hui). -->
+        @if (!figuresSaved()) {
+          <div class="flex items-start gap-3 rounded-xl bg-surface-container px-5 py-3" role="note">
+            <span class="material-symbols-outlined text-headline-md text-on-surface-variant" aria-hidden="true">info</span>
+            <p class="m-0 text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.FIGURES.NOT_SAVED' | translate }}</p>
+          </div>
+        } @else if (templateModified().size > 0) {
+          <div class="flex items-start gap-3 rounded-xl bg-warning/10 px-5 py-3" role="note">
+            <span class="material-symbols-outlined text-headline-md text-warning" aria-hidden="true">edit_note</span>
+            <p class="m-0 text-body-sm text-on-surface-variant">
+              {{ 'REPORTING.DETAIL.FIGURES.INCLUDES_CUSTOM' | translate: { n: overrideCount() } }}
+              @if (!figuresEditable()) {
+                {{ 'REPORTING.DETAIL.FIGURES.FROZEN' | translate }}
+              }
+            </p>
+          </div>
+        }
+
         <div class="kpi-wrap">
           <div class="kpi-row" data-guide="report-kpis" [attr.aria-busy]="templatePending() ? 'true' : null">
             @if (templatePending()) {
@@ -190,11 +228,14 @@
               }
             } @else {
               @for (k of kpiTiles(); track k.label) {
-                <daf-metric-card class="kpi-cell"
-                  [label]="k.label"
-                  [value]="k.value"
-                  [delta]="k.delta"
-                  [options]="k.options" />
+                <!-- Valeur personnalisée : la valeur système dans la bulle d'aide de la carte. -->
+                <div class="kpi-cell kpi-mod-wrap">
+                  <daf-metric-card
+                    [label]="k.label"
+                    [value]="k.value"
+                    [delta]="k.delta"
+                    [options]="k.options" />
+                </div>
               }
             }
           </div>
@@ -371,6 +412,16 @@
           @if (templateVisited() && templateGrid(); as grid) {
             <div [style.display]="activeTab() === 'template' ? null : 'none'">
               <daf-section-card>
+                <!-- Version qui ne change plus : ses propres valeurs personnalisées (2026-12-26). -->
+                @if (templateValuesNote(); as note) {
+                  <div [class]="note.warn ? 'mb-4 flex items-start gap-3 rounded-xl px-5 py-3 bg-warning/10'
+                                          : 'mb-4 flex items-start gap-3 rounded-xl px-5 py-3 bg-surface-container'" role="note">
+                    <span [class]="note.warn ? 'material-symbols-outlined text-headline-md text-warning'
+                                             : 'material-symbols-outlined text-headline-md text-on-surface-variant'"
+                          aria-hidden="true">{{ note.warn ? 'warning' : 'history' }}</span>
+                    <p class="m-0 text-body-sm text-on-surface-variant">{{ note.text }}</p>
+                  </div>
+                }
                 <app-pl-template-statement
                   [grid]="grid"
                   [viewRows]="templateRows()"
@@ -388,7 +439,7 @@
             <!-- Revenus / Coûts : réel du mois face au budget. -->
             <div class="recap-summary">
               @for (k of recapSummary(); track k.label) {
-                @if (loading()) {
+                @if (busy()) {
                   <daf-skeleton variant="block" radius="xl" width="100%" height="118px" />
                 } @else {
                   <daf-metric-card [label]="k.label" [value]="k.value" [delta]="k.delta" [options]="k.options" />
@@ -396,7 +447,7 @@
               }
             </div>
 
-            @if (!loading() && lines().length && !recapHasBudget()) {
+            @if (!busy() && lines().length && !recapHasBudget()) {
               <div class="flex items-start gap-3 rounded-xl bg-info/10 px-4 py-3 text-body-sm text-on-surface" role="note">
                 <span class="material-symbols-outlined text-[18px] text-info" aria-hidden="true">info</span>
                 {{ 'REPORTING.DETAIL.RECAP.NO_BUDGET' | translate }}
@@ -425,6 +476,17 @@
                   <span class="font-semibold text-on-surface">{{ row['label'] }}</span>
                   <span class="text-[11px] text-on-surface-variant">{{ row['side'] }}</span>
                 </span>
+              </ng-template>
+              <ng-template dafCell="amount" let-row>
+                @if (row['amountModified']) {
+                  <span class="amt-mod">
+                    <span class="material-symbols-outlined amt-mod__dot" tabindex="0"
+                          [attr.title]="row['amountHint']" [attr.aria-label]="row['amountHint']">edit</span>
+                    <span class="tabular-nums">{{ row['amount'] }}</span>
+                  </span>
+                } @else {
+                  <span class="tabular-nums">{{ row['amount'] }}</span>
+                }
               </ng-template>
               <ng-template dafCell="variance" let-row>
                 <span class="recap-var" [class.recap-var--good]="row['tone'] === 'good'"
@@ -499,8 +561,18 @@
 
             <div role="tabpanel"
                  [id]="commentaryTabsRef.panelId(commentaryTab())"
-                 [attr.aria-labelledby]="commentaryTabsRef.tabId(commentaryTab())">
-            @if (commentaryTab() === 'lines') {
+                 [attr.aria-labelledby]="commentaryTabsRef.tabId(commentaryTab())"
+                 [attr.aria-busy]="commentariesLoading() ? 'true' : null">
+            @if (commentariesLoading()) {
+              <!-- Commentaires en chargement (1re ouverture ou autre version) : la forme des
+                   cartes accordéon, pas le message « aucun commentaire ». -->
+              <span class="sr-only" role="status" aria-live="polite">{{ 'REPORTING.DETAIL.LOADING' | translate }}</span>
+              <div class="flex flex-col gap-3">
+                @for (i of [1, 2, 3, 4]; track i) {
+                  <daf-skeleton variant="block" radius="xl" width="100%" height="64px" />
+                }
+              </div>
+            } @else if (commentaryTab() === 'lines') {
             <!-- Une carte accordéon par ligne du catalogue, même rendu neutre que la
                  synthèse transversale. Une ligne sans commentaire généré (visible seulement
                  avec « Afficher toutes les lignes ») a une carte désactivée. -->
@@ -597,6 +669,59 @@
 
   <!-- (L'avancement du workflow est dans la carte « Workflow » de la colonne gauche.) -->
 
+  <!-- Versions du mois (V174) : ouvrir n'importe laquelle, en restaurer une plus ancienne dans
+       une nouvelle version (rien n'est supprimé). -->
+  @if (versionItems().length > 1) {
+    <section class="flex flex-col gap-3" aria-labelledby="activity-h-versions">
+      <div class="flex items-center justify-between gap-2">
+        <h3 id="activity-h-versions"
+            class="m-0 text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+          {{ 'REPORTING.DETAIL.VERSIONS.TITLE' | translate }}
+        </h3>
+        <span class="material-symbols-outlined text-headline-md text-tertiary" aria-hidden="true">layers</span>
+      </div>
+      <ol class="ver">
+        @for (v of versionItems(); track v.id) {
+          <li class="ver__item" [class.ver__item--current]="v.current" [attr.aria-current]="v.current ? 'page' : null">
+            <div class="ver__head">
+              <span class="font-bold text-on-surface">
+                {{ 'REPORTING.DETAIL.VERSIONS.VERSION' | translate: { n: v.version } }}
+                @if (v.current) {
+                  <span class="text-body-sm font-normal text-on-surface-variant">· {{ 'REPORTING.DETAIL.VERSIONS.THIS_ONE' | translate }}</span>
+                }
+              </span>
+              <daf-badge [label]="v.statusLabel" [options]="{ variant: v.statusVariant, dot: true, size: 'sm' }" />
+            </div>
+            <span class="text-body-sm text-on-surface-variant">
+              {{ v.date }}
+              @if (v.ebitda) { · EBITDA {{ v.ebitda }} }
+              @if (v.archived) { · {{ 'REPORTING.DETAIL.VERSIONS.ARCHIVED' | translate }} }
+            </span>
+            @if (v.reason) {
+              <p class="act__quote">{{ v.reason }}</p>
+            }
+            @if (!v.current || v.canRestore) {
+              <div class="ver__actions">
+                @if (!v.current) {
+                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_new',
+                                           label: ('REPORTING.DETAIL.VERSIONS.OPEN' | translate) }"
+                              (onClick)="activityOpen.set(false); openVersion(v.id)" />
+                }
+                @if (v.canRestore) {
+                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'restore', disabled: actionSaving(),
+                                           label: ('REPORTING.DETAIL.VERSIONS.RESTORE' | translate) }"
+                              (onClick)="restoreVersion(v)" />
+                }
+              </div>
+            }
+          </li>
+        }
+      </ol>
+    </section>
+
+    <div class="h-px bg-outline-variant/50" aria-hidden="true"></div>
+  }
+
   <!-- Commentaires rédigés / générés. Le bouton ouvre l'onglet et ferme le tiroir. -->
   <section class="flex flex-col gap-3" aria-labelledby="activity-h-commentary">
     <div class="flex items-center justify-between gap-2">
@@ -643,6 +768,12 @@
       [tabsLabel]="'REPORTING.DETAIL.ACTIVITY.FILTER.ARIA' | translate"
       idPrefix="report-activity" />
 
+    <!-- Toutes les versions du mois par défaut ; ce filtre garde celle qui est affichée. -->
+    @if (versionItems().length > 1) {
+      <daf-toggle [checked]="activityThisVersionOnly()" (checkedChange)="activityThisVersionOnly.set($event)"
+                  [options]="activityVersionToggle()" />
+    }
+
     <div role="tabpanel"
          [id]="activityTabsRef.panelId(activityFilter())"
          [attr.aria-labelledby]="activityTabsRef.tabId(activityFilter())"
@@ -680,7 +811,19 @@
                 @if (item.quote) {
                   <p class="act__quote">{{ item.quote }}</p>
                 }
-                <span class="act__meta">{{ item.author }} · {{ item.when }}</span>
+                <span class="act__meta">
+                  @if (item.version) {
+                    <span class="act__ver" [class.act__ver--current]="item.currentVersion">{{ item.version }}</span>
+                  }
+                  {{ item.author }} · {{ item.when }}
+                </span>
+                @if (item.restore) {
+                  <div class="self-start">
+                    <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'settings_backup_restore', disabled: savingGrid(),
+                                             label: item.restoreLabel ?? ('REPORTING.DETAIL.ACTIVITY.RESTORE' | translate) }"
+                                (onClick)="item.restore()" />
+                  </div>
+                }
               </div>
             </li>
           } @empty {
@@ -709,6 +852,17 @@
     [options]="reasonFieldOptions()"
     [value]="reasonText()"
     (valueChange)="onReasonChange($event)" />
+</ng-template>
+
+<!-- Corps de modale « Nouvelle version » : explication + motif, requis. -->
+<ng-template #newVersionTpl>
+  <div class="flex flex-col gap-4">
+    <p class="m-0 text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.NEW_VERSION.TEXT' | translate }}</p>
+    <daf-form-field
+      [options]="reasonFieldOptions()"
+      [value]="reasonText()"
+      (valueChange)="onReasonChange($event)" />
+  </div>
 </ng-template>
 
 <!-- Corps de modale « Rouvrir » : choix de méthode (radio) + justification (texte), requis. -->

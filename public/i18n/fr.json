@@ -6756,7 +6756,9 @@
       "NET_REVENUE": "CA net",
       "EBITDA": "EBITDA",
       "EBITDA_PCT": "EBITDA %",
-      "REPORT": "Rapport"
+      "REPORT": "Rapport",
+      "EBITDA_MODIFIED": "EBITDA (modifié)",
+      "MODIFIED_HINT": "Chiffres du rapport avec valeurs personnalisées"
     },
     "KPI": {
       "NET_REVENUE": "CA net {{year}}",
@@ -6783,7 +6785,11 @@
       "REPORT_STATUS": "Statut du rapport",
       "ALL": "Tous",
       "APPLY": "Appliquer",
-      "RESET": "Réinitialiser"
+      "RESET": "Réinitialiser",
+      "ARCHIVE": "Archivage",
+      "ARCHIVE_ACTIVE": "Non archivés",
+      "ARCHIVE_ONLY": "Archivés",
+      "ARCHIVE_ALL": "Tous"
     },
     "PERIOD_STATUS": {
       "OPEN": "Ouverte",
@@ -7305,7 +7311,9 @@
         "AUTHOR": "Auteur",
         "DATE": "Date",
         "COMMENT": "Commentaire",
-        "REVERT": "Revenir à la valeur système"
+        "REVERT": "Revenir à la valeur système",
+        "SNAPSHOT": "Valeurs personnalisées de la version {{n}}, telles qu'enregistrées avec elle. Lecture seule.",
+        "SNAPSHOT_OWN_MONTH": "Version {{n}} enregistrée avant le suivi complet : seules les valeurs de {{month}} sont les siennes, les autres mois affichent les valeurs actuelles. Lecture seule."
       },
       "SECTIONS": {
         "TABS_ARIA": "Sections du classeur",
@@ -7397,16 +7405,27 @@
           "ENDORSED": "Validé par le CD",
           "ACCEPTED": "Accepté par le Groupe",
           "AMENDMENT_REQUESTED": "Modification demandée",
-          "REOPENED": "Rapport rouvert"
+          "REOPENED": "Rapport rouvert",
+          "NEW_VERSION": "Nouvelle version créée",
+          "RESTORED": "Version restaurée",
+          "ARCHIVED": "Rapport archivé",
+          "UNARCHIVED": "Rapport restauré (archive)"
         },
         "COMMENT": {
           "UPDATED": "Commentaire modifié : {{target}}",
-          "GENERATED": "Brouillons de commentaires générés"
+          "GENERATED": "Brouillons de commentaires générés",
+          "REFRESHED": "Commentaires automatiques mis à jour (chiffres modifiés)"
         },
         "DOWNLOAD": {
           "SYSTEM": "Classeur système téléchargé",
           "CUSTOM": "Classeur personnalisé téléchargé"
-        }
+        },
+        "RESTORE": "Rétablir la valeur précédente",
+        "RESTORED_COMMENT": "Rétabli : valeur d'avant le changement du {{date}}",
+        "VERSION_CHIP": "v{{n}}",
+        "THIS_VERSION_ONLY": "Cette version uniquement (v{{n}})",
+        "RESTORE_SYSTEM": "Rétablir la valeur système",
+        "RESTORE_VALUE": "Rétablir {{value}}"
       },
       "OVERVIEW": {
         "OPERATING_COST": "Coûts opérationnels",
@@ -7471,7 +7490,8 @@
           "DRAFT": "Brouillon",
           "UNDER_REVIEW": "En relecture",
           "AUTO": "Auto, à revoir",
-          "REVIEWED": "Revu"
+          "REVIEWED": "Revu",
+          "FIGURES_CHANGED": "Chiffres modifiés depuis la revue"
         }
       },
       "SECTION": {
@@ -7494,7 +7514,8 @@
         "EXPORT_WORKBOOK": "Exporter le classeur complet (7 onglets)",
         "EXPORT_WORKBOOK_SHORT": "Classeur complet",
         "QUICK_TITLE": "Actions rapides",
-        "NOTHING_TO_DO": "Aucune action du workflow ne vous revient à ce stade."
+        "NOTHING_TO_DO": "Aucune action du workflow ne vous revient à ce stade.",
+        "NEW_VERSION": "Nouvelle version"
       },
       "REOPEN": {
         "METHOD_LABEL": "Méthode de réouverture",
@@ -7587,7 +7608,7 @@
         "CELL_ARIA": "Modifier {{label}}, {{month}} : {{value}}",
         "YTD_SYSTEM": "Avec vos valeurs personnalisées — système : {{value}}",
         "EDIT_HINT": "Cliquez une valeur de la colonne « Personnalisé » pour la modifier : Entrée valide et passe à la ligne suivante, Échap annule, un champ vide revient à la valeur système.",
-        "READONLY_HINT": "Lecture seule : vous n'avez pas le droit de modifier les valeurs personnalisées.",
+        "READONLY_HINT": "Lecture seule : les valeurs personnalisées se modifient tant que le rapport est en brouillon (ou à corriger), avec le droit de gestion des dépenses. Ensuite : « Nouvelle version ».",
         "UNSAVED_COUNT": "{{n}} modification(s) non enregistrée(s)",
         "LEGEND_ARIA": "Légende",
         "LEGEND_PENDING": "Non enregistré",
@@ -7605,7 +7626,10 @@
           "CREATED": "Valeur personnalisée créée",
           "UPDATED": "Valeur modifiée",
           "REVERTED": "Retour à la valeur système"
-        }
+        },
+        "RESTORE": "Rétablir {{value}}",
+        "RESTORED_COMMENT": "Rétabli depuis la valeur du {{date}} ({{author}})",
+        "RESTORE_SYSTEM": "Rétablir la valeur système"
       },
       "WORKFLOW": {
         "RESUBMIT": "Soumettre à nouveau",
@@ -7621,7 +7645,55 @@
           "ACCEPT_TITLE": "Accepter le rapport ?",
           "ACCEPT_TEXT": "Le rapport devient la version de référence du mois. Pour le corriger ensuite, il faudra le rouvrir."
         }
-      }
+      },
+      "FIGURES": {
+        "MODIFIED": "Modifié",
+        "SYSTEM_VALUE": "Valeur personnalisée · valeur système : {{value}}",
+        "SYSTEM_AMOUNT": "Valeur personnalisée · montant système : {{value}}",
+        "SYSTEM_AMOUNT_SPLIT": "Valeur personnalisée répartie entre les lignes de la même rubrique du Template · montant système : {{value}}",
+        "INCLUDES_CUSTOM": "Chiffres de cette version avec {{n}} valeur(s) personnalisée(s) : indicateurs, Récap et commentaires automatiques en tiennent compte (pastille « Modifié »).",
+        "FROZEN": "Figés depuis la soumission.",
+        "NOT_SAVED": "Version antérieure à l'enregistrement des chiffres par version : elle affiche les chiffres actuels du mois, pas ceux de l'époque.",
+        "KPI_HELP_TITLE": "Valeur personnalisée",
+        "KPI_HELP": "Valeur système : {{value}}. Le chiffre affiché inclut les valeurs personnalisées du Template."
+      },
+      "NEW_VERSION": {
+        "TEXT": "Le mois est recalculé avec les données d'aujourd'hui (fiches de paie importées depuis, dépenses corrigées…). Cette version passe « Remplacée » et la suivante démarre en brouillon ; les valeurs personnalisées et les commentaires revus sont conservés.",
+        "CONFIRM": "Créer la version"
+      },
+      "VERSIONS": {
+        "TITLE": "Versions",
+        "VERSION": "Version {{n}}",
+        "THIS_ONE": "affichée",
+        "ARCHIVED": "archivée",
+        "OPEN": "Ouvrir",
+        "RESTORE": "Restaurer",
+        "RESTORE_TITLE": "Restaurer la version {{n}} ?",
+        "RESTORE_TEXT": "Une version {{next}} est créée en brouillon avec les chiffres, les commentaires et les valeurs personnalisées de la version {{n}} (celles de ce mois, et des mois précédents encore modifiables). La version {{current}} passe « Remplacée ». Rien n'est supprimé.",
+        "RESTORED": "Version {{n}} restaurée dans la version {{next}}",
+        "SKIPPED_MONTHS": "Valeurs personnalisées laissées telles quelles pour {{months}} : le rapport de ce mois est déjà soumis. Créez-en une nouvelle version pour les modifier."
+      },
+      "SWITCHING": "Chargement de la version…"
+    },
+    "ARCHIVED": "Archivé",
+    "EDIT_REPORT": "Modifier les valeurs",
+    "ARCHIVE": "Archiver",
+    "UNARCHIVE": "Restaurer",
+    "ARCHIVED_TOAST": "Rapport de {{period}} archivé",
+    "UNARCHIVED_TOAST": "Rapport de {{period}} restauré",
+    "ARCHIVE_ERROR": "L'archivage n'a pas abouti.",
+    "EDIT_LOCKED": {
+      "TITLE": "Valeurs verrouillées",
+      "TEXT": "Ce rapport est « {{status}} » : ses valeurs ne se modifient plus. Ouvrez-le et créez une « Nouvelle version » (Actions rapides) pour les corriger.",
+      "TEXT_ACCEPTED": "Ce rapport est accepté par le Groupe : ses valeurs ne se modifient plus. Ouvrez-le et utilisez « Réouvrir » (Nouvelle version) pour les corriger."
+    },
+    "ARCHIVE_CONFIRM": {
+      "TITLE": "Archiver le rapport ?",
+      "TEXT": "Le rapport de {{period}} (v{{n}}) disparaît de la liste. Rien n'est modifié ni supprimé : retrouvez-le avec le filtre « Archivés » et restaurez-le à tout moment."
+    },
+    "UNARCHIVE_CONFIRM": {
+      "TITLE": "Restaurer le rapport ?",
+      "TEXT": "Le rapport de {{period}} (v{{n}}) revient dans la liste."
     }
   },
   "PAYMENTS": {

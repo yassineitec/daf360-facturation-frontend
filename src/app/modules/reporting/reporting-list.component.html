@@ -111,7 +111,8 @@
       [emptyMessage]="'REPORTING.EMPTY' | translate"
       (open)="onRowClick($event)"
       (close)="openClosePeriod($event)"
-      (generate)="onGenerate($event)" />
+      (generate)="onGenerate($event)"
+      (reportAction)="onReportAction($event.id, $event.row)" />
   } @else {
   <daf-data-table data-guide="reporting-list"
     [columns]="columns()"
@@ -121,8 +122,16 @@
 
     <!-- EBITDA % — red when the month lost money. -->
     <ng-template dafCell="ebitdaPct" let-row>
-      <span [class.text-danger]="row['_ebitdaNegative']" [class.font-semibold]="row['_ebitdaNegative']">
-        {{ row['ebitdaPct'] }}
+      <span class="inline-flex items-center justify-end gap-1">
+        @if (row['_figuresModified']) {
+          <!-- Chiffres avec valeurs personnalisées (V174). -->
+          <span class="material-symbols-outlined text-[14px] text-warning" tabindex="0"
+                [attr.title]="'REPORTING.TABLE.MODIFIED_HINT' | translate"
+                [attr.aria-label]="'REPORTING.TABLE.MODIFIED_HINT' | translate">edit</span>
+        }
+        <span [class.text-danger]="row['_ebitdaNegative']" [class.font-semibold]="row['_ebitdaNegative']">
+          {{ row['ebitdaPct'] }}
+        </span>
       </span>
     </ng-template>
 

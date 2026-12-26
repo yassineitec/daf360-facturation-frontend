@@ -68,6 +68,8 @@ export class PlPeriodCardsSectionComponent {
   readonly open     = output<TableRow>();
   readonly close    = output<PlPeriodDto>();
   readonly generate = output<PlPeriodDto>();
+  /** V174: « Modifier » / « Archiver » / « Restaurer » the row's report (the parent decides). */
+  readonly reportAction = output<{ id: 'edit' | 'archive' | 'unarchive'; row: TableRow }>();
 
   protected readonly skeletonSlots = [0, 1, 2, 3, 4, 5];
 
@@ -83,6 +85,9 @@ export class PlPeriodCardsSectionComponent {
       const actions: EntityCardAction[] = [];
       if (row['_canClose'])    actions.push({ id: 'close',    icon: 'lock',         tooltip: t('REPORTING.CLOSE_PERIOD_FULL') });
       if (row['_canGenerate']) actions.push({ id: 'generate', icon: 'auto_awesome', tooltip: t('REPORTING.GENERATE') });
+      if (row['_canEdit'])      actions.push({ id: 'edit',      icon: 'edit',        tooltip: t('REPORTING.EDIT_REPORT') });
+      if (row['_canArchive'])   actions.push({ id: 'archive',   icon: 'inventory_2', tooltip: t('REPORTING.ARCHIVE') });
+      if (row['_canUnarchive']) actions.push({ id: 'unarchive', icon: 'unarchive',   tooltip: t('REPORTING.UNARCHIVE') });
 
       return {
         id:  period.id,
@@ -106,7 +111,9 @@ export class PlPeriodCardsSectionComponent {
           metricsColumns: 3,
           metrics: [
             { label: t('REPORTING.TABLE.NET_REVENUE'), value: row['netRevenue'] as string },
-            { label: t('REPORTING.TABLE.EBITDA'),      value: row['ebitda'] as string },
+            // « * » = custom values included (V174), explained in the card's EBITDA label.
+            { label: row['_figuresModified'] ? t('REPORTING.TABLE.EBITDA_MODIFIED') : t('REPORTING.TABLE.EBITDA'),
+              value: row['ebitda'] as string },
             { label: t('REPORTING.TABLE.EBITDA_PCT'),  value: row['ebitdaPct'] as string },
           ],
           actions,
@@ -120,5 +127,6 @@ export class PlPeriodCardsSectionComponent {
     const period = row['_period'] as PlPeriodDto;
     if (id === 'close') this.close.emit(period);
     else if (id === 'generate') this.generate.emit(period);
+    else if (id === 'edit' || id === 'archive' || id === 'unarchive') this.reportAction.emit({ id, row });
   }
 }

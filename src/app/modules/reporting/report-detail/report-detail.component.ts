@@ -11,11 +11,12 @@ import {
   AccordionCardComponent, BadgeOptions, BarChartComponent, ButtonComponent, DafCellDirective, DataTableComponent,
   DrawerComponent, FormFieldComponent, FormFieldOptions, MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
   ProgressBarComponent, RadioGroupComponent, RadioOption, SearchToolbarComponent, SectionCardComponent,
-  SelectComponent, SelectOption, SkeletonComponent, TableColumn, TableConfig, TableRow, TabsComponent, tabParam,
+  SelectComponent, SelectOption, SkeletonComponent, StatusBadgeComponent, TableColumn, TableConfig, TableRow, TabsComponent, tabParam,
+  ToggleComponent,
 } from '@khalilrebhiitec/daf360';
 import type {
   AccordionCardOptions, BarChartBar, BarChartOptions, BreadcrumbItem, ButtonOptions, DrawerConfig, FilterField, FilterResult,
-  MetricCardOptions, MetricDelta, PageHeaderBadge, ProgressBarOptions, SearchToolbarFilterConfig, TabItem,
+  MetricCardOptions, MetricDelta, PageHeaderBadge, ProgressBarOptions, SearchToolbarFilterConfig, TabItem, ToggleOptions,
 } from '@khalilrebhiitec/daf360';
 
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
@@ -34,7 +35,7 @@ import { VarianceCommentaryService } from '../variance-commentary.service';
 import { PlTemplateStatementComponent } from '../pl-template-statement/pl-template-statement.component';
 import { ToastService } from '../../../core/toast.service';
 import {
-  PlActivityKind, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
+  PlActivityKind, PlModifiedRowDto, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
   ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
   VarianceSectionType, WorkbookVersion,
 } from '../pl-reporting.model';
@@ -118,6 +119,22 @@ interface KpiTile {
   value: string;
   delta: MetricDelta | null;
   options: MetricCardOptions;
+  /** Changée par une valeur personnalisée : « Valeur système : … » (infobulle du marqueur). */
+  modified?: string | null;
+}
+
+/** One version of the month, in the « Versions » section of the drawer. */
+interface VersionVm {
+  id: number;
+  version: number;
+  current: boolean;
+  statusLabel: string;
+  statusVariant: NonNullable<BadgeOptions['variant']>;
+  date: string;
+  reason: string | null;
+  ebitda: string | null;
+  archived: boolean;
+  canRestore: boolean;
 }
 
 /** One key/value row of the left details panel (`.dp-row`). `ok` paints it as a done state. */
@@ -193,6 +210,14 @@ interface ActivityItemVm {
   quote: string | null;
   author: string;
   when: string;
+  /** « Rétablir » : remet la valeur d'avant ce changement (valeur personnalisée). */
+  restore?: (() => void) | null;
+  /** Its label: the earlier value, or the system value for a first custom value. */
+  restoreLabel?: string;
+  /** « v2 » chip: the month's version the event belongs to (all versions are listed). */
+  version?: string | null;
+  /** The event belongs to the version on screen. */
+  currentVersion?: boolean;
 }
 
 const STATUS_ICON: Record<string, string> = {
@@ -202,6 +227,10 @@ const STATUS_ICON: Record<string, string> = {
   ACCEPTED:            'task_alt',
   AMENDMENT_REQUESTED: 'undo',
   REOPENED:            'lock_open',
+  NEW_VERSION:         'library_add',
+  RESTORED:            'restore',
+  ARCHIVED:            'inventory_2',
+  UNARCHIVED:          'unarchive',
 };
 
 /** Cost buckets of the snapshotted `PlPeriodDto`, in the order the cost chart draws them. */
@@ -261,8 +290,8 @@ const GUIDE_STEPS: GuideStep[] = [
     PageComponent, PageHeaderComponent, SectionCardComponent, ButtonComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, RadioGroupComponent,
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
-    SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent,
-    PageGuideComponent, PlTemplateStatementComponent, NgTemplateOutlet,
+    SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent, StatusBadgeComponent,
+    ToggleComponent, PageGuideComponent, PlTemplateStatementComponent, NgTemplateOutlet,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -327,6 +356,20 @@ const GUIDE_STEPS: GuideStep[] = [
       min-width:      0;
       min-height:     118px;
     }
+    /* KPI tile: the card fills its grid cell (a custom value is told in its help popover). */
+    .kpi-mod-wrap { position: relative; }
+    .kpi-mod-wrap > daf-metric-card { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+    .amt-mod { display: inline-flex; align-items: center; gap: 4px; justify-content: flex-end; }
+    .amt-mod__dot { font-size: 14px; color: var(--color-warning, #b45309); cursor: help; }
+    .ver { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+    .ver__item {
+      display: flex; flex-direction: column; gap: 4px;
+      padding: .625rem .75rem; border-radius: .75rem;
+      border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+    }
+    .ver__item--current { border-color: var(--color-primary, #2563eb); }
+    .ver__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .ver__actions { display: flex; gap: .25rem; flex-wrap: wrap; }
 
     @media (max-width: 1400px) {
       .detail-split { gap: 1.5rem; }
@@ -505,6 +548,16 @@ const GUIDE_STEPS: GuideStep[] = [
       white-space:   pre-line;
     }
     .act__meta { font-size: 11px; color: var(--color-on-surface-variant, #44474c); }
+    /* « v2 » : the month's version the event belongs to; the version on screen is tinted. */
+    .act__ver {
+      display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px;
+      font-size: 10px; font-weight: 700; line-height: 16px;
+      background: var(--color-surface-container-high, #e6e8ec); color: var(--color-on-surface-variant, #44474c);
+    }
+    .act__ver--current {
+      background: color-mix(in srgb, var(--color-primary, #1f3a5f) 14%, transparent);
+      color: var(--color-primary, #1f3a5f);
+    }
 
     /* Rappel « commentaires encore automatiques » sous l'action principale. */
     .wf-hint {
@@ -573,7 +626,15 @@ export class ReportDetailComponent implements OnInit {
   period       = signal<PlPeriodDto | null>(null);
   commentaries = signal<VarianceCommentaryDto[]>([]);
 
+  /** First load only: `daf-page` shows its whole-page skeleton (lib rule: never on reloads). */
   loading     = signal(false);
+  /** Another version (or report) is opening on the same page: the page stays, each block
+   *  shows its own skeleton and the previous version's data is gone (nothing stale to act on). */
+  readonly switching = signal(false);
+  /** The report is being fetched: first load or version switch (Récap skeleton rows). */
+  readonly busy = computed(() => this.loading() || this.switching());
+  /** Commentaries are fetched after the report: their tab shows skeletons until they land. */
+  readonly commentariesLoading = signal(false);
   error       = signal<string | null>(null);
   actionError = signal<string | null>(null);
   actionSaving = signal(false);
@@ -658,7 +719,9 @@ export class ReportDetailComponent implements OnInit {
       const rawId = this.id();
       const numId = Number(rawId);
       // id 0 is a valid identity value (reseeded dev tables) — only skip a missing/non-numeric id.
-      if (rawId != null && rawId !== '' && !Number.isNaN(numId)) this.load(numId);
+      // untracked: load() reads report() / activeTab(); tracked, every report it sets would
+      // re-run this effect -> load again -> an endless request loop. Only the id drives it.
+      if (rawId != null && rawId !== '' && !Number.isNaN(numId)) untracked(() => this.load(numId));
     });
 
     // Template rows: fetched with the report (once per report id -- a versioned reopen navigates
@@ -691,15 +754,14 @@ export class ReportDetailComponent implements OnInit {
       untracked(() => this.loadActivity(r.id));
     });
 
-    // Superseded version: find the version that replaced it (one list call, only then).
+    // Every version of the month (one list call per report): the « Versions » section of the
+    // drawer, and for a superseded one the version that replaced it.
     effect(() => {
       const r = this.report();
       this.newerVersion.set(null);
-      if (r?.status !== 'SUPERSEDED') return;
-      untracked(() => this.reportSvc.getReports(r.paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: list => this.newerVersion.set(list.find(x => x.previousVersionId === r.id) ?? null),
-        error: () => this.newerVersion.set(null),
-      }));
+      this.monthVersions.set([]);
+      if (!r) return;
+      untracked(() => this.loadVersions(r));
     });
   }
 
@@ -709,10 +771,12 @@ export class ReportDetailComponent implements OnInit {
     this.gridError.set(null);
     this.reportSvc.getTemplateGrid(reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: grid => {
+        if (this.templateGridLoadedFor !== reportId) return; // another version opened meanwhile
         this.templateGrid.set(grid);
         this.isLoadingGrid.set(false);
       },
       error: () => {
+        if (this.templateGridLoadedFor !== reportId) return;
         this.templateGridLoadedFor = null;
         this.templateGrid.set(null);
         this.gridError.set(this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.LOAD_ERROR'));
@@ -733,14 +797,61 @@ export class ReportDetailComponent implements OnInit {
         this.savingGrid.set(false);
         this.templateGrid.set(grid);
         this.toast.success(this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVED'));
+        // The report's figures follow its custom values (KPIs, Récap, comments): fetch them again.
+        this.reloadFigures(report.id);
+        if (this.activityOpen()) this.loadActivity(report.id);
       },
       error: (e: { status?: number; error?: { detail?: string; message?: string } }) => {
         this.savingGrid.set(false);
-        this.gridError.set(e?.error?.detail ?? e?.error?.message
-          ?? this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE_ERROR'));
+        const msg = e?.error?.detail ?? e?.error?.message
+          ?? this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE_ERROR');
+        this.gridError.set(msg);
+        // The error banner lives in the Template tab: from elsewhere (« Rétablir » in the
+        // drawer, from the overview) the user would see nothing.
+        if (this.activeTab() !== 'template') this.toast.error(msg);
       },
     });
   }
+
+  /** After custom values changed: the Template view, the lines and the commentaries again,
+   *  without the page skeleton (the report itself does not change). */
+  private reloadFigures(reportId: number): void {
+    this.loadTemplate(reportId);
+    forkJoin({
+      detail:       this.reportSvc.getReport(reportId),
+      commentaries: this.commentarySvc.getByReport(reportId),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ detail, commentaries }) => {
+        if (this.report()?.id !== reportId) return;
+        this.lines.set(detail.lines);
+        this.commentaries.set(commentaries);
+      },
+      error: () => { /* the figures on screen stay those before the save */ },
+    });
+  }
+
+  /**
+   * The Template grid of a version that can no longer change shows that version's own custom
+   * values (2026-12-26): say so above it, and warn when only its own month was saved.
+   */
+  readonly templateValuesNote = computed<{ warn: boolean; text: string } | null>(() => {
+    this.translate.currentLang();
+    const g = this.templateGrid();
+    if (!g || !g.valuesSource || g.valuesSource === 'LIVE') return null;
+    const n = g.valuesVersion ?? this.report()?.version ?? '';
+    if (g.valuesSource === 'SNAPSHOT') {
+      return { warn: false, text: this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SNAPSHOT', { n }) };
+    }
+    const ym = this.reportYm();
+    const month = ym ? this.monthName(ym.year, ym.month, 'long') : '';
+    return { warn: true, text: this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SNAPSHOT_OWN_MONTH', { n, month }) };
+  });
+
+  /** Template rows changed by custom values, with their system values (V174). */
+  readonly templateModified = signal<Map<number, PlModifiedRowDto>>(new Map());
+  /** false: an old version whose own figures were never saved (shows the month's current ones). */
+  readonly figuresSaved = signal(true);
+  readonly overrideCount = signal(0);
 
   private loadTemplate(reportId: number): void {
     this.templateLoadedFor = reportId;
@@ -748,14 +859,23 @@ export class ReportDetailComponent implements OnInit {
     this.templateError.set(false);
     this.reportSvc.getTemplate(reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: view => {
+        if (this.templateLoadedFor !== reportId) return; // another version opened meanwhile
         this.templateRows.set(view.rows);
         this.catalogueMonthly.set(view.catalogueMonthly ?? {});
+        this.templateModified.set(new Map((view.modifiedRows ?? []).map(r => [r.excelRow, r])));
+        this.figuresSaved.set(view.figuresSaved !== false);
+        this.overrideCount.set(view.overrideCount ?? 0);
         this.isLoadingTemplate.set(false);
+        // The overview is ready: fetch the Template grid in the background, so the tab opens
+        // at once (2026-12-26). Once per version; the tab's own effect skips it if it is there.
+        if (this.templateGridLoadedFor !== reportId) this.loadTemplateGrid(reportId);
       },
       error: () => {
+        if (this.templateLoadedFor !== reportId) return;
         this.templateLoadedFor = null;
         this.templateRows.set([]);
         this.catalogueMonthly.set({});
+        this.templateModified.set(new Map());
         this.templateError.set(true);
         this.isLoadingTemplate.set(false);
       },
@@ -778,23 +898,66 @@ export class ReportDetailComponent implements OnInit {
   load(id: number): void {
     // « Comparer avec » always starts empty on a report — a refresh after an action on the
     // same report keeps the user's choice.
-    if (id !== this.loadedId) this.compareWith.set('none');
+    const otherReport = id !== this.loadedId;
+    if (otherReport) this.compareWith.set('none');
     this.loadedId = id;
-    this.loading.set(true);
+    if (!this.report()) {
+      // First load: the page's own skeleton.
+      this.loading.set(true);
+      this.commentariesLoading.set(true);
+    } else if (otherReport) {
+      // Version switch: keep the page, drop the previous version's data, block skeletons.
+      this.switching.set(true);
+      this.resetVersionData();
+    }
+    // Same report again (after an action): refreshed in place, no skeleton, no flash.
     this.error.set(null);
     this.actionError.set(null);
     this.reportSvc.getReport(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: detail => {
+        if (this.loadedId !== id) return; // a later switch won
         this.report.set(detail.report);
         this.lines.set(detail.lines);
         this.loading.set(false);
+        this.switching.set(false);
         this.loadSecondary(detail.report);
       },
       error: () => {
+        if (this.loadedId !== id) return;
         this.error.set(this.translate.instant('REPORTING.DETAIL.LOAD_ERROR'));
         this.loading.set(false);
+        this.switching.set(false);
+        this.isLoadingTemplate.set(false);
+        this.isLoadingGrid.set(false);
+        this.commentariesLoading.set(false);
       },
     });
+  }
+
+  /**
+   * Everything that belongs to one version, emptied when another one opens: KPIs, charts and
+   * the Template tab wait for the new Template call, Récap for the new lines, the commentaries
+   * for theirs -- each block shows its skeleton meanwhile instead of the previous figures.
+   */
+  private resetVersionData(): void {
+    this.lines.set([]);
+    this.commentaries.set([]);
+    this.commentariesLoading.set(true);
+    this.templateRows.set([]);
+    this.catalogueMonthly.set({});
+    this.templateModified.set(new Map());
+    this.figuresSaved.set(true);
+    this.overrideCount.set(0);
+    this.templateError.set(false);
+    this.isLoadingTemplate.set(true);
+    this.templateLoadedFor = null;
+    // The grid is rebuilt for the new version (its values and editability differ).
+    this.templateGrid.set(null);
+    this.templateGridLoadedFor = null;
+    this.gridError.set(null);
+    this.gridDirty.set(false);
+    this.isLoadingGrid.set(this.activeTab() === 'template');
+    this.activity.set(null);
   }
 
   /** `PlPeriodDto` (for `ebitda`/`revenueLocal`) and the commentary rows load in parallel,
@@ -805,12 +968,16 @@ export class ReportDetailComponent implements OnInit {
       commentaries: this.commentarySvc.getByReport(report.id),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ period, commentaries }) => {
+        if (this.report()?.id !== report.id) return; // another version opened meanwhile
         this.period.set(period);
         this.commentaries.set(commentaries);
+        this.commentariesLoading.set(false);
         this.resetSectionAccordions();
         this.resetLineAccordions();
       },
       error: () => {
+        if (this.report()?.id !== report.id) return;
+        this.commentariesLoading.set(false);
         this.actionError.set(this.translate.instant('REPORTING.DETAIL.SECONDARY_LOAD_ERROR'));
       },
     });
@@ -1043,7 +1210,7 @@ export class ReportDetailComponent implements OnInit {
     const cols: TableColumn[] = [
       { key: 'label',    label: t('REPORTING.DETAIL.RECAP.LINE'),     type: 'custom', sortable: true,
         sortAccessor: row => src(row).sortOrder },
-      { key: 'amount',   label: t('REPORTING.DETAIL.RECAP.ACTUAL'),   type: 'text', align: 'right', sortable: true,
+      { key: 'amount',   label: t('REPORTING.DETAIL.RECAP.ACTUAL'),   type: 'custom', align: 'right', sortable: true,
         sortAccessor: row => src(row).amountLocal },
     ];
     if (this.recapHasBudget()) {
@@ -1270,6 +1437,12 @@ export class ReportDetailComponent implements OnInit {
         label:     this.lineLabel(line),
         side:      t(this.isRevenue(line) ? 'REPORTING.DETAIL.RECAP.SIDE_REVENUE' : 'REPORTING.DETAIL.RECAP.SIDE_COST'),
         amount:    this.money(line.amountLocal),
+        // Custom value (V174): marker + the system amount in its tooltip.
+        amountModified: !!line.modified,
+        amountHint: line.modified
+          ? this.translate.instant(line.approximate ? 'REPORTING.DETAIL.FIGURES.SYSTEM_AMOUNT_SPLIT' : 'REPORTING.DETAIL.FIGURES.SYSTEM_AMOUNT',
+              { value: this.money(line.systemAmountLocal ?? null) })
+          : '',
         budget:    line.budgetAmountLocal != null ? this.money(line.budgetAmountLocal) : '—',
         varianceAmount: d == null ? '—'
           : `${d > 0.005 ? '+' : d < -0.005 ? '−' : ''}${this.money(Math.abs(d))}`,
@@ -1289,7 +1462,7 @@ export class ReportDetailComponent implements OnInit {
   readonly recapConfig = computed<TableConfig>(() => ({
     showHeader:   false,
     hoverable:    true,
-    loading:      this.loading(),
+    loading:      this.busy(),
     skeletonRows: 13,
     emptyMessage: this.emptyText(this.lines().length, this.filteredLines().length, 'REPORTING.EMPTY'),
     ...tableTools(this.translate),
@@ -1475,16 +1648,27 @@ export class ReportDetailComponent implements OnInit {
       const d = cmpLabel ? this.delta(def) : null;
       // A month is chosen but has no figure (period not closed): say so instead of nothing.
       const noData = !!cmpLabel && !d && r?.month != null;
+      const mod = r ? this.templateModified().get(def.row) : undefined;
+      const modified = mod && r
+        ? this.translate.instant('REPORTING.DETAIL.FIGURES.KPI_HELP',
+            { value: this.accounting(this.formatTemplateValue(r, mod.systemMonth), (mod.systemMonth ?? 0) < 0 && !def.pct) })
+        : null;
       return {
+        modified,
         // Short label (« CA brut 1 ») so the 7 cards hold on one row.
         label: this.translate.instant(`REPORTING.DETAIL.SUMMARY.SHORT.${def.key}`),
         value: loading && !r ? '…' : r ? this.accounting(this.formatTemplateValue(r, r.month), neg && !def.pct) : '—',
         delta: d ? { value: `${d.rel ?? d.abs} vs ${cmpLabel}`, direction: d.trend === 'flat' ? 'neutral' : d.trend }
           : noData ? { value: this.translate.instant('REPORTING.DETAIL.SUMMARY.NO_COMPARE_DATA', { label: cmpLabel }), direction: 'neutral' }
           : null,
-        options: neg
-          ? { icon: def.icon, iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
-          : { icon: def.icon, ...TONES[def.tone] },
+        // A custom value changed this tile: no badge (it collided with the icon, and the banner
+        // above already says so), the card's own hover popover gives the system value.
+        options: {
+          ...(neg
+            ? { icon: def.icon, iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
+            : { icon: def.icon, ...TONES[def.tone] }),
+          ...(modified ? { helpTitle: this.translate.instant('REPORTING.DETAIL.FIGURES.KPI_HELP_TITLE'), help: modified } : {}),
+        },
       };
     });
   });
@@ -1704,14 +1888,24 @@ export class ReportDetailComponent implements OnInit {
     this.activityError.set(false);
     this.reportSvc.getActivity(reportId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
+        if (this.report()?.id !== reportId) return; // another version opened meanwhile
         this.activity.set(list);
         this.activityLoading.set(false);
       },
       error: () => {
+        if (this.report()?.id !== reportId) return;
         this.activityError.set(true);
         this.activityLoading.set(false);
       },
     });
+  }
+
+  /** Puts an earlier custom value back (it becomes the current one, with an automatic comment
+   *  that lands in the history like any change). */
+  restoreOverride(month: number, excelRow: number, value: number | null, at: string | null): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const comment = t('REPORTING.DETAIL.ACTIVITY.RESTORED_COMMENT', { date: this.dateTime(at) });
+    this.saveTemplateOverrides([{ month, excelRow, value, comment }]);
   }
 
   retryActivity(): void {
@@ -1722,7 +1916,9 @@ export class ReportDetailComponent implements OnInit {
   readonly activityFilterTabs = computed<TabItem[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    const list = this.activity() ?? [];
+    const shownVersion = this.report()?.version ?? null;
+    const onlyThis = this.activityThisVersionOnly() && this.versionItems().length > 1;
+    const list = (this.activity() ?? []).filter(e => !onlyThis || e.version == null || e.version === shownVersion);
     const count = (k: PlActivityKind) => {
       const n = list.filter(e => e.kind === k).length;
       return n ? { count: n } : {};
@@ -1739,6 +1935,15 @@ export class ReportDetailComponent implements OnInit {
   onActivityFilter(id: string): void {
     this.activityFilter.set(id as ActivityFilter);
   }
+
+  /** The history lists every version of the month; this keeps only the one on screen. */
+  readonly activityThisVersionOnly = signal(false);
+
+  readonly activityVersionToggle = computed<ToggleOptions>(() => {
+    this.translate.currentLang();
+    return { label: this.translate.instant('REPORTING.DETAIL.ACTIVITY.THIS_VERSION_ONLY', { n: this.report()?.version ?? '' }),
+             labelPosition: 'right' };
+  });
 
   /** A Template row's name in the UI language, the workbook's English label otherwise. */
   private templateRowName(excelRow: number | null): string {
@@ -1789,21 +1994,39 @@ export class ReportDetailComponent implements OnInit {
     const filter = this.activityFilter();
     const ym = this.reportYm();
     const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const canRestore = this.figuresEditable() && this.userStore.hasPermission('FACT_MANAGE_COST');
+    const shownVersion = this.report()?.version ?? null;
+    const onlyThis = this.activityThisVersionOnly() && this.versionItems().length > 1;
+    // The chip only says something when the month has several versions.
+    const several = new Set(list.map(e => e.version).filter(v => v != null)).size > 1 || this.versionItems().length > 1;
     return list
       .filter(e => filter === 'all' || e.kind === filter)
+      .filter(e => !onlyThis || e.version == null || e.version === shownVersion)
       .map((e, i) => {
         const base = { key: `${i}-${e.kind}-${e.at}`, author: e.author ?? t('REPORTING.DETAIL.ACTIVITY.SYSTEM_USER'),
-                       when: this.dateTime(e.at), change: null as string | null, quote: null as string | null };
+                       when: this.dateTime(e.at), change: null as string | null, quote: null as string | null,
+                       version: several && e.version != null ? t('REPORTING.DETAIL.ACTIVITY.VERSION_CHIP', { n: e.version }) : null,
+                       currentVersion: e.version != null && e.version === shownVersion };
         switch (e.kind) {
           case 'VALUE': {
             const month = ym && e.month ? this.monthName(ym.year, e.month, 'long') : '';
             const before = this.activityValue(e.excelRow, e.previousValue);
             const after = this.activityValue(e.excelRow, e.value);
+            // « Rétablir »: the value before this change -- the earlier custom value (UPDATED,
+            // REVERTED), or the system value for a first one (CREATED) -- while the report's custom
+            // values may still change. The server checks the month too.
+            const row = e.excelRow, mo = e.month;
+            const old = e.action === 'CREATED' ? null : e.previousValue;
+            const restorable = canRestore && row != null && mo != null && (e.action === 'CREATED' || old != null);
+            const restore = restorable ? () => this.restoreOverride(mo!, row!, old, e.at) : null;
             return {
               ...base, icon: e.action === 'REVERTED' ? 'undo' : 'edit', tone: 'value' as const,
               title: t(`REPORTING.DETAIL.ACTIVITY.VALUE.${e.action}`, { row: this.templateRowName(e.excelRow), month }),
               change: e.action === 'CREATED' ? after : e.action === 'REVERTED' ? before : `${before} → ${after}`,
               quote: e.comment,
+              restore,
+              restoreLabel: old == null ? t('REPORTING.DETAIL.ACTIVITY.RESTORE_SYSTEM')
+                                        : t('REPORTING.DETAIL.ACTIVITY.RESTORE_VALUE', { value: before }),
             };
           }
           case 'STATUS':
@@ -1873,6 +2096,87 @@ export class ReportDetailComponent implements OnInit {
   /** The version that replaced this one (SUPERSEDED only), found in the pays' report list. */
   readonly newerVersion = signal<PlReportDto | null>(null);
 
+  /** Every version of this report's month, newest first. */
+  readonly monthVersions = signal<PlReportDto[]>([]);
+
+  private loadVersions(r: PlReportDto): void {
+    this.reportSvc.getReports(r.paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => {
+        if (this.report()?.id !== r.id) return;
+        this.monthVersions.set(list.filter(x => x.plPeriodId === r.plPeriodId).sort((a, b) => b.version - a.version));
+        this.newerVersion.set(r.status === 'SUPERSEDED' ? list.find(x => x.previousVersionId === r.id) ?? null : null);
+      },
+      error: () => this.monthVersions.set([]),
+    });
+  }
+
+  /** The drawer's « Versions »: open any, restore an older one into a new version (V174). */
+  readonly versionItems = computed<VersionVm[]>(() => {
+    this.translate.currentLang();
+    this.displaySvc.selectedCurrency();
+    const r = this.report();
+    if (!r) return [];
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const live = this.monthVersions().find(v => v.status !== 'SUPERSEDED') ?? null;
+    const canManage = this.userStore.hasPermission('FACT_MANAGE_PL_REPORT');
+    const canReopen = this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT');
+    return this.monthVersions().map(v => ({
+      id: v.id,
+      version: v.version,
+      current: v.id === r.id,
+      statusLabel: t(`REPORTING.REPORT_STATUS.${v.status}`),
+      statusVariant: REPORT_STATUS_VARIANT[v.status] ?? 'neutral',
+      date: this.dateTime(v.createdAt),
+      reason: v.status === 'SUPERSEDED' ? v.supersessionReason : v.reopenRationale,
+      ebitda: v.ebitda != null ? this.money(v.ebitda) : null,
+      archived: !!v.archivedAt,
+      // Only an older version whose figures were saved, over the live one, by who may.
+      canRestore: canManage && live != null && v.id !== live.id && v.ebitda != null
+        && (live.status !== 'GROUP_ACCEPTED' || canReopen),
+    }));
+  });
+
+  restoreVersion(v: VersionVm): void {
+    const live = this.monthVersions().find(x => x.status !== 'SUPERSEDED');
+    if (!live) return;
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    this.modals.open({
+      title: t('REPORTING.DETAIL.VERSIONS.RESTORE_TITLE', { n: v.version }),
+      body:  t('REPORTING.DETAIL.VERSIONS.RESTORE_TEXT', { n: v.version, current: live.version, next: live.version + 1 }),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        {
+          label: t('REPORTING.DETAIL.VERSIONS.RESTORE'),
+          variant: 'primary',
+          action: ref => {
+            ref.close();
+            this.activityOpen.set(false);
+            this.actionSaving.set(true);
+            this.actionError.set(null);
+            this.reportSvc.restoreVersion(live.id, v.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: res => {
+                this.actionSaving.set(false);
+                this.toast.success(t('REPORTING.DETAIL.VERSIONS.RESTORED', { n: v.version, next: res.report.version }));
+                // Earlier months whose report is already submitted keep today's values: say which.
+                const ym = this.reportYm();
+                if (res.skippedMonths?.length && ym) {
+                  const months = res.skippedMonths.map(m => this.monthName(ym.year, m, 'long')).join(', ');
+                  this.toast.warning(t('REPORTING.DETAIL.VERSIONS.SKIPPED_MONTHS', { months }));
+                }
+                this.openVersion(res.report.id);
+              },
+              error: (err: { error?: { detail?: string; message?: string } }) => {
+                this.actionSaving.set(false);
+                this.actionError.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DETAIL.ACTION_ERROR'));
+              },
+            });
+          },
+        },
+      ],
+    });
+  }
+
   /** Commentaries a person still has to look at: empty, or the generated text never saved. */
   readonly commentariesToReview = computed(() =>
     this.commentaries().filter(c => !(c.narrative ?? '').trim() || !this.isReviewed(c)).length);
@@ -1918,6 +2222,11 @@ export class ReportDetailComponent implements OnInit {
       list.push({ id: 'newer', run: () => this.openVersion(next.id),
                   options: { variant: 'primary', size: 'md', fullWidth: true, iconEnd: 'arrow_forward',
                              label: t('REPORTING.DETAIL.WORKFLOW.OPEN_NEWER', { n: next.version }) } });
+    }
+    if (this.canNewVersion()) {
+      list.push({ id: 'new-version', run: () => this.openNewVersionModal(),
+                  options: { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'library_add', disabled: saving,
+                             label: t('REPORTING.DETAIL.ACTIONS.NEW_VERSION') } });
     }
     if (this.canReopen()) {
       list.push({ id: 'reopen', run: () => this.openReopenModal(),
@@ -2165,6 +2474,7 @@ export class ReportDetailComponent implements OnInit {
     const statusLabel =
       this.isDirty(c)         ? t('REPORTING.DETAIL.SECTION.MODIFIED')
       : !text                 ? t('REPORTING.DETAIL.SECTION.TO_WRITE')
+      : c.figuresChangedAfterReview ? t('REPORTING.DETAIL.COMMENTARY.STATUS.FIGURES_CHANGED')
       : this.isReviewed(c)    ? t('REPORTING.DETAIL.COMMENTARY.STATUS.REVIEWED')
       :                         t('REPORTING.DETAIL.COMMENTARY.STATUS.AUTO');
     return { title, subtitle: preview || undefined, icon, statusLabel };
@@ -2228,6 +2538,39 @@ export class ReportDetailComponent implements OnInit {
 
   readonly canReopen = computed(() =>
     this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT') && this.status() === 'GROUP_ACCEPTED');
+
+  /** « Nouvelle version » of a report still in the workflow (an accepted one goes through « Réouvrir »). */
+  readonly canNewVersion = computed(() =>
+    this.userStore.hasPermission('FACT_MANAGE_PL_REPORT')
+    && ['DRAFT', 'AMENDMENT_REQUESTED', 'SUBMITTED', 'CD_ENDORSED'].includes(this.status() ?? ''));
+
+  /** Custom values only change while the report is a draft (or sent back), rule 2026-12-25. */
+  readonly figuresEditable = computed(() => ['DRAFT', 'AMENDMENT_REQUESTED'].includes(this.status() ?? ''));
+
+  private readonly newVersionTpl = viewChild.required<TemplateRef<unknown>>('newVersionTpl');
+
+  openNewVersionModal(): void {
+    this.reasonText.set('');
+    const ref = this.modals.open({
+      minWidth: '360px',
+      title: this.translate.instant('REPORTING.DETAIL.ACTIONS.NEW_VERSION'),
+      size:  'md',
+      body:  this.newVersionTpl(),
+      buttons: [
+        { label: this.translate.instant('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: r => r.close() },
+        {
+          label: this.translate.instant('REPORTING.DETAIL.NEW_VERSION.CONFIRM'),
+          variant: 'primary',
+          action: () => {
+            const reason = this.reasonText().trim();
+            if (!reason) return;
+            ref.close();
+            this.runAction(id => this.reportSvc.newVersion(id, reason));
+          },
+        },
+      ],
+    });
+  }
 
   private runAction(call: (id: number) => { subscribe: (o: { next: (v: PlReportDto) => void; error: (e: unknown) => void }) => void }): void {
     const report = this.report();

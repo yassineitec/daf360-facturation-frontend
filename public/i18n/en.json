@@ -6756,7 +6756,9 @@
       "NET_REVENUE": "Net revenue",
       "EBITDA": "EBITDA",
       "EBITDA_PCT": "EBITDA %",
-      "REPORT": "Report"
+      "REPORT": "Report",
+      "EBITDA_MODIFIED": "EBITDA (edited)",
+      "MODIFIED_HINT": "Report figures with custom values"
     },
     "KPI": {
       "NET_REVENUE": "Net revenue {{year}}",
@@ -6783,7 +6785,11 @@
       "REPORT_STATUS": "Report status",
       "ALL": "All",
       "APPLY": "Apply",
-      "RESET": "Reset"
+      "RESET": "Reset",
+      "ARCHIVE": "Archive",
+      "ARCHIVE_ACTIVE": "Not archived",
+      "ARCHIVE_ONLY": "Archived",
+      "ARCHIVE_ALL": "All"
     },
     "PERIOD_STATUS": {
       "OPEN": "Open",
@@ -7305,7 +7311,9 @@
         "AUTHOR": "Author",
         "DATE": "Date",
         "COMMENT": "Comment",
-        "REVERT": "Revert to system value"
+        "REVERT": "Revert to system value",
+        "SNAPSHOT": "Custom values of version {{n}}, as saved with it. Read-only.",
+        "SNAPSHOT_OWN_MONTH": "Version {{n}} was saved before full tracking: only the {{month}} values are its own, the other months show today's values. Read-only."
       },
       "SECTIONS": {
         "TABS_ARIA": "Workbook sections",
@@ -7397,16 +7405,27 @@
           "ENDORSED": "Endorsed by the CD",
           "ACCEPTED": "Accepted by the Group",
           "AMENDMENT_REQUESTED": "Amendment requested",
-          "REOPENED": "Report reopened"
+          "REOPENED": "Report reopened",
+          "NEW_VERSION": "New version created",
+          "RESTORED": "Version restored",
+          "ARCHIVED": "Report archived",
+          "UNARCHIVED": "Report restored (archive)"
         },
         "COMMENT": {
           "UPDATED": "Commentary changed: {{target}}",
-          "GENERATED": "Commentary drafts generated"
+          "GENERATED": "Commentary drafts generated",
+          "REFRESHED": "Automatic comments updated (figures changed)"
         },
         "DOWNLOAD": {
           "SYSTEM": "System workbook downloaded",
           "CUSTOM": "Custom workbook downloaded"
-        }
+        },
+        "RESTORE": "Put the previous value back",
+        "RESTORED_COMMENT": "Restored: value before the change of {{date}}",
+        "VERSION_CHIP": "v{{n}}",
+        "THIS_VERSION_ONLY": "This version only (v{{n}})",
+        "RESTORE_SYSTEM": "Put the system value back",
+        "RESTORE_VALUE": "Restore {{value}}"
       },
       "OVERVIEW": {
         "OPERATING_COST": "Operating costs",
@@ -7471,7 +7490,8 @@
           "DRAFT": "Draft",
           "UNDER_REVIEW": "Under review",
           "AUTO": "Auto, to review",
-          "REVIEWED": "Reviewed"
+          "REVIEWED": "Reviewed",
+          "FIGURES_CHANGED": "Figures changed since review"
         }
       },
       "SECTION": {
@@ -7494,7 +7514,8 @@
         "EXPORT_WORKBOOK": "Export full workbook (7 tabs)",
         "EXPORT_WORKBOOK_SHORT": "Full workbook",
         "QUICK_TITLE": "Quick actions",
-        "NOTHING_TO_DO": "No workflow action is yours at this stage."
+        "NOTHING_TO_DO": "No workflow action is yours at this stage.",
+        "NEW_VERSION": "New version"
       },
       "REOPEN": {
         "METHOD_LABEL": "Reopen method",
@@ -7587,7 +7608,7 @@
         "CELL_ARIA": "Edit {{label}}, {{month}}: {{value}}",
         "YTD_SYSTEM": "With your custom values — system: {{value}}",
         "EDIT_HINT": "Click a value in the « Custom » column to change it: Enter confirms and moves to the next line, Esc cancels, an empty field goes back to the system value.",
-        "READONLY_HINT": "Read only: you are not allowed to change custom values.",
+        "READONLY_HINT": "Read only: custom values can change while the report is a draft (or sent back), with the cost management right. After that: \"New version\".",
         "UNSAVED_COUNT": "{{n}} unsaved change(s)",
         "LEGEND_ARIA": "Legend",
         "LEGEND_PENDING": "Unsaved",
@@ -7605,7 +7626,10 @@
           "CREATED": "Custom value created",
           "UPDATED": "Value changed",
           "REVERTED": "Back to the system value"
-        }
+        },
+        "RESTORE": "Restore {{value}}",
+        "RESTORED_COMMENT": "Restored from the value of {{date}} ({{author}})",
+        "RESTORE_SYSTEM": "Put the system value back"
       },
       "WORKFLOW": {
         "RESUBMIT": "Submit again",
@@ -7621,7 +7645,55 @@
           "ACCEPT_TITLE": "Accept the report?",
           "ACCEPT_TEXT": "The report becomes the month's reference version. Correcting it afterwards will need a reopening."
         }
-      }
+      },
+      "FIGURES": {
+        "MODIFIED": "Edited",
+        "SYSTEM_VALUE": "Custom value · system value: {{value}}",
+        "SYSTEM_AMOUNT": "Custom value · system amount: {{value}}",
+        "SYSTEM_AMOUNT_SPLIT": "Custom value split between the lines of the same Template row · system amount: {{value}}",
+        "INCLUDES_CUSTOM": "This version's figures include {{n}} custom value(s): KPIs, Recap and automatic comments use them (\"Edited\" tag).",
+        "FROZEN": "Frozen since submission.",
+        "NOT_SAVED": "Version created before figures were saved per version: it shows the month's current figures, not those of the time.",
+        "KPI_HELP_TITLE": "Custom value",
+        "KPI_HELP": "System value: {{value}}. The figure shown includes the Template custom values."
+      },
+      "NEW_VERSION": {
+        "TEXT": "The month is recalculated from today's data (payslips imported since, corrected costs…). This version becomes \"Superseded\" and the next one starts as a draft; custom values and reviewed comments are kept.",
+        "CONFIRM": "Create the version"
+      },
+      "VERSIONS": {
+        "TITLE": "Versions",
+        "VERSION": "Version {{n}}",
+        "THIS_ONE": "shown",
+        "ARCHIVED": "archived",
+        "OPEN": "Open",
+        "RESTORE": "Restore",
+        "RESTORE_TITLE": "Restore version {{n}}?",
+        "RESTORE_TEXT": "A version {{next}} is created as a draft with the figures, comments and custom values of version {{n}} (this month's, and earlier months' still editable). Version {{current}} becomes \"Superseded\". Nothing is deleted.",
+        "RESTORED": "Version {{n}} restored as version {{next}}",
+        "SKIPPED_MONTHS": "Custom values left as they are for {{months}}: that month's report is already submitted. Create a new version of it to change them."
+      },
+      "SWITCHING": "Loading the version…"
+    },
+    "ARCHIVED": "Archived",
+    "EDIT_REPORT": "Edit values",
+    "ARCHIVE": "Archive",
+    "UNARCHIVE": "Restore",
+    "ARCHIVED_TOAST": "{{period}} report archived",
+    "UNARCHIVED_TOAST": "{{period}} report restored",
+    "ARCHIVE_ERROR": "The archive action failed.",
+    "EDIT_LOCKED": {
+      "TITLE": "Values locked",
+      "TEXT": "This report is \"{{status}}\": its values can no longer change. Open it and create a \"New version\" (Quick actions) to correct them.",
+      "TEXT_ACCEPTED": "This report is accepted by the Group: its values can no longer change. Open it and use \"Reopen\" (New version) to correct them."
+    },
+    "ARCHIVE_CONFIRM": {
+      "TITLE": "Archive the report?",
+      "TEXT": "The {{period}} report (v{{n}}) leaves the list. Nothing is changed or deleted: find it with the \"Archived\" filter and restore it at any time."
+    },
+    "UNARCHIVE_CONFIRM": {
+      "TITLE": "Restore the report?",
+      "TEXT": "The {{period}} report (v{{n}}) comes back to the list."
     }
   },
   "PAYMENTS": {

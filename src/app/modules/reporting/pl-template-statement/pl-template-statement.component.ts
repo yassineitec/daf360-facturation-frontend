@@ -645,6 +645,38 @@ export class PlTemplateStatementComponent {
     this.pending.set(next);
   }
 
+  /** « Rétablir » on a history entry: the value this change replaced (UPDATED / REVERTED), while
+   *  the cell can be edited. Goes into the pending changes like a typed value (then « Enregistrer »),
+   *  with a comment saying where it comes from. */
+  canRestoreHistory(e: TemplateOverrideHistoryEntry): boolean {
+    if (!this.details()?.editable || !this.grid().canEdit) return false;
+    // A first custom value (CREATED) replaced the system value: « Rétablir » brings that back.
+    if (e.action === 'CREATED') return this.detailsRow() != null && this.overrides().has(keyOf(this.reportMonth(), this.detailsRow()!));
+    return e.previousValue != null;
+  }
+
+  restoreHistory(e: TemplateOverrideHistoryEntry): void {
+    const row = this.detailsRow();
+    if (row == null) return;
+    const k = keyOf(this.reportMonth(), row);
+    if (e.action === 'CREATED') {
+      const next = new Map(this.pending());
+      next.set(k, { value: null, comment: null });
+      this.pending.set(next);
+      return;
+    }
+    if (e.previousValue == null) return;
+    const comment = this.translate.instant('REPORTING.DETAIL.TEMPLATE_EDIT.RESTORED_COMMENT',
+      { date: this.formatDate(e.at), author: e.author ?? '—' });
+    this.setPending(k, e.previousValue, comment);
+  }
+
+  restoreLabel(e: TemplateOverrideHistoryEntry): string {
+    if (e.action === 'CREATED') return this.translate.instant('REPORTING.DETAIL.TEMPLATE_EDIT.RESTORE_SYSTEM');
+    return this.translate.instant('REPORTING.DETAIL.TEMPLATE_EDIT.RESTORE',
+      { value: this.format(this.detailsRow() ?? 0, e.previousValue) });
+  }
+
   historyAction(e: TemplateOverrideHistoryEntry): string {
     return this.translate.instant(`REPORTING.DETAIL.TEMPLATE_EDIT.ACTION.${e.action}`);
   }
