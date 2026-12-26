@@ -1,0 +1,192 @@
+/* Saisie manuelle : mêmes règles que le classeur P&L (reporting/pl-template-statement). */
+
+.stmt-wrap { overflow-x: auto; }
+.stmt {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.stmt__th {
+  padding: 0 12px 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-align: right;
+  white-space: nowrap;
+  vertical-align: bottom;
+  min-width: 120px;
+  color: var(--color-on-surface-variant, #44474c);
+  border-bottom: 2px solid var(--color-outline-variant, #c5c6cd);
+}
+.stmt__th--label { text-align: left; padding-left: 4px; min-width: 280px; }
+.stmt__th--sep { border-left: 1px solid var(--color-outline-variant, #c5c6cd); }
+.stmt__th-sub {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: none;
+  color: var(--color-on-surface-variant, #44474c);
+}
+.stmt__th--current .stmt__th-sub { color: var(--color-on-surface, #191c1e); font-weight: 700; }
+
+.stmt td, .stmt th[scope='row'] {
+  padding: 9px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
+}
+.stmt__label { text-align: left; font-weight: 400; color: var(--color-on-surface-variant, #44474c); }
+// Retrait par niveau (classes pl-* de la ligne).
+.stmt__label.pl-4  { padding-left: 4px !important; }
+.stmt__label.pl-8  { padding-left: 18px !important; }
+.stmt__label.pl-12 { padding-left: 32px !important; }
+.stmt__label.pl-16 { padding-left: 46px !important; }
+.stmt__num { text-align: right; white-space: nowrap; font-weight: 600; color: var(--color-on-surface, #191c1e); }
+.stmt__num--sep { border-left: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 70%, transparent); }
+.stmt__line:hover td, .stmt__line:hover th { background: var(--color-surface-container-low, #f2f4f6); }
+.stmt__line--strong .stmt__label { font-weight: 600; color: var(--color-on-surface, #191c1e); }
+
+/* Sections (Cash-In, Cash-Out, non opérationnel), repliables. */
+.stmt__group th {
+  padding: 14px 0 4px;
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 45%, transparent);
+}
+.stmt__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 0;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--color-on-surface-variant, #44474c);
+  cursor: pointer;
+}
+.stmt__toggle--plain {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-on-surface, #191c1e);
+}
+.stmt__toggle:hover { color: var(--color-on-surface, #191c1e); }
+.stmt__toggle:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: 2px; }
+.stmt__chevron { font-size: 18px; transition: transform .15s; }
+.stmt__chevron--closed { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .stmt__chevron { transition: none; } }
+
+.stmt__chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-on-surface, #191c1e);
+  background: color-mix(in srgb, var(--color-tertiary, #00c1ad) 18%, transparent);
+}
+.stmt__signed { font-size: 14px; color: var(--color-outline, #74777d); }
+.stmt__link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary, #1d2b3e);
+}
+.stmt__link:hover:not(:disabled) { text-decoration: underline; }
+.stmt__link:disabled { opacity: .5; cursor: not-allowed; }
+/* Négatifs : pas de rouge dans la saisie (le signe « - » suffit). */
+.stmt-neg { color: inherit; }
+
+/* Cellules saisissables : texte ; clic = champ dans la cellule. */
+.stmt__cell { position: relative; min-width: 130px; cursor: text; }
+.stmt__cell:hover { box-shadow: inset 0 0 0 1px var(--color-primary, #1d2b3e); }
+.stmt__cell:focus-visible { outline: 2px solid var(--color-primary, #1d2b3e); outline-offset: -2px; }
+.stmt__cell--auto { color: var(--color-outline, #74777d); font-weight: 500; }
+/* Saisie enregistrée : en gras, sans fond de couleur. */
+.stmt__cell--saved { font-weight: 800; color: var(--color-on-surface, #191c1e); }
+.stmt__cell--pending,
+.stmt__line:hover .stmt__cell--pending {
+  background: color-mix(in srgb, var(--color-info, #3b82f6) 16%, transparent);
+  font-weight: 800;
+}
+.stmt__cell-inner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 22px; }
+.stmt__hint { display: block; margin-top: 2px; font-size: 10px; font-weight: 500; color: var(--color-on-surface-variant, #44474c); }
+
+.stmt__input {
+  width: 100%;
+  min-width: 110px;
+  padding: 2px 6px;
+  border: 1px solid var(--color-primary, #1d2b3e);
+  border-radius: 6px;
+  background: var(--color-surface, #fff);
+  color: var(--color-on-surface, #191c1e);
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+}
+.stmt__input::placeholder { color: var(--color-outline, #74777d); font-weight: 500; }
+.stmt__input:focus { outline: 2px solid color-mix(in srgb, var(--color-primary, #1d2b3e) 35%, transparent); }
+.stmt__input--invalid { border-color: var(--color-danger, #ba1a1a); }
+
+/* Commentaire : visible au survol, toujours visible quand il y en a un. */
+.stmt__info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  color: var(--color-on-surface-variant, #44474c);
+  opacity: 0;
+  transition: opacity .15s;
+}
+.stmt__info .material-symbols-outlined { font-size: 16px; }
+.stmt__cell:hover .stmt__info:not(:disabled),
+.stmt__cell:focus-within .stmt__info:not(:disabled),
+.stmt__info--on { opacity: 1; }
+.stmt__info--on { color: var(--color-on-surface-variant, #44474c); }
+.stmt__info:hover { background: var(--color-surface-container-high, #e6e8ea); }
+.stmt__info:disabled { cursor: default; }
+
+/* Pied : état + légende + Annuler / Enregistrer. */
+.stmt-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in srgb, var(--color-outline-variant, #c5c6cd) 60%, transparent);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--color-on-surface-variant, #44474c);
+}
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend__swatch { width: 12px; height: 12px; border-radius: 3px; }
+.legend__swatch--pending { background: color-mix(in srgb, var(--color-info, #3b82f6) 30%, transparent); }
+.legend__text--saved { font-size: 11px; font-weight: 800; color: var(--color-on-surface, #191c1e); }
+.legend__text { font-size: 11px; font-weight: 600; color: var(--color-outline, #74777d); }
+
+/* Carte fixe au survol : pas de soulèvement ni de zoom de 2 % (hover de daf-card), même si la
+   lib chargée par le shell ignore « hoverable: false ». Tailwind 4 passe par translate/scale. */
+:host ::ng-deep daf-section-card daf-card > div {
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+}

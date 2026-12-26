@@ -23,8 +23,8 @@ const SOURCE_CLS: Record<string, string> = {
   PAYMENT:      'bg-[var(--fc-secondary-container)]/60 text-[var(--fc-on-secondary-container)]',
   INVOICE:      'bg-[var(--fc-surface-container)] text-[var(--fc-inverse-surface)]',
   WIP:          'bg-[var(--fc-primary-container)]/50 text-[var(--fc-on-primary-container)]',
-  COST:         'bg-[var(--fc-warning-soft)] text-[#744800]',
-  COST_PAYMENT: 'bg-[var(--fc-warning-soft)] text-[#744800]',
+  COST:         'bg-[var(--fc-warning-soft)] text-warning',
+  COST_PAYMENT: 'bg-[var(--fc-warning-soft)] text-warning',
   PAYSLIP:      'bg-[var(--fc-surface-container-high)] text-[var(--fc-inverse-surface)]',
 };
 
@@ -106,21 +106,21 @@ const SOURCE_CLS: Record<string, string> = {
   `,
   styles: [`
     .fc-dd {
-      --fc-primary: #006b58;
-      --fc-primary-container: #79d7be;
-      --fc-on-primary-container: #005d4d;
-      --fc-secondary-container: #9af2c5;
-      --fc-on-secondary-container: #0c714d;
-      --fc-on-surface: #0b1c30;
-      --fc-on-surface-variant: #3e4945;
-      --fc-outline-variant: #bdc9c4;
-      --fc-surface-low: #eff4ff;
-      --fc-surface-container: #e5eeff;
-      --fc-surface-container-high: #dce9ff;
-      --fc-inverse-surface: #213145;
-      --fc-error: #ba1a1a;
-      --fc-error-container: #ffdad6;
-      --fc-warning-soft: #fffbeb;
+      --fc-primary: var(--color-primary);
+      --fc-primary-container: var(--color-primary-container);
+      --fc-on-primary-container: var(--color-on-primary-container);
+      --fc-secondary-container: var(--color-teal-light);
+      --fc-on-secondary-container: var(--color-teal);
+      --fc-on-surface: var(--color-on-surface);
+      --fc-on-surface-variant: var(--color-on-surface-variant);
+      --fc-outline-variant: var(--color-outline-variant);
+      --fc-surface-low: var(--color-surface-container-low);
+      --fc-surface-container: var(--color-surface-container);
+      --fc-surface-container-high: var(--color-surface-container-high);
+      --fc-inverse-surface: var(--color-on-surface);
+      --fc-error: var(--color-danger);
+      --fc-error-container: var(--color-error-container);
+      --fc-warning-soft: color-mix(in srgb, var(--color-warning) 10%, transparent);
     }
   `],
 })

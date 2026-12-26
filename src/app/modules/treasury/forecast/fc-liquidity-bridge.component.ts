@@ -1,117 +1,102 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { SectionCardComponent } from '@khalilrebhiitec/daf360';
 import type { ForecastKpis } from './forecast.model';
-import { fmtAmount, fmtCompact } from './forecast-format';
+import { fmtAmount } from './forecast-format';
 
-// viewBox 0 0 320 130 du template : barres de 46 de large, base à 110, haut à 14.
-const BASE = 110, TOP = 14, W = 46;
-const XS = [20, 95, 170, 245];
+/** Couleurs du prévisionnel (mêmes que les courbes). */
+const COLOR = {
+  opening: '#8492A6', in: '#20A887', out: '#E76F73', net: '#F0A629', closing: '#315B70', negative: '#C23B3B',
+};
 
-interface Bar {
+interface BridgeRow {
   key: string;
-  labelKey: string;
-  x: number; y: number; h: number;
-  fill: string;
-  /** Couleur du libellé de valeur. */
-  ink: string;
+  label: string;
   value: string;
-  labelY: number;
-  title: string;
+  /** Largeur de la barre, en % du plus grand montant (valeur absolue). */
+  pct: number;
+  color: string;
+  negative: boolean;
 }
 
 /**
- * Pont de liquidité (template Stitch, lignes 606-632) : Opening → Operative (±) →
- * Non-Op (±) → Closing en barres flottantes. Échelle commune bornée par 0 et tous les
- * paliers ; valeurs en `fmtCompact`. Badge d'en-tête = Total Cash Flow.
+ * Pont de liquidité en barres horizontales (même présentation que « Effectif par pays ») :
+ * Ouverture, Cash-In, Cash-Out, Flux net, Clôture — libellé, barre sur une piste claire,
+ * montant de la période. Les barres sont à l'échelle du plus grand des cinq montants ; un
+ * flux net ou une clôture négatifs passent en rouge.
  */
 @Component({
   selector: 'app-fc-liquidity-bridge',
   standalone: true,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, SectionCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block min-w-0' },
   template: `
-    <div class="bg-[var(--fc-surface-lowest)] rounded-xl p-5 border border-[var(--fc-outline-variant)]/30 shadow-sm h-full">
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <h3 class="text-[16px] leading-6 font-semibold text-[var(--fc-on-surface)]">{{ 'TREASURY_FC.CHART.BRIDGE_TITLE' | translate }}</h3>
-        <span class="text-[12px] leading-4 font-bold tabular-nums"
-              [class]="totalNeg() ? 'text-[var(--fc-error)]' : 'text-[var(--fc-primary)]'">{{ totalText() }}</span>
-      </div>
-      <svg class="w-full h-32" viewBox="0 0 320 130" role="img" [attr.aria-label]="'TREASURY_FC.CHART.BRIDGE_TITLE' | translate">
-        <line x1="12" x2="308" [attr.y1]="zeroY()" [attr.y2]="zeroY()" stroke="#e5eeff" stroke-width="1" />
-        @for (b of bars(); track b.key) {
-          <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="W" [attr.height]="b.h" rx="4" [style.fill]="b.fill">
-            <title>{{ b.labelKey | translate }} : {{ b.title }}</title>
-          </rect>
-          <text [attr.x]="b.x + W / 2" [attr.y]="b.labelY" text-anchor="middle" font-weight="700"
-                style="font-size:10px" [style.fill]="b.ink">{{ b.value }}</text>
-          <text [attr.x]="b.x + W / 2" y="124" text-anchor="middle" fill="#64748B" style="font-size:9px">{{ b.labelKey | translate }}</text>
+    <daf-section-card class="block h-full" [title]="'TREASURY_FC.CHART.BRIDGE_TITLE' | translate">
+      <div class="fc-bridge" role="list" [attr.aria-label]="'TREASURY_FC.CHART.BRIDGE_TITLE' | translate">
+        @for (r of rows(); track r.key) {
+          <div class="fc-bridge-row" role="listitem">
+            <span class="fc-bridge-label">{{ r.label }}</span>
+            <span class="fc-bridge-track" aria-hidden="true">
+              <span class="fc-bridge-fill" [style.width.%]="r.pct" [style.background]="r.color"></span>
+            </span>
+            <span class="fc-bridge-value" [class.fc-bridge-value--neg]="r.negative">{{ r.value }}</span>
+          </div>
         }
-      </svg>
-    </div>
+      </div>
+    </daf-section-card>
   `,
+  styles: [`
+    .fc-bridge { display: flex; flex-direction: column; gap: 14px; padding: 4px 24px 24px; }
+    .fc-bridge-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+    .fc-bridge-label {
+      font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--color-on-surface-variant, #44474c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fc-bridge-track {
+      position: relative; height: 8px; border-radius: 999px; overflow: hidden;
+      background: color-mix(in srgb, #315B70 10%, #fff);
+    }
+    .fc-bridge-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width .4s ease; }
+    @media (prefers-reduced-motion: reduce) { .fc-bridge-fill { transition: none; } }
+    .fc-bridge-value {
+      min-width: 6.5rem; text-align: right; font-size: 13px; font-weight: 600;
+      font-variant-numeric: tabular-nums; color: var(--color-on-surface, #191c1e); white-space: nowrap;
+    }
+    .fc-bridge-value--neg { color: #C23B3B; }
+  `],
 })
 export class FcLiquidityBridgeComponent {
+  private readonly translate = inject(TranslateService);
+
   readonly kpis     = input<ForecastKpis | null>(null);
   readonly currency = input<string>('');
   readonly locale   = input<string>('fr-FR');
   readonly approx   = input(false);
 
-  protected readonly W = W;
-
-  private readonly steps = computed(() => {
+  readonly rows = computed<BridgeRow[]>(() => {
+    this.translate.currentLang();
     const k = this.kpis();
     const opening = k?.openingLiquidity ?? 0;
-    const operative = k?.operativeCashFlow ?? 0;
-    const nonOp = k?.nonOperativeCashFlow ?? 0;
-    const closing = k?.closingLiquidity ?? opening + operative + nonOp;
-    return { opening, operative, nonOp, closing };
-  });
-
-  private readonly scale = computed(() => {
-    const { opening, operative, closing } = this.steps();
-    const levels = [0, opening, opening + operative, closing];
-    const lo = Math.min(...levels), hi = Math.max(...levels);
-    const span = hi - lo || 1;
-    return (v: number) => BASE - ((v - lo) / span) * (BASE - TOP);
-  });
-
-  readonly zeroY = computed(() => this.scale()(0));
-
-  readonly totalNeg = computed(() => (this.kpis()?.totalCashFlow ?? 0) < 0);
-  readonly totalText = computed(() =>
-    fmtAmount(this.kpis()?.totalCashFlow ?? null, this.currency(), { sign: true, locale: this.locale(), approx: this.approx() }));
-
-  readonly bars = computed<Bar[]>(() => {
-    const { opening, operative, nonOp, closing } = this.steps();
-    const y = this.scale();
-    const cur = this.currency(), loc = this.locale();
-    const bar = (i: number, key: string, labelKey: string, from: number, to: number, fill: string, ink: string,
-                 delta: number, signed: boolean): Bar => {
-      const y1 = y(from), y2 = y(to);
-      const top = Math.min(y1, y2), h = Math.max(2, Math.abs(y1 - y2));
-      // Valeur au-dessus de la barre ; sous la barre si elle descend (flux négatif).
-      const below = signed && delta < 0;
-      const compact = fmtCompact(delta);
-      return {
-        key, labelKey, x: XS[i], y: top, h, fill, ink,
-        value: signed && delta > 0 ? `+${compact}` : compact,
-        labelY: below ? Math.min(top + h + 11, 116) : Math.max(top - 5, 9),
-        title: fmtAmount(delta, cur, { sign: signed, locale: loc }),
-      };
-    };
+    const cin = k?.totalCashIn ?? 0;
+    const cout = Math.abs(k?.totalCashOut ?? 0);
+    const net = k?.totalCashFlow ?? 0;
+    const closing = k?.closingLiquidity ?? opening + net;
+    const max = Math.max(1, ...[opening, cin, cout, net, closing].map(Math.abs));
+    const fmt = (v: number, sign = false) =>
+      fmtAmount(v, this.currency(), { locale: this.locale(), whole: true, sign, approx: this.approx() });
+    const row = (key: string, labelKey: string, v: number, color: string, signed = false): BridgeRow => ({
+      key, label: this.translate.instant(labelKey), value: fmt(v, signed),
+      pct: Math.round((Math.abs(v) / max) * 1000) / 10,
+      color: (signed || key === 'closing') && v < 0 ? COLOR.negative : color,
+      negative: v < 0,
+    });
     return [
-      bar(0, 'opening', 'TREASURY_FC.CHART.BRIDGE_OPENING', 0, opening,
-          'var(--fc-inverse-surface)', 'var(--fc-on-surface)', opening, false),
-      bar(1, 'operative', 'TREASURY_FC.CHART.BRIDGE_OPERATIVE', opening, opening + operative,
-          operative < 0 ? 'var(--fc-error)' : 'var(--fc-primary)', operative < 0 ? 'var(--fc-error)' : 'var(--fc-primary)',
-          operative, true),
-      bar(2, 'nonop', 'TREASURY_FC.CHART.BRIDGE_NONOP', opening + operative, closing,
-          nonOp < 0 ? 'var(--fc-error)' : 'var(--fc-primary)', nonOp < 0 ? 'var(--fc-error)' : 'var(--fc-primary)',
-          nonOp, true),
-      bar(3, 'closing', 'TREASURY_FC.CHART.BRIDGE_CLOSING', 0, closing,
-          closing < 0 ? 'var(--fc-error)' : 'var(--fc-primary-container)',
-          closing < 0 ? 'var(--fc-error)' : 'var(--fc-on-primary-container)', closing, false),
+      row('opening', 'TREASURY_FC.CHART.OPENING_SHORT', opening, COLOR.opening),
+      row('in', 'TREASURY_FC.CHART.CASH_IN', cin, COLOR.in),
+      row('out', 'TREASURY_FC.CHART.CASH_OUT', cout, COLOR.out),
+      row('net', 'TREASURY_FC.CHART.NET_SHORT', net, COLOR.net, true),
+      row('closing', 'TREASURY_FC.CHART.CLOSING_SHORT', closing, COLOR.closing),
     ];
   });
 }

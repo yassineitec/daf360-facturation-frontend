@@ -1,0 +1,188 @@
+<!-- Saisie manuelle du prévisionnel, présentée comme le classeur P&L (reporting/pl-template-statement) :
+     montants en texte, clic = champ dans la cellule, groupes repliables, légende et
+     Annuler / Enregistrer en pied. -->
+<daf-section-card class="block" [options]="{ hoverable: false }"><div class="flex flex-col gap-5 p-6">
+
+  <!-- En-tête : titre, consigne, Tout développer / Tout réduire. -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0">
+      <p class="text-body-md font-bold uppercase tracking-wider text-on-surface">{{ 'TREASURY_FC.MANUAL.TITLE' | translate }}</p>
+      <p class="mt-1 max-w-3xl text-body-sm text-on-surface-variant">
+        {{ 'TREASURY_FC.MANUAL.HINT' | translate: { currency: entityCurrency() } }}
+      </p>
+      @if (!sameCurrency()) {
+        <p class="mt-1 flex items-center gap-1 text-body-sm text-warning">
+          <span class="material-symbols-outlined text-[16px]">currency_exchange</span>
+          {{ 'TREASURY_FC.MANUAL.OTHER_CURRENCY' | translate: { entity: entityCurrency(), display: data()?.currency } }}
+        </p>
+      }
+    </div>
+    <div class="flex shrink-0 items-center gap-2">
+      <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'unfold_more',
+                               label: ('TREASURY_FC.TABLE.EXPAND_ALL' | translate) }" (onClick)="setAll(false)" />
+      <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'unfold_less',
+                               label: ('TREASURY_FC.TABLE.COLLAPSE_ALL' | translate) }" (onClick)="setAll(true)" />
+    </div>
+  </div>
+
+  <div class="stmt-wrap">
+    <table class="stmt">
+      <caption class="sr-only">{{ 'TREASURY_FC.MANUAL.TITLE' | translate }}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="stmt__th stmt__th--label">{{ 'TREASURY_FC.TABLE.HEADING' | translate }}</th>
+          @for (m of monthHeads(); track m.key; let first = $first) {
+            <th scope="col" class="stmt__th" [class.stmt__th--sep]="first" [class.stmt__th--current]="m.kind === 'CURRENT'">
+              <span class="stmt__th-sub">{{ m.kindKey | translate }}</span>
+              {{ m.label }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.id + ':' + gen()) {
+          @if (r.kind === 'section') {
+            <tr class="stmt__group">
+              <th scope="rowgroup" [attr.colspan]="monthHeads().length + 1">
+                <button type="button" class="stmt__toggle" [attr.aria-expanded]="!r.collapsed" (click)="toggle(r.id)">
+                  <span class="material-symbols-outlined stmt__chevron" [class.stmt__chevron--closed]="r.collapsed"
+                        aria-hidden="true">expand_more</span>
+                  {{ r.labelKey ? (r.labelKey | translate) : r.label }}
+                </button>
+              </th>
+            </tr>
+          } @else if (r.kind !== 'line') {
+            <tr class="stmt__line stmt__line--strong">
+              <th scope="row" [class]="'stmt__label ' + r.indent" [attr.colspan]="monthHeads().length + 1">
+                @if (r.collapsible) {
+                  <button type="button" class="stmt__toggle stmt__toggle--plain" [attr.aria-expanded]="!r.collapsed"
+                          (click)="toggle(r.id)">
+                    <span class="material-symbols-outlined stmt__chevron" [class.stmt__chevron--closed]="r.collapsed"
+                          aria-hidden="true">expand_more</span>
+                    {{ r.labelKey ? (r.labelKey | translate) : r.label }}
+                  </button>
+                } @else {
+                  {{ r.labelKey ? (r.labelKey | translate) : r.label }}
+                }
+              </th>
+            </tr>
+          } @else {
+            @let label = r.labelKey ? (r.labelKey | translate) : r.label;
+            <tr class="stmt__line" [class.stmt__line--strong]="r.lineCode === OPENING">
+              <th scope="row" [class]="'stmt__label ' + r.indent">
+                <span class="inline-flex flex-wrap items-center gap-x-1">
+                  {{ label }}
+                  @if (r.auto) {
+                    <span class="stmt__chip" [attr.title]="'TREASURY_FC.MANUAL.ADJUSTMENT_HINT' | translate">{{ 'TREASURY_FC.MANUAL.ADJUSTMENT' | translate }}</span>
+                  }
+                  @if (r.signed) {
+                    <span class="material-symbols-outlined stmt__signed" [attr.title]="'TREASURY_FC.MANUAL.SIGNED_HINT' | translate">exposure</span>
+                  }
+                </span>
+                @if (r.copyLastActual) {
+                  <button type="button" class="stmt__link" [disabled]="!sameCurrency()"
+                          [attr.title]="sameCurrency() ? ('TREASURY_FC.MANUAL.COPY_LAST_ACTUAL_HINT' | translate) : ('TREASURY_FC.MANUAL.AID_OTHER_CURRENCY' | translate)"
+                          (click)="copyLastActual(r)">
+                    <span class="material-symbols-outlined text-[14px]">content_copy</span>
+                    {{ 'TREASURY_FC.MANUAL.COPY_LAST_ACTUAL' | translate }}
+                  </button>
+                }
+              </th>
+              @for (c of r.cells; track c.key; let first = $first) {
+                @let st = cellState(c);
+                <td class="stmt__num stmt__cell"
+                    [class.stmt__num--sep]="first"
+                    [class.stmt__cell--pending]="st === 'pending'"
+                    [class.stmt__cell--saved]="st === 'saved'"
+                    [class.stmt__cell--auto]="st === 'auto'"
+                    [class.stmt-neg]="(currentAmount(c) ?? 0) < 0"
+                    [attr.tabindex]="editing() === c.key ? null : 0"
+                    [attr.aria-label]="label + ' — ' + c.monthKey"
+                    (click)="startEdit(r, c)"
+                    (keydown.enter)="startEdit(r, c)">
+                  @if (editing() === c.key) {
+                    <input type="text" inputmode="decimal" class="stmt__input"
+                           [class.stmt__input--invalid]="editInvalid()"
+                           [attr.aria-invalid]="editInvalid() || null"
+                           [attr.aria-label]="label + ' — ' + c.monthKey"
+                           [placeholder]="c.placeholder"
+                           [value]="editText()"
+                           (input)="onEditInput($any($event.target).value)"
+                           (keydown)="onEditKeydown($event, r, c)"
+                           (blur)="commitEdit()"
+                           (click)="$event.stopPropagation()" />
+                  } @else {
+                    <span class="stmt__cell-inner">
+                      {{ cellText(c) }}
+                      <button type="button" class="stmt__info" [class.stmt__info--on]="!!commentOf(c)"
+                              [disabled]="currentAmount(c) == null"
+                              [attr.aria-label]="'TREASURY_FC.MANUAL.COMMENT' | translate"
+                              [attr.title]="commentOf(c) || ((currentAmount(c) == null ? 'TREASURY_FC.MANUAL.COMMENT_NEEDS_AMOUNT' : 'TREASURY_FC.MANUAL.COMMENT') | translate)"
+                              (click)="$event.stopPropagation(); openComment(r, c, $event)">
+                        <span class="material-symbols-outlined" aria-hidden="true">{{ commentOf(c) ? 'chat' : 'add_comment' }}</span>
+                      </button>
+                    </span>
+                  }
+                  @if (c.hint) {
+                    <span class="stmt__hint">{{ c.hint }}</span>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pied : état + légende, Annuler / Enregistrer. -->
+  <div class="stmt-foot">
+    <div class="flex min-w-0 flex-col gap-2">
+      @if (pending().length) {
+        <p class="m-0 text-body-sm font-semibold text-on-surface" role="status">
+          {{ 'TREASURY_FC.MANUAL.CHANGES' | translate: { n: pending().length } }}
+        </p>
+      } @else {
+        <p class="m-0 text-body-sm text-on-surface-variant">{{ 'TREASURY_FC.MANUAL.EDIT_HINT' | translate }}</p>
+      }
+      @if (saveError()) {
+        <p class="m-0 flex items-center gap-1 text-body-sm text-danger">
+          <span class="material-symbols-outlined text-[16px]">error</span>{{ saveError() }}
+        </p>
+      }
+      <ul class="legend">
+        <li><span class="legend__swatch legend__swatch--pending" aria-hidden="true"></span>{{ 'TREASURY_FC.MANUAL.LEGEND_PENDING' | translate }}</li>
+        <li><span class="legend__text--saved" aria-hidden="true">123</span>{{ 'TREASURY_FC.MANUAL.LEGEND_SAVED' | translate }}</li>
+        <li><span class="legend__text" aria-hidden="true">123</span>{{ 'TREASURY_FC.MANUAL.LEGEND_AUTO' | translate }}</li>
+      </ul>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <daf-button [options]="{ variant: 'secondary', iconStart: 'undo', disabled: saving() || !pending().length,
+                               label: ('TREASURY_FC.MANUAL.CANCEL' | translate) }" (onClick)="cancel()" />
+      <daf-button [options]="{ variant: 'primary', iconStart: 'save', loading: saving(),
+                               disabled: saving() || !pending().length,
+                               label: ('TREASURY_FC.MANUAL.SAVE' | translate) }" (onClick)="save()" />
+    </div>
+  </div>
+</div></daf-section-card>
+
+@if (comment(); as ce) {
+  <div class="fixed inset-0 z-40" (click)="closeComment()"></div>
+  <div class="absolute z-50 w-72 rounded-xl border border-outline-variant/50 bg-white p-3 shadow-xl"
+       [style.top.px]="ce.top" [style.left.px]="ce.left" role="dialog">
+    <div class="mb-2 text-[12px] font-semibold leading-4 text-on-surface">{{ ce.title }}</div>
+    <textarea class="h-24 w-full resize-none rounded-lg border border-outline-variant p-2 text-[12px] leading-4
+                     focus:outline-none focus:ring-2 focus:ring-primary/30"
+              maxlength="500" [value]="commentDraft()" (input)="commentDraft.set($any($event.target).value)"
+              [attr.aria-label]="'TREASURY_FC.MANUAL.COMMENT' | translate"></textarea>
+    <div class="mt-2 flex items-center justify-between">
+      <span class="text-[10px] text-on-surface-variant">{{ commentDraft().length }}/500</span>
+      <div class="flex gap-2">
+        <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('TREASURY_FC.MANUAL.CANCEL' | translate) }"
+                    (onClick)="closeComment()" />
+        <daf-button [options]="{ variant: 'primary', size: 'sm', label: ('TREASURY_FC.MANUAL.OK' | translate) }"
+                    (onClick)="applyComment()" />
+      </div>
+    </div>
+  </div>
+}

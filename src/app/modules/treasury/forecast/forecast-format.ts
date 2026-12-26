@@ -1,4 +1,5 @@
-/** Mise en forme des montants et des mois du prévisionnel, au format du template Stitch. */
+/** Mise en forme des montants et des mois du prévisionnel. */
+import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
 
 const SYMBOLS: Record<string, string> = { EUR: '€', USD: '$', GBP: '£', CHF: 'CHF', JPY: '¥' };
 
@@ -8,19 +9,37 @@ export function currencySymbol(currency: string | null | undefined): string {
 }
 
 /**
- * `1 250 000 €` — entier, espaces de milliers, symbole en suffixe comme le template.
- * `sign: true` → `+680 000 €` / `-150 000 €` (zéro sans signe). `approx` préfixe `≈ `.
+ * Même rendu que le pipe `displayCurrency` des autres pages Finance (`Intl.NumberFormat`
+ * en style devise : `1 250 000,00 €`, `1 000,000 TND`), sans reconvertir : le serveur a déjà
+ * converti dans la devise d'affichage.
+ * - `whole: true` -> sans décimales (`1 250 000 €`) : tableaux mensuels, grille, graphiques ;
+ *   par défaut, les décimales de la devise, comme le pipe (cartes, anneaux, détail).
+ * - `sign: true` -> `+680 000 €` / `-150 000 €` (zéro sans signe). `approx` préfixe `≈ `.
+ * Devise inconnue d'Intl (code maison) : nombre + code en suffixe, comme le repli du pipe.
  */
 export function fmtAmount(
   v: number | null | undefined, currency: string | null | undefined,
-  opts: { sign?: boolean; approx?: boolean; locale?: string } = {},
+  opts: { sign?: boolean; approx?: boolean; locale?: string; whole?: boolean } = {},
 ): string {
   if (v == null || Number.isNaN(v)) return '—';
-  const rounded = Math.round(v);
-  const body = new Intl.NumberFormat(opts.locale ?? 'fr-FR', { maximumFractionDigits: 0 }).format(Math.abs(rounded));
+  const cur = (currency ?? '').toUpperCase();
+  const digits = opts.whole ? 0 : currencyFractionDigits(cur);
+  const factor = 10 ** digits;
+  const rounded = Math.round(v * factor) / factor;
+  const abs = Math.abs(rounded);
+  const locale = opts.locale ?? 'fr-FR';
+  let body: string;
+  try {
+    if (!cur) throw new RangeError('no currency');
+    body = new Intl.NumberFormat(locale, {
+      style: 'currency', currency: cur, minimumFractionDigits: digits, maximumFractionDigits: digits,
+    }).format(abs);
+  } catch {
+    const n = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(abs);
+    body = cur ? `${n}\u00a0${cur}` : n;
+  }
   const sign = rounded < 0 ? '-' : (opts.sign && rounded > 0 ? '+' : '');
-  const sym = currencySymbol(currency);
-  return `${opts.approx ? '≈ ' : ''}${sign}${body}${sym ? '\u00a0' + sym : ''}`;
+  return `${opts.approx ? '≈ ' : ''}${sign}${body}`;
 }
 
 /** `1.25M`, `680k`, `950` — axes et barres de graphique. */
@@ -98,4 +117,25 @@ export function arcLength(pct: number, r: number): number {
 /** `stroke-dasharray` d'un segment d'anneau : `"arc circonférence"` (`donutArc(50, 46)` → `144.5 289`). */
 export function donutArc(pct: number, r: number): string {
   return `${arcLength(pct, r)} ${round1(2 * Math.PI * r)}`;
+}
+
+/** Libellé traduit d'une ligne du classeur : le backend envoie le libellé anglais du modèle Excel,
+ *  l'écran le traduit par son code (TREASURY_FC.LINE.<code>). Lignes intragroupe « IN_IC:<entité> » /
+ *  « OUT_IC:<entité> » : préfixe traduit + nom de l'entité (nom propre, gardé tel quel).
+ *  Sans clé de traduction : libellé du backend. */
+export function translateLineLabel(
+  t: { instant(key: string, params?: object): string }, code: string | undefined, fallback: string | null | undefined,
+): string {
+  const base = fallback ?? code ?? '';
+  if (!code) return base;
+  const ic = /^(IN|OUT)_IC:(.+)$/.exec(code);
+  if (ic) {
+    const dir = ic[1];
+    if (ic[2] === 'UNMAPPED') return t.instant(`TREASURY_FC.LINE.IC_${dir}_UNMAPPED`);
+    const name = base.replace(/^I-co \([+-]\)\s*-\s*/, '');
+    return t.instant(`TREASURY_FC.LINE.IC_${dir}`, { name });
+  }
+  const key = `TREASURY_FC.LINE.${code}`;
+  const v = t.instant(key);
+  return v && v !== key ? v : base;
 }
