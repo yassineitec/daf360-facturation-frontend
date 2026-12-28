@@ -671,7 +671,7 @@
 
   <!-- Versions du mois (V174) : ouvrir n'importe laquelle, en restaurer une plus ancienne dans
        une nouvelle version (rien n'est supprimé). -->
-  @if (versionItems().length > 1) {
+  @if (versionItems().length > 0) {
     <section class="flex flex-col gap-3" aria-labelledby="activity-h-versions">
       <div class="flex items-center justify-between gap-2">
         <h3 id="activity-h-versions"
@@ -700,7 +700,7 @@
             @if (v.reason) {
               <p class="act__quote">{{ v.reason }}</p>
             }
-            @if (!v.current || v.canRestore) {
+            @if (!v.current || v.canRestore || v.canDelete) {
               <div class="ver__actions">
                 @if (!v.current) {
                   <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_new',
@@ -711,6 +711,11 @@
                   <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'restore', disabled: actionSaving(),
                                            label: ('REPORTING.DETAIL.VERSIONS.RESTORE' | translate) }"
                               (onClick)="restoreVersion(v)" />
+                }
+                @if (v.canDelete) {
+                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'delete', disabled: actionSaving(),
+                                           label: ('REPORTING.DETAIL.VERSIONS.DELETE' | translate) }"
+                              (onClick)="deleteVersion(v)" />
                 }
               </div>
             }

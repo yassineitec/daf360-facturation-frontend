@@ -7438,7 +7438,7 @@
           "RESTORED": "Version restaurée",
           "ARCHIVED": "Rapport archivé",
           "UNARCHIVED": "Rapport restauré (archive)",
-          "VERSION_DELETED": "Version suivante supprimée (brouillon)"
+          "VERSION_DELETED": "Version supprimée"
         },
         "COMMENT": {
           "UPDATED": "Commentaire modifié : {{target}}",
@@ -7700,7 +7700,13 @@
         "RESTORE_TITLE": "Restaurer la version {{n}} ?",
         "RESTORE_TEXT": "Une version {{next}} est créée en brouillon avec les chiffres, les commentaires et les valeurs personnalisées de la version {{n}} (celles de ce mois, et des mois précédents encore modifiables). La version {{current}} passe « Remplacée ». Rien n'est supprimé.",
         "RESTORED": "Version {{n}} restaurée dans la version {{next}}",
-        "SKIPPED_MONTHS": "Valeurs personnalisées laissées telles quelles pour {{months}} : le rapport de ce mois est déjà soumis. Créez-en une nouvelle version pour les modifier."
+        "SKIPPED_MONTHS": "Valeurs personnalisées laissées telles quelles pour {{months}} : le rapport de ce mois est déjà soumis. Créez-en une nouvelle version pour les modifier.",
+        "DELETE": "Supprimer",
+        "DELETE_TITLE": "Supprimer la version {{n}} ?",
+        "DELETE_TEXT_OLD": "La version {{n}} disparaît de l'historique. La version en cours ne change pas.",
+        "DELETE_TEXT_LIVE": "La version {{n}} est supprimée et la version {{prev}} redevient la version en cours, avec le statut qu'elle avait avant d'être remplacée.",
+        "DELETE_TEXT_LAST": "C'est la seule version : le rapport du mois est supprimé. Vous pourrez le générer à nouveau depuis la liste.",
+        "DELETED": "Version {{n}} supprimée"
       },
       "SWITCHING": "Chargement de la version…"
     },
@@ -7725,12 +7731,13 @@
       "TEXT": "Le rapport de {{period}} (v{{n}}) revient dans la liste."
     },
     "DELETE": "Supprimer",
-    "DELETED_TOAST": "Brouillon v{{n}} de {{period}} supprimé",
+    "DELETE_REPORT": "Supprimer le rapport",
+    "DELETED_TOAST": "Rapport de {{period}} supprimé",
     "DELETE_ERROR": "La suppression n'a pas abouti.",
     "DELETE_CONFIRM": {
-      "TITLE": "Supprimer le brouillon ?",
-      "TEXT": "Le brouillon de {{period}} (v{{n}}) sera supprimé. Le mois n'aura plus de rapport : vous pourrez le générer à nouveau.",
-      "TEXT_PREVIOUS": "Le brouillon de {{period}} (v{{n}}) sera supprimé et la v{{prev}} redevient le rapport du mois, avec le statut qu'elle avait avant."
+      "TITLE": "Supprimer le rapport ?",
+      "TEXT": "Le rapport de {{period}} sera supprimé. Le mois n'aura plus de rapport : vous pourrez le générer à nouveau. Les valeurs personnalisées du mois sont conservées.",
+      "TEXT_VERSIONS": "Le rapport de {{period}} et ses {{count}} versions seront supprimés. Le mois n'aura plus de rapport : vous pourrez le générer à nouveau. Les valeurs personnalisées du mois sont conservées."
     }
   },
   "PAYMENTS": {

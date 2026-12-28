@@ -207,6 +207,12 @@ export class ReportingListComponent implements OnInit {
   generatingId = signal<number | null>(null);
 
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_PL_REPORT'));
+  /** V176: deleting a report that was ever accepted by the Groupe needs this too (like « Réouvrir »). */
+  readonly canAcceptReport = computed(() => this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT'));
+
+  private wasAccepted(periodId: number): boolean {
+    return this.reports().some(r => r.plPeriodId === periodId && (r.groupAcceptedAt != null || r.status === 'GROUP_ACCEPTED'));
+  }
 
   /** Create/close a period is a COST action, not a report action — enforced server-side on
    *  `PlPeriodController` with `FACT_MANAGE_COST`, same permission as the rest of the cost-close
@@ -652,8 +658,9 @@ export class ReportingListComponent implements OnInit {
           _canEdit:      !!report && report.status !== 'SUPERSEDED' && this.canManagePeriod(),
           _canArchive:   !!report && !archived && ARCHIVABLE_STATUSES.includes(report.status) && this.canManage(),
           _canUnarchive: !!report && archived && this.canManage(),
-          // V176: a draft can be deleted (soft delete); the month can then be generated again.
-          _canDelete:    !!report && report.status === 'DRAFT' && this.canManage(),
+          // V176: the whole report of the month, every version (soft delete); the month can then
+          // be generated again. Ever accepted by the Groupe: also needs FACT_ACCEPT_PL_REPORT.
+          _canDelete:    !!report && this.canManage() && (this.canAcceptReport() || !this.wasAccepted(period.id)),
           _report:       report,
           _period:       period,
         };
@@ -722,7 +729,7 @@ export class ReportingListComponent implements OnInit {
       id:       'delete',
       icon:     'delete',
       variant:  'danger',
-      tooltip:  this.translate.instant('REPORTING.DELETE'),
+      tooltip:  this.translate.instant('REPORTING.DELETE_REPORT'),
       hidden:   row => !row['_canDelete'],
       disabled: () => this.archivingId() != null,
       onClick:  row => this.onReportAction('delete', row),
@@ -748,30 +755,28 @@ export class ReportingListComponent implements OnInit {
     else if (id === 'delete') this.confirmDelete(report);
   }
 
-  /** V176: soft delete of a draft. The previous version (if any) comes back as the month's
-   *  report; otherwise the month has no report and « Générer » is offered again. */
+  /** V176: soft delete of the whole report of the month, every version; the month goes back to
+   *  « Aucun rapport » and « Générer » is offered again. */
   private confirmDelete(report: PlReportDto): void {
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     const month = this.periods().find(p => p.id === report.plPeriodId);
     const label = month ? this.periodLabel(month) : '';
-    const hasPrevious = report.previousVersionId != null;
+    const count = this.reports().filter(r => r.plPeriodId === report.plPeriodId).length;
     this.modal.open({
       title: t('REPORTING.DELETE_CONFIRM.TITLE'),
-      body:  t(hasPrevious ? 'REPORTING.DELETE_CONFIRM.TEXT_PREVIOUS' : 'REPORTING.DELETE_CONFIRM.TEXT',
-               { period: label, n: report.version, prev: report.version - 1 }),
+      body:  t(count > 1 ? 'REPORTING.DELETE_CONFIRM.TEXT_VERSIONS' : 'REPORTING.DELETE_CONFIRM.TEXT',
+               { period: label, count }),
       size:  'sm',
       buttons: [
         { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
         { label: t('REPORTING.DELETE'), variant: 'primary', icon: 'delete', action: ref => {
             ref.close();
             this.archivingId.set(report.id);
-            this.reportSvc.delete(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-              next: restored => {
+            this.reportSvc.deleteReport(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: () => {
                 this.archivingId.set(null);
-                this.reports.update(list => list
-                  .filter(r => r.id !== report.id)
-                  .map(r => (restored && r.id === restored.id ? { ...r, ...restored } : r)));
-                this.toast.success(t('REPORTING.DELETED_TOAST', { period: label, n: report.version }));
+                this.reports.update(list => list.filter(r => r.plPeriodId !== report.plPeriodId));
+                this.toast.success(t('REPORTING.DELETED_TOAST', { period: label }));
               },
               error: (err: { error?: { detail?: string; message?: string } }) => {
                 this.archivingId.set(null);

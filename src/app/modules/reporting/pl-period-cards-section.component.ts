@@ -99,7 +99,7 @@ export class PlPeriodCardsSectionComponent {
       if (row['_canEdit'])      actions.push({ id: 'edit',      icon: 'edit',        tooltip: t('REPORTING.EDIT_REPORT') });
       if (row['_canArchive'])   actions.push({ id: 'archive',   icon: 'inventory_2', tooltip: t('REPORTING.ARCHIVE') });
       if (row['_canUnarchive']) actions.push({ id: 'unarchive', icon: 'unarchive',   tooltip: t('REPORTING.UNARCHIVE') });
-      if (row['_canDelete'])    actions.push({ id: 'delete',    icon: 'delete',      tooltip: t('REPORTING.DELETE'), variant: 'danger' });
+      if (row['_canDelete'])    actions.push({ id: 'delete',    icon: 'delete',      tooltip: t('REPORTING.DELETE_REPORT'), variant: 'danger' });
 
       return {
         id:  period.id,

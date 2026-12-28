@@ -135,6 +135,10 @@ interface VersionVm {
   ebitda: string | null;
   archived: boolean;
   canRestore: boolean;
+  /** V176: soft delete of this version (accepted once: needs FACT_ACCEPT_PL_REPORT). */
+  canDelete: boolean;
+  /** The month's live version (the one the others were replaced by). */
+  live: boolean;
 }
 
 /** One key/value row of the left details panel (`.dp-row`). `ok` paints it as a done state. */
@@ -2134,8 +2138,60 @@ export class ReportDetailComponent implements OnInit {
       // Only an older version whose figures were saved, over the live one, by who may.
       canRestore: canManage && live != null && v.id !== live.id && v.ebitda != null
         && (live.status !== 'GROUP_ACCEPTED' || canReopen),
+      canDelete: canManage && (canReopen || (v.groupAcceptedAt == null && v.status !== 'GROUP_ACCEPTED')),
+      live: live != null && v.id === live.id,
     }));
   });
+
+  /** V176: soft delete of one version. An older one is only hidden; the live one gives its place
+   *  back to the highest version left; the last one deletes the month's report (back to the list). */
+  deleteVersion(v: VersionVm): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const others = this.monthVersions().filter(x => x.id !== v.id);
+    const previous = others.length ? others.reduce((a, b) => (b.version > a.version ? b : a)) : null;
+    const text = !others.length ? 'REPORTING.DETAIL.VERSIONS.DELETE_TEXT_LAST'
+      : v.live ? 'REPORTING.DETAIL.VERSIONS.DELETE_TEXT_LIVE'
+      : 'REPORTING.DETAIL.VERSIONS.DELETE_TEXT_OLD';
+    this.modals.open({
+      title: t('REPORTING.DETAIL.VERSIONS.DELETE_TITLE', { n: v.version }),
+      body:  t(text, { n: v.version, prev: previous?.version }),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        {
+          label: t('REPORTING.DETAIL.VERSIONS.DELETE'),
+          variant: 'primary',
+          icon: 'delete',
+          action: ref => {
+            ref.close();
+            this.actionSaving.set(true);
+            this.actionError.set(null);
+            this.reportSvc.deleteVersion(v.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: current => {
+                this.actionSaving.set(false);
+                this.toast.success(t('REPORTING.DETAIL.VERSIONS.DELETED', { n: v.version }));
+                const shown = this.report();
+                if (!current) {
+                  this.activityOpen.set(false);
+                  this.router.navigate(['..'], { relativeTo: this.route });
+                } else if (shown && (shown.id === v.id || shown.id === current.id)) {
+                  // The page showed the deleted version, or the one whose status just came back.
+                  this.activityOpen.set(false);
+                  if (shown.id === current.id) this.load(current.id); else this.openVersion(current.id);
+                } else if (shown) {
+                  this.loadVersions(shown);
+                }
+              },
+              error: (err: { error?: { detail?: string; message?: string } }) => {
+                this.actionSaving.set(false);
+                this.actionError.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DETAIL.ACTION_ERROR'));
+              },
+            });
+          },
+        },
+      ],
+    });
+  }
 
   restoreVersion(v: VersionVm): void {
     const live = this.monthVersions().find(x => x.status !== 'SUPERSEDED');

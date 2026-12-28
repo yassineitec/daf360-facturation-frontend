@@ -106,8 +106,13 @@ export class PlReportService {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/unarchive`, {});
   }
 
-  /** V176 : suppression logique d'un brouillon. Renvoie la version précédente remise en place, ou null. */
-  delete(id: number): Observable<PlReportDto | null> {
+  /** V176 : suppression logique d'UNE version. Renvoie la version courante du mois après coup, ou null s'il n'en reste aucune. */
+  deleteVersion(id: number): Observable<PlReportDto | null> {
     return this.http.delete<PlReportDto | null>(`${this.base}/pl-reports/${id}`);
+  }
+
+  /** V176 : suppression logique du rapport complet du mois (toutes ses versions). */
+  deleteReport(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/pl-reports/${id}/all-versions`);
   }
 }

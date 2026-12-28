@@ -7438,7 +7438,7 @@
           "RESTORED": "Version restored",
           "ARCHIVED": "Report archived",
           "UNARCHIVED": "Report restored (archive)",
-          "VERSION_DELETED": "Next version deleted (draft)"
+          "VERSION_DELETED": "Version deleted"
         },
         "COMMENT": {
           "UPDATED": "Commentary changed: {{target}}",
@@ -7700,7 +7700,13 @@
         "RESTORE_TITLE": "Restore version {{n}}?",
         "RESTORE_TEXT": "A version {{next}} is created as a draft with the figures, comments and custom values of version {{n}} (this month's, and earlier months' still editable). Version {{current}} becomes \"Superseded\". Nothing is deleted.",
         "RESTORED": "Version {{n}} restored as version {{next}}",
-        "SKIPPED_MONTHS": "Custom values left as they are for {{months}}: that month's report is already submitted. Create a new version of it to change them."
+        "SKIPPED_MONTHS": "Custom values left as they are for {{months}}: that month's report is already submitted. Create a new version of it to change them.",
+        "DELETE": "Delete",
+        "DELETE_TITLE": "Delete version {{n}}?",
+        "DELETE_TEXT_OLD": "Version {{n}} disappears from the history. The current version does not change.",
+        "DELETE_TEXT_LIVE": "Version {{n}} is deleted and version {{prev}} becomes the current version again, with the status it had before it was replaced.",
+        "DELETE_TEXT_LAST": "This is the only version: the month's report is deleted. You can generate it again from the list.",
+        "DELETED": "Version {{n}} deleted"
       },
       "SWITCHING": "Loading the version…"
     },
@@ -7725,12 +7731,13 @@
       "TEXT": "The {{period}} report (v{{n}}) comes back to the list."
     },
     "DELETE": "Delete",
-    "DELETED_TOAST": "{{period}} draft v{{n}} deleted",
+    "DELETE_REPORT": "Delete the report",
+    "DELETED_TOAST": "{{period}} report deleted",
     "DELETE_ERROR": "The deletion failed.",
     "DELETE_CONFIRM": {
-      "TITLE": "Delete the draft?",
-      "TEXT": "The {{period}} draft (v{{n}}) will be deleted. The month will have no report: you can generate it again.",
-      "TEXT_PREVIOUS": "The {{period}} draft (v{{n}}) will be deleted and v{{prev}} becomes the month's report again, with the status it had before."
+      "TITLE": "Delete the report?",
+      "TEXT": "The {{period}} report will be deleted. The month will have no report: you can generate it again. The month's custom values are kept.",
+      "TEXT_VERSIONS": "The {{period}} report and its {{count}} versions will be deleted. The month will have no report: you can generate it again. The month's custom values are kept."
     }
   },
   "PAYMENTS": {
