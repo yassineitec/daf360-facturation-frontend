@@ -19,7 +19,7 @@ import { CostInvoiceSort, CostLinesTableSectionComponent } from './cost-lines-ta
 import { CostSupplierCardsSectionComponent } from './cost-supplier-cards-section.component';
 import { ReglementModalComponent } from '../modals/reglement-modal.component';
 import {
-  invoiceCategories, invoiceHasCategory, invoiceMatchesText, invoicePayableAmount,
+  invoiceCategories, invoicePayableAmount,
 } from './cost-invoice-display';
 import { CostLinesStateService } from './cost-lines-state.service';
 import { ExportService } from '../../../core/export.service';
@@ -95,20 +95,10 @@ export class CostLinesComponent implements OnInit {
       this.exportSvc.download(this.exportSvc.costBySupplier(paysId), `Couts_par_fournisseur_${day}.xlsx`, this.exporting);
       return;
     }
-    const range = this.dateRangeFilter();
-    const num = (v: string) => {
-      const n = v.trim() ? Number(v) : NaN;
-      return Number.isFinite(n) ? n : null;
-    };
     this.exportSvc.download(
       this.exportSvc.costInvoices(paysId, {
         status:     this.statusFilter() || null,
-        search:     this.searchText().trim() || null,
-        categoryId: this.categoryFilter() ? Number(this.categoryFilter()) : null,
-        dateFrom:   range && range.length >= 2 ? toIsoDay(range[0]) : null,
-        dateTo:     range && range.length >= 2 ? toIsoDay(range[1]) : null,
-        amountMin:  num(this.amountMinFilter()),
-        amountMax:  num(this.amountMaxFilter()),
+        ...this.serverFilters(),
         sort:       this.sortParam(),
       }),
       `Couts_${day}.xlsx`, this.exporting);
@@ -150,8 +140,7 @@ export class CostLinesComponent implements OnInit {
 
   statusFilter    = signal('');
   categoryFilter  = signal('');
-  /** Client-side only, like categoryFilter -- GET /cost-invoices has neither a
-   *  date-range nor an amount-range param. */
+  /** Envoyés au serveur avec la recherche et la catégorie (GET /cost-invoices). */
   dateRangeFilter = signal<Date[] | null>(null);
   amountMinFilter = signal('');
   amountMaxFilter = signal('');
@@ -270,43 +259,10 @@ export class CostLinesComponent implements OnInit {
     return options;
   });
 
-  /** Client-side over the loaded page — the endpoint takes `status` but no free text, no
-   *  category, no date range and no amount range. Only the current page is filtered, not
-   *  the full result set. Category: the invoice matches when ANY of its lines does. Date:
-   *  the invoice date. Amount: the invoice TTC (local currency). */
-  readonly visibleInvoices = computed<CostInvoiceDto[]>(() => {
-    const q = this.searchText().toLowerCase().trim();
-    const cat = this.categoryFilter();
-    const [dateFrom, dateTo] = this.dateRangeBounds();
-    const amountMin = this.amountMinFilter() ? Number(this.amountMinFilter()) : null;
-    const amountMax = this.amountMaxFilter() ? Number(this.amountMaxFilter()) : null;
-    return this.invoices()
-      .filter(inv => !cat || invoiceHasCategory(inv, +cat))
-      .filter(inv => invoiceMatchesText(inv, q))
-      .filter(inv => {
-        if (!dateFrom && !dateTo) return true;
-        if (!inv.invoiceDate) return false;
-        const d = new Date(inv.invoiceDate);
-        return (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo);
-      })
-      .filter(inv => {
-        if (amountMin == null && amountMax == null) return true;
-        const amount = inv.grossAmountLocal;
-        if (amount == null) return false;
-        return (amountMin == null || amount >= amountMin) && (amountMax == null || amount <= amountMax);
-      });
-  });
-
-  /** `daterange` emits a 2-element `[start, end]` array (or null) -- the end bound is
-   *  widened to the end of its day so "01/09 - 05/09" includes invoices dated 05/09. */
-  private dateRangeBounds(): [Date | null, Date | null] {
-    const range = this.dateRangeFilter();
-    if (!range || range.length < 2) return [null, null];
-    const [from, to] = range;
-    const end = new Date(to);
-    end.setHours(23, 59, 59, 999);
-    return [from, end];
-  }
+  /** La page chargée telle quelle : recherche, catégorie, période et montants sont appliqués
+   *  par le serveur (GET /cost-invoices) sur TOUT le jeu de résultats ; total et pagination
+   *  viennent de la même réponse. */
+  readonly visibleInvoices = computed<CostInvoiceDto[]>(() => this.invoices());
 
   /** KPI tiles count INVOICES (of the loaded page), not lines. */
   draftCount    = computed(() => this.invoices().filter(i => i.status === 'DRAFT').length);
@@ -412,6 +368,7 @@ export class CostLinesComponent implements OnInit {
       page:   this.page(),
       size:   this.size(),
       sort:   this.sortParam(),
+      ...this.serverFilters(),
     }).subscribe({
       next: p => {
         if (seq !== this.loadSeq) return;
@@ -431,6 +388,31 @@ export class CostLinesComponent implements OnInit {
         this.isLoading.set(false);
       },
     });
+  }
+
+  /** Filtres envoyés au serveur (null = ignoré) — mêmes valeurs que l'export Excel. */
+  private serverFilters() {
+    const range = this.dateRangeFilter();
+    const num = (v: string) => {
+      const n = v.trim() ? Number(v) : NaN;
+      return Number.isFinite(n) ? n : null;
+    };
+    return {
+      search:     this.searchText().trim() || null,
+      categoryId: this.categoryFilter() ? Number(this.categoryFilter()) : null,
+      dateFrom:   range && range.length >= 2 ? toIsoDay(range[0]) : null,
+      dateTo:     range && range.length >= 2 ? toIsoDay(range[1]) : null,
+      amountMin:  num(this.amountMinFilter()),
+      amountMax:  num(this.amountMaxFilter()),
+    };
+  }
+
+  /** Texte libre (déjà temporisé par la barre de recherche) : nouvelle recherche serveur, page 1. */
+  onSearch(text: string): void {
+    if (text === this.searchText()) return;
+    this.searchText.set(text);
+    this.page.set(0);
+    this.load();
   }
 
   applyFilters(result: FilterResult): void {

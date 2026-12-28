@@ -89,6 +89,14 @@ export class CostService {
     size?: number;
     /** `champ,asc|desc` pour le `Pageable` de `GET /cost-invoices` (champs de `CostInvoice`). */
     sort?: string | null;
+    /** Filtres serveur (tout le jeu de résultats, pas seulement la page) : texte libre,
+     *  catégorie (une ligne suffit), dates de facture et TTC local, bornes incluses. */
+    search?: string | null;
+    categoryId?: number | null;
+    dateFrom?: string | null;
+    dateTo?: string | null;
+    amountMin?: number | null;
+    amountMax?: number | null;
   }): Observable<PageResponse<CostInvoiceDto>> {
     let params = new HttpParams()
       .set('page', String(filter.page ?? 0))
@@ -99,6 +107,13 @@ export class CostService {
     if (filter.supplierId != null) params = params.set('supplierId', String(filter.supplierId));
     if (filter.noSupplier)         params = params.set('noSupplier', 'true');
     if (filter.sort)               params = params.set('sort', filter.sort);
+    const search = filter.search?.trim();
+    if (search)                    params = params.set('search', search);
+    if (filter.categoryId != null) params = params.set('categoryId', String(filter.categoryId));
+    if (filter.dateFrom)           params = params.set('dateFrom', filter.dateFrom);
+    if (filter.dateTo)             params = params.set('dateTo', filter.dateTo);
+    if (filter.amountMin != null)  params = params.set('amountMin', String(filter.amountMin));
+    if (filter.amountMax != null)  params = params.set('amountMax', String(filter.amountMax));
     return this.http.get<PageResponse<CostInvoiceDto>>(`${this.base}/cost-invoices`, { params });
   }
 
