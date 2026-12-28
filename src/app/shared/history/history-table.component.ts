@@ -8,7 +8,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type {
   BadgeCell, BadgeVariant, FilterField, FilterResult, SearchToolbarFilterConfig,
-  SortDirection, TableColumn, TableConfig, TableRow,
+  SortDirection, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
 import { enumLabel, humanise } from '../enum-labels';
@@ -16,6 +16,7 @@ import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from
 import { ExportService } from '../../core/export.service';
 import { ExcelExportButtonComponent } from '../excel-export-button.component';
 import { DafModalComponent } from '../daf-modal.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../row-actions-menu.component';
 
 /** Une ligne d'historique telle que la renvoient `GET …/{id}/historique` (affaire, client). */
 export interface HistoryEntry {
@@ -116,7 +117,7 @@ interface DetailView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SearchToolbarComponent, DataTableComponent, DafCellDirective,
-    PaginationComponent, ExcelExportButtonComponent, DafModalComponent,
+    PaginationComponent, ExcelExportButtonComponent, DafModalComponent, RowActionsMenuComponent,
   ],
   host: { class: 'block' },
   // Styles du mode « fil » en CSS du composant (pas de classes Tailwind neuves : le CSS
@@ -377,6 +378,11 @@ interface DetailView {
             <span class="text-on-surface-variant">—</span>
           }
         </ng-template>
+
+        <!-- Consulter — menu ⋮ en fin de ligne. -->
+        <ng-template dafCell="_actions" let-row>
+          <fact-row-actions [actions]="rowActions()" [row]="row" />
+        </ng-template>
       </daf-data-table>
 
       @if (sortedRows().length > 0) {
@@ -636,6 +642,7 @@ export class HistoryTableComponent {
         sortAccessor: row => row['_event'] as string },
       { key: 'user',     label: l.colUser,     type: 'text', sortable: true },
       { key: 'details',  label: this.label('COL_DETAILS'), type: 'custom' },
+      rowMenuColumn(),
     ];
   });
 
@@ -717,14 +724,19 @@ export class HistoryTableComponent {
       emptyMessage: this.label('EMPTY'),
       ...tableTools(this.translate),
       ...delegatedSort(null),
-      // Inconditionnelle : sur config.actions, la cellule de la lib arrête la propagation.
-      actions: [{
-        id:      'view',
-        icon:    'visibility',
-        tooltip: this.label('VIEW'),
-        onClick: (row: TableRow) => this.openDetail(row),
-      }],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` — le bouton du menu
+   *  arrête la propagation, ouvrir le menu ne déclenche pas `rowClick`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.labels();   // recalculée au changement de langue
+    return [{
+      id:      'view',
+      icon:    'visibility',
+      tooltip: this.label('VIEW'),
+      onClick: (row: TableRow) => this.openDetail(row),
+    }];
   });
 
   // ── Fil d'activité (mode `feed`) ─────────────────────────────────────────

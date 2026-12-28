@@ -37,6 +37,10 @@
       </span>
     </ng-template>
 
+    <ng-template dafCell="_actions" let-row>
+      <fact-row-actions [actions]="rowActions()" [row]="row" />
+    </ng-template>
+
   </daf-data-table>
 
 </div>

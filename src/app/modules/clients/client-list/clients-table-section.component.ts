@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, DataTableComponent,
+  ActionMenuComponent, ActionMenuItem, AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
+import { ROW_MENU_COL_WIDTH } from '../../../shared/row-actions-menu.component';
 import { ClientListItemDto } from '../client.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import {
@@ -15,8 +16,8 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
  * Vue tableau de `/finance/clients`, sur le style maison (UI-PLAYBOOK §6b) et calquée
  * sur `app-affaires-table-section` : pas d'enveloppe ni de carte extérieure (la lib
  * dessine déjà bordure, rayon et défilement horizontal), `showHeader: false` pour que la
- * page garde un seul `h1`, `emptyMessage` plutôt qu'un état vide maison, et une action
- * de ligne unique, en icône, dans une colonne de fin alignée à droite.
+ * page garde un seul `h1`, `emptyMessage` plutôt qu'un état vide maison, et les actions
+ * de ligne dans un menu ⋮ (`daf-action-menu`) en dernière colonne, comme les affaires.
  *
  * Sans état : des clients entrent, `(open)` sort. La page garde la charge des données,
  * des filtres et de la pagination (§8b).
@@ -24,7 +25,7 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
 @Component({
   selector: 'app-clients-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, ActionMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -34,7 +35,19 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
       [config]="config()"
       (rowClick)="onRowClick($event)"
       (sortChange)="sortChange.emit(toTableSort($event))"
-      (resetClick)="sortChange.emit(null)" />
+      (resetClick)="sortChange.emit(null)">
+
+      <!-- Actions de la ligne dans un menu ⋮ (Voir le dossier, Modifier).
+           Le bouton du menu arrête la propagation : l'ouvrir n'ouvre pas le client. -->
+      <ng-template dafCell="actions" let-row>
+        <div class="flex justify-end">
+          <daf-action-menu [items]="rowMenu()"
+            [config]="{ label: menuLabel() }"
+            (itemClick)="onRowMenu(row, $event)" />
+        </div>
+      </ng-template>
+
+    </daf-data-table>
   `,
 })
 export class ClientsTableSectionComponent {
@@ -53,7 +66,12 @@ export class ClientsTableSectionComponent {
   /** Le tri courant de la page — ressème la flèche quand le tableau est (re)créé. */
   sort         = input<TableSort | null>(null);
 
+  /** L'utilisateur peut-il modifier un client (`FACT_MANAGE_INVOICING`, comme la fiche) ? Décidé par la page. */
+  canEdit      = input(false);
+
   readonly open = output<number>();
+  /** « Modifier » choisi dans le menu ⋮ — la page ouvre l'assistant `clients/:id/edit`. */
+  readonly edit = output<number>();
   /** Nouveau tri d'en-tête (clé de colonne), ou `null` quand il est retiré. */
   readonly sortChange = output<TableSort | null>();
 
@@ -74,6 +92,7 @@ export class ClientsTableSectionComponent {
       { key: 'ca',       label: t('CLIENTS.LIST.CARD.TOTAL_CA'),  type: 'text', align: 'right', sortable: true },
       { key: 'delai',    label: t('CLIENTS.LIST.CARD.PAYMENT_TERMS'), type: 'text', align: 'right', sortable: true },
       { key: 'etat',     label: t('CLIENTS.LIST.TABLE.STATE'),    type: 'badge',  sortable: true },
+      { key: 'actions',  label: '', type: 'custom', width: ROW_MENU_COL_WIDTH },
     ];
     // Toutes triables, par le serveur (`manualSort`) : la liste est paginée côté serveur,
     // la clé de colonne part en `?sort=` et `ClientService.SORT_COLUMNS` la traduit.
@@ -122,13 +141,30 @@ export class ClientsTableSectionComponent {
       emptyMessage: this.emptyMessage(),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.sort)),
-      actions: [{
-        id:      'view',
-        tooltip: this.translate.instant('CLIENTS.LIST.CARD.SEE_FILE'),
-        onClick: (row: TableRow) => this.open.emit(row['id'] as number),
-      }],
     };
   });
+
+  protected readonly menuLabel = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant('AFFAIRES.WIP.ACTIONS');
+  });
+
+  /** Entrées du menu ⋮ — les mêmes pour chaque ligne, « Modifier » selon la permission. */
+  protected readonly rowMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    const items: ActionMenuItem[] = [
+      { id: 'view', icon: 'visibility', label: t('CLIENTS.LIST.CARD.SEE_FILE') },
+    ];
+    if (this.canEdit()) items.push({ id: 'edit', icon: 'edit', label: t('CLIENTS.DETAIL.EDIT') });
+    return items;
+  });
+
+  protected onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const id = row['id'] as number;
+    if (item.id === 'view') this.open.emit(id);
+    else if (item.id === 'edit') this.edit.emit(id);
+  }
 
   protected onRowClick(row: TableRow): void {
     this.open.emit(row['id'] as number);

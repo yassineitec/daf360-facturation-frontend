@@ -128,40 +128,11 @@
       </span>
     </ng-template>
 
+    <!-- Menu ⋮ des actions du barème (rowMenus) : détail, calcul, modification,
+         suppression, validation, approbation, renvoi en brouillon selon droits et statut. -->
     <ng-template dafCell="_actions" let-row>
-      @let rc = row['_source'];
-      <div class="flex items-center justify-end gap-1">
-        <fact-table-action
-          [icon]="expandedId() === rc.id ? 'visibility_off' : 'visibility'"
-          [tooltip]="tips().detail"
-          (action)="toggleExpand(rc)" />
-        @if (canManage() && isEditable(rc)) {
-          <fact-table-action icon="calculate"
-            [tooltip]="rc.status === 'COMPUTED' ? tips().recompute : tips().compute"
-            [loading]="actionLoadingId() === rc.id"
-            (action)="compute(rc)" />
-          <fact-table-action id="edit" [tooltip]="tips().edit" (action)="startEdit(rc)" />
-          <fact-table-action id="delete" variant="danger" [tooltip]="tips().delete" (action)="confirmDelete(rc)" />
-        }
-        @if (canValidate() && rc.status === 'COMPUTED') {
-          <fact-table-action icon="verified"
-            [tooltip]="tips().validate"
-            [disabled]="actionLoadingId() === rc.id"
-            (action)="validate(rc)" />
-        }
-        @if (canApprove() && rc.status === 'VALIDATED') {
-          <fact-table-action icon="task_alt"
-            [tooltip]="tips().approve"
-            [disabled]="actionLoadingId() === rc.id"
-            (action)="approve(rc)" />
-        }
-        @if ((canValidate() || canApprove()) && (rc.status === 'COMPUTED' || rc.status === 'VALIDATED')) {
-          <fact-table-action icon="undo"
-            [tooltip]="tips().return"
-            [disabled]="actionLoadingId() === rc.id"
-            (action)="returnToDraft(rc)" />
-        }
-      </div>
+      <fact-row-actions [items]="rowMenus().get(row['id']) ?? []"
+        (itemClick)="onRowMenu(row['_source'], $event)" />
     </ng-template>
 
   </daf-data-table>

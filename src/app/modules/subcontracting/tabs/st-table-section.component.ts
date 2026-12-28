@@ -1,16 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, DataTableComponent,
-  TableColumn, TableConfig, TableRow,
+  AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { SousTraitantDto } from '../subcontracting.model';
 import { initials } from '../subcontracting-display';
 import { tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /**
  * List view of the Sous-traitants tab on the house table style (UI-PLAYBOOK §6b): no
- * wrapper and no outer card, `showHeader: false`, `emptyMessage`, icon-only row actions.
+ * wrapper and no outer card, `showHeader: false`, `emptyMessage`, row actions in a
+ * trailing ⋮ menu (`fact-row-actions`).
  *
  * Stateless: list in, `(open)` out — comme le tableau clients : une seule action « Voir la
  * fiche » ; Modifier et Désactiver sont sur la fiche.
@@ -18,7 +20,7 @@ import { tableTools } from '../../../shared/table-tools';
 @Component({
   selector: 'app-st-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -26,6 +28,11 @@ import { tableTools } from '../../../shared/table-tools';
       [rows]="rows()"
       [config]="config()"
       (rowClick)="open.emit($any($event)['_raw'])">
+
+      <ng-template dafCell="_actions" let-row>
+        <fact-row-actions [actions]="rowActions()" [row]="row" />
+      </ng-template>
+
     </daf-data-table>
   `,
 })
@@ -55,6 +62,8 @@ export class StTableSectionComponent {
       { key: 'city',   label: t('SUBCONTRACTING.ST.CITY'),       type: 'text',   sortable: true },
       { key: 'taxId',   label: t('SUBCONTRACTING.ST.TABLE.TAX_ID'),  type: 'text',   sortable: true },
       { key: 'status',  label: t('SUBCONTRACTING.ST.TABLE.STATUS'),  type: 'badge',  sortable: true },
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 
@@ -96,10 +105,15 @@ export class StTableSectionComponent {
     skeletonRows: 6,
     emptyMessage: this.emptyMessage(),
     ...tableTools(this.translate),
-    actions: [{
+  }));
+
+  /** Entrées du menu ⋮ de chaque ligne (ex-`config.actions`) : « Voir la fiche ». */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
       id:      'view',
       tooltip: this.translate.instant('SUBCONTRACTING.ST.SEE_FILE'),
       onClick: (row: TableRow) => this.open.emit(row['_raw'] as SousTraitantDto),
-    }],
-  }));
+    }];
+  });
 }

@@ -284,7 +284,9 @@ export class ExportService {
    *  l'écran (statut, recherche, catégorie, période, montants) et le tri. `paysId` en URL
    *  (contrôlé par PaysIsolationInterceptor), le reste dans le corps. */
   costInvoices(paysId: number | string | null, filter: {
-    status: string | null; search: string | null; categoryId: number | null;
+    search: string | null;
+    /** Sélection multiple ([] = tous) — le serveur garde aussi `status` / `categoryId` à valeur unique. */
+    statuses: string[]; categoryIds: number[];
     dateFrom: string | null; dateTo: string | null;
     amountMin: number | null; amountMax: number | null; sort: string | null;
   }): Observable<Blob> {

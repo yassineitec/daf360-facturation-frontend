@@ -40,6 +40,7 @@
     },
     "TABLE": {
       "COLUMN_PICKER": "Choose columns",
+      "ROW_ACTIONS": "Row actions",
       "RESET": "Reset table layout",
       "SORT_BY": "Sort by {column}",
       "SEARCH_PLACEHOLDER": "Search…"
@@ -6399,6 +6400,8 @@
       "KPI_DRAFTS": "Drafts",
       "KPI_PENDING": "Pending",
       "KPI_APPROVED": "Approved",
+      "KPI_TOTAL_HT": "Total amount excl. VAT",
+      "KPI_TOTAL_TTC": "Total amount incl. VAT",
       "SEARCH_PLACEHOLDER": "Reference, supplier, invoice no.…",
       "NEW_LINE": "New invoice",
       "EXPORT_EXCEL": "Export to Excel",
@@ -6438,6 +6441,10 @@
       "SUPPLIER_CARD_TOTAL": "Total incl. tax (EUR)",
       "NO_SUPPLIER_CARD": "No supplier",
       "SUPPLIER_VIEW_EMPTY": "No supplier has any cost invoices.",
+      "SUPPLIER_VIEW_NO_MATCH": "No supplier matches the search or filters.",
+      "SUPPLIER_TOTAL_MIN_FILTER_LABEL": "Min total incl. tax",
+      "SUPPLIER_TOTAL_MAX_FILTER_LABEL": "Max total incl. tax",
+      "SUPPLIER_COUNT_MIN_FILTER_LABEL": "Min number of invoices",
       "FILTERS": "Filters",
       "FILTER_APPLY": "Apply",
       "FILTER_CANCEL": "Cancel",

@@ -85,6 +85,18 @@ export class CostService {
     status?: string | null;
     supplierId?: number | null;
     noSupplier?: boolean;
+    /** Sélection multiple de statuts (s'ajoute à `status`) ; [] = tous. */
+    statuses?: string[];
+    /** Recherche + filtres du panneau, appliqués par le serveur avant la pagination. */
+    search?: string | null;
+    /** Sélection multiple : une facture passe si une de ses lignes a l'une des catégories. */
+    categoryIds?: number[];
+    /** `yyyy-MM-dd`, bornes incluses sur la date de facture. */
+    dateFrom?: string | null;
+    dateTo?: string | null;
+    /** Bornes incluses sur le TTC en devise locale. */
+    amountMin?: number | null;
+    amountMax?: number | null;
     page?: number;
     size?: number;
     /** `champ,asc|desc` pour le `Pageable` de `GET /cost-invoices` (champs de `CostInvoice`). */
@@ -95,9 +107,16 @@ export class CostService {
       .set('size', String(filter.size ?? 25));
     // « Tous les pays » : pas de paysId du tout (sinon « null » en texte → 500 côté serveur).
     if (filter.paysId != null && filter.paysId !== '') params = params.set('paysId', String(filter.paysId));
-    if (filter.status)             params = params.set('status', filter.status);
+    const statuses = [...(filter.status ? [filter.status] : []), ...(filter.statuses ?? [])];
+    if (statuses.length)           params = params.set('status', statuses.join(','));
     if (filter.supplierId != null) params = params.set('supplierId', String(filter.supplierId));
     if (filter.noSupplier)         params = params.set('noSupplier', 'true');
+    if (filter.search)             params = params.set('search', filter.search);
+    if (filter.categoryIds?.length) params = params.set('categoryId', filter.categoryIds.join(','));
+    if (filter.dateFrom)           params = params.set('dateFrom', filter.dateFrom);
+    if (filter.dateTo)             params = params.set('dateTo', filter.dateTo);
+    if (filter.amountMin != null)  params = params.set('amountMin', String(filter.amountMin));
+    if (filter.amountMax != null)  params = params.set('amountMax', String(filter.amountMax));
     if (filter.sort)               params = params.set('sort', filter.sort);
     return this.http.get<PageResponse<CostInvoiceDto>>(`${this.base}/cost-invoices`, { params });
   }

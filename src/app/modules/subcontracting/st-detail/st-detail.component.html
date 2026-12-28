@@ -165,11 +165,9 @@
                   </div>
                 </ng-template>
 
+                <!-- Menu ⋮ de la ligne : ouvrir l'affaire. -->
                 <ng-template dafCell="_actions" let-row>
-                  <div class="flex items-center justify-end gap-2">
-                    <fact-table-action icon="open_in_new" [tooltip]="showAffaireTip()"
-                                       (action)="openAffaire(row['affaireId'])" />
-                  </div>
+                  <fact-row-actions [items]="ordreMenu()" (itemClick)="onOrdreMenu(row, $event)" />
                 </ng-template>
 
               </daf-data-table>

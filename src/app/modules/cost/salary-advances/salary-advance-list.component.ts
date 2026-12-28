@@ -7,7 +7,7 @@ import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   selectSelectedCountryId,
-  BadgeCell, BadgeVariant, ButtonComponent, DafCellDirective, DataTableComponent, EntityCardAction,
+  ActionMenuItem, BadgeCell, BadgeVariant, ButtonComponent, DafCellDirective, DataTableComponent, EntityCardAction,
   EntityCardComponent, EntityCardOptions, FileUploadComponent, FilterField,
   FilterResult, MetricCardComponent, MetricCardOptions, ModalRef, ModalService,
   SearchToolbarComponent, SearchToolbarFilterConfig, SectionCardComponent,
@@ -19,7 +19,7 @@ import { UserStore } from '../../../core/user.store';
 import { ExportService } from '../../../core/export.service';
 import { injectHeaderRhPays, inRhPays } from '../../../core/header-rh-pays';
 import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { tableTools } from '../../../shared/table-tools';
 import { initials } from '../cost-display';
 import {
@@ -55,7 +55,7 @@ const STATUS_VARIANT: Record<AdvanceStatus, BadgeVariant> = {
   standalone: true,
   imports: [ExcelExportButtonComponent, 
     TranslatePipe, MetricCardComponent, SearchToolbarComponent,
-    DataTableComponent, DafCellDirective, TableActionComponent, SectionCardComponent, ButtonComponent,
+    DataTableComponent, DafCellDirective, RowActionsMenuComponent, SectionCardComponent, ButtonComponent,
     FileUploadComponent, StatusBadgeComponent, SalaryAdvanceDecisionModalComponent,
     EntityCardComponent, SkeletonComponent,
   ],
@@ -293,14 +293,15 @@ export class SalaryAdvanceListComponent implements OnInit {
       { key: 'terms',    label: t('FACTURATION.ADVANCES.COL_TERMS'), sortable: true,
         sortAccessor: row => src(row).firstDeductionMonth ?? '' },
       { key: 'contract', label: t('FACTURATION.ADVANCES.COL_CONTRACT'), type: 'badge', sortable: true },
-      // An explicit width: tableTools() turns on the fixed layout, where '1%' is a few pixels.
-      { key: '_actions', label: '', align: 'right', width: '6.5rem' },
+      // Menu ⋮ des actions de ligne (_menu, construit dans rows()).
+      rowMenuColumn(),
     ];
   });
 
   readonly rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const tips = this.tips();
     return this.visible().map(a => ({
       id: a.id,
       employee: {
@@ -324,6 +325,11 @@ export class SalaryAdvanceListComponent implements OnInit {
         label: t('FACTURATION.ADVANCES.CONTRACT.' + a.contractStatus),
         options: { variant: a.contractStatus === 'SIGNED' ? 'success' : 'info', size: 'sm' },
       } satisfies BadgeCell : { label: '—', options: { variant: 'neutral', size: 'sm' } } satisfies BadgeCell,
+      // Menu ⋮ : Décider (si l'étape revient à l'utilisateur), puis Détail — comme la carte.
+      _menu: [
+        ...(this.canAct(a) ? [{ id: 'decide', icon: 'fact_check', label: tips.decide }] : []),
+        { id: 'detail', icon: 'visibility', label: tips.detail },
+      ] satisfies ActionMenuItem[],
       _source: a,
     }));
   });
@@ -353,7 +359,10 @@ export class SalaryAdvanceListComponent implements OnInit {
           metricsColumns: 2,
           metrics: [
             { label: t(this.granted(a) ? 'FACTURATION.ADVANCES.GRANTED_AMOUNT' : 'FACTURATION.ADVANCES.REQUESTED_AMOUNT'),
-              value: this.money(this.granted(a) ? a.amount : a.requestedAmount, a.currency) },
+              // Montant réduit à l'accord : « demandé → accordé », comme la colonne du tableau.
+              value: this.granted(a) && a.amount !== a.requestedAmount
+                ? this.money(a.requestedAmount, a.currency) + ' → ' + this.money(a.amount, a.currency)
+                : this.money(this.granted(a) ? a.amount : a.requestedAmount, a.currency) },
             this.granted(a)
               ? { label: t('FACTURATION.ADVANCES.COL_TERMS'),
                   value: this.money(a.monthlyAmount, a.currency) + ' × ' + a.installments }

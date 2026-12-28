@@ -83,7 +83,11 @@ export class ApprovalCardsSectionComponent {
         metadata: {
           title:    item.title,
           // The kind is what tells the two queues apart at a glance, so it leads.
-          subtitle: `${t(kindKey(item.kind))} · ${item.reference}`,
+          // La date (colonne Date du tableau) : dans le sous-titre pour recrutement, avance et
+          // révision de salaire ; une facture de coût l'a déjà dans ses indicateurs.
+          subtitle: [t(kindKey(item.kind)), item.reference,
+                     item.kind !== 'cost' && item.dateLabel && item.dateLabel !== '—' ? item.dateLabel : null]
+                    .filter(Boolean).join(' · '),
           status:      item.urgency === 'urgent' ? 'pending' : 'active',
           statusLabel: item.kind === 'cost'
             ? t(urgencyKey(item.level))

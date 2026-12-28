@@ -15,10 +15,10 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 /**
  * List view of the Coûts collaborateurs screen, on the house table style (same as
  * ../tabs/cost-lines-table-section.component.ts): no wrapper, no outer card, column
- * headers shown (`showHeader: true`), row actions declared through `TableConfig.actions`
- * rather than a projected `_actions` column — the newer of the two row-action patterns
- * in this codebase (see `TableAction`'s doc comment), so no custom cell template is
- * needed here.
+ * headers shown (`showHeader: true`), row actions (historique, modifier, supprimer) in
+ * the lib's ⋮ menu (`daf-action-menu`). Un clic sur la ligne ouvre l'Historique, comme
+ * un clic sur la carte (vue cartes) : le même geste fait la même chose dans les deux vues,
+ * la modification passe par le menu.
  *
  * Sorting: the parent sorts the FULL filtered set before slicing into this page (see
  * `EmployeeCostComponent.sortedRows`), so `(sortChange)` is forwarded up to drive that
@@ -27,7 +27,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
  *
  * Outils de tableau de la lib activés, comme sur `/finance/affaires` (`tableTools`).
  *
- * Stateless: rows in, `(edit)` / `(remove)` / `(sortChange)` out.
+ * Stateless: rows in, `(history)` / `(edit)` / `(remove)` / `(sortChange)` out.
  */
 @Component({
   selector: 'app-employee-cost-table-section',
@@ -39,7 +39,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
       [columns]="columns()"
       [rows]="rows()"
       [config]="config()"
-      (rowClick)="edit.emit($event['_raw'])"
+      (rowClick)="history.emit($event['_raw'])"
       (sortChange)="sortChange.emit($event)"
       (resetClick)="sortChange.emit({ key: '', dir: null })">
       <!-- Actions de ligne (historique, modifier, supprimer) dans le menu « ⋮ » de la lib,

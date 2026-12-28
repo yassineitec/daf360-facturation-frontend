@@ -110,19 +110,9 @@
               <td class="px-3 py-2">
                 <daf-badge [label]="('SUBCONTRACTING.AV.STATUT.' + a.statut) | translate" [options]="{ variant: badge[a.statut], dot: true, size: 'sm' }" />
               </td>
-              <td class="px-3 py-2">
-                <div class="flex items-center justify-end gap-2">
-                  @if (manage() && a.statut === 'BROUILLON') {
-                    <fact-table-action data-action="edit-avenant" icon="stylus"
-                      [tooltip]="'SUBCONTRACTING.AV.ACTION.EDIT' | translate" (action)="openForm(a)" />
-                    <fact-table-action data-action="submit-avenant" icon="send" [disabled]="busy() || pending()"
-                      [tooltip]="'SUBCONTRACTING.AV.ACTION.SUBMIT' | translate" (action)="submit(a)" />
-                  }
-                  @if (canManage() && (a.statut === 'BROUILLON' || a.statut === 'REFUSE')) {
-                    <fact-table-action data-action="delete-avenant" icon="delete" variant="danger"
-                      [tooltip]="'SUBCONTRACTING.AV.ACTION.DELETE' | translate" (action)="openDelete(a)" />
-                  }
-                </div>
+              <!-- Actions de la ligne dans un menu ⋮ (modifier, soumettre, supprimer selon le statut). -->
+              <td class="w-16 px-3 py-2">
+                <fact-row-actions [items]="avenantMenus().get(a.id) ?? []" (itemClick)="onAvenantMenu(a, $event)" />
               </td>
             </tr>
           }

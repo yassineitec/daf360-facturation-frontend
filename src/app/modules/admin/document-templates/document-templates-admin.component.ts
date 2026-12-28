@@ -7,8 +7,9 @@ import { ActivatedRoute } from '@angular/router';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import {
   ModalService, ModalRef, ButtonComponent, SelectComponent, SelectOption, CheckboxComponent, FormFieldComponent,
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow, BadgeCell, SearchToolbarComponent,
+  DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow, BadgeCell, SearchToolbarComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { DocumentTemplateService } from './document-template.service';
 import {
   FactDocumentTemplateDto, SaveFactDocumentTemplateRequest,
@@ -51,6 +52,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     FormsModule, TranslatePipe, ButtonComponent, SelectComponent, CheckboxComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, FilterPanelComponent, SearchToolbarComponent, PageGuideComponent,
+    RowActionsMenuComponent,
   ],
   template: `
 <div class="tmpl-page">
@@ -95,6 +97,9 @@ const GUIDE_STEPS: GuideStep[] = [
     <ng-template dafCell="name" let-row>
       <div class="tmpl-name">{{ row['name'] }}</div>
       @if (row['_description']) { <div class="tmpl-desc">{{ row['_description'] }}</div> }
+    </ng-template>
+    <ng-template dafCell="_actions" let-row>
+      <fact-row-actions [actions]="rowActions()" [row]="row" />
     </ng-template>
   </daf-data-table>
 </div>
@@ -291,6 +296,7 @@ export class DocumentTemplatesAdminComponent implements OnInit {
       { key: 'type',   label: t('ADMIN.DOCUMENT_TEMPLATES.COL_TYPE'),   type: 'badge',  sortable: true },
       { key: 'name',   label: t('ADMIN.DOCUMENT_TEMPLATES.COL_NAME'),   type: 'custom', sortable: true },
       { key: 'status', label: t('ADMIN.DOCUMENT_TEMPLATES.COL_STATUS'), type: 'badge',  sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -328,23 +334,29 @@ export class DocumentTemplatesAdminComponent implements OnInit {
       loading:      this.loading(),
       emptyMessage: t('ADMIN.DOCUMENT_TEMPLATES.EMPTY'),
       ...tableTools(this.translate),
-      actions: [
-        {
-          id: 'edit', icon: 'edit', tooltip: t('ADMIN.COMMON.EDIT'),
-          onClick: row => this.openEditModal(row['_raw'] as FactDocumentTemplateDto),
-        },
-        {
-          id: 'deactivate', icon: 'toggle_on', tooltip: t('ADMIN.DOCUMENT_TEMPLATES.DEACTIVATE'),
-          hidden: row => !(row['_raw'] as FactDocumentTemplateDto).isActive,
-          onClick: row => this.toggleActive(row['_raw'] as FactDocumentTemplateDto),
-        },
-        {
-          id: 'activate', icon: 'toggle_off', tooltip: t('ADMIN.DOCUMENT_TEMPLATES.ACTIVATE'),
-          hidden: row => (row['_raw'] as FactDocumentTemplateDto).isActive,
-          onClick: row => this.toggleActive(row['_raw'] as FactDocumentTemplateDto),
-        },
-      ],
     };
+  });
+
+  /** Actions d'une maquette, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      {
+        id: 'edit', icon: 'edit', tooltip: t('ADMIN.COMMON.EDIT'),
+        onClick: row => this.openEditModal(row['_raw'] as FactDocumentTemplateDto),
+      },
+      {
+        id: 'deactivate', icon: 'toggle_on', tooltip: t('ADMIN.DOCUMENT_TEMPLATES.DEACTIVATE'),
+        hidden: row => !(row['_raw'] as FactDocumentTemplateDto).isActive,
+        onClick: row => this.toggleActive(row['_raw'] as FactDocumentTemplateDto),
+      },
+      {
+        id: 'activate', icon: 'toggle_off', tooltip: t('ADMIN.DOCUMENT_TEMPLATES.ACTIVATE'),
+        hidden: row => (row['_raw'] as FactDocumentTemplateDto).isActive,
+        onClick: row => this.toggleActive(row['_raw'] as FactDocumentTemplateDto),
+      },
+    ];
   });
 
   load(): void {

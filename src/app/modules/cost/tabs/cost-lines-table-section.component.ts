@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DafCellDirective, DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow,
+  ActionMenuItem, BadgeCell, DafCellDirective, DataTableComponent, SortDirection, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { CostInvoiceDto } from '../cost.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { tableTools } from '../../../shared/table-tools';
 import { UserStore } from '../../../core/user.store';
 import {
@@ -45,7 +45,7 @@ const SERVER_SORT_FIELD: Record<string, string> = {
 /**
  * List view of the cost tab — one row per cost INVOICE (V93), on the house table style
  * (UI-PLAYBOOK §6b): no wrapper and no outer card, `showHeader: false`, `emptyMessage`,
- * icon-only row actions.
+ * row actions grouped in a trailing ⋮ menu (`fact-row-actions`).
  *
  * Deux modes de tri :
  * - `serverSort` (liste paginée côté serveur) : `manualSort`, seules les colonnes de
@@ -60,7 +60,7 @@ const SERVER_SORT_FIELD: Record<string, string> = {
 @Component({
   selector: 'app-cost-lines-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TableActionComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -89,20 +89,10 @@ const SERVER_SORT_FIELD: Record<string, string> = {
         }
       </ng-template>
 
+      <!-- Menu ⋮ de la ligne (_menu, construit dans rows()) : Soumettre, Modifier,
+           Règlement selon le statut et le droit de gestion. Rien si aucune entrée. -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          @if (row['_canSubmit']) {
-            <fact-table-action icon="send" [tooltip]="tips().submit"
-                               (action)="submitInvoice.emit(row['_raw'])" />
-          }
-          @if (row['_canEdit']) {
-            <fact-table-action id="edit" [tooltip]="tips().edit" (action)="edit.emit(row['_raw'])" />
-          }
-          @if (row['_canReglement']) {
-            <fact-table-action icon="payments" [tooltip]="tips().reglement"
-                               (action)="createReglement.emit(row['_raw'])" />
-          }
-        </div>
+        <fact-row-actions [items]="row['_menu']" (itemClick)="onRowMenu(row, $event)" />
       </ng-template>
 
     </daf-data-table>
@@ -184,9 +174,8 @@ export class CostLinesTableSectionComponent {
         sortAccessor: row => raw(row).grossAmountEur },
       { key: 'status',       label: t('COST.LINES.COL_STATUS'),         type: 'badge',  sortable: sortable('status') },
       { key: 'approval',      label: t('COST.LINES.COL_APPROVAL'),       type: 'badge',  sortable: sortable('approval') },
-      // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
-      // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
-      { key: '_actions',      label: '', align: 'right', width: '9.5rem' }, // jusqu'à 3 boutons
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 
@@ -196,6 +185,7 @@ export class CostLinesTableSectionComponent {
     const tp = (key: string, params?: Record<string, unknown>) => this.translate.instant(key, params);
     // Submit / edit / règlement all hit FACT_MANAGE_COST endpoints: a view-only user gets none.
     const manage = this.userStore.hasPermission('FACT_MANAGE_COST');
+    const tips = this.tips();
 
     return this.invoices().map(inv => {
       const levelKey = approvalLevelKey(inv.approvalLevelRequired);
@@ -228,9 +218,12 @@ export class CostLinesTableSectionComponent {
         // Rendered by the projected cells above.
         _reference:    inv.reference ?? `#${inv.id}`,
         _supplier:     inv.supplierName ?? t('COST.LINES.NO_SUPPLIER_CARD'),
-        _canEdit:      manage && canEditInvoice(inv),
-        _canSubmit:    manage && canSubmitInvoice(inv),
-        _canReglement: manage && canReglementInvoice(inv),
+        // Entrées du menu ⋮, dans l'ordre des anciennes icônes.
+        _menu: [
+          ...(manage && canSubmitInvoice(inv)    ? [{ id: 'submit',    icon: 'send',     label: tips.submit }]    : []),
+          ...(manage && canEditInvoice(inv)      ? [{ id: 'edit',      icon: 'stylus',   label: tips.edit }]      : []),
+          ...(manage && canReglementInvoice(inv) ? [{ id: 'reglement', icon: 'payments', label: tips.reglement }] : []),
+        ] satisfies ActionMenuItem[],
         _raw:          inv,
       };
     });
@@ -259,6 +252,15 @@ export class CostLinesTableSectionComponent {
     const field = SERVER_SORT_FIELD[key];
     const sort: CostInvoiceSort | null = field && dir ? { key, dir } : null;
     this.sortChange.emit({ sort, param: sort ? `${field},${sort.dir}` : null });
+  }
+
+  protected onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const inv = row['_raw'] as CostInvoiceDto;
+    switch (item.id) {
+      case 'submit':    this.submitInvoice.emit(inv); break;
+      case 'edit':      this.edit.emit(inv); break;
+      case 'reglement': this.createReglement.emit(inv); break;
+    }
   }
 
   protected onRowClick(row: TableRow): void {

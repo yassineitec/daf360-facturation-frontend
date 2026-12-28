@@ -11,7 +11,7 @@ import {
   SearchToolbarComponent, StatusBadgeComponent, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BreadcrumbItem, DrawerConfig, FilterField, FilterResult, MetricCardOptions, MetricDelta, PageHeaderBadge,
+  ActionMenuItem, BreadcrumbItem, DrawerConfig, FilterField, FilterResult, MetricCardOptions, MetricDelta, PageHeaderBadge,
   TabItem, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
@@ -38,6 +38,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { costPeriod, formatEurAt } from '../tabs/cost-invoice-display';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { ReglementModalComponent } from '../modals/reglement-modal.component';
 import { CostInvoiceSort, CostLinesTableSectionComponent } from '../tabs/cost-lines-table-section.component';
@@ -132,7 +133,7 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
     TranslatePipe, PermissionDirective, NgTemplateOutlet, DecimalPipe,
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent,
     MetricCardComponent, ButtonComponent, StatusBadgeComponent, FilterComponent,
-    DataTableComponent, DafCellDirective, TableActionComponent, SearchToolbarComponent, PaginationComponent,
+    DataTableComponent, DafCellDirective, TableActionComponent, RowActionsMenuComponent, SearchToolbarComponent, PaginationComponent,
     CostLinesTableSectionComponent, ReglementModalComponent, CostRemindersPanelComponent,
     PageGuideComponent, CostInvoiceOstLinkComponent, DrawerComponent, CostActivityComponent,
   ],
@@ -701,9 +702,28 @@ export class CostLineDetailComponent implements OnInit {
         sortAccessor: row => row['_size'] as number | null },
       { key: 'date',     label: t('COST.DETAIL.ATTACHMENTS.COL_DATE'), type: 'text', sortable: true,
         sortAccessor: row => row['_date'] as string | null },
-      { key: '_actions', label: '', type: 'custom', align: 'right', width: '7rem' }, // 2 boutons
+      // Menu ⋮ des actions de ligne (attachmentMenu).
+      rowMenuColumn(),
     ];
   });
+
+  /** Entrées du menu ⋮ d'une pièce jointe : Télécharger, puis Supprimer (brouillon + droit). */
+  readonly attachmentMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const menu: ActionMenuItem[] = [
+      { id: 'download', icon: 'download', label: t('COST.DETAIL.ATTACHMENTS.DOWNLOAD') },
+    ];
+    if (this.canDeleteAttachments()) {
+      menu.push({ id: 'delete', icon: 'delete', label: t('COST.DETAIL.ATTACHMENTS.DELETE'), variant: 'danger' });
+    }
+    return menu;
+  });
+
+  onAttachmentMenu(a: CostInvoiceAttachmentDto, item: ActionMenuItem): void {
+    if (item.id === 'download') this.downloadAttachment(a);
+    else if (item.id === 'delete') this.confirmDeleteAttachment(a);
+  }
 
   readonly attachmentRows = computed<TableRow[]>(() =>
     this.attachments().map(a => ({
@@ -801,10 +821,25 @@ export class CostLineDetailComponent implements OnInit {
       { key: 'soldeCrediteur',  label: t('COST.DETAIL.LEDGER.COL_SOLDE_CREDITEUR'), type: 'text', align: 'right', sortable: true, sortAccessor: raw('soldeCrediteur') },
     ];
     if (this.canManageReglements()) {
-      cols.push({ key: 'actions', label: '', type: 'custom', align: 'right', width: '7rem' }); // 2 boutons
+      cols.push(rowMenuColumn()); // menu ⋮ des lignes de règlement (reglementMenu)
     }
     return cols;
   });
+
+  /** Entrées du menu ⋮ d'une ligne de règlement du relevé : Modifier, Supprimer. */
+  readonly reglementMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { id: 'edit',   icon: 'edit',   label: t('COST.DETAIL.LEDGER.EDIT_REGLEMENT') },
+      { id: 'delete', icon: 'delete', label: t('COST.DETAIL.LEDGER.DELETE_REGLEMENT'), variant: 'danger' },
+    ];
+  });
+
+  onReglementMenu(reglementId: number, item: ActionMenuItem): void {
+    if (item.id === 'edit') this.openEditReglement(reglementId);
+    else if (item.id === 'delete') this.confirmDeleteReglement(reglementId);
+  }
 
   readonly ledgerFilterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();

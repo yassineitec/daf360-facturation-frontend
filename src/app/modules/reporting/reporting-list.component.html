@@ -109,6 +109,8 @@
       [periodRows]="rows()"
       [loading]="loading()"
       [emptyMessage]="'REPORTING.EMPTY' | translate"
+      [closingId]="closingId()"
+      [generatingId]="generatingId()"
       (open)="onRowClick($event)"
       (close)="openClosePeriod($event)"
       (generate)="onGenerate($event)" />
@@ -124,6 +126,11 @@
       <span [class.text-danger]="row['_ebitdaNegative']" [class.font-semibold]="row['_ebitdaNegative']">
         {{ row['ebitdaPct'] }}
       </span>
+    </ng-template>
+
+    <!-- Clôturer / Générer le rapport — menu ⋮ en fin de ligne. -->
+    <ng-template dafCell="_actions" let-row>
+      <fact-row-actions [actions]="rowActions()" [row]="row" />
     </ng-template>
 
   </daf-data-table>

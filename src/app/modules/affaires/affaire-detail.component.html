@@ -780,7 +780,11 @@
                 (pressed)="exportInvoices()" />
             </daf-search-toolbar>
 
-            <daf-data-table #invoiceTable [columns]="invoiceColumns()" [rows]="invoiceRows()" [config]="invoiceConfig()" />
+            <daf-data-table #invoiceTable [columns]="invoiceColumns()" [rows]="invoiceRows()" [config]="invoiceConfig()">
+              <ng-template dafCell="_actions" let-row>
+                <fact-row-actions [actions]="invoiceActions()" [row]="row" />
+              </ng-template>
+            </daf-data-table>
           }
 
           <!-- ── Frais remboursables ──────────────────────────────────── -->
@@ -806,7 +810,11 @@
                 (pressed)="exportPayments()" />
             </daf-search-toolbar>
 
-            <daf-data-table #paymentTable [columns]="paymentColumns()" [rows]="paymentRows()" [config]="paymentConfig()" />
+            <daf-data-table #paymentTable [columns]="paymentColumns()" [rows]="paymentRows()" [config]="paymentConfig()">
+              <ng-template dafCell="_actions" let-row>
+                <fact-row-actions [actions]="paymentActions()" [row]="row" />
+              </ng-template>
+            </daf-data-table>
           }
 
         </div>

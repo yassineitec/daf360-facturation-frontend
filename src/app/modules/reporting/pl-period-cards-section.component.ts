@@ -63,6 +63,13 @@ export class PlPeriodCardsSectionComponent {
   periodRows   = input.required<TableRow[]>();
   loading      = input(false);
   emptyMessage = input('');
+  /**
+   * Période en cours de clôture / génération en cours (mêmes signaux que les entrées
+   * grisées du menu ⋮ du tableau). `EntityCardAction` n'a pas d'état désactivé : l'icône
+   * devient un sablier (hourglass_top) et le clic est ignoré.
+   */
+  closingId    = input<number | null>(null);
+  generatingId = input<number | null>(null);
 
   /** Emits the row of a period that already has a report (same rule as the table's rowClick). */
   readonly open     = output<TableRow>();
@@ -80,9 +87,13 @@ export class PlPeriodCardsSectionComponent {
       const report = row['_reportBadge'] as BadgeCell | null;
       const hasReport = row['_reportId'] != null;
 
+      const closing    = this.closingId() === period.id;
+      const generating = this.generatingId() === period.id;
       const actions: EntityCardAction[] = [];
-      if (row['_canClose'])    actions.push({ id: 'close',    icon: 'lock',         tooltip: t('REPORTING.CLOSE_PERIOD_FULL') });
-      if (row['_canGenerate']) actions.push({ id: 'generate', icon: 'auto_awesome', tooltip: t('REPORTING.GENERATE') });
+      if (row['_canClose'])    actions.push({ id: 'close',    icon: closing ? 'hourglass_top' : 'lock',
+                                              tooltip: t('REPORTING.CLOSE_PERIOD_FULL') });
+      if (row['_canGenerate']) actions.push({ id: 'generate', icon: generating ? 'hourglass_top' : 'auto_awesome',
+                                              tooltip: t('REPORTING.GENERATE') });
 
       return {
         id:  period.id,
@@ -118,7 +129,9 @@ export class PlPeriodCardsSectionComponent {
 
   protected onAction(id: string, row: TableRow): void {
     const period = row['_period'] as PlPeriodDto;
-    if (id === 'close') this.close.emit(period);
-    else if (id === 'generate') this.generate.emit(period);
+    // Mêmes règles que le tableau : clôture bloquée pour la période en cours de clôture,
+    // génération bloquée tant qu'une génération tourne.
+    if (id === 'close' && this.closingId() !== period.id) this.close.emit(period);
+    else if (id === 'generate' && this.generatingId() == null) this.generate.emit(period);
   }
 }

@@ -6,8 +6,9 @@ import { catchError, map } from 'rxjs/operators';
 import {
   BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
   FieldMessageComponent, FormFieldComponent, ModalRef, ModalService, SelectComponent, SelectOption,
-  SearchToolbarComponent, TableColumn, TableConfig, TableRow, ToggleComponent,
+  SearchToolbarComponent, TableAction, TableColumn, TableConfig, TableRow, ToggleComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { ReminderRuleService } from '../../payments/reminder-rule.service';
 import {
   REMINDER_TEMPLATE_TOKENS, ReminderRule, SaveReminderRuleRequest,
@@ -40,7 +41,7 @@ import { injectAdminPaysScope } from '../admin-pays-scope';
     TranslatePipe, PermissionDirective,
     DataTableComponent, DafCellDirective, ButtonComponent,
     FormFieldComponent, SelectComponent, ToggleComponent, FieldMessageComponent,
-    SearchToolbarComponent,
+    SearchToolbarComponent, RowActionsMenuComponent,
   ],
   host: { class: 'block' },
   templateUrl: './reminder-rules-admin.component.html',
@@ -134,6 +135,7 @@ export class ReminderRulesAdminComponent implements OnInit {
         sortAccessor: row => ((row['_roles'] as unknown[] | null)?.length ?? 0) + (row['_notifyClient'] ? 1 : 0) },
       { key: 'scope',     label: t('ADMIN.REMINDERS.COL_SCOPE'),   type: 'text',   sortable: true },
       { key: 'state',     label: t('ADMIN.REMINDERS.COL_STATE'),   type: 'badge',  sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -201,25 +203,30 @@ export class ReminderRulesAdminComponent implements OnInit {
       skeletonRows: 7,
       emptyMessage: this.translate.instant('ADMIN.REMINDERS.EMPTY'),
       ...tableTools(this.translate),
-      actions: [
-        {
-          id:      'edit',
-          icon:    'edit',
-          tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as ReminderRule),
-        },
-        {
-          id:      'delete',
-          icon:    'delete',
-          variant: 'danger',
-          tooltip: this.translate.instant('ADMIN.REMINDERS.DELETE'),
-          // Une règle utilisée ne se supprime pas : elle est le seul endroit qui sait
-          // traduire son code. Cacher l'action plutôt que laisser l'API la refuser.
-          visible: (row: TableRow) => !(row['_source'] as ReminderRule).inUse,
-          onClick: (row: TableRow) => this.remove(row['_source'] as ReminderRule),
-        },
-      ],
     };
+  });
+
+  /** Actions d'une règle, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id:      'edit',
+        icon:    'edit',
+        tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as ReminderRule),
+      },
+      {
+        id:      'delete',
+        icon:    'delete',
+        variant: 'danger',
+        tooltip: this.translate.instant('ADMIN.REMINDERS.DELETE'),
+        // Une règle utilisée ne se supprime pas : elle est le seul endroit qui sait
+        // traduire son code. Cacher l'action plutôt que laisser l'API la refuser.
+        hidden:  (row: TableRow) => (row['_source'] as ReminderRule).inUse,
+        onClick: (row: TableRow) => this.remove(row['_source'] as ReminderRule),
+      },
+    ];
   });
 
   // ── Chargement ────────────────────────────────────────────────────────────

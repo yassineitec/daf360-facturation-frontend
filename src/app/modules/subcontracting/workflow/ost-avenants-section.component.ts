@@ -2,9 +2,9 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { DatePipe } from '@angular/common';
 import { Observable } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ButtonComponent, FormFieldComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
+import { ActionMenuItem, ButtonComponent, FormFieldComponent, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent } from '../../../shared/row-actions-menu.component';
 import { StExecutionService } from '../st-execution.service';
 import { StWorkflowService } from '../st-workflow.service';
 import { stErrorText } from '../st-error';
@@ -17,7 +17,7 @@ type AvDialog = null | { kind: 'form'; avenant: StAvenantDto | null } | { kind: 
  *  (phase AVENANT, affiché dans la section Circuit du panneau) [D2]. */
 @Component({
   selector: 'app-ost-avenants-section',
-  imports: [DatePipe, TranslatePipe, DisplayCurrencyPipe, StatusBadgeComponent, ButtonComponent, FormFieldComponent, TableActionComponent],
+  imports: [DatePipe, TranslatePipe, DisplayCurrencyPipe, StatusBadgeComponent, ButtonComponent, FormFieldComponent, RowActionsMenuComponent],
   templateUrl: './ost-avenants-section.component.html',
 })
 export class OstAvenantsSectionComponent {
@@ -41,6 +41,36 @@ export class OstAvenantsSectionComponent {
     && (this.ordre().statut === 'ACTIVE' || this.ordre().statut === 'SUSPENDUE'));
   readonly pending = computed(() => this.avenants().some(a => a.statut === 'EN_VALIDATION'));
   form: SaveStAvenantRequest = { dateAvenant: this.today, nouveauMontant: 0, motif: '' };
+
+  /** Entrées du menu ⋮ de chaque avenant (par id), mêmes règles que les anciennes icônes :
+   *  modifier / soumettre sur un brouillon d'un ordre actif ou suspendu (soumettre grisé
+   *  pendant un appel ou si un avenant est déjà en validation), supprimer un brouillon ou un refus. */
+  readonly avenantMenus = computed<Map<number, ActionMenuItem[]>>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const manage = this.manage();
+    const canManage = this.canManage();
+    const submitDisabled = this.busy() || this.pending();
+    return new Map(this.avenants().map(a => {
+      const items: ActionMenuItem[] = [];
+      if (manage && a.statut === 'BROUILLON') {
+        items.push({ id: 'edit',   icon: 'stylus', label: t('SUBCONTRACTING.AV.ACTION.EDIT') });
+        items.push({ id: 'submit', icon: 'send',   label: t('SUBCONTRACTING.AV.ACTION.SUBMIT'), disabled: submitDisabled });
+      }
+      if (canManage && (a.statut === 'BROUILLON' || a.statut === 'REFUSE')) {
+        items.push({ id: 'delete', icon: 'delete', label: t('SUBCONTRACTING.AV.ACTION.DELETE'), variant: 'danger' });
+      }
+      return [a.id, items] as const;
+    }));
+  });
+
+  onAvenantMenu(a: StAvenantDto, item: ActionMenuItem): void {
+    switch (item.id) {
+      case 'edit':   this.openForm(a); break;
+      case 'submit': this.submit(a); break;
+      case 'delete': this.openDelete(a); break;
+    }
+  }
 
   private readonly reload = effect(() => {
     const id = this.ordre().id;

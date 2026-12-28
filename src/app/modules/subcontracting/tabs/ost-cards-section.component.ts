@@ -97,9 +97,12 @@ export class OstCardsSectionComponent {
             { label: t('SUBCONTRACTING.OST.BUDGET'),   value: ostBudgetText(this.currency, o) },
             { label: t('SUBCONTRACTING.OST.REALIZED'), value: ostRealizedText(this.currency, o) },
             { label: t('SUBCONTRACTING.OST.CARD.CONSUMED'), value: `${Math.round(budgetPct(o))} %` },
-            over
-              ? { label: t('SUBCONTRACTING.OST.CARD.ALERT'), value: t('SUBCONTRACTING.OST.OVERRUN_PLAIN') }
-              : { label: t('SUBCONTRACTING.OST.CARD.THRESHOLD'), value: `${o.alerteDepassementPct} %` },
+            // Seuil d'alerte, suivi de « Dépassement » quand il est franchi — même texte que
+            // la colonne Seuil du tableau, le pourcentage reste visible.
+            { label: t(over ? 'SUBCONTRACTING.OST.CARD.ALERT' : 'SUBCONTRACTING.OST.CARD.THRESHOLD'),
+              value: over
+                ? `${o.alerteDepassementPct} % · ${t('SUBCONTRACTING.OST.OVERRUN_PLAIN')}`
+                : `${o.alerteDepassementPct} %` },
           ],
           actions: this.actionsFor(o, t),
           viewLabel: t('SUBCONTRACTING.OST.COSTS'),

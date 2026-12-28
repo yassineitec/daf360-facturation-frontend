@@ -4,11 +4,11 @@ import { Router, RouterLink } from '@angular/router';
 import { FinancePaths } from '../../../core/finance-paths';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent,
+  ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent,
   MetricCardComponent, MetricCardOptions, PageComponent, PageHeaderComponent, PaginationComponent,
   SearchToolbarComponent, SearchToolbarFilterConfig, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
 } from '@khalilrebhiitec/daf360';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
@@ -37,7 +37,7 @@ function isoDay(d: Date): string {
   selector: 'app-st-approvals',
   imports: [TranslatePipe, RouterLink, StCounterLinesComponent, ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
             MetricCardComponent, PageComponent, PageHeaderComponent, PaginationComponent, SearchToolbarComponent,
-            TabsComponent, TableActionComponent, DisplayCurrencyPipe],
+            TabsComponent, RowActionsMenuComponent, DisplayCurrencyPipe],
   // Devise d'affichage comme les autres pages Finance : chaque montant converti au taux moyen
   // du mois de sa soumission (taux mensuels du P&L), « ≈ » si le taux est provisoire.
   providers: [DatePipe, { provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
@@ -213,9 +213,30 @@ export class StApprovalsComponent {
       { key: 'step',      label: t('SUBCONTRACTING.APPROVALS.COL.STEP'),    type: 'custom' },
       { key: 'submitted', label: t('SUBCONTRACTING.APPROVALS.COL.SUBMITTED'), type: 'custom', sortable: true,
         sortAccessor: row => (row['_raw'] as StPendingApprovalDto).submittedAt ?? '' },
-      { key: '_actions',  label: '', align: 'right', width: '9rem' },
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
+
+  /** Entrées du menu ⋮ — les mêmes sur chaque ligne ; valider / refuser grisés pendant un appel. */
+  protected readonly rowMenu = computed<ActionMenuItem[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const busy = this.busy();
+    return [
+      { id: 'approve', icon: 'task_alt',    label: t('SUBCONTRACTING.WF.ACTION.APPROVE'), disabled: busy },
+      { id: 'reject',  icon: 'block',       label: t('SUBCONTRACTING.WF.ACTION.REJECT'),  disabled: busy, variant: 'danger' },
+      { id: 'open',    icon: 'open_in_new', label: t('SUBCONTRACTING.APPROVALS.OPEN') },
+    ];
+  });
+
+  protected onRowMenu(r: StPendingApprovalDto, item: ActionMenuItem): void {
+    switch (item.id) {
+      case 'approve': this.approve(r); break;
+      case 'reject':  this.startReject(r); break;
+      case 'open':    this.open(r); break;
+    }
+  }
 
   protected readonly tableRows = computed<TableRow[]>(() => {
     this.translate.currentLang();

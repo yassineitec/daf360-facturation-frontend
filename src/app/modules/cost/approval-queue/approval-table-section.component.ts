@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
+  ActionMenuItem, BadgeCell, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { ApprovalItem, KIND_BADGE_VARIANT, kindKey } from './approval-item';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { URGENCY_BADGE_VARIANT, urgencyKey } from '../cost-display';
 import { ApprovalDecision } from './approval-cards-section.component';
 import { tableTools } from '../../../shared/table-tools';
@@ -26,7 +26,7 @@ const URGENCY_RANK: Record<string, number> = { low: 0, normal: 1, urgent: 2 };
 @Component({
   selector: 'app-approval-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TableActionComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -45,36 +45,10 @@ const URGENCY_RANK: Record<string, number> = { low: 0, normal: 1, urgent: 2 };
         </dl>
       </ng-template>
 
+      <!-- Actions de la ligne dans un menu ⋮ : les entrées dépendent du type de demande
+           et du droit d'approuver (_menu, construit dans rows()). -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          @if (row['_kind'] === 'hiring') {
-            <!-- Même lien que « Voir la simulation » au pied de la carte. -->
-            <fact-table-action icon="calculate" [tooltip]="tips().simulation"
-                               (action)="emit(row, 'simulation')" />
-          }
-          @if (row['_kind'] === 'cost') {
-            <fact-table-action icon="visibility" [tooltip]="tips().view"
-                               (action)="emit(row, 'view')" />
-          }
-          @if (row['_kind'] === 'advance' || row['_kind'] === 'salary') {
-            <fact-table-action icon="check_circle" [tooltip]="tips().approve"
-                               (action)="emit(row, 'approve')" />
-            <fact-table-action icon="block" variant="danger" [tooltip]="tips().reject"
-                               (action)="emit(row, 'reject')" />
-          } @else if (row['_canAct']) {
-            <fact-table-action icon="check_circle" [tooltip]="tips().approve"
-                               (action)="emit(row, 'approve')" />
-            @if (row['_kind'] === 'cost') {
-              <fact-table-action icon="undo" [tooltip]="tips().complement"
-                                 (action)="emit(row, 'return')" />
-            } @else {
-              <fact-table-action icon="open_in_new" [tooltip]="tips().candidate"
-                                 (action)="emit(row, 'candidate')" />
-            }
-            <fact-table-action icon="block" variant="danger" [tooltip]="tips().reject"
-                               (action)="emit(row, 'reject')" />
-          }
-        </div>
+        <fact-row-actions [items]="row['_menu']" (itemClick)="emit(row, $any($event.id))" />
       </ng-template>
 
     </daf-data-table>
@@ -124,9 +98,8 @@ export class ApprovalTableSectionComponent {
         sortAccessor: row => URGENCY_RANK[item(row).urgency] },
       // Les indicateurs de la carte (item.metrics), propres à chaque type de demande.
       { key: 'details',   label: t('COST.APPROVAL_QUEUE.DETAILS'),      type: 'custom', width: '22rem' },
-      // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
-      // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
-      { key: '_actions',  label: '', align: 'right', width: '14rem' }, // jusqu'à 5 boutons
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 
@@ -134,6 +107,7 @@ export class ApprovalTableSectionComponent {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
 
+    const tips = this.tips();
     return this.items().map(item => ({
       id:        item.key,
       title:     item.title,
@@ -153,10 +127,29 @@ export class ApprovalTableSectionComponent {
       } satisfies BadgeCell,
 
       _kind:   item.kind,
-      _canAct: item.kind === 'hiring' || this.canApproveCost(),
+      _menu:   this.menuFor(item, tips),
       _item:   item,
     }));
   });
+
+  /** Entrées du menu ⋮, dans l'ordre des anciennes icônes de la ligne. L'id de chaque
+   *  entrée est la décision émise (`emit`). */
+  private menuFor(item: ApprovalItem, tips: ReturnType<ApprovalTableSectionComponent['tips']>): ActionMenuItem[] {
+    const menu: ActionMenuItem[] = [];
+    // Même lien que « Voir la simulation » au pied de la carte.
+    if (item.kind === 'hiring') menu.push({ id: 'simulation', icon: 'calculate',  label: tips.simulation });
+    if (item.kind === 'cost')   menu.push({ id: 'view',       icon: 'visibility', label: tips.view });
+    if (item.kind === 'advance' || item.kind === 'salary') {
+      menu.push({ id: 'approve', icon: 'check_circle', label: tips.approve });
+      menu.push({ id: 'reject',  icon: 'block',        label: tips.reject, variant: 'danger' });
+    } else if (item.kind === 'hiring' || this.canApproveCost()) {
+      menu.push({ id: 'approve', icon: 'check_circle', label: tips.approve });
+      if (item.kind === 'cost') menu.push({ id: 'return',    icon: 'undo',        label: tips.complement });
+      else                      menu.push({ id: 'candidate', icon: 'open_in_new', label: tips.candidate });
+      menu.push({ id: 'reject',  icon: 'block',        label: tips.reject, variant: 'danger' });
+    }
+    return menu;
+  }
 
   protected readonly config = computed<TableConfig>(() => {
     this.translate.currentLang();

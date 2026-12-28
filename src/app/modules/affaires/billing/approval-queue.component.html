@@ -264,6 +264,10 @@
                         <daf-badge [label]="lineStatusLabel(row['statut'])" [options]="{ variant: lineBadgeVariant(row['statut']) }" />
                       </ng-template>
 
+                      <ng-template dafCell="_actions" let-row>
+                        <fact-row-actions [actions]="lineRowActions()" [row]="row" />
+                      </ng-template>
+
                     </daf-data-table>
 
                     @if (dfLineSelection.ids().size > 0) {
@@ -347,6 +351,10 @@
                       <span class="cell-muted">{{ row['soumis'] }}</span>
                     </ng-template>
 
+                    <ng-template dafCell="_actions" let-row>
+                      <fact-row-actions [actions]="creditNoteRowActions()" [row]="row" />
+                    </ng-template>
+
                   </daf-data-table>
 
                   <daf-pagination
@@ -424,6 +432,10 @@
 
                   <ng-template dafCell="statut" let-row>
                     <daf-badge [label]="lineStatusLabel(row['statut'])" [options]="{ variant: lineBadgeVariant(row['statut']) }" />
+                  </ng-template>
+
+                  <ng-template dafCell="_actions" let-row>
+                    <fact-row-actions [actions]="lineRowActions()" [row]="row" />
                   </ng-template>
 
                 </daf-data-table>
@@ -507,6 +519,10 @@
                       <span class="cell-muted">{{ row['soumis'] }}</span>
                     </ng-template>
 
+                    <ng-template dafCell="_actions" let-row>
+                      <fact-row-actions [actions]="creditNoteRowActions()" [row]="row" />
+                    </ng-template>
+
                   </daf-data-table>
 
                   <daf-pagination
@@ -576,6 +592,10 @@
 
                   <ng-template dafCell="billingDate" let-row>
                     <span class="cell-muted">{{ row['billingDate'] }}</span>
+                  </ng-template>
+
+                  <ng-template dafCell="_actions" let-row>
+                    <fact-row-actions [actions]="livrableBatchRowActions()" [row]="row" />
                   </ng-template>
 
                 </daf-data-table>
@@ -659,6 +679,10 @@
                       <span class="cell-muted">{{ row['soumis'] }}</span>
                     </ng-template>
 
+                    <ng-template dafCell="_actions" let-row>
+                      <fact-row-actions [actions]="creditNoteRowActions()" [row]="row" />
+                    </ng-template>
+
                   </daf-data-table>
 
                   <daf-pagination
@@ -740,6 +764,10 @@
 
                   <ng-template dafCell="statut" let-row>
                     <daf-badge [label]="lineStatusLabel(row['statut'])" [options]="{ variant: lineBadgeVariant(row['statut']) }" />
+                  </ng-template>
+
+                  <ng-template dafCell="_actions" let-row>
+                    <fact-row-actions [actions]="lineRowActions()" [row]="row" />
                   </ng-template>
 
                 </daf-data-table>

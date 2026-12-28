@@ -5,8 +5,9 @@ import { CostInvoiceSort } from './cost-lines-table-section.component';
 /** Tout ce qui décrit la liste des factures de coût telle que l'utilisateur l'a laissée. */
 export interface CostLinesState {
   searchText: string;
-  status:     string;
-  category:   string;
+  /** Sélections multiples du panneau Filtres ([] = tous). */
+  status:     string[];
+  category:   string[];
   dateRange:  Date[] | null;
   amountMin:  string;
   amountMax:  string;
@@ -15,6 +16,10 @@ export interface CostLinesState {
   page:       number;
   size:       number;
   viewMode:   'grid' | 'list' | 'supplier';
+  /** Filtres propres à la vue « Par fournisseur » (sur les cartes chargées). */
+  supplierTotalMin: string;
+  supplierTotalMax: string;
+  supplierCountMin: string;
 }
 
 /**

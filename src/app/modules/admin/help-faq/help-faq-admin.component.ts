@@ -3,8 +3,9 @@ import { rememberPageState } from '../../../core/page-state';
 import {
   ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult,
   FormFieldComponent, ModalRef, SearchToolbarFilterConfig, ModalService, PaginationComponent, SearchToolbarComponent, SelectComponent, SelectOption,
-  SortDirection, StatusBadgeComponent, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
+  SortDirection, StatusBadgeComponent, TabItem, TableAction, TableColumn, TableConfig, TableRow, TabsComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { GUIDE_PAGES } from '../../../shared/guide/guide-pages';
 import { TableSort, toTableSort } from '../../../shared/table-tools';
@@ -31,7 +32,7 @@ type Lang = 'fr' | 'en' | 'ar';
   imports: [
     ButtonComponent, CheckboxComponent, DafCellDirective, DataTableComponent, FormFieldComponent,
     PaginationComponent, SearchToolbarComponent, SelectComponent, StatusBadgeComponent, TabsComponent,
-    TranslatePipe,
+    TranslatePipe, RowActionsMenuComponent,
   ],
   template: `
     <div class="hfa-wrap">
@@ -178,6 +179,9 @@ type Lang = 'fr' | 'en' | 'ar';
               <daf-badge
                 [label]="(row['isActive'] ? 'ADMIN.HELP_FAQ.published' : 'ADMIN.HELP_FAQ.unpublished') | translate"
                 [options]="{ variant: row['isActive'] ? 'success' : 'neutral', size: 'sm' }" />
+            </ng-template>
+            <ng-template dafCell="_actions" let-row>
+              <fact-row-actions [actions]="rowActions()" [row]="row" />
             </ng-template>
           </daf-data-table>
         </div>
@@ -352,6 +356,7 @@ export class HelpFaqAdminComponent {
       { key: 'langs',    label: t('ADMIN.HELP_FAQ.colLangs'), width: '120px' },
       { key: 'order',    label: t('ADMIN.HELP_FAQ.colOrder'), align: 'center', width: '80px', sortable: true },
       { key: 'isActive', label: t('ADMIN.HELP_FAQ.colStatus'), align: 'center', width: '120px', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -374,15 +379,22 @@ export class HelpFaqAdminComponent {
       sortLabel: t('COMMON.TABLE.SORT_BY'),
       manualSort: true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [
-        { id: 'edit', icon: 'edit', tooltip: t('ADMIN.HELP_FAQ.edit'), onClick: (row: TableRow) => this.openEdit(src(row)) },
-        { id: 'unpublish', icon: 'toggle_on', tooltip: t('ADMIN.HELP_FAQ.unpublish'),
-          hidden: (row: TableRow) => !src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
-        { id: 'publish', icon: 'toggle_off', tooltip: t('ADMIN.HELP_FAQ.publishAction'),
-          hidden: (row: TableRow) => src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
-        { id: 'delete', icon: 'delete', tooltip: t('ADMIN.HELP_FAQ.delete'), onClick: (row: TableRow) => this.askDelete(src(row)) },
-      ],
     };
+  });
+
+  /** Actions d'une question, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k) as string;
+    const src = (row: TableRow) => row['_source'] as HelpFaqEntry;
+    return [
+      { id: 'edit', icon: 'edit', tooltip: t('ADMIN.HELP_FAQ.edit'), onClick: (row: TableRow) => this.openEdit(src(row)) },
+      { id: 'unpublish', icon: 'toggle_on', tooltip: t('ADMIN.HELP_FAQ.unpublish'),
+        hidden: (row: TableRow) => !src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
+      { id: 'publish', icon: 'toggle_off', tooltip: t('ADMIN.HELP_FAQ.publishAction'),
+        hidden: (row: TableRow) => src(row).isActive, onClick: (row: TableRow) => this.toggle(src(row)) },
+      { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('ADMIN.HELP_FAQ.delete'), onClick: (row: TableRow) => this.askDelete(src(row)) },
+    ];
   });
 
   readonly rows = computed<TableRow[]>(() =>
