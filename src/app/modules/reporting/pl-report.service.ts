@@ -105,4 +105,9 @@ export class PlReportService {
   unarchive(id: number): Observable<PlReportDto> {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/${id}/unarchive`, {});
   }
+
+  /** V176 : suppression logique d'un brouillon. Renvoie la version précédente remise en place, ou null. */
+  delete(id: number): Observable<PlReportDto | null> {
+    return this.http.delete<PlReportDto | null>(`${this.base}/pl-reports/${id}`);
+  }
 }

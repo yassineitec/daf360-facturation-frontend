@@ -231,6 +231,7 @@ const STATUS_ICON: Record<string, string> = {
   RESTORED:            'restore',
   ARCHIVED:            'inventory_2',
   UNARCHIVED:          'unarchive',
+  VERSION_DELETED:     'delete',
 };
 
 /** Cost buckets of the snapshotted `PlPeriodDto`, in the order the cost chart draws them. */

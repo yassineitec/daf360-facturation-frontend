@@ -7430,7 +7430,8 @@
           "NEW_VERSION": "New version created",
           "RESTORED": "Version restored",
           "ARCHIVED": "Report archived",
-          "UNARCHIVED": "Report restored (archive)"
+          "UNARCHIVED": "Report restored (archive)",
+          "VERSION_DELETED": "Next version deleted (draft)"
         },
         "COMMENT": {
           "UPDATED": "Commentary changed: {{target}}",
@@ -7715,6 +7716,14 @@
     "UNARCHIVE_CONFIRM": {
       "TITLE": "Restore the report?",
       "TEXT": "The {{period}} report (v{{n}}) comes back to the list."
+    },
+    "DELETE": "Delete",
+    "DELETED_TOAST": "{{period}} draft v{{n}} deleted",
+    "DELETE_ERROR": "The deletion failed.",
+    "DELETE_CONFIRM": {
+      "TITLE": "Delete the draft?",
+      "TEXT": "The {{period}} draft (v{{n}}) will be deleted. The month will have no report: you can generate it again.",
+      "TEXT_PREVIOUS": "The {{period}} draft (v{{n}}) will be deleted and v{{prev}} becomes the month's report again, with the status it had before."
     }
   },
   "PAYMENTS": {

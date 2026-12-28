@@ -7430,7 +7430,8 @@
           "NEW_VERSION": "Nouvelle version créée",
           "RESTORED": "Version restaurée",
           "ARCHIVED": "Rapport archivé",
-          "UNARCHIVED": "Rapport restauré (archive)"
+          "UNARCHIVED": "Rapport restauré (archive)",
+          "VERSION_DELETED": "Version suivante supprimée (brouillon)"
         },
         "COMMENT": {
           "UPDATED": "Commentaire modifié : {{target}}",
@@ -7715,6 +7716,14 @@
     "UNARCHIVE_CONFIRM": {
       "TITLE": "Restaurer le rapport ?",
       "TEXT": "Le rapport de {{period}} (v{{n}}) revient dans la liste."
+    },
+    "DELETE": "Supprimer",
+    "DELETED_TOAST": "Brouillon v{{n}} de {{period}} supprimé",
+    "DELETE_ERROR": "La suppression n'a pas abouti.",
+    "DELETE_CONFIRM": {
+      "TITLE": "Supprimer le brouillon ?",
+      "TEXT": "Le brouillon de {{period}} (v{{n}}) sera supprimé. Le mois n'aura plus de rapport : vous pourrez le générer à nouveau.",
+      "TEXT_PREVIOUS": "Le brouillon de {{period}} (v{{n}}) sera supprimé et la v{{prev}} redevient le rapport du mois, avec le statut qu'elle avait avant."
     }
   },
   "PAYMENTS": {
