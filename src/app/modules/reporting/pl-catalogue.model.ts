@@ -11,6 +11,9 @@ export const PL_CATALOGUE_SOURCE_TYPES = [
 ] as const;
 export type PlCatalogueSourceType = typeof PL_CATALOGUE_SOURCE_TYPES[number];
 
+/** Base des montants comptés par une version de rattachement (défaut HT). */
+export type PlAmountBasis = 'HT' | 'TTC';
+
 export type PlCatalogueConfigStatus = 'DEFAULT' | 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
 export interface PlCatalogueStatusEntryDto {
@@ -67,6 +70,7 @@ export interface PlCategoryLineMappingDto {
   paysId: number | null;
   version: number | null;
   configStatus: PlCatalogueConfigStatus;
+  amountBasis?: PlAmountBasis;
   entries: PlCategoryLineMappingEntryDto[];
 }
 
@@ -78,6 +82,7 @@ export interface SaveCategoryMappingRequestEntry {
 
 export interface SaveCategoryMappingRequest {
   paysId: number | null;
+  amountBasis?: PlAmountBasis;
   entries: SaveCategoryMappingRequestEntry[];
 }
 
@@ -104,6 +109,7 @@ export interface PlCatalogueStatusConfigVersionDto {
 export interface PlCategoryLineMappingVersionDto {
   version: number;
   configStatus: PlCatalogueConfigStatus;
+  amountBasis?: PlAmountBasis;
   entries: PlCategoryLineMappingEntryDto[];
   createdBy: number | null;
   createdAt: string | null;
@@ -155,12 +161,14 @@ export interface RevenueMappingDto {
   paysId: number | null;
   version: number | null;
   configStatus: PlCatalogueConfigStatus;
+  amountBasis?: PlAmountBasis;
   entries: RevenueMappingEntryDto[];
 }
 
 export interface RevenueMappingVersionDto {
   version: number;
   configStatus: PlCatalogueConfigStatus;
+  amountBasis?: PlAmountBasis;
   entries: RevenueMappingEntryDto[];
   createdBy: number | null;
   createdAt: string | null;

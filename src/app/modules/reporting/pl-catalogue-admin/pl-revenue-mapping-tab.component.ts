@@ -5,7 +5,7 @@ import { Subscription, forkJoin } from 'rxjs';
 import { ButtonComponent, ModalService, StatusBadgeComponent } from '@khalilrebhiitec/daf360';
 import { PlCatalogueAdminService } from '../pl-catalogue-admin.service';
 import {
-  PlCostCategoryDto, PlCostLineDto, RevenueLineDto, RevenueMappingDto, RevenueMappingVersionDto,
+  PlAmountBasis, PlCostCategoryDto, PlCostLineDto, RevenueLineDto, RevenueMappingDto, RevenueMappingVersionDto,
   RevenueSourceDto, RevenueTargetCode,
 } from '../pl-catalogue.model';
 import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-link-board.component';
@@ -31,6 +31,14 @@ import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-
         <daf-badge [label]="('REPORTING.PL_CATALOGUE.CONFIG_STATUS.' + m.configStatus) | translate"
                    [options]="{ variant: badgeVariant(m.configStatus) }" />
       }
+      <label class="flex items-center gap-2 text-sm text-neutral-600">
+        {{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS' | translate }}
+        <select class="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm"
+                [value]="basis()" (change)="onBasisChange($any($event.target).value)">
+          <option value="HT">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_HT' | translate }}</option>
+          <option value="TTC">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_TTC' | translate }}</option>
+        </select>
+      </label>
       <span class="text-sm tabular-nums" [class.text-success]="coverage().ok" [class.text-danger]="!coverage().ok">
         {{ 'REPORTING.PL_CATALOGUE.REVENUE.COVERAGE' | translate: { linked: coverage().linked, total: coverage().total } }}
       </span>
@@ -40,6 +48,9 @@ import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-
     </div>
 
     <p class="text-sm text-neutral-500 max-w-[75ch]">{{ 'REPORTING.PL_CATALOGUE.REVENUE.HELP' | translate }}</p>
+    @if (basis() === 'TTC') {
+      <p class="text-xs text-neutral-500 max-w-[75ch]">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_REVENUE_NOTE' | translate }}</p>
+    }
 
     @if (loading()) {
       <div class="text-sm text-neutral-500">{{ 'REPORTING.PL_CATALOGUE.LINKS.LOADING' | translate }}</div>
@@ -82,7 +93,7 @@ import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-
         @for (v of history() ?? []; track v.version) {
           <div class="rounded-lg border border-neutral-200 p-3 text-sm">
             <div class="flex items-center justify-between gap-3">
-              <span class="font-semibold">v{{ v.version }}</span>
+              <span class="font-semibold">v{{ v.version }} · {{ v.amountBasis ?? 'HT' }}</span>
               <daf-badge [label]="('REPORTING.PL_CATALOGUE.CONFIG_STATUS.' + v.configStatus) | translate"
                          [options]="{ variant: badgeVariant(v.configStatus) }" />
             </div>
@@ -117,6 +128,8 @@ export class PlRevenueMappingTabComponent {
   readonly lines = signal<RevenueLineDto[]>([]);
   readonly mapping = signal<RevenueMappingDto | null>(null);
   readonly links = signal<Record<string, number>>({});
+  /** Base des montants du brouillon (HT par défaut), initialisée depuis la version chargée. */
+  readonly basis = signal<PlAmountBasis>('HT');
   readonly history = signal<RevenueMappingVersionDto[] | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
@@ -170,7 +183,7 @@ export class PlRevenueMappingTabComponent {
     if (!m) return false;
     const loaded = this.linksFrom(m);
     const now = this.links();
-    return this.sources().some(s => loaded[s.code] !== now[s.code]);
+    return this.basis() !== (m.amountBasis ?? 'HT') || this.sources().some(s => loaded[s.code] !== now[s.code]);
   });
 
   /** Saving is allowed when dirty, or for a country still inheriting the defaults (to own an identical config). */
@@ -206,6 +219,7 @@ export class PlRevenueMappingTabComponent {
         this.lines.set(lines);
         this.mapping.set(mapping);
         this.links.set(this.linksFrom(mapping));
+        this.basis.set(mapping.amountBasis ?? 'HT');
         this.loading.set(false);
       },
       error: err => {
@@ -228,9 +242,14 @@ export class PlRevenueMappingTabComponent {
     });
   }
 
+  onBasisChange(value: string): void {
+    this.success.set(null);
+    this.basis.set(value === 'TTC' ? 'TTC' : 'HT');
+  }
+
   reset(): void {
     const m = this.mapping();
-    if (m) this.links.set(this.linksFrom(m));
+    if (m) { this.links.set(this.linksFrom(m)); this.basis.set(m.amountBasis ?? 'HT'); }
     this.error.set(null);
   }
 
@@ -240,11 +259,12 @@ export class PlRevenueMappingTabComponent {
     const requested = this.paysId();
     this.saving.set(true);
     this.error.set(null);
-    this.svc.saveRevenueMapping(requested, entries).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.svc.saveRevenueMapping(requested, entries, this.basis()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: m => {
         if (this.stale(requested)) { this.saving.set(false); return; }
         this.mapping.set(m);
         this.links.set(this.linksFrom(m));
+        this.basis.set(m.amountBasis ?? 'HT');
         this.saving.set(false);
         this.success.set(this.translate.instant('REPORTING.PL_CATALOGUE.SAVE_SUCCESS'));
       },
@@ -267,6 +287,7 @@ export class PlRevenueMappingTabComponent {
         if (this.stale(requested)) { this.activating.set(false); return; }
         this.mapping.set(updated);
         this.links.set(this.linksFrom(updated));
+        this.basis.set(updated.amountBasis ?? 'HT');
         this.activating.set(false);
         this.success.set(this.translate.instant('REPORTING.PL_CATALOGUE.ACTIVATE_SUCCESS'));
       },
