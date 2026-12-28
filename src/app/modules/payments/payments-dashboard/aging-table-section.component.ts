@@ -2,24 +2,25 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, un
 import { TranslateService } from '@ngx-translate/core';
 import {
   AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
-  TableColumn, TableConfig, TableRow,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { AgingRow } from '../payment.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { formatDate, initials, partiallyPaid, reminderLabel, retardVariant } from '../payments-display';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /**
  * List view of `/finance/payments` on the house table style (UI-PLAYBOOK §6b): no
- * wrapper and no outer card, `showHeader: false`, `emptyMessage`, and one icon-only
- * row action in a trailing right-aligned column.
+ * wrapper and no outer card, `showHeader: false`, `emptyMessage`, and the row actions
+ * in a trailing ⋮ menu (`rowMenuColumn()` + `<fact-row-actions>`).
  *
  * Stateless: rows in, `(open)` out.
  */
 @Component({
   selector: 'app-aging-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -50,6 +51,10 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
             <span class="text-[11px] text-on-surface-variant">{{ row['_reminderDate'] }}</span>
           }
         </div>
+      </ng-template>
+
+      <ng-template dafCell="_actions" let-row>
+        <fact-row-actions [actions]="rowActions()" [row]="row" />
       </ng-template>
 
     </daf-data-table>
@@ -88,6 +93,7 @@ export class AgingTableSectionComponent {
       { key: 'due',        label: t('PAYMENTS.DASHBOARD.TABLE.DUE'),             type: 'text',   sortable: true },
       { key: 'daysLate',   label: t('PAYMENTS.DASHBOARD.TABLE.DAYS_LATE'),       type: 'badge',  sortable: true },
       { key: 'reminder',   label: t('PAYMENTS.DASHBOARD.TABLE.REMINDER_STATUS'), type: 'custom', sortable: true },
+      rowMenuColumn(),
     ];
     // Toutes triables, par le serveur (`manualSort`) : la liste est paginée côté serveur,
     // la clé de colonne part en `?sort=` et `PaymentDashboardService.AGING_SORT_COLUMNS`
@@ -138,14 +144,18 @@ export class AgingTableSectionComponent {
       emptyMessage: this.emptyMessage(),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.sort)),
-      // Unconditional, so it belongs on config.actions rather than a projected cell —
-      // the lib's actions cell already stops propagation (§6b rule 4).
-      actions: [{
-        id:      'view',
-        tooltip: this.translate.instant('PAYMENTS.DASHBOARD.TABLE.VIEW'),
-        onClick: (row: TableRow) => this.open.emit(row['id'] as number),
-      }],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` — le bouton du menu
+   *  arrête la propagation, ouvrir le menu ne déclenche pas `rowClick`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
+      id:      'view',
+      tooltip: this.translate.instant('PAYMENTS.DASHBOARD.TABLE.VIEW'),
+      onClick: (row: TableRow) => this.open.emit(row['id'] as number),
+    }];
   });
 
   protected onRowClick(row: TableRow): void {

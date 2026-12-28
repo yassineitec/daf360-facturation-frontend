@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, DafCellDirective, DataTableComponent, SortDirection,
-  TableColumn, TableConfig, TableRow,
+  ActionMenuComponent, ActionMenuItem, AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
+  SortDirection, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { AffaireListItem } from '../affaire.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
@@ -12,6 +12,7 @@ import {
   distinctResponsables, initials,
 } from '../affaire-display';
 import { enumLabel } from '../../../shared/enum-labels';
+import { ROW_MENU_COL_WIDTH } from '../../../shared/row-actions-menu.component';
 
 /** L'en-tête de tri tel que la page le garde — `null` = l'ordre du serveur. */
 export interface AffaireSort {
@@ -24,8 +25,8 @@ export interface AffaireSort {
  * List view of `/finance/affaires` on the house table style (UI-PLAYBOOK §6b):
  * no wrapper and no outer card (the lib already draws the border, the radius and
  * its own `overflow-x-auto`), `showHeader: false` so the page keeps exactly one
- * `h1`, `emptyMessage` instead of a bespoke empty state, and a single icon-only
- * row action in a trailing right-aligned column.
+ * `h1`, `emptyMessage` instead of a bespoke empty state, and the row actions grouped
+ * in a trailing ⋯ menu (`daf-action-menu`, comme les tableaux de la fiche affaire).
  *
  * Outils de tableau de la lib activés, comme sur les tableaux RH et pointage : en-têtes
  * triables, colonnes et lignes redimensionnables, choix des colonnes, bouton de
@@ -39,7 +40,7 @@ export interface AffaireSort {
 @Component({
   selector: 'app-affaires-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective],
+  imports: [DataTableComponent, DafCellDirective, ActionMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   // Pastille « 3rd / Interco » : même dessin que sur les cartes (affaires-cards-section).
@@ -83,6 +84,16 @@ export interface AffaireSort {
           }
           <span class="truncate">{{ row['client'] }}</span>
         </span>
+      </ng-template>
+
+      <!-- Actions de la ligne dans un menu ⋮(Voir le détail, Supprimer le brouillon).
+           Le bouton du menu arrête la propagation : l'ouvrir n'ouvre pas l'affaire. -->
+      <ng-template dafCell="actions" let-row>
+        <div class="flex justify-end">
+          <daf-action-menu [items]="rowMenu(row)"
+            [config]="{ label: menuLabel() }"
+            (itemClick)="onRowMenu(row, $event)" />
+        </div>
       </ng-template>
 
     </daf-data-table>
@@ -147,6 +158,7 @@ export class AffairesTableSectionComponent {
       { key: 'totalTs',       label: t('AFFAIRES.WIP.KPI_TS'),             type: 'text', align: 'right' },
       { key: 'revenue',       label: t('AFFAIRES.DETAIL.KPI.REVENUE'),     type: 'text', align: 'right' },
       { key: 'statut',      label: t('AFFAIRES.LIST.TABLE.HEADERS.STATUS'),  type: 'badge', sortable: true },
+      { key: 'actions',     label: '', type: 'custom', width: ROW_MENU_COL_WIDTH },
     ];
     // Tri serveur (`manualSort`) : la liste est paginée côté serveur, la lib ne trie donc
     // pas elle-même — elle aurait seulement réordonné les lignes visibles (§10b). La clé
@@ -240,24 +252,38 @@ export class AffairesTableSectionComponent {
       // Lignes rendues dans l'ordre renvoyé par l'API ; sortChange est tout de même émis.
       manualSort:        true,
       ...(sort ? { defaultSort: sort } : {}),
-      actions: [{
-        id:      'view',
-        tooltip: this.translate.instant('AFFAIRES.LIST.TABLE.SEE_DETAIL'),
-        onClick: (row: TableRow) => this.open.emit(row['id'] as number),
-      }, {
-        // Brouillons seulement : le serveur refuse tout autre statut (suppression logique).
-        id:      'delete',
-        icon:    'delete',
-        variant: 'danger',
-        tooltip: t('AFFAIRES.LIST.DELETE.ACTION'),
-        hidden:  (row: TableRow) => !this.canDelete() || row['_statut'] !== 'DRAFT',
-        onClick: (row: TableRow) => {
-          const affaire = this.affaires().find(a => a.id === row['id']);
-          if (affaire) this.remove.emit(affaire);
-        },
-      }],
     };
   });
+
+  protected readonly menuLabel = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant('AFFAIRES.WIP.ACTIONS');
+  });
+
+  /**
+   * Entrées du menu ⋯ d'une ligne : « Voir le détail » toujours, « Supprimer le brouillon »
+   * pour un brouillon quand l'utilisateur a FACT_MANAGE_AFFAIRE (le serveur refuse tout
+   * autre statut — suppression logique).
+   */
+  protected rowMenu(row: TableRow): ActionMenuItem[] {
+    const t = (key: string) => this.translate.instant(key);
+    const items: ActionMenuItem[] = [
+      { id: 'view', icon: 'visibility', label: t('AFFAIRES.LIST.TABLE.SEE_DETAIL') },
+    ];
+    if (this.canDelete() && row['_statut'] === 'DRAFT') {
+      items.push({ id: 'delete', icon: 'delete', variant: 'danger', label: t('AFFAIRES.LIST.DELETE.ACTION') });
+    }
+    return items;
+  }
+
+  protected onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    if (item.id === 'view') {
+      this.open.emit(row['id'] as number);
+    } else if (item.id === 'delete') {
+      const affaire = this.affaires().find(a => a.id === row['id']);
+      if (affaire) this.remove.emit(affaire);
+    }
+  }
 
   /** Clic d'en-tête (ou bouton reset) → valeur `sort` pour l'API, ou `null` si retiré. */
   protected onSortChange(key: string, dir: SortDirection): void {

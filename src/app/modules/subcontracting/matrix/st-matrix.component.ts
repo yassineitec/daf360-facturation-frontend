@@ -2,10 +2,11 @@ import { Component, TemplateRef, computed, effect, inject, input, signal, viewCh
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent,
-  ModalRef, ModalService, SearchToolbarComponent, SelectComponent, SelectOption, TableColumn, TableConfig, TableRow,
-  ToggleComponent,
+  ModalRef, ModalService, SearchToolbarComponent, SelectComponent, SelectOption, TableAction, TableColumn, TableConfig,
+  TableRow, ToggleComponent,
 } from '@khalilrebhiitec/daf360';
 import { tableTools } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { StWorkflowService } from '../st-workflow.service';
 import { fmtAmt, StApprovalTierDto } from '../subcontracting.model';
 import { MatrixWarning, matrixWarnings } from './st-matrix.util';
@@ -15,7 +16,7 @@ import { MatrixWarning, matrixWarnings } from './st-matrix.util';
 @Component({
   selector: 'app-st-matrix',
   imports: [TranslatePipe, ButtonComponent, DafCellDirective, DataTableComponent, FieldMessageComponent,
-            FormFieldComponent, SearchToolbarComponent, SelectComponent, ToggleComponent],
+            FormFieldComponent, RowActionsMenuComponent, SearchToolbarComponent, SelectComponent, ToggleComponent],
   templateUrl: './st-matrix.component.html',
 })
 export class StMatrixComponent {
@@ -66,6 +67,8 @@ export class StMatrixComponent {
       { key: 'roles',  label: t('SUBCONTRACTING.MATRIX.COL.ROLES'),  type: 'custom' },
       { key: 'active', label: t('SUBCONTRACTING.MATRIX.COL.ACTIVE'), type: 'badge', sortable: true,
         sortAccessor: row => (row['_raw'] as StApprovalTierDto).isActive ? 1 : 0 },
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 
@@ -100,13 +103,19 @@ export class StMatrixComponent {
       skeletonRows: 3,
       emptyMessage: t('SUBCONTRACTING.MATRIX.EMPTY'),
       ...tableTools(this.translate),
-      actions: [
-        { id: 'edit', icon: 'edit', tooltip: t('SUBCONTRACTING.MATRIX.A11Y.EDIT'),
-          onClick: (row: TableRow) => this.edit(this.raw(row)) },
-        { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('SUBCONTRACTING.MATRIX.A11Y.DELETE'),
-          onClick: (row: TableRow) => this.confirmRemove(this.raw(row)) },
-      ],
     };
+  });
+
+  /** Entrées du menu ⋮ de chaque tranche (ex-`config.actions`) : modifier, supprimer. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      { id: 'edit', icon: 'edit', tooltip: t('SUBCONTRACTING.MATRIX.A11Y.EDIT'),
+        onClick: (row: TableRow) => this.edit(this.raw(row)) },
+      { id: 'delete', icon: 'delete', variant: 'danger', tooltip: t('SUBCONTRACTING.MATRIX.A11Y.DELETE'),
+        onClick: (row: TableRow) => this.confirmRemove(this.raw(row)) },
+    ];
   });
 
   /** Rôles encore ajoutables à la tranche éditée, pour le daf-select. */

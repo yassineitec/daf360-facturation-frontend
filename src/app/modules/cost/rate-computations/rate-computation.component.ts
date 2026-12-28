@@ -3,7 +3,7 @@ import { CountryPickerService } from '../../../core/country-picker.service';
 import { Component, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import {
-  AccordionCardComponent, BadgeCell, BadgeVariant, ButtonComponent, ButtonOptions, CheckboxComponent,
+  AccordionCardComponent, ActionMenuItem, BadgeCell, BadgeVariant, ButtonComponent, ButtonOptions, CheckboxComponent,
   DafCellDirective, DataTableComponent, FieldMessageComponent, FormFieldComponent, MetricCardComponent,
   MetricCardOptions, ModalRef, ModalService, PageComponent, PageHeaderComponent, SectionCardComponent,
   SelectComponent, SelectOption, StatusBadgeComponent, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
@@ -20,7 +20,7 @@ import {
 } from '../cost.model';
 import { PaysRefDto } from '../../affaires/affaire.model';
 import { UserStore } from '../../../core/user.store';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { tableTools } from '../../../shared/table-tools';
 import { ExportService } from '../../../core/export.service';
 
@@ -86,7 +86,7 @@ interface CalcTile {
   standalone: true,
   imports: [ExcelExportButtonComponent, 
     TranslatePipe, PageComponent, PageHeaderComponent, SelectComponent, ButtonComponent, SectionCardComponent,
-    CheckboxComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective, TableActionComponent,
+    CheckboxComponent, StatusBadgeComponent, DataTableComponent, DafCellDirective, RowActionsMenuComponent,
     MetricCardComponent, TabsComponent, FormFieldComponent, FieldMessageComponent, AccordionCardComponent,
     PageGuideComponent,
   ],
@@ -280,8 +280,8 @@ export class RateComputationComponent implements OnInit {
       { key: 'status', label: t('COST.RATE.TH_STATUS'), type: 'badge', sortable: true },
       { key: 'validated', label: t('COST.RATE.TH_VALIDATED'), sortable: true, sortAccessor: row => src(row).validatedAt },
       { key: 'approved', label: t('COST.RATE.TH_APPROVED'), sortable: true, sortAccessor: row => src(row).approvedAt },
-      // An explicit width: tableTools() turns on the fixed layout, where '1%' is a few pixels.
-      { key: '_actions', label: '', align: 'right', width: '12rem' },
+      // Menu ⋮ des actions de ligne (rowMenus).
+      rowMenuColumn(),
     ];
   });
 
@@ -314,21 +314,55 @@ export class RateComputationComponent implements OnInit {
     ...tableTools(this.translate),
   }));
 
-  /** Tooltips of the row actions, re-read on a language change. */
-  protected readonly tips = computed(() => {
+  /**
+   * Entrées du menu ⋮ de chaque barème (par id), dans l'ordre des anciennes icônes et avec
+   * les mêmes règles : droits, statut, ligne dépliée, action en cours (entrée grisée).
+   * Libellés courts (Calculer, Valider (FM)…) : les anciennes bulles y ajoutaient
+   * l'explication, trop longue pour une entrée de menu.
+   */
+  protected readonly rowMenus = computed(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    return {
-      detail:    t('COST.RATE.LINES.TOGGLE_TITLE'),
-      compute:   `${t('COST.RATE.COMPUTE')} — ${t('COST.RATE.COMPUTE_TITLE')}`,
-      recompute: `${t('COST.RATE.RECOMPUTE')} — ${t('COST.RATE.COMPUTE_TITLE')}`,
-      edit:      t('COST.RATE.EDIT'),
-      delete:    t('COST.RATE.DELETE'),
-      validate:  `${t('COST.RATE.VALIDATE')} — ${t('COST.RATE.VALIDATE_TITLE')}`,
-      approve:   `${t('COST.RATE.APPROVE')} — ${t('COST.RATE.APPROVE_TITLE')}`,
-      return:    t('COST.RATE.RETURN_TITLE'),
-    };
+    const expandedId = this.expandedId();
+    const busyId = this.actionLoadingId();
+    const menus = new Map<number, ActionMenuItem[]>();
+    for (const rc of this.computations()) {
+      const busy = busyId === rc.id;
+      const menu: ActionMenuItem[] = [{
+        id: 'detail', label: t('COST.RATE.LINES.TOGGLE_TITLE'),
+        icon: expandedId === rc.id ? 'visibility_off' : 'visibility',
+      }];
+      if (this.canManage() && this.isEditable(rc)) {
+        menu.push({ id: 'compute', icon: 'calculate', disabled: busy,
+          label: t(rc.status === 'COMPUTED' ? 'COST.RATE.RECOMPUTE' : 'COST.RATE.COMPUTE') });
+        menu.push({ id: 'edit',   icon: 'stylus', label: t('COST.RATE.EDIT') });
+        menu.push({ id: 'delete', icon: 'delete', label: t('COST.RATE.DELETE'), variant: 'danger' });
+      }
+      if (this.canValidate() && rc.status === 'COMPUTED') {
+        menu.push({ id: 'validate', icon: 'verified', label: t('COST.RATE.VALIDATE'), disabled: busy });
+      }
+      if (this.canApprove() && rc.status === 'VALIDATED') {
+        menu.push({ id: 'approve', icon: 'task_alt', label: t('COST.RATE.APPROVE'), disabled: busy });
+      }
+      if ((this.canValidate() || this.canApprove()) && (rc.status === 'COMPUTED' || rc.status === 'VALIDATED')) {
+        menu.push({ id: 'return', icon: 'undo', label: t('COST.RATE.RETURN_TITLE'), disabled: busy });
+      }
+      menus.set(rc.id, menu);
+    }
+    return menus;
   });
+
+  protected onRowMenu(rc: RateComputationDto, item: ActionMenuItem): void {
+    switch (item.id) {
+      case 'detail':   this.toggleExpand(rc); break;
+      case 'compute':  this.compute(rc); break;
+      case 'edit':     this.startEdit(rc); break;
+      case 'delete':   this.confirmDelete(rc); break;
+      case 'validate': this.validate(rc); break;
+      case 'approve':  this.approve(rc); break;
+      case 'return':   this.returnToDraft(rc); break;
+    }
+  }
 
   // ── detail: calcul tiles, view switches, granularity tables ─────────────
   readonly calcTiles = computed<CalcTile[]>(() => {

@@ -519,6 +519,7 @@
     "EXPORT_ERROR": "فشل تصدير ملف Excel.",
     "TABLE": {
       "COLUMN_PICKER": "اختيار الأعمدة",
+      "ROW_ACTIONS": "إجراءات السطر",
       "RESET": "إعادة تعيين عرض الجدول",
       "SORT_BY": "ترتيب حسب {column}",
       "SEARCH_PLACEHOLDER": "بحث…"

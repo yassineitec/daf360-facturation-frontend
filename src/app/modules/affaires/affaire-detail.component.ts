@@ -52,6 +52,7 @@ import { PaymentModalComponent } from '../invoicing/payment-modal.component';
 import type { InvoiceListItem } from '../invoicing/invoice.model';
 import { ExpenseHistoryComponent } from './billing/modes/expense-history.component';
 import { AffaireHistoryTabComponent } from './history/affaire-history-tab.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { CurrencyRateService, FxAt } from '../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../core/monthly-currency-rate.service';
@@ -329,7 +330,7 @@ const GUIDE_TAB_STEPS: Record<string, { key: string; icon: string; target: strin
 @Component({
   selector: 'app-affaire-detail',
   imports: [ExcelExportButtonComponent, 
-    TranslatePipe, DisplayCurrencyPipe, DecimalPipe, PermissionDirective, RouterLink, DafCellDirective,
+    TranslatePipe, DisplayCurrencyPipe, DecimalPipe, PermissionDirective, RouterLink, DafCellDirective, RowActionsMenuComponent,
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent, ButtonComponent,
     ProgressBarComponent, StatusBadgeComponent, SearchToolbarComponent, DataTableComponent, MetricCardComponent,
     DrawerComponent, RadioGroupComponent, FormFieldComponent,
@@ -3608,6 +3609,8 @@ export class AffaireDetailComponent implements OnInit {
         key: 'deletedAt', label: t('AFFAIRES.DETAIL.INVOICES.COL_DELETED_AT'), sortable: true,
         sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
       } satisfies TableColumn] : []),
+      // Menu ⋮ des actions de ligne (invoiceActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -3637,7 +3640,6 @@ export class AffaireDetailComponent implements OnInit {
     hoverable:  true,
     emptyMessage: this.translate.instant(
       this.invoices().length === 0 ? 'AFFAIRES.DETAIL.SECTIONS.NO_INVOICES' : 'AFFAIRES.DETAIL.TOOLBAR.NO_MATCH'),
-    actions: this.invoiceActions(),
     ...tableTools(this.translate),
   }));
 
@@ -3657,6 +3659,8 @@ export class AffaireDetailComponent implements OnInit {
         key: 'deletedAt', label: t('AFFAIRES.DETAIL.PAYMENTS.COL_DELETED_AT'), sortable: true,
         sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
       } satisfies TableColumn] : []),
+      // Menu ⋮ des actions de ligne (paymentActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -3679,16 +3683,14 @@ export class AffaireDetailComponent implements OnInit {
     hoverable:  true,
     emptyMessage: this.translate.instant(
       this.payments().length === 0 ? 'AFFAIRES.DETAIL.SECTIONS.NO_PAYMENTS' : 'AFFAIRES.DETAIL.TOOLBAR.NO_MATCH'),
-    actions: this.paymentActions(),
     ...tableTools(this.translate),
   }));
 
   // ── Actions de ligne ─────────────────────────────────────────────────────
   //
-  // Sur `config.actions`, plus dans une colonne `dafCell="_actions"` projetée : les
-  // prédicats `hidden` / `disabled` par ligne de `TableAction` (4.17.0) rendent le
-  // conditionnel possible sans réimplémenter à la main le style de bouton de la lib
-  // (§6b rule 4). Les trois colonnes projetées de cette page ont disparu avec.
+  // Regroupées dans un menu ⋮ par ligne (`fact-row-actions`, colonne `rowMenuColumn()`) :
+  // les `TableAction` gardent leurs prédicats `hidden` / `disabled` par ligne, le menu
+  // n'affiche que les entrées visibles, libellé = l'ancienne infobulle.
   //
   // `id` résout l'icône quand elle est standard (`view` → visibility, `edit` → stylus) ;
   // les validations TS passent une icône explicite. La cellule d'actions de la lib

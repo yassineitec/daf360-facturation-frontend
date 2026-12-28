@@ -6,10 +6,10 @@ import {
   PageComponent, PageHeaderComponent, SearchToolbarComponent, SectionCardComponent, TabsComponent, tabParam,
 } from '@khalilrebhiitec/daf360';
 import type {
-  BadgeCell, BreadcrumbItem, MetricCardOptions, MetricDelta, PageHeaderBadge, TabItem,
+  ActionMenuItem, BadgeCell, BreadcrumbItem, MetricCardOptions, MetricDelta, PageHeaderBadge, TabItem,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { tableTools } from '../../../shared/table-tools';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
@@ -41,7 +41,7 @@ interface KpiTile { label: string; value: string; delta: MetricDelta | null; opt
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, SectionCardComponent, MetricCardComponent,
     TabsComponent, ButtonComponent, StatusBadgeComponent, FieldMessageComponent,
-    DataTableComponent, DafCellDirective, TableActionComponent, SearchToolbarComponent,
+    DataTableComponent, DafCellDirective, RowActionsMenuComponent, SearchToolbarComponent,
   ],
   providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './st-detail.component.html',
@@ -254,7 +254,8 @@ export class StDetailComponent implements OnInit {
         format: { locale: 'fr-FR', minimumFractionDigits: 1, maximumFractionDigits: 1, suffix: ' %' } },
       { key: 'resteF',  label: t('RESTE_FACTURER'), type: 'currency', align: 'right', sortable: true, format: money },
       { key: 'resteP',  label: t('RESTE_PAYER'),    type: 'currency', align: 'right', sortable: true, format: money },
-      { key: '_actions', label: '', align: 'right', width: '4.5rem' },
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 
@@ -311,10 +312,15 @@ export class StDetailComponent implements OnInit {
     ...tableTools(this.translate),
   }));
 
-  readonly showAffaireTip = computed(() => {
+  /** Menu ⋮ d'une ligne de sous-traitance : une seule entrée, ouvrir l'affaire. */
+  readonly ordreMenu = computed<ActionMenuItem[]>(() => {
     this.translate.currentLang();
-    return this.translate.instant('SUBCONTRACTING.ST.DETAIL.SHOW_AFFAIRE');
+    return [{ id: 'openAffaire', icon: 'open_in_new', label: this.translate.instant('SUBCONTRACTING.ST.DETAIL.SHOW_AFFAIRE') }];
   });
+
+  onOrdreMenu(row: TableRow, item: ActionMenuItem): void {
+    if (item.id === 'openAffaire') this.openAffaire(row['affaireId'] as number);
+  }
 
   /** Nombre de sous-traitances engagées, toutes affaires confondues. */
   readonly nbOrdres = computed(() =>

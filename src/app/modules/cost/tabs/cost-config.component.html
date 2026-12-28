@@ -120,6 +120,12 @@
             }
           </ng-template>
 
+          <!-- Menu ⋮ : Ajouter / Annuler sur la ligne « nouveau », Enregistrer / Annuler en
+               modification, sinon Modifier / Désactiver (thresholdRowActions). -->
+          <ng-template dafCell="_actions" let-row>
+            <fact-row-actions [actions]="thresholdRowActions()" [row]="row" />
+          </ng-template>
+
         </daf-data-table>
       </div>
     </section>
@@ -222,6 +228,11 @@
               @if (!row['_isNew']) {
                 <span class="cell-secondary">{{ row['displayOrder'] }}</span>
               }
+            </ng-template>
+
+            <!-- Menu ⋮ : Ajouter / Annuler sur la ligne « nouveau », sinon Désactiver. -->
+            <ng-template dafCell="_actions" let-row>
+              <fact-row-actions [items]="listValueMenu(row)" (itemClick)="onListValueMenu(row, $event)" />
             </ng-template>
 
           </daf-data-table>

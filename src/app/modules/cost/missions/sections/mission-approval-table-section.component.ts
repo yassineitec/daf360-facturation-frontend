@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  BadgeCell, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
+  ActionMenuItem, BadgeCell, DafCellDirective, DataTableComponent, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 
-import { TableActionComponent } from '../../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../../shared/row-actions-menu.component';
 import { initials } from '../../cost-display';
 import {
   MISSION_SCOPE_VARIANT, MissionApprovalItem, missionScopeKey,
@@ -23,20 +23,14 @@ import { tableTools } from '../../../../shared/table-tools';
   selector: 'app-mission-approval-table-section',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TableActionComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()">
 
+      <!-- Menu ⋮ : Détail, Approuver, Rejeter — l'id de l'entrée est la décision émise. -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          <fact-table-action icon="visibility" [tooltip]="tips().detail"
-                             (action)="emit(row, 'detail')" />
-          <fact-table-action icon="check_circle" [tooltip]="tips().approve"
-                             (action)="emit(row, 'approve')" />
-          <fact-table-action icon="block" variant="danger" [tooltip]="tips().reject"
-                             (action)="emit(row, 'reject')" />
-        </div>
+        <fact-row-actions [items]="menu()" (itemClick)="emit(row, $any($event.id))" />
       </ng-template>
 
     </daf-data-table>
@@ -56,14 +50,15 @@ export class MissionApprovalTableSectionComponent {
 
   readonly decide = output<{ item: MissionApprovalItem; decision: MissionDecisionKind }>();
 
-  protected readonly tips = computed(() => {
+  /** Entrées du menu ⋮, les mêmes pour chaque ligne (et que les icônes de la carte). */
+  protected readonly menu = computed<ActionMenuItem[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
-    return {
-      detail:  t('FACTURATION.MISSIONS.DETAIL'),
-      approve: t('FACTURATION.MISSIONS.APPROVE'),
-      reject:  t('FACTURATION.MISSIONS.REJECT'),
-    };
+    return [
+      { id: 'detail',  icon: 'visibility',   label: t('FACTURATION.MISSIONS.DETAIL') },
+      { id: 'approve', icon: 'check_circle', label: t('FACTURATION.MISSIONS.APPROVE') },
+      { id: 'reject',  icon: 'block',        label: t('FACTURATION.MISSIONS.REJECT'), variant: 'danger' },
+    ];
   });
 
   protected readonly columns = computed<TableColumn[]>(() => {
@@ -84,9 +79,8 @@ export class MissionApprovalTableSectionComponent {
       { key: 'currency',    label: t('FACTURATION.MISSIONS.COL_CURRENCY'), sortable: true },
       { key: 'submittedBy', label: t('FACTURATION.MISSIONS.COL_SUBMITTED_BY'), sortable: true },
       { key: 'status',      label: t('FACTURATION.MISSIONS.COL_STATUS'), type: 'badge' },
-      // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
-      // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
-      { key: '_actions',    label: '', align: 'right', width: '9.5rem' }, // 3 boutons
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 

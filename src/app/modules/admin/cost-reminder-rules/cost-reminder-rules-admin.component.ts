@@ -6,8 +6,9 @@ import { catchError, map } from 'rxjs/operators';
 import {
   BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
   FieldMessageComponent, FormFieldComponent, ModalRef, ModalService, SelectComponent, SelectOption,
-  SearchToolbarComponent, TableColumn, TableConfig, TableRow, ToggleComponent,
+  SearchToolbarComponent, TableAction, TableColumn, TableConfig, TableRow, ToggleComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { CostReminderRuleService } from '../../cost/cost-reminder-rule.service';
 import {
   COST_REMINDER_TEMPLATE_TOKENS, CostReminderRule, SaveCostReminderRuleRequest,
@@ -28,7 +29,7 @@ import { injectAdminPaysScope } from '../admin-pays-scope';
     TranslatePipe, PermissionDirective,
     DataTableComponent, DafCellDirective, ButtonComponent,
     FormFieldComponent, SelectComponent, ToggleComponent, FieldMessageComponent,
-    SearchToolbarComponent,
+    SearchToolbarComponent, RowActionsMenuComponent,
   ],
   host: { class: 'block' },
   templateUrl: './cost-reminder-rules-admin.component.html',
@@ -100,6 +101,7 @@ export class CostReminderRulesAdminComponent implements OnInit {
         sortAccessor: row => (row['_roles'] as unknown[] | null)?.length ?? 0 },
       { key: 'scope',    label: t('ADMIN.COST_REMINDERS.COL_SCOPE'),  type: 'text',   sortable: true },
       { key: 'state',    label: t('ADMIN.COST_REMINDERS.COL_STATE'),  type: 'badge',  sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -159,23 +161,29 @@ export class CostReminderRulesAdminComponent implements OnInit {
       skeletonRows: 4,
       emptyMessage: this.translate.instant('ADMIN.COST_REMINDERS.EMPTY'),
       ...tableTools(this.translate),
-      actions: [
-        {
-          id:      'edit',
-          icon:    'edit',
-          tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as CostReminderRule),
-        },
-        {
-          id:      'delete',
-          icon:    'delete',
-          variant: 'danger',
-          tooltip: this.translate.instant('ADMIN.COST_REMINDERS.DELETE'),
-          visible: (row: TableRow) => !(row['_source'] as CostReminderRule).inUse,
-          onClick: (row: TableRow) => this.remove(row['_source'] as CostReminderRule),
-        },
-      ],
     };
+  });
+
+  /** Actions d'une règle, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id:      'edit',
+        icon:    'edit',
+        tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as CostReminderRule),
+      },
+      {
+        id:      'delete',
+        icon:    'delete',
+        variant: 'danger',
+        tooltip: this.translate.instant('ADMIN.COST_REMINDERS.DELETE'),
+        // Une règle utilisée ne se supprime pas (même règle que les relances clients).
+        hidden:  (row: TableRow) => (row['_source'] as CostReminderRule).inUse,
+        onClick: (row: TableRow) => this.remove(row['_source'] as CostReminderRule),
+      },
+    ];
   });
 
   ngOnInit(): void { this.load(); }

@@ -17,7 +17,7 @@ import { AuditTrailAdminComponent } from '../audit-trail/audit-trail-admin.compo
 import { CostConfigComponent } from '../../cost/tabs/cost-config.component';
 import { flagDataUri } from '../../../shared/country-flags';
 import {
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig, TableRow,
+  DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   PaginationComponent, PaginationConfig, ButtonComponent, ModalService, ModalRef,
   CardComponent,
   FormFieldComponent,
@@ -36,6 +36,7 @@ import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { UserStore } from '../../../core/user.store';
 import { StMatrixComponent } from '../../subcontracting/matrix/st-matrix.component';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 type AdminTab = 'lists' | 'fx' | 'permissions' | 'document-templates'
               | 'cost-config' | 'reminders' | 'cost-reminders' | 'wip-email-templates'
               | 'entity-currency' | 'audit' | 'help-faq' | 'st-matrix';
@@ -127,6 +128,7 @@ const ADMIN_GUIDE: GuideStep[] = [
     PlFxRatesAdminComponent,
     ForexApiPanelComponent,
     PageGuideComponent,
+    RowActionsMenuComponent,
   ],
   templateUrl: './admin-list.component.html',
   styleUrl: './admin-list.component.scss',
@@ -234,6 +236,8 @@ export class AdminListComponent implements OnInit {
     if (ratePct) ratePct.sortAccessor = row => src(row).ratePct ?? null;
     const scope = cols.find(c => c.key === 'scope');
     if (scope) scope.sortAccessor = row => (src(row).paysId === null ? 0 : 1);
+    // Menu ⋮ des actions en dernier, ajouté après la boucle : il ne se trie pas.
+    cols.push(rowMenuColumn());
     return cols;
   });
 
@@ -254,8 +258,29 @@ export class AdminListComponent implements OnInit {
     this.listCurrentPage.set(0);
   }
 
-  /** Native `TableConfig.actions`, not a hand-placed `_actions` column — same
-   * convention as the Relances / Maquettes de documents tables on this page. */
+  /** Actions d'une valeur de liste, dans le menu ⋮ de la colonne `_actions` (plus
+   * d'icônes alignées via `TableConfig.actions`). */
+  protected readonly listRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      {
+        id: 'edit', icon: 'edit', tooltip: t('ADMIN.COMMON.EDIT'),
+        onClick: row => this.openEditValueModal(row['_source'] as ListValueDto),
+      },
+      {
+        id: 'deactivate', icon: 'toggle_on', tooltip: t('ADMIN.LISTS.DEACTIVATE'), variant: 'danger',
+        hidden: row => !(row['_source'] as ListValueDto).isActive,
+        onClick: row => this.deactivateValue(row['_source'] as ListValueDto),
+      },
+      {
+        id: 'reactivate', icon: 'restart_alt', tooltip: t('ADMIN.LISTS.REACTIVATE'),
+        hidden: row => (row['_source'] as ListValueDto).isActive,
+        onClick: row => this.reactivateValue(row['_source'] as ListValueDto),
+      },
+    ];
+  });
+
   readonly listTableConfig = computed<TableConfig>(() => {
     const t = (key: string) => this.translate.instant(key);
     return {
@@ -265,22 +290,6 @@ export class AdminListComponent implements OnInit {
       emptyMessage: t('ADMIN.LISTS.EMPTY'),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.listSort)),
-      actions: [
-        {
-          id: 'edit', icon: 'edit', tooltip: t('ADMIN.COMMON.EDIT'),
-          onClick: row => this.openEditValueModal(row['_source'] as ListValueDto),
-        },
-        {
-          id: 'deactivate', icon: 'toggle_on', tooltip: t('ADMIN.LISTS.DEACTIVATE'), variant: 'danger',
-          hidden: row => !(row['_source'] as ListValueDto).isActive,
-          onClick: row => this.deactivateValue(row['_source'] as ListValueDto),
-        },
-        {
-          id: 'reactivate', icon: 'restart_alt', tooltip: t('ADMIN.LISTS.REACTIVATE'),
-          hidden: row => (row['_source'] as ListValueDto).isActive,
-          onClick: row => this.reactivateValue(row['_source'] as ListValueDto),
-        },
-      ],
     };
   });
 
@@ -700,6 +709,7 @@ export class AdminListComponent implements OnInit {
       { key: 'label',   label: this.translate.instant('ADMIN.ENTITY_CURRENCY.COL_ENTITY'),   sortable: true },
       { key: 'isoCode', label: this.translate.instant('ADMIN.ENTITY_CURRENCY.COL_ISO'),      width: '120px', sortable: true },
       { key: 'devise',  label: this.translate.instant('ADMIN.ENTITY_CURRENCY.COL_CURRENCY'), width: '160px', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -712,7 +722,17 @@ export class AdminListComponent implements OnInit {
       _source: e,
     })), this.entityColumns(), this.entitySearch()), this.entityColumns(), this.entitySort()));
 
-  /** Native `TableConfig.actions` — même convention que les tableaux Listes / Forex. */
+  /** Action d'une entité, dans le menu ⋮ — même convention que le tableau Listes. */
+  protected readonly entityRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'edit', icon: 'edit', tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
+        onClick: row => this.openEditEntityModal(row['_source'] as PaysRefDto),
+      },
+    ];
+  });
+
   readonly entityTableConfig = computed<TableConfig>(() => {
     const t = (key: string) => this.translate.instant(key);
     return {
@@ -722,12 +742,6 @@ export class AdminListComponent implements OnInit {
       emptyMessage: t('ADMIN.ENTITY_CURRENCY.EMPTY'),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.entitySort)),
-      actions: [
-        {
-          id: 'edit', icon: 'edit', tooltip: t('ADMIN.COMMON.EDIT'),
-          onClick: row => this.openEditEntityModal(row['_source'] as PaysRefDto),
-        },
-      ],
     };
   });
 

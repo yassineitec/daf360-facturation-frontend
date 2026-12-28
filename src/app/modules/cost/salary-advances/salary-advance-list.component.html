@@ -76,13 +76,9 @@
     </div>
   } @else {
     <daf-data-table [columns]="columns()" [rows]="rows()" [config]="tableConfig()">
+      <!-- Menu ⋮ de la ligne (_menu) : mêmes entrées et même aiguillage que la carte. -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          @if (canAct(row['_source'])) {
-            <fact-table-action icon="fact_check" [tooltip]="tips().decide" (action)="decide(row['_source'])" />
-          }
-          <fact-table-action icon="visibility" [tooltip]="tips().detail" (action)="openDetail(row['_source'])" />
-        </div>
+        <fact-row-actions [items]="row['_menu']" (itemClick)="onCardAction(row['_source'], $event.id)" />
       </ng-template>
     </daf-data-table>
   }

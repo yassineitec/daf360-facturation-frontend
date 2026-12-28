@@ -1,7 +1,7 @@
 <div class="flex flex-col gap-8">
 
   <!-- KPIs — invoices (V93), counted over the page on screen, which is what the list endpoint returns -->
-  <section data-guide="cost-kpis" class="grid grid-cols-3 gap-2 sm:gap-6">
+  <section data-guide="cost-kpis" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-6">
     <daf-metric-card
       [label]="'COST.LINES.KPI_DRAFTS' | translate"
       [value]="draftCount()"
@@ -14,33 +14,59 @@
       [label]="'COST.LINES.KPI_APPROVED' | translate"
       [value]="approvedCount()"
       [options]="kpiApproved" />
+    <daf-metric-card
+      [label]="'COST.LINES.KPI_TOTAL_HT' | translate"
+      [value]="totalHt()"
+      [options]="kpiTotalHt" />
+    <daf-metric-card
+      [label]="'COST.LINES.KPI_TOTAL_TTC' | translate"
+      [value]="totalTtc()"
+      [options]="kpiTotalTtc" />
   </section>
 
-  <!-- Search + status filter + view toggle. The status filter re-fetches (the endpoint
-       takes it); the search and the other filters are applied by the server too. In 'supplier' mode the
-       by-supplier aggregation endpoint takes no status param and nothing re-triggers its
-       load on statusFilter changes, so the filter would sit there doing nothing -- hide
-       it there rather than leave a dead control. -->
-  <daf-search-toolbar data-guide="cost-toolbar"
-    [placeholder]="'COST.LINES.SEARCH_PLACEHOLDER' | translate"
-    [value]="searchText()"
-    [debounce]="300"
-    (valueChange)="onSearch($event)"
-    [filterFields]="filterFields()"
-    [filterConfig]="filterConfig()"
-    [showFilter]="viewMode() !== 'supplier'"
-    (filterApply)="applyFilters($event)"
-    [views]="viewOptions()"
-    [view]="viewMode()"
-    (viewChange)="setViewMode($any($event))"
-    [table]="tableSection()?.table() ?? null">
-    <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
-    <app-excel-export-button data-guide="cost-export"
-      [title]="'COST.LINES.EXPORT_EXCEL' | translate"
-      [disabled]="exportDisabled()"
-      [loading]="exporting()"
-      (pressed)="exportExcel()" />
-  </daf-search-toolbar>
+  <!-- Search + filters + view toggle. Vues factures : recherche et filtres re-fetch, le
+       serveur les applique sur toutes les factures avant de paginer. Vue « Par fournisseur » :
+       sa propre toolbar (le panneau Filtres ne lit ses valeurs initiales qu'une fois) ;
+       recherche et filtres portent côté client sur les cartes, toutes déjà chargées. -->
+  @if (viewMode() !== 'supplier') {
+    <daf-search-toolbar data-guide="cost-toolbar"
+      [placeholder]="'COST.LINES.SEARCH_PLACEHOLDER' | translate"
+      [value]="searchText()"
+      [debounce]="300"
+      (valueChange)="onInvoiceSearch($event)"
+      [filterFields]="filterFields()"
+      [filterConfig]="filterConfig()"
+      (filterApply)="applyFilters($event)"
+      [views]="viewOptions()"
+      [view]="viewMode()"
+      (viewChange)="setViewMode($any($event))"
+      [table]="tableSection()?.table() ?? null">
+      <!-- Export projeté par la toolbar, juste à gauche de « Filtres ». -->
+      <app-excel-export-button data-guide="cost-export"
+        [title]="'COST.LINES.EXPORT_EXCEL' | translate"
+        [disabled]="exportDisabled()"
+        [loading]="exporting()"
+        (pressed)="exportExcel()" />
+    </daf-search-toolbar>
+  } @else {
+    <daf-search-toolbar data-guide="cost-toolbar"
+      [placeholder]="'COST.LINES.SEARCH_PLACEHOLDER' | translate"
+      [value]="searchText()"
+      [debounce]="200"
+      (valueChange)="searchText.set($event)"
+      [filterFields]="supplierFilterFields()"
+      [filterConfig]="supplierFilterConfig()"
+      (filterApply)="applySupplierFilters($event)"
+      [views]="viewOptions()"
+      [view]="viewMode()"
+      (viewChange)="setViewMode($any($event))">
+      <app-excel-export-button data-guide="cost-export"
+        [title]="'COST.LINES.EXPORT_EXCEL' | translate"
+        [disabled]="exportDisabled()"
+        [loading]="exporting()"
+        (pressed)="exportExcel()" />
+    </daf-search-toolbar>
+  }
 
   <!-- Boutons de la page, affichés par cost.component dans son en-tête (à droite du titre),
        comme sur les autres pages. L'export est désormais dans la toolbar ;
@@ -85,13 +111,12 @@
       (createReglement)="openReglementForInvoice($event)" />
   } @else {
     <!-- "By supplier" cards — an unpaginated aggregation over every distinct supplier
-         for this pays, deliberately ALL statuses (see SupplierCostSummaryService). The
-         status filter above has no effect here by design: the aggregation endpoint
-         takes no status param. -->
+         for this pays, deliberately ALL statuses (see SupplierCostSummaryService).
+         Recherche (nom, code) et filtres (total TTC, nombre de factures) côté client. -->
     <app-cost-supplier-cards-section data-guide="cost-list"
-      [summaries]="supplierSummaries()"
+      [summaries]="visibleSupplierSummaries()"
       [loading]="supplierSummariesLoading()"
-      [emptyMessage]="'COST.LINES.SUPPLIER_VIEW_EMPTY' | translate"
+      [emptyMessage]="supplierEmptyMessage()"
       (open)="openSupplierCard($event)" />
   }
 

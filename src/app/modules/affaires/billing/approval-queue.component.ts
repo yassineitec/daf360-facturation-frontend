@@ -148,6 +148,7 @@ function affaireOptions(rows: { affaireId: number | null; affaireRef: string | n
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /**
  * Guide de la file. `tab` = `'history'`, ou `'df:<mode>'` pour l'onglet « En attente de
@@ -182,7 +183,7 @@ const ACTIVITIES_GUIDE_STEPS: GuideStep[] = [
     PageComponent, PageHeaderComponent, MetricCardComponent,
     TabsComponent, StatusBadgeComponent, FormFieldComponent, PaginationComponent,
     SearchToolbarComponent, CheckboxComponent, BulkActionBarComponent, BodyPortalDirective,
-    ButtonComponent, PageGuideComponent, NgTemplateOutlet,
+    ButtonComponent, PageGuideComponent, NgTemplateOutlet, RowActionsMenuComponent,
   ],
   // Conversion du P&L : chaque montant dans la devise d'affichage au taux moyen du mois de sa date
   // de facturation (avoir : de sa soumission), voir MonthlyCurrencyRateService.
@@ -408,6 +409,7 @@ export class ApprovalQueueComponent implements OnInit {
         sortAccessor: row => row['_raw'].montantHt },
       { key: 'mode',      label: this.translate.instant('AFFAIRES.billing.approval.col_mode'),        type: 'custom', sortable: true },
       { key: 'statut',    label: this.translate.instant('AFFAIRES.billing.approval.col_statut'),      type: 'custom', sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -642,6 +644,7 @@ export class ApprovalQueueComponent implements OnInit {
         sortAccessor: row => row['_raw'].combinedMontant },
       { key: 'billingDate', label: this.translate.instant('AFFAIRES.billing.approval.col_date'), type: 'custom', sortable: true,
         sortAccessor: row => row['_raw'].billingDate },
+      rowMenuColumn(),
     ];
   });
 
@@ -761,6 +764,7 @@ export class ApprovalQueueComponent implements OnInit {
       { key: 'motif',     label: this.translate.instant('AFFAIRES.billing.approval.col_motif'),    type: 'custom', sortable: true },
       { key: 'soumis',    label: this.translate.instant('AFFAIRES.billing.approval.col_soumis'),   type: 'custom', sortable: true,
         sortAccessor: row => row['_raw'].submittedAt },
+      rowMenuColumn(),
     ];
   });
 
@@ -1073,8 +1077,8 @@ export class ApprovalQueueComponent implements OnInit {
    *  Un seul existe à la fois (un par onglet, blocs @if exclusifs). */
   readonly creditNoteTable = viewChild<DataTableComponent>('creditNoteTable');
 
-  // ── Row action buttons — rendered as icon buttons in a trailing column by
-  // daf-data-table itself (config.actions), same as the library demo's table. ──
+  // ── Actions de ligne — regroupées dans le menu ⋮ de la colonne `_actions`
+  // (`rowMenuColumn()` + `<fact-row-actions>` projeté dans le gabarit). ──
   private validateAction(onClick: (row: TableRow) => void): TableAction {
     return {
       id: 'validate', icon: 'check_circle',
@@ -1110,11 +1114,16 @@ export class ApprovalQueueComponent implements OnInit {
       hoverable: true,
       showHeader: false,
       ...this.tableExtras(this.lineSort),
-      actions: [
-        this.validateAction(row => this.doValidateDF(row['id'])),
-        this.returnAction(row => this.openDfRetourModal(row['id'])),
-      ],
     };
+  });
+
+  /** Menu ⋮ des lignes de facturation (forfait / régie / TS). */
+  protected readonly lineRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      this.validateAction(row => this.doValidateDF(row['id'])),
+      this.returnAction(row => this.openDfRetourModal(row['id'])),
+    ];
   });
 
   readonly livrableBatchTableConfig = computed<TableConfig>(() => {
@@ -1123,11 +1132,16 @@ export class ApprovalQueueComponent implements OnInit {
       hoverable: true,
       showHeader: false,
       ...this.tableExtras(this.livrableBatchSort),
-      actions: [
-        this.validateAction(row => this.doValidateLivrableBatch(row['id'])),
-        this.returnAction(row => this.openDfRetourModal(row['id'], 'livrableBatch')),
-      ],
     };
+  });
+
+  /** Menu ⋮ des batches livrables. */
+  protected readonly livrableBatchRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      this.validateAction(row => this.doValidateLivrableBatch(row['id'])),
+      this.returnAction(row => this.openDfRetourModal(row['id'], 'livrableBatch')),
+    ];
   });
 
   readonly creditNoteTableConfig = computed<TableConfig>(() => {
@@ -1136,11 +1150,16 @@ export class ApprovalQueueComponent implements OnInit {
       hoverable: true,
       showHeader: false,
       ...this.tableExtras(this.creditNoteSort),
-      actions: [
-        this.validateAction(row => this.doValidateCreditNote(row['id'])),
-        this.returnAction(row => this.openDfRetourModal(row['id'], 'creditNote')),
-      ],
     };
+  });
+
+  /** Menu ⋮ des avoirs. */
+  protected readonly creditNoteRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      this.validateAction(row => this.doValidateCreditNote(row['id'])),
+      this.returnAction(row => this.openDfRetourModal(row['id'], 'creditNote')),
+    ];
   });
 
   // ── Mémoire de l'écran ───────────────────────────────────────────────────────

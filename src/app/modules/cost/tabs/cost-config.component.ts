@@ -10,10 +10,13 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { CostImportPanelComponent } from '../import/cost-import-panel.component';
 import {
+  RowActionsMenuComponent, rowMenuColumn, tableActionsToMenuItems,
+} from '../../../shared/row-actions-menu.component';
+import {
   CostApprovalThresholdDto, ListValueDto, ListTypeDto, CreateCostApprovalThresholdRequest,
 } from '../cost.model';
 import {
-  DataTableComponent, DafCellDirective, TableColumn, TableConfig,
+  ActionMenuItem, DataTableComponent, DafCellDirective, TableAction, TableColumn, TableConfig, TableRow,
   SelectComponent, SelectOption, TabsComponent, TabItem, ButtonComponent,
   FormFieldComponent, CheckboxComponent, SectionTitleComponent,
   SectionCardComponent, SearchToolbarComponent, ModalService, ModalRef,
@@ -28,7 +31,7 @@ type ConfigSection = 'thresholds' | 'lists';
   imports: [CommonModule, FormsModule, DataTableComponent, DafCellDirective, TranslatePipe,
             SelectComponent, TabsComponent, ButtonComponent, FormFieldComponent,
             CheckboxComponent, SectionTitleComponent, SectionCardComponent, SearchToolbarComponent,
-            DisplayCurrencyPipe, CostImportPanelComponent],
+            DisplayCurrencyPipe, CostImportPanelComponent, RowActionsMenuComponent],
   templateUrl: './cost-config.component.html',
   styleUrl: './cost-config.component.scss',
 })
@@ -155,6 +158,8 @@ export class CostConfigComponent {
       { key: 'approverRoleCode', label: this.translate.instant('COST.CONFIG.TH_ROLE'),    type: 'custom', sortable: true },
       { key: 'minAmountEur',     label: this.translate.instant('COST.CONFIG.TH_MIN_EUR'), type: 'custom', align: 'right', sortable: true },
       { key: 'maxAmountEur',     label: this.translate.instant('COST.CONFIG.TH_MAX_EUR'), type: 'custom', align: 'right', sortable: true },
+      // Menu ⋮ des actions de ligne (thresholdRowActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -169,10 +174,6 @@ export class CostConfigComponent {
   onThresholdSort(event: Parameters<typeof toTableSort>[0]): void { this.thresholdSort.set(toTableSort(event)); }
   onListValueSort(event: Parameters<typeof toTableSort>[0]): void { this.listValueSort.set(toTableSort(event)); }
 
-  /** Row actions via `TableConfig.actions`, not a hand-rolled `dafCell="_actions"`
-   * column — same convention as admin-list's `listTableConfig`. Four actions cover
-   * the two row states (new-row draft vs. an existing row being edited in place);
-   * `hidden` picks the right pair per row instead of branching inside a template. */
   readonly thresholdTableConfig = computed<TableConfig>(() => {
     const t = (key: string) => this.translate.instant(key);
     return {
@@ -181,41 +182,49 @@ export class CostConfigComponent {
       emptyMessage: t('COST.CONFIG.THRESHOLD_EMPTY'),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.thresholdSort)),
-      actions: [
-        {
-          id: 'save-new', icon: 'add', tooltip: t('COST.CONFIG.ADD'),
-          hidden: row => !row['_isNew'],
-          disabled: () => this.isCreatingThreshold(),
-          onClick: () => this.saveNewThreshold(),
-        },
-        {
-          id: 'cancel-new', icon: 'close', tooltip: t('COST.CONFIG.CANCEL'),
-          hidden: row => !row['_isNew'],
-          onClick: () => this.showAddThreshold.set(false),
-        },
-        {
-          id: 'save-edit', icon: 'check', tooltip: t('COST.CONFIG.SAVE'),
-          hidden: row => row['_isNew'] || !this.isThresholdEditing(row['id']),
-          disabled: row => this.thresholdSaving() === row['id'],
-          onClick: row => this.saveThreshold(row['_raw']),
-        },
-        {
-          id: 'cancel-edit', icon: 'close', tooltip: t('COST.CONFIG.CANCEL'),
-          hidden: row => row['_isNew'] || !this.isThresholdEditing(row['id']),
-          onClick: row => this.cancelEdit(row['id']),
-        },
-        {
-          id: 'edit', icon: 'edit', tooltip: t('COST.CONFIG.EDIT'),
-          hidden: row => row['_isNew'] || this.isThresholdEditing(row['id']),
-          onClick: row => this.startEdit(row['_raw']),
-        },
-        {
-          id: 'delete', icon: 'delete', tooltip: t('COST.CONFIG.DEACTIVATE'), variant: 'danger',
-          hidden: row => row['_isNew'] || this.isThresholdEditing(row['id']),
-          onClick: row => this.deleteThreshold(row['id']),
-        },
-      ],
     };
+  });
+
+  /** Actions de ligne des seuils, dans le menu ⋮ (`fact-row-actions`, colonne `_actions`).
+   * Elles couvrent les deux états d'une ligne (brouillon « nouveau » vs. ligne existante
+   * modifiée sur place) ; `hidden` choisit les bonnes entrées pour chaque ligne. */
+  readonly thresholdRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      {
+        id: 'save-new', icon: 'add', tooltip: t('COST.CONFIG.ADD'),
+        hidden: row => !row['_isNew'],
+        disabled: () => this.isCreatingThreshold(),
+        onClick: () => this.saveNewThreshold(),
+      },
+      {
+        id: 'cancel-new', icon: 'close', tooltip: t('COST.CONFIG.CANCEL'),
+        hidden: row => !row['_isNew'],
+        onClick: () => this.showAddThreshold.set(false),
+      },
+      {
+        id: 'save-edit', icon: 'check', tooltip: t('COST.CONFIG.SAVE'),
+        hidden: row => row['_isNew'] || !this.isThresholdEditing(row['id']),
+        disabled: row => this.thresholdSaving() === row['id'],
+        onClick: row => this.saveThreshold(row['_raw']),
+      },
+      {
+        id: 'cancel-edit', icon: 'close', tooltip: t('COST.CONFIG.CANCEL'),
+        hidden: row => row['_isNew'] || !this.isThresholdEditing(row['id']),
+        onClick: row => this.cancelEdit(row['id']),
+      },
+      {
+        id: 'edit', icon: 'edit', tooltip: t('COST.CONFIG.EDIT'),
+        hidden: row => row['_isNew'] || this.isThresholdEditing(row['id']),
+        onClick: row => this.startEdit(row['_raw']),
+      },
+      {
+        id: 'delete', icon: 'delete', tooltip: t('COST.CONFIG.DEACTIVATE'), variant: 'danger',
+        hidden: row => row['_isNew'] || this.isThresholdEditing(row['id']),
+        onClick: row => this.deleteThreshold(row['id']),
+      },
+    ];
   });
 
   /** Recherche de la barre au-dessus des seuils — filtre local, la ligne de saisie reste. */
@@ -255,6 +264,8 @@ export class CostConfigComponent {
       { key: 'isDefault',    label: this.translate.instant('COST.CONFIG.LV_DEFAULT'),  type: 'custom', align: 'center', sortable: true,
         sortAccessor: row => (row['isDefault'] ? 1 : 0) },
       { key: 'displayOrder', label: this.translate.instant('COST.CONFIG.LV_ORDER'),    type: 'custom', align: 'center', sortable: true },
+      // Menu ⋮ des actions de ligne (listValueRowActions).
+      rowMenuColumn(),
     ];
   });
 
@@ -266,26 +277,45 @@ export class CostConfigComponent {
       emptyMessage: t('COST.CONFIG.LIST_VALUE_EMPTY'),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.listValueSort)),
-      actions: [
-        {
-          id: 'save-new', icon: 'add', tooltip: t('COST.CONFIG.ADD'),
-          hidden: row => !row['_isNew'],
-          disabled: () => this.isCreating() || !this.newValue.code || !this.newValue.labelFr,
-          onClick: () => this.createValue(),
-        },
-        {
-          id: 'cancel-new', icon: 'close', tooltip: t('COST.CONFIG.CANCEL'),
-          hidden: row => !row['_isNew'],
-          onClick: () => this.showAddValue.set(false),
-        },
-        {
-          id: 'delete', icon: 'close', tooltip: t('COST.CONFIG.DEACTIVATE'), variant: 'danger',
-          hidden: row => !!row['_isNew'],
-          onClick: row => this.deactivate(row['id']),
-        },
-      ],
     };
   });
+
+  /** Actions de ligne des valeurs de liste, dans le menu ⋮ (colonne `_actions`). */
+  readonly listValueRowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      {
+        id: 'save-new', icon: 'add', tooltip: t('COST.CONFIG.ADD'),
+        hidden: row => !row['_isNew'],
+        disabled: () => this.isCreating() || !this.newValue.code || !this.newValue.labelFr,
+        onClick: () => this.createValue(),
+      },
+      {
+        id: 'cancel-new', icon: 'close', tooltip: t('COST.CONFIG.CANCEL'),
+        hidden: row => !row['_isNew'],
+        onClick: () => this.showAddValue.set(false),
+      },
+      {
+        id: 'delete', icon: 'close', tooltip: t('COST.CONFIG.DEACTIVATE'), variant: 'danger',
+        hidden: row => !!row['_isNew'],
+        onClick: row => this.deactivate(row['id']),
+      },
+    ];
+  });
+
+  /**
+   * Entrées du menu ⋮ d'une valeur de liste, relues à chaque détection de changement :
+   * « Ajouter » se grise selon `newValue` (saisi par ngModel, hors signal), qu'un
+   * `computed` ne verrait pas changer.
+   */
+  listValueMenu(row: TableRow): ActionMenuItem[] {
+    return tableActionsToMenuItems(this.listValueRowActions(), row);
+  }
+
+  onListValueMenu(row: TableRow, item: ActionMenuItem): void {
+    this.listValueRowActions().find(a => a.id === item.id)?.onClick(row);
+  }
 
   /** Recherche de la barre au-dessus des valeurs — filtre local, la ligne de saisie reste. */
   readonly listValueSearch = signal('');

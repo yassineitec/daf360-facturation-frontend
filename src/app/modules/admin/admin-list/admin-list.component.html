@@ -214,6 +214,11 @@
               {{ row['ratePct'] != null ? row['ratePct'] + '%' : '—' }}
             </ng-template>
 
+            <!-- Actions de la ligne : menu ⋮ -->
+            <ng-template dafCell="_actions" let-row>
+              <fact-row-actions [actions]="listRowActions()" [row]="row" />
+            </ng-template>
+
           </daf-data-table>
 
           @if (listTotalPages() > 1) {
@@ -346,6 +351,10 @@
             } @else {
               <span class="cell-secondary">—</span>
             }
+          </ng-template>
+
+          <ng-template dafCell="_actions" let-row>
+            <fact-row-actions [actions]="entityRowActions()" [row]="row" />
           </ng-template>
 
         </daf-data-table>

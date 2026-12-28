@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
+  ActionMenuItem, AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { INVOICE_STATUT_CONFIG, InvoiceListItem } from '../invoice.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { InvoiceTypeLabels } from '../../../core/invoice-type-labels.service';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import {
   STATUT_BADGE_VARIANT, canApprove, canEmit, canMarkSent, canRecordPayment,
   formatDate, initials, isOverdue, overdueDays,
@@ -16,8 +16,8 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
 
 /**
  * List view of `/finance/invoicing` on the house table style (UI-PLAYBOOK §6b): no
- * wrapper and no outer card, `showHeader: false`, `emptyMessage`, and icon-only row
- * actions in a trailing right-aligned column.
+ * wrapper and no outer card, `showHeader: false`, `emptyMessage`, and the row
+ * actions grouped in a trailing ⋮ menu (`fact-row-actions`).
  *
  * Stateless: invoices in, one output per action out. The page owns the requests and
  * the modals.
@@ -25,7 +25,7 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
 @Component({
   selector: 'app-invoices-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, TableActionComponent],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   // Pastille « 3rd / Interco » : même dessin que sur la liste des affaires.
@@ -79,24 +79,10 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
         }
       </ng-template>
 
-      <!-- Conditional per row, so it cannot be config.actions: TableAction has no row
-           predicate (§6b rule 4). -->
+      <!-- Actions de la ligne dans un menu ⋮ : les entrées dépendent du statut de la
+           facture (_menu, construit dans rows()). -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          @if (row['_canApprove']) {
-            <fact-table-action icon="fact_check" [tooltip]="tips().approve" (action)="approve.emit(row['_raw'])" />
-          }
-          @if (row['_canEmit']) {
-            <fact-table-action icon="send" [tooltip]="tips().emit" (action)="emitInvoice.emit(row['_raw'])" />
-          }
-          @if (row['_canMarkSent']) {
-            <fact-table-action icon="mark_email_read" [tooltip]="tips().markSent" (action)="markSent.emit(row['_raw'])" />
-          }
-          @if (row['_canPay']) {
-            <fact-table-action icon="payments" [tooltip]="tips().payment" (action)="recordPayment.emit(row['_raw'])" />
-          }
-          <fact-table-action id="view" [tooltip]="tips().view" (action)="open.emit(row['id'])" />
-        </div>
+        <fact-row-actions [items]="row['_menu']" (itemClick)="onRowMenu(row, $event)" />
       </ng-template>
 
     </daf-data-table>
@@ -161,12 +147,8 @@ export class InvoicesTableSectionComponent {
       { key: 'type',      label: t('INVOICING.LIST.CARD.TYPE'),    type: 'text' },
       { key: 'statut',    label: t('INVOICING.LIST.TABLE.STATUS'), type: 'badge',  sortable: true },
       { key: 'date',      label: t('INVOICING.LIST.TABLE.DATE'),   type: 'custom', sortable: true },
-      // Never `clickable: true` on a projected actions column — that styles the cell as
-      // a link rather than an action (§6b rule 4).
-      // Largeur réelle, pas '1%' : avec les colonnes redimensionnables le tableau est en
-      // table-layout fixe, où 1 % ne fait que quelques pixels — les boutons débordaient sur
-      // la colonne Date / Échéance. 9.5rem = jusqu'à 3 boutons (ex. envoyée + paiement + voir).
-      { key: '_actions',  label: '', align: 'right', width: '9.5rem' },
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
     // Toutes triables, par le serveur (`manualSort`) : la liste est paginée côté serveur,
     // la clé de colonne part en `?sort=` et `InvoiceService.LIST_SORT_COLUMNS` la traduit.
@@ -176,8 +158,16 @@ export class InvoicesTableSectionComponent {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
 
+    const tips = this.tips();
     return this.invoices().map(inv => {
       const overdue = isOverdue(inv);
+      // Entrées du menu ⋮, dans l'ordre des anciennes icônes ; « Voir » toujours présent.
+      const menu: ActionMenuItem[] = [];
+      if (canApprove(inv))       menu.push({ id: 'approve',  icon: 'fact_check',      label: tips.approve });
+      if (canEmit(inv))          menu.push({ id: 'emit',     icon: 'send',            label: tips.emit });
+      if (canMarkSent(inv))      menu.push({ id: 'markSent', icon: 'mark_email_read', label: tips.markSent });
+      if (canRecordPayment(inv)) menu.push({ id: 'payment',  icon: 'payments',        label: tips.payment });
+      menu.push({ id: 'view', icon: 'visibility', label: tips.view });
       return {
         id:        inv.id,
         reference: inv.invoiceNumber || t('INVOICING.LIST.TABLE.DRAFT'),
@@ -206,10 +196,7 @@ export class InvoicesTableSectionComponent {
         _overdueLabel: overdue
           ? this.translate.instant('INVOICING.LIST.TABLE.OVERDUE_DAYS', { days: overdueDays(inv) })
           : '',
-        _canApprove:  canApprove(inv),
-        _canEmit:     canEmit(inv),
-        _canMarkSent: canMarkSent(inv),
-        _canPay:      canRecordPayment(inv),
+        _menu:        menu,
         _raw:         inv,
       };
     });
@@ -227,6 +214,17 @@ export class InvoicesTableSectionComponent {
       ...delegatedSort(untracked(this.sort)),
     };
   });
+
+  protected onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const inv = row['_raw'] as InvoiceListItem;
+    switch (item.id) {
+      case 'approve':  this.approve.emit(inv); break;
+      case 'emit':     this.emitInvoice.emit(inv); break;
+      case 'markSent': this.markSent.emit(inv); break;
+      case 'payment':  this.recordPayment.emit(inv); break;
+      case 'view':     this.open.emit(inv.id); break;
+    }
+  }
 
   protected onRowClick(row: TableRow): void {
     this.open.emit(row['id'] as number);

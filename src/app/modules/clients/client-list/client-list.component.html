@@ -83,7 +83,9 @@
       [emptyMessage]="'CLIENTS.LIST.EMPTY.TITLE' | translate"
       [sort]="sort()"
       (sortChange)="onSortChange($event)"
-      (open)="navigateToDetail($event)" />
+      [canEdit]="canEdit()"
+      (open)="navigateToDetail($event)"
+      (edit)="navigateToEdit($event)" />
   }
 
   <daf-pagination

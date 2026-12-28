@@ -10,7 +10,7 @@ import { InvoiceService } from '../../../invoicing/invoice.service';
 import { FinancePaths } from '../../../../core/finance-paths';
 import type {
   BadgeCell, FilterField, FilterResult, SearchToolbarFilterConfig,
-  TableColumn, TableConfig, TableRow, 
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { ExportService } from '../../../../core/export.service';
 
@@ -26,6 +26,7 @@ import { newestFirst, tableTools } from '../../../../shared/table-tools';
 import { ExcelExportButtonComponent } from '../../../../shared/excel-export-button.component';
 import { ToastService } from '../../../../core/toast.service';
 import { ExpenseFormComponent } from './expense-form.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../../shared/row-actions-menu.component';
 
 /** Jour local 'YYYY-MM-DD' — jamais `toISOString()`, qui décale d'un jour en UTC. */
 function toIsoDay(d: Date): string {
@@ -48,7 +49,7 @@ function toIsoDay(d: Date): string {
   selector: 'app-expense-history',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ExcelExportButtonComponent, TranslatePipe, SearchToolbarComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ExpenseFormComponent],
+  imports: [ExcelExportButtonComponent, TranslatePipe, SearchToolbarComponent, DataTableComponent, DafCellDirective, FormFieldComponent, ExpenseFormComponent, RowActionsMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -77,6 +78,10 @@ function toIsoDay(d: Date): string {
           } @else {
             —
           }
+        </ng-template>
+        <!-- Actions de la ligne (valider, modifier, refuser, supprimer, restaurer) : menu ⋮. -->
+        <ng-template dafCell="_actions" let-row>
+          <fact-row-actions [actions]="rowActions()" [row]="row" />
         </ng-template>
       </daf-data-table>
     </div>
@@ -301,6 +306,7 @@ export class ExpenseHistoryComponent implements OnInit {
         key: 'deletedAt', label: t('COL_DELETED_AT'), type: 'text' as const, sortable: true,
         sortAccessor: (row: TableRow) => src(row).deletedAt ?? null,
       }] : []),
+      rowMenuColumn(),
     ];
   });
 
@@ -366,50 +372,56 @@ export class ExpenseHistoryComponent implements OnInit {
       loading:      this.loading(),
       emptyMessage: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.EMPTY'),
       ...tableTools(this.translate),
-      actions: [
-        {
-          id: 'validate',
-          icon: 'check_circle',
-          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.VALIDATE'),
-          hidden: (row: TableRow) =>
-            !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE'
-            || !!(row['_raw'] as ExpenseDto).deleted,
-          onClick: (row: TableRow) => this.validate(row['_raw'] as ExpenseDto),
-        },
-        {
-          id: 'edit',
-          icon: 'edit',
-          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.EDIT'),
-          hidden: (row: TableRow) => !this.canEdit(row['_raw'] as ExpenseDto),
-          onClick: (row: TableRow) => this.requestEdit(row['_raw'] as ExpenseDto),
-        },
-        {
-          id: 'refuse',
-          icon: 'cancel',
-          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.REFUSE'),
-          hidden: (row: TableRow) =>
-            !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE'
-            || !!(row['_raw'] as ExpenseDto).deleted,
-          onClick: (row: TableRow) => this.openRefuse(row['_raw'] as ExpenseDto),
-        },
-        {
-          id: 'delete',
-          icon: 'delete',
-          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.DELETE'),
-          hidden: (row: TableRow) => !this.canDelete(row['_raw'] as ExpenseDto),
-          onClick: (row: TableRow) => this.confirmDelete(row['_raw'] as ExpenseDto),
-        },
-        {
-          // Visible seulement sur les lignes supprimées (filtre « Afficher les frais supprimés »).
-          id: 'restore',
-          icon: 'restore_from_trash',
-          tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.RESTORE'),
-          hidden: (row: TableRow) => !(row['_raw'] as ExpenseDto).deleted
-            || !this.store.hasPermission('FACT_RESTORE_DELETED'),
-          onClick: (row: TableRow) => this.confirmRestore(row['_raw'] as ExpenseDto),
-        },
-      ],
     };
+  });
+
+  /** Actions d'une ligne, regroupées dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id: 'validate',
+        icon: 'check_circle',
+        tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.VALIDATE'),
+        hidden: (row: TableRow) =>
+          !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE'
+          || !!(row['_raw'] as ExpenseDto).deleted,
+        onClick: (row: TableRow) => this.validate(row['_raw'] as ExpenseDto),
+      },
+      {
+        id: 'edit',
+        icon: 'edit',
+        tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.EDIT'),
+        hidden: (row: TableRow) => !this.canEdit(row['_raw'] as ExpenseDto),
+        onClick: (row: TableRow) => this.requestEdit(row['_raw'] as ExpenseDto),
+      },
+      {
+        id: 'refuse',
+        icon: 'cancel',
+        tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.REFUSE'),
+        hidden: (row: TableRow) =>
+          !this.canValidate() || (row['_raw'] as ExpenseDto).statut !== 'EN_ATTENTE'
+          || !!(row['_raw'] as ExpenseDto).deleted,
+        onClick: (row: TableRow) => this.openRefuse(row['_raw'] as ExpenseDto),
+      },
+      {
+        id: 'delete',
+        icon: 'delete',
+        variant: 'danger',
+        tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.DELETE'),
+        hidden: (row: TableRow) => !this.canDelete(row['_raw'] as ExpenseDto),
+        onClick: (row: TableRow) => this.confirmDelete(row['_raw'] as ExpenseDto),
+      },
+      {
+        // Visible seulement sur les lignes supprimées (filtre « Afficher les frais supprimés »).
+        id: 'restore',
+        icon: 'restore_from_trash',
+        tooltip: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.RESTORE'),
+        hidden: (row: TableRow) => !(row['_raw'] as ExpenseDto).deleted
+          || !this.store.hasPermission('FACT_RESTORE_DELETED'),
+        onClick: (row: TableRow) => this.confirmRestore(row['_raw'] as ExpenseDto),
+      },
+    ];
   });
 
   // ── Export Excel (généré par le backend, AffaireExportController) ───────────

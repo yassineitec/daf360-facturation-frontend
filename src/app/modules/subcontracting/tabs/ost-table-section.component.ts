@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
-  AvatarCell, BadgeCell, DafCellDirective, DataTableComponent, ProgressBarComponent,
+  ActionMenuItem, AvatarCell, BadgeCell, DafCellDirective, DataTableComponent, ProgressBarComponent,
   TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { OSTDto } from '../subcontracting.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
-import { TableActionComponent } from '../../../shared/table-action.component';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { tableTools } from '../../../shared/table-tools';
 import {
   OST_BADGE_VARIANT, budgetPct, budgetVariant, initials, isOver, ostStatutKey,
@@ -15,15 +15,15 @@ import {
 
 /**
  * List view of the Ordres ST tab on the house table style (UI-PLAYBOOK §6b): no
- * wrapper and no outer card, `showHeader: false`, `emptyMessage`, icon-only row
- * actions in a trailing right-aligned column.
+ * wrapper and no outer card, `showHeader: false`, `emptyMessage`, and the row
+ * actions grouped in a trailing ⋮ menu (`fact-row-actions`).
  *
  * Stateless: orders in, one output per action out.
  */
 @Component({
   selector: 'app-ost-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective, ProgressBarComponent, TableActionComponent],
+  imports: [DataTableComponent, DafCellDirective, ProgressBarComponent, RowActionsMenuComponent],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
   template: `
@@ -47,16 +47,10 @@ import {
         </div>
       </ng-template>
 
-      <!-- Conditional per row and permission-gated, so it cannot be config.actions:
-           TableAction has no row predicate (§6b rule 4). -->
+      <!-- Actions de la ligne dans un menu ⋮ : l'export CSV est grisé pendant son
+           téléchargement (_menu, construit dans rows()). -->
       <ng-template dafCell="_actions" let-row>
-        <div class="flex items-center justify-end gap-2">
-          <fact-table-action icon="download" [tooltip]="tips().csv"
-                             [loading]="exportingId() === row['id']"
-                             (action)="exportCsv.emit(row['_raw'])" />
-          <fact-table-action icon="payments" [tooltip]="tips().costs"
-                             (action)="costs.emit(row['_raw'])" />
-        </div>
+        <fact-row-actions [items]="row['_menu']" (itemClick)="onRowMenu(row, $event)" />
       </ng-template>
 
     </daf-data-table>
@@ -106,18 +100,24 @@ export class OstTableSectionComponent {
       { key: 'threshold',   label: t('SUBCONTRACTING.OST.CARD.THRESHOLD'),   type: 'text', align: 'right', sortable: true,
         sortAccessor: row => (row['_raw'] as OSTDto).alerteDepassementPct },
       { key: 'statut',     label: t('SUBCONTRACTING.OST.TABLE.STATUS'),     type: 'badge',  sortable: true },
-      // Largeur réelle, pas '1%' : en table-layout fixe (colonnes redimensionnables) 1 % ne
-      // fait que quelques pixels et les boutons débordaient sur la colonne voisine.
-      { key: '_actions',    label: '', align: 'right', width: '12rem' }, // jusqu'à 4 boutons
+      // Menu ⋮ des actions de ligne.
+      rowMenuColumn(),
     ];
   });
 
   protected readonly rows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
+    const tips = this.tips();
+    const exportingId = this.exportingId();
 
     return this.ordres().map(o => {
       const pct = budgetPct(o);
+      // Entrées du menu ⋮, dans l'ordre des anciennes icônes.
+      const menu: ActionMenuItem[] = [
+        { id: 'csv',   icon: 'download', label: tips.csv, disabled: exportingId === o.id },
+        { id: 'costs', icon: 'payments', label: tips.costs },
+      ];
       return {
         id:        o.id,
         reference: o.referenceOst,
@@ -141,6 +141,7 @@ export class OstTableSectionComponent {
         _pctLabel:   `${Math.round(pct)} %`,
         _barVariant: budgetVariant(o),
         _over:       isOver(o),
+        _menu:       menu,
         _raw:        o,
       };
     });
@@ -154,6 +155,14 @@ export class OstTableSectionComponent {
     emptyMessage: this.emptyMessage(),
     ...tableTools(this.translate),
   }));
+
+  protected onRowMenu(row: TableRow, item: ActionMenuItem): void {
+    const o = row['_raw'] as OSTDto;
+    switch (item.id) {
+      case 'csv':   this.exportCsv.emit(o); break;
+      case 'costs': this.costs.emit(o); break;
+    }
+  }
 
   /** A row click opens the costs drawer — the same thing the payments action does. */
   protected onRowClick(row: TableRow): void {

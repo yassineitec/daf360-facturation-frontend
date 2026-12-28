@@ -225,17 +225,10 @@
                 [rows]="attachmentRows()"
                 [config]="attachmentConfig()">
 
+                <!-- Menu ⋮ : Télécharger, Supprimer (brouillon + droit de gestion). -->
                 <ng-template dafCell="_actions" let-row>
-                  <div class="flex items-center justify-end gap-2">
-                    <fact-table-action icon="download"
-                      [tooltip]="'COST.DETAIL.ATTACHMENTS.DOWNLOAD' | translate"
-                      (action)="downloadAttachment(row['_raw'])" />
-                    @if (canDeleteAttachments()) {
-                      <fact-table-action id="delete" variant="danger"
-                        [tooltip]="'COST.DETAIL.ATTACHMENTS.DELETE' | translate"
-                        (action)="confirmDeleteAttachment(row['_raw'])" />
-                    }
-                  </div>
+                  <fact-row-actions [items]="attachmentMenu()"
+                    (itemClick)="onAttachmentMenu(row['_raw'], $event)" />
                 </ng-template>
 
               </daf-data-table>
@@ -593,16 +586,11 @@
         [config]="ledgerConfig()"
         (rowClick)="onLedgerRowClick($event)">
 
-      <ng-template dafCell="actions" let-row>
+      <!-- Menu ⋮ des lignes de règlement : Modifier, Supprimer. -->
+      <ng-template dafCell="_actions" let-row>
         @if (row['_reglementId']) {
-          <div class="flex items-center gap-1 justify-end">
-            <fact-table-action id="edit" icon="edit"
-              [tooltip]="'COST.DETAIL.LEDGER.EDIT_REGLEMENT' | translate"
-              (action)="openEditReglement(row['_reglementId'])" />
-            <fact-table-action id="delete" variant="danger"
-              [tooltip]="'COST.DETAIL.LEDGER.DELETE_REGLEMENT' | translate"
-              (action)="confirmDeleteReglement(row['_reglementId'])" />
-          </div>
+          <fact-row-actions [items]="reglementMenu()"
+            (itemClick)="onReglementMenu(row['_reglementId'], $event)" />
         }
       </ng-template>
 

@@ -11,7 +11,7 @@ import {
   FilterField, FilterResult, FormFieldComponent, MetricCardComponent, MetricCardOptions, MetricDelta,
   ModalRef, ModalService, PageComponent, PageHeaderComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, SelectComponent, SelectOption,
-  TableColumn, TableConfig, TableRow, ToolbarToggleOption,
+  TableAction, TableColumn, TableConfig, TableRow, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PlPeriodCardsSectionComponent } from './pl-period-cards-section.component';
 import { PlActionsMenuComponent, PlActionsMenuItem } from './pl-actions-menu.component';
@@ -23,6 +23,7 @@ import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { flagDataUri } from '../../shared/country-flags';
 import { MonthCalendarComponent, MonthCalendarTaken } from '../../shared/month-calendar.component';
 import { tableTools } from '../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { UserStore } from '../../core/user.store';
 import { ToastService } from '../../core/toast.service';
 import { CurrencyContextService } from '../../core/currency-context.service';
@@ -112,7 +113,7 @@ const GUIDE_STEPS: GuideStep[] = [
     DataTableComponent, DafCellDirective,
     FormFieldComponent, SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
-    PageGuideComponent,
+    PageGuideComponent, RowActionsMenuComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -592,6 +593,7 @@ export class ReportingListComponent implements OnInit {
         sortAccessor: (row: TableRow) => row['_ebitdaSort'] as number },
       { key: 'ebitdaPct',    label: t('REPORTING.TABLE.EBITDA_PCT'), type: 'custom', sortable: true, align: 'right',
         sortAccessor: (row: TableRow) => row['_ebitdaPctSort'] as number },
+      rowMenuColumn(),
     ];
   });
 
@@ -670,56 +672,61 @@ export class ReportingListComponent implements OnInit {
       loading:      this.loading(),
       skeletonRows: 8,
       emptyMessage: this.translate.instant(filtered ? 'REPORTING.DETAIL.TOOLBAR.NO_MATCH' : 'REPORTING.EMPTY'),
-      // "Clôturer" and "Générer le rapport" as built-in row actions at the end of the row
-      // (they used to be full buttons inside the status / report cells). `hidden` keeps each
-      // to the rows where it applies — `_canClose`: OPEN period + FACT_MANAGE_COST;
-      // `_canGenerate`: CLOSED period without report + FACT_MANAGE_PL_REPORT — and the lib
-      // draws and styles the buttons, no projected column needed.
-      actions: [{
-        id:       'close',
-        icon:     'lock',
-        tooltip:  this.translate.instant('REPORTING.CLOSE_PERIOD'),
-        hidden:   row => !row['_canClose'],
-        disabled: row => this.closingId() === row['id'],
-        onClick:  row => this.openClosePeriod(row['_period'] as PlPeriodDto),
-      }, {
-        id:       'generate',
-        icon:     'auto_awesome',
-        tooltip:  this.translate.instant('REPORTING.GENERATE'),
-        hidden:   row => !row['_canGenerate'],
-        disabled: () => this.generatingId() != null,
-        onClick:  row => this.onGenerate(row['_period'] as PlPeriodDto),
-      }, {
-        id:       'edit',
-        icon:     'edit',
-        tooltip:  this.translate.instant('REPORTING.EDIT_REPORT'),
-        hidden:   row => !row['_canEdit'],
-        onClick:  row => this.onReportAction('edit', row),
-      }, {
-        id:       'archive',
-        icon:     'inventory_2',
-        tooltip:  this.translate.instant('REPORTING.ARCHIVE'),
-        hidden:   row => !row['_canArchive'],
-        disabled: () => this.archivingId() != null,
-        onClick:  row => this.onReportAction('archive', row),
-      }, {
-        id:       'unarchive',
-        icon:     'unarchive',
-        tooltip:  this.translate.instant('REPORTING.UNARCHIVE'),
-        hidden:   row => !row['_canUnarchive'],
-        disabled: () => this.archivingId() != null,
-        onClick:  row => this.onReportAction('unarchive', row),
-      }, {
-        id:       'delete',
-        icon:     'delete',
-        variant:  'danger',
-        tooltip:  this.translate.instant('REPORTING.DELETE'),
-        hidden:   row => !row['_canDelete'],
-        disabled: () => this.archivingId() != null,
-        onClick:  row => this.onReportAction('delete', row),
-      }],
       ...tableTools(this.translate),
     };
+  });
+
+  /** "Clôturer", "Générer le rapport" and the report's Modifier / Archiver / Restaurer /
+   *  Supprimer, in the row's ⋮ menu (column `_actions`, projected
+   *  `<fact-row-actions>`; they used to be full buttons inside the status / report cells).
+   *  `hidden` keeps each to the rows where it applies — `_canClose`: OPEN period +
+   *  FACT_MANAGE_COST; `_canGenerate`: CLOSED period without report + FACT_MANAGE_PL_REPORT;
+   *  a row with none shows no menu. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
+      id:       'close',
+      icon:     'lock',
+      tooltip:  this.translate.instant('REPORTING.CLOSE_PERIOD'),
+      hidden:   row => !row['_canClose'],
+      disabled: row => this.closingId() === row['id'],
+      onClick:  row => this.openClosePeriod(row['_period'] as PlPeriodDto),
+    }, {
+      id:       'generate',
+      icon:     'auto_awesome',
+      tooltip:  this.translate.instant('REPORTING.GENERATE'),
+      hidden:   row => !row['_canGenerate'],
+      disabled: () => this.generatingId() != null,
+      onClick:  row => this.onGenerate(row['_period'] as PlPeriodDto),
+    }, {
+      id:       'edit',
+      icon:     'edit',
+      tooltip:  this.translate.instant('REPORTING.EDIT_REPORT'),
+      hidden:   row => !row['_canEdit'],
+      onClick:  row => this.onReportAction('edit', row),
+    }, {
+      id:       'archive',
+      icon:     'inventory_2',
+      tooltip:  this.translate.instant('REPORTING.ARCHIVE'),
+      hidden:   row => !row['_canArchive'],
+      disabled: () => this.archivingId() != null,
+      onClick:  row => this.onReportAction('archive', row),
+    }, {
+      id:       'unarchive',
+      icon:     'unarchive',
+      tooltip:  this.translate.instant('REPORTING.UNARCHIVE'),
+      hidden:   row => !row['_canUnarchive'],
+      disabled: () => this.archivingId() != null,
+      onClick:  row => this.onReportAction('unarchive', row),
+    }, {
+      id:       'delete',
+      icon:     'delete',
+      variant:  'danger',
+      tooltip:  this.translate.instant('REPORTING.DELETE'),
+      hidden:   row => !row['_canDelete'],
+      disabled: () => this.archivingId() != null,
+      onClick:  row => this.onReportAction('delete', row),
+    }];
   });
 
   onRowClick(row: TableRow): void {

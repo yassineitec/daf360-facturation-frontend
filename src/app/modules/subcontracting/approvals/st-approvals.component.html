@@ -129,15 +129,9 @@
             <span class="cell-muted cell-nowrap">{{ row['submitted'] }}</span>
           </ng-template>
 
+          <!-- Actions de la ligne dans un menu ⋮ (valider, refuser, ouvrir l'affaire). -->
           <ng-template dafCell="_actions" let-row>
-            <div class="flex items-center justify-end gap-2" (click)="$event.stopPropagation()">
-              <fact-table-action icon="task_alt" [disabled]="busy()"
-                [tooltip]="'SUBCONTRACTING.WF.ACTION.APPROVE' | translate" (action)="approve(raw(row))" />
-              <fact-table-action data-action="reject" icon="block" variant="danger" [disabled]="busy()"
-                [tooltip]="'SUBCONTRACTING.WF.ACTION.REJECT' | translate" (action)="startReject(raw(row))" />
-              <fact-table-action icon="open_in_new"
-                [tooltip]="'SUBCONTRACTING.APPROVALS.OPEN' | translate" (action)="open(raw(row))" />
-            </div>
+            <fact-row-actions [items]="rowMenu()" (itemClick)="onRowMenu(raw(row), $event)" />
           </ng-template>
 
         </daf-data-table>

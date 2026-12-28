@@ -19,8 +19,10 @@ import { CostInvoiceSort, CostLinesTableSectionComponent } from './cost-lines-ta
 import { CostSupplierCardsSectionComponent } from './cost-supplier-cards-section.component';
 import { ReglementModalComponent } from '../modals/reglement-modal.component';
 import {
-  invoiceCategories, invoicePayableAmount,
+  costPeriod, invoiceCategories, invoicePayableAmount,
 } from './cost-invoice-display';
+import { CurrencyContextService } from '../../../core/currency-context.service';
+import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
 import { CostLinesStateService } from './cost-lines-state.service';
 import { ExportService } from '../../../core/export.service';
 import { HeaderPaysService } from '../../../core/header-pays.service';
@@ -35,6 +37,12 @@ type ViewMode = 'grid' | 'list' | 'supplier';
 function toIsoDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Valeur d'un `multiselect` du panneau Filtres (ou d'un ancien état à valeur unique) → liste. */
+function asList(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((s): s is string => typeof s === 'string' && s !== '');
+  return typeof v === 'string' && v ? [v] : [];
 }
 
 /**
@@ -83,9 +91,8 @@ export class CostLinesComponent implements OnInit {
 
   /**
    * Export généré par le backend (CostListExportController). Vues cartes / tableau : TOUTES
-   * les factures de l'entité — le serveur rejoue le statut, la recherche, la catégorie, la
-   * période, les montants et le tri, alors qu'à l'écran ces filtres (sauf le statut) ne
-   * portent que sur la page chargée. Vue « Par fournisseur » : une ligne par fournisseur.
+   * les factures de l'entité, avec les mêmes filtres que la liste (statut, recherche,
+   * catégorie, période, montants) et le même tri. Vue « Par fournisseur » : une ligne par fournisseur.
    */
   exportExcel(): void {
     const paysId = this.paysId();
@@ -96,11 +103,7 @@ export class CostLinesComponent implements OnInit {
       return;
     }
     this.exportSvc.download(
-      this.exportSvc.costInvoices(paysId, {
-        status:     this.statusFilter() || null,
-        ...this.serverFilters(),
-        sort:       this.sortParam(),
-      }),
+      this.exportSvc.costInvoices(paysId, { ...this.serverFilters(), sort: this.sortParam() }),
       `Couts_${day}.xlsx`, this.exporting);
   }
 
@@ -138,14 +141,20 @@ export class CostLinesComponent implements OnInit {
   page     = signal(0);
   size     = signal(25);
 
-  statusFilter    = signal('');
-  categoryFilter  = signal('');
-  /** Envoyés au serveur avec la recherche et la catégorie (GET /cost-invoices). */
+  /** Sélection multiple ([] = tous) — envoyées à GET /cost-invoices. */
+  statusFilter    = signal<string[]>([]);
+  categoryFilter  = signal<string[]>([]);
+  /** Envoyés à GET /cost-invoices avec la recherche (voir serverFilters). */
   dateRangeFilter = signal<Date[] | null>(null);
   amountMinFilter = signal('');
   amountMaxFilter = signal('');
   searchText      = signal('');
   viewMode        = signal<ViewMode>('grid');
+  /** Vue « Par fournisseur » : filtres côté client sur les cartes chargées (l'agrégat
+   *  serveur ne prend ni recherche ni filtre). Total = le TTC affiché sur la carte. */
+  supplierTotalMinFilter = signal('');
+  supplierTotalMaxFilter = signal('');
+  supplierCountMinFilter = signal('');
 
   /**
    * Tri serveur choisi dans l'en-tête du tableau : `sort` tel qu'affiché (graine de la
@@ -176,6 +185,9 @@ export class CostLinesComponent implements OnInit {
       page:       this.page(),
       size:       this.size(),
       viewMode:   this.viewMode(),
+      supplierTotalMin: this.supplierTotalMinFilter(),
+      supplierTotalMax: this.supplierTotalMaxFilter(),
+      supplierCountMin: this.supplierCountMinFilter(),
     });
   });
 
@@ -187,8 +199,8 @@ export class CostLinesComponent implements OnInit {
     const s = this.listState.restore();
     if (!s) return;
     this.searchText.set(s.searchText);
-    this.statusFilter.set(s.status);
-    this.categoryFilter.set(s.category);
+    this.statusFilter.set(asList(s.status));
+    this.categoryFilter.set(asList(s.category));
     this.dateRangeFilter.set(s.dateRange);
     this.amountMinFilter.set(s.amountMin);
     this.amountMaxFilter.set(s.amountMax);
@@ -197,6 +209,9 @@ export class CostLinesComponent implements OnInit {
     this.page.set(s.page);
     this.size.set(s.size);
     this.viewMode.set(s.viewMode);
+    this.supplierTotalMinFilter.set(s.supplierTotalMin ?? '');
+    this.supplierTotalMaxFilter.set(s.supplierTotalMax ?? '');
+    this.supplierCountMinFilter.set(s.supplierCountMin ?? '');
   }
 
   /** "By supplier" cards view -- loaded lazily, the first time the toggle switches to
@@ -206,6 +221,40 @@ export class CostLinesComponent implements OnInit {
   supplierSummaries        = signal<SupplierCostSummaryDto[]>([]);
   supplierSummariesLoading = signal(false);
   supplierSummariesLoaded  = signal(false);
+
+  /** Cartes fournisseurs après recherche (nom, code) et filtres de la vue. La carte
+   *  « Sans fournisseur » se cherche par son libellé traduit. */
+  readonly visibleSupplierSummaries = computed<SupplierCostSummaryDto[]>(() => {
+    this.translate.currentLang();
+    const q = this.searchText().toLowerCase().trim();
+    const num = (v: string) => {
+      const n = v.trim() ? Number(v.replace(',', '.')) : NaN;
+      return Number.isFinite(n) ? n : null;
+    };
+    const totalMin = num(this.supplierTotalMinFilter());
+    const totalMax = num(this.supplierTotalMaxFilter());
+    const countMin = num(this.supplierCountMinFilter());
+    const noSupplier = this.translate.instant('COST.LINES.NO_SUPPLIER_CARD');
+    return this.supplierSummaries().filter(s => {
+      if (q) {
+        const hay = `${s.supplierName ?? noSupplier} ${s.supplierCode ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const total = s.totalGrossEur ?? 0;
+      if (totalMin != null && total < totalMin) return false;
+      if (totalMax != null && total > totalMax) return false;
+      if (countMin != null && s.invoiceCount < countMin) return false;
+      return true;
+    });
+  });
+
+  /** Message vide de la vue fournisseur : « aucune carte » ou « rien ne correspond ». */
+  readonly supplierEmptyMessage = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant(this.supplierSummaries().length
+      ? 'COST.LINES.SUPPLIER_VIEW_NO_MATCH'
+      : 'COST.LINES.SUPPLIER_VIEW_EMPTY');
+  });
 
   isLoading   = signal(false);
   serverError = signal<string | null>(null);
@@ -259,10 +308,41 @@ export class CostLinesComponent implements OnInit {
     return options;
   });
 
-  /** La page chargée telle quelle : recherche, catégorie, période et montants sont appliqués
-   *  par le serveur (GET /cost-invoices) sur TOUT le jeu de résultats ; total et pagination
-   *  viennent de la même réponse. */
+  /** La page renvoyée par le serveur, déjà filtrée : recherche, statut, catégorie, période
+   *  et montants sont appliqués par GET /cost-invoices sur TOUTES les factures, avant la
+   *  pagination — le total et les pages portent donc sur le résultat filtré. */
   readonly visibleInvoices = computed<CostInvoiceDto[]>(() => this.invoices());
+
+  /** Filtres du panneau et recherche, au format des paramètres de GET /cost-invoices
+   *  (et de l'export, qui rejoue les mêmes). `daterange` émet `[début, fin]`, bornes incluses. */
+  private serverFilters() {
+    const range = this.dateRangeFilter();
+    const num = (v: string) => {
+      const n = v.trim() ? Number(v.replace(',', '.')) : NaN;
+      return Number.isFinite(n) ? n : null;
+    };
+    return {
+      statuses:    this.statusFilter(),
+      search:      this.searchText().trim() || null,
+      categoryIds: this.categoryFilter().map(Number).filter(Number.isFinite),
+      dateFrom:   range && range.length >= 2 ? toIsoDay(range[0]) : null,
+      dateTo:     range && range.length >= 2 ? toIsoDay(range[1]) : null,
+      amountMin:  num(this.amountMinFilter()),
+      amountMax:  num(this.amountMaxFilter()),
+    };
+  }
+
+  /** Recherche de la vue factures : chaque frappe (après le debounce) relance la page 0. */
+  onInvoiceSearch(value: string): void {
+    if ((value ?? '') === this.searchText()) return;
+    this.searchText.set(value ?? '');
+    this.page.set(0);
+    this.load();
+  }
+
+  /** Texte de la dernière liste chargée — la recherche de la vue « Par fournisseur » partage
+   *  le même champ sans recharger les factures ; au retour on recharge si elle a changé. */
+  private loadedSearch = '';
 
   /** KPI tiles count INVOICES (of the loaded page), not lines. */
   draftCount    = computed(() => this.invoices().filter(i => i.status === 'DRAFT').length);
@@ -271,12 +351,48 @@ export class CostLinesComponent implements OnInit {
     this.invoices().filter(i => ['APPROVED', 'VALIDATED', 'PARTIALLY_PAID', 'POSTED'].includes(i.status)).length,
   );
 
+  /**
+   * Montants totaux HT / TTC des factures affichées (page chargée + recherche et filtres),
+   * annulées et rejetées exclues. Chaque facture est convertie dans la devise d'affichage
+   * au taux du mois de sa période, comme ses colonnes HT / TTC ; « ≈ » si un taux manque.
+   */
+  private readonly rates           = inject(CurrencyRateService);
+  private readonly currencyContext = inject(CurrencyContextService);
+  private totalAmount(pick: (inv: CostInvoiceDto) => number | null | undefined): string {
+    const target = this.displayCurrency.selectedCurrency();
+    let sum = 0;
+    let approximate = false;
+    for (const inv of this.visibleInvoices()) {
+      if (inv.status === 'CANCELLED' || inv.status === 'REJECTED') continue;
+      const amount = pick(inv);
+      if (amount == null) continue;
+      const source = (inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR').toUpperCase();
+      const at = costPeriod(inv);
+      sum += this.rates.convert(amount, source, target, at);
+      if (source !== target.toUpperCase()
+          && (this.rates.needsFallbackRate(source, at) || this.rates.needsFallbackRate(target, at))) {
+        approximate = true;
+      }
+    }
+    const prefix = approximate ? '≈ ' : '';
+    try {
+      return prefix + new Intl.NumberFormat('fr-FR', { style: 'currency', currency: target }).format(sum);
+    } catch {
+      const digits = currencyFractionDigits(target);
+      return `${prefix}${sum.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${target}`;
+    }
+  }
+  totalHt  = computed(() => this.totalAmount(inv => inv.netAmountLocal));
+  totalTtc = computed(() => this.totalAmount(inv => inv.grossAmountLocal));
+
   readonly totalPagesCount = computed(() => Math.ceil(this.total() / this.size()) || 1);
 
   /** Complete literal Tailwind classes on lib tokens (UI-PLAYBOOK §3/§4). */
   readonly kpiDrafts   : MetricCardOptions = { icon: 'edit_note',        iconColor: 'text-primary', iconBg: 'bg-primary/10' };
   readonly kpiPending  : MetricCardOptions = { icon: 'pending_actions',  iconColor: 'text-warning', iconBg: 'bg-warning/10' };
   readonly kpiApproved : MetricCardOptions = { icon: 'check_circle',     iconColor: 'text-teal',    iconBg: 'bg-teal/10'    };
+  readonly kpiTotalHt  : MetricCardOptions = { icon: 'payments',         iconColor: 'text-primary',   iconBg: 'bg-primary/10'   };
+  readonly kpiTotalTtc : MetricCardOptions = { icon: 'receipt_long',     iconColor: 'text-secondary', iconBg: 'bg-secondary/10' };
 
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
     this.translate.currentLang();
@@ -295,7 +411,7 @@ export class CostLinesComponent implements OnInit {
       {
         name: 'status',
         label: t('COST.LINES.STATUS_FILTER_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.LINES.STATUS_FILTER_PLACEHOLDER'),
         // Keys, not COST_STATUS_CONFIG's hardcoded French labels.
         options: Object.keys(COST_STATUS_CONFIG).map(value => ({ value, label: t(statusKey(value)) })),
@@ -303,7 +419,7 @@ export class CostLinesComponent implements OnInit {
       {
         name: 'category',
         label: t('COST.LINES.CATEGORY_FILTER_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.LINES.CATEGORY_FILTER_PLACEHOLDER'),
         searchable: true,
         options: this.invoiceCategoryOptions(),
@@ -339,14 +455,65 @@ export class CostLinesComponent implements OnInit {
       triggerLabel: t('COST.LINES.FILTERS'),
       // Seeded once, in the panel's internal shape — a select is a string[] (§10b).
       initialValues: {
-        status:     this.statusFilter()   ? [this.statusFilter()]   : [],
-        category:   this.categoryFilter() ? [this.categoryFilter()] : [],
+        status:     this.statusFilter(),
+        category:   this.categoryFilter(),
         dateRange:  this.dateRangeFilter(),
         amountMin:  this.amountMinFilter(),
         amountMax:  this.amountMaxFilter(),
       },
     };
   });
+
+  /** Panneau Filtres de la vue « Par fournisseur » — sa propre toolbar (le panneau ne lit
+   *  `initialValues` qu'une fois, d'où une toolbar par vue plutôt que des champs qui changent). */
+  readonly supplierFilterFields = computed<FilterField[]>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return [
+      {
+        name: 'totalMin',
+        label: t('COST.LINES.SUPPLIER_TOTAL_MIN_FILTER_LABEL'),
+        type: 'text',
+        placeholder: t('COST.LINES.AMOUNT_MIN_FILTER_PLACEHOLDER'),
+      },
+      {
+        name: 'totalMax',
+        label: t('COST.LINES.SUPPLIER_TOTAL_MAX_FILTER_LABEL'),
+        type: 'text',
+        placeholder: t('COST.LINES.AMOUNT_MAX_FILTER_PLACEHOLDER'),
+      },
+      {
+        name: 'countMin',
+        label: t('COST.LINES.SUPPLIER_COUNT_MIN_FILTER_LABEL'),
+        type: 'text',
+        placeholder: t('COST.LINES.AMOUNT_MIN_FILTER_PLACEHOLDER'),
+      },
+    ];
+  });
+
+  readonly supplierFilterConfig = computed<SearchToolbarFilterConfig>(() => {
+    this.translate.currentLang();
+    const t = (key: string) => this.translate.instant(key);
+    return {
+      title:        t('COST.LINES.FILTERS'),
+      applyLabel:   t('COST.LINES.FILTER_APPLY'),
+      cancelLabel:  t('COST.LINES.FILTER_CANCEL'),
+      resetLabel:   t('COST.LINES.FILTER_RESET'),
+      triggerLabel: t('COST.LINES.FILTERS'),
+      initialValues: {
+        totalMin: this.supplierTotalMinFilter(),
+        totalMax: this.supplierTotalMaxFilter(),
+        countMin: this.supplierCountMinFilter(),
+      },
+    };
+  });
+
+  /** Purement local : les cartes sont déjà toutes chargées, rien à recharger. */
+  applySupplierFilters(result: FilterResult): void {
+    this.supplierTotalMinFilter.set((result['totalMin'] as string | null) ?? '');
+    this.supplierTotalMaxFilter.set((result['totalMax'] as string | null) ?? '');
+    this.supplierCountMinFilter.set((result['countMin'] as string | null) ?? '');
+  }
 
   ngOnInit(): void {
     this.restoreState();
@@ -362,13 +529,13 @@ export class CostLinesComponent implements OnInit {
     const seq = ++this.loadSeq;
     this.isLoading.set(true);
     this.serverError.set(null);
+    this.loadedSearch = this.searchText();
     this.svc.getCostInvoices({
       paysId,
-      status: this.statusFilter() || null,
+      ...this.serverFilters(),
       page:   this.page(),
       size:   this.size(),
       sort:   this.sortParam(),
-      ...this.serverFilters(),
     }).subscribe({
       next: p => {
         if (seq !== this.loadSeq) return;
@@ -390,34 +557,9 @@ export class CostLinesComponent implements OnInit {
     });
   }
 
-  /** Filtres envoyés au serveur (null = ignoré) — mêmes valeurs que l'export Excel. */
-  private serverFilters() {
-    const range = this.dateRangeFilter();
-    const num = (v: string) => {
-      const n = v.trim() ? Number(v) : NaN;
-      return Number.isFinite(n) ? n : null;
-    };
-    return {
-      search:     this.searchText().trim() || null,
-      categoryId: this.categoryFilter() ? Number(this.categoryFilter()) : null,
-      dateFrom:   range && range.length >= 2 ? toIsoDay(range[0]) : null,
-      dateTo:     range && range.length >= 2 ? toIsoDay(range[1]) : null,
-      amountMin:  num(this.amountMinFilter()),
-      amountMax:  num(this.amountMaxFilter()),
-    };
-  }
-
-  /** Texte libre (déjà temporisé par la barre de recherche) : nouvelle recherche serveur, page 1. */
-  onSearch(text: string): void {
-    if (text === this.searchText()) return;
-    this.searchText.set(text);
-    this.page.set(0);
-    this.load();
-  }
-
   applyFilters(result: FilterResult): void {
-    this.statusFilter.set((result['status'] as string | null) ?? '');
-    this.categoryFilter.set((result['category'] as string | null) ?? '');
+    this.statusFilter.set(asList(result['status']));
+    this.categoryFilter.set(asList(result['category']));
     this.dateRangeFilter.set((result['dateRange'] as Date[] | null) ?? null);
     this.amountMinFilter.set((result['amountMin'] as string | null) ?? '');
     this.amountMaxFilter.set((result['amountMax'] as string | null) ?? '');
@@ -458,6 +600,11 @@ export class CostLinesComponent implements OnInit {
     this.viewMode.set(mode);
     if (mode === 'supplier' && !this.supplierSummariesLoaded() && !this.supplierSummariesLoading()) {
       this.loadSupplierSummaries();
+    }
+    // Recherche changée dans la vue « Par fournisseur » : la liste des factures est périmée.
+    if (mode !== 'supplier' && this.searchText() !== this.loadedSearch) {
+      this.page.set(0);
+      this.load();
     }
   }
 

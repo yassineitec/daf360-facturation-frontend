@@ -11,6 +11,7 @@ import {
   SearchToolbarComponent, SearchToolbarFilterConfig, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { ClientService } from '../client.service';
+import { UserStore } from '../../../core/user.store';
 import { ClientFilter, ClientListItemDto } from '../client.model';
 import { ClientsCardsSectionComponent } from './clients-cards-section.component';
 import { ClientsTableSectionComponent } from './clients-table-section.component';
@@ -75,6 +76,7 @@ export class ClientListComponent implements OnInit {
 
   private readonly svc            = inject(ClientService);
   private readonly router         = inject(Router);
+  private readonly userStore      = inject(UserStore);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly translate      = inject(TranslateService);
   private readonly listSvc        = inject(FactListService);
@@ -507,6 +509,14 @@ export class ClientListComponent implements OnInit {
 
   goToNewClient(): void {
     this.router.navigate(['new'], { relativeTo: this.activatedRoute });
+  }
+
+  /** Même permission que le bouton « Modifier » de la fiche client. */
+  readonly canEdit = computed(() => this.userStore.hasPermission('FACT_MANAGE_INVOICING'));
+
+  /** « Modifier » du menu ⋮ : l'assistant en mode édition (`clients/:id/edit`). */
+  navigateToEdit(id: number): void {
+    this.router.navigate([id, 'edit'], { relativeTo: this.activatedRoute });
   }
 
   navigateToDetail(id: number): void {

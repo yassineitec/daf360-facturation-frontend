@@ -5,8 +5,9 @@ import { catchError, map } from 'rxjs/operators';
 import {
   BadgeCell, ButtonComponent, DafCellDirective, DataTableComponent,
   FieldMessageComponent, FormFieldComponent, ModalRef, ModalService, SelectComponent, SelectOption,
-  TableColumn, TableConfig, TableRow, ToggleComponent,
+  TableAction, TableColumn, TableConfig, TableRow, ToggleComponent,
 } from '@khalilrebhiitec/daf360';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { WipEmailTemplateService } from './wip-email-template.service';
 import {
   SaveWipEmailTemplateRequest, WipEmailMode, WipEmailTemplate,
@@ -24,6 +25,7 @@ import { injectAdminPaysScope } from '../admin-pays-scope';
     TranslatePipe, PermissionDirective,
     DataTableComponent, DafCellDirective, ButtonComponent,
     FormFieldComponent, SelectComponent, ToggleComponent, FieldMessageComponent,
+    RowActionsMenuComponent,
   ],
   host: { class: 'block' },
   templateUrl: './wip-email-templates-admin.component.html',
@@ -87,6 +89,7 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
       { key: 'scope',   label: t('ADMIN.WIP_EMAIL_TPLS.COL_SCOPE'),  type: 'text',   sortable: true },
       { key: 'subject', label: t('ADMIN.WIP_EMAIL_TPLS.COL_SUBJECT'),type: 'text',   sortable: true },
       { key: 'state',   label: t('ADMIN.WIP_EMAIL_TPLS.COL_STATE'),  type: 'badge',  sortable: true },
+      rowMenuColumn(),
     ];
   });
 
@@ -118,22 +121,27 @@ export class WipEmailTemplatesAdminComponent implements OnInit {
       skeletonRows: 5,
       emptyMessage: this.translate.instant('ADMIN.WIP_EMAIL_TPLS.EMPTY'),
       ...tableTools(this.translate),
-      actions: [
-        {
-          id:      'edit',
-          icon:    'edit',
-          tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
-          onClick: (row: TableRow) => this.openEdit(row['_source'] as WipEmailTemplate),
-        },
-        {
-          id:      'delete',
-          icon:    'delete',
-          variant: 'danger',
-          tooltip: this.translate.instant('ADMIN.COMMON.DELETE'),
-          onClick: (row: TableRow) => this.remove(row['_source'] as WipEmailTemplate),
-        },
-      ],
     };
+  });
+
+  /** Actions d'un modèle, dans le menu ⋮ de la colonne `_actions`. */
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        id:      'edit',
+        icon:    'edit',
+        tooltip: this.translate.instant('ADMIN.COMMON.EDIT'),
+        onClick: (row: TableRow) => this.openEdit(row['_source'] as WipEmailTemplate),
+      },
+      {
+        id:      'delete',
+        icon:    'delete',
+        variant: 'danger',
+        tooltip: this.translate.instant('ADMIN.COMMON.DELETE'),
+        onClick: (row: TableRow) => this.remove(row['_source'] as WipEmailTemplate),
+      },
+    ];
   });
 
   // ── Lifecycle ────────────────────────────────────────────────────────────────

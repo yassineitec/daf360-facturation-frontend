@@ -40,6 +40,7 @@
     },
     "TABLE": {
       "COLUMN_PICKER": "Choisir les colonnes",
+      "ROW_ACTIONS": "Actions de la ligne",
       "RESET": "Réinitialiser l'affichage du tableau",
       "SORT_BY": "Trier par {column}",
       "SEARCH_PLACEHOLDER": "Rechercher…"
@@ -6402,6 +6403,8 @@
       "KPI_DRAFTS": "Brouillons",
       "KPI_PENDING": "En attente",
       "KPI_APPROVED": "Approuvés",
+      "KPI_TOTAL_HT": "Montant total HT",
+      "KPI_TOTAL_TTC": "Montant total TTC",
       "SEARCH_PLACEHOLDER": "Référence, fournisseur, n° de facture…",
       "NEW_LINE": "Nouvelle facture",
       "EXPORT_EXCEL": "Exporter en Excel",
@@ -6441,6 +6444,10 @@
       "SUPPLIER_CARD_TOTAL": "Total TTC (EUR)",
       "NO_SUPPLIER_CARD": "Sans fournisseur",
       "SUPPLIER_VIEW_EMPTY": "Aucun fournisseur avec des factures de coût.",
+      "SUPPLIER_VIEW_NO_MATCH": "Aucun fournisseur ne correspond à la recherche ou aux filtres.",
+      "SUPPLIER_TOTAL_MIN_FILTER_LABEL": "Total TTC min",
+      "SUPPLIER_TOTAL_MAX_FILTER_LABEL": "Total TTC max",
+      "SUPPLIER_COUNT_MIN_FILTER_LABEL": "Nombre de factures min",
       "FILTERS": "Filtres",
       "FILTER_APPLY": "Appliquer",
       "FILTER_CANCEL": "Annuler",

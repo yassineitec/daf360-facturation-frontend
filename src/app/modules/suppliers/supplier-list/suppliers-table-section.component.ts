@@ -2,24 +2,25 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, un
 import { TranslateService } from '@ngx-translate/core';
 import {
   AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
-  TableColumn, TableConfig, TableRow,
+  TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { SupplierDto, supplierTypeLabel } from '../supplier.model';import {
   SUPPLIER_STATE_BADGE, SUPPLIER_STATE_LABEL, initials, supplierCode, supplierState,
 } from '../supplier-display';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shared/table-tools';
+import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /**
  * Vue liste de `/finance/suppliers`, sur le style de table maison (UI-PLAYBOOK §6b) :
- * pas d'enveloppe ni de carte extérieure, `showHeader: false`, `emptyMessage`, et une
- * seule action de ligne en icône dans une colonne finale alignée à droite.
+ * pas d'enveloppe ni de carte extérieure, `showHeader: false`, `emptyMessage`, et les
+ * actions de ligne dans un menu ⋮ en colonne finale (`rowMenuColumn()` + `<fact-row-actions>`).
  *
  * Sans état : les fournisseurs entrent, `(open)` sort.
  */
 @Component({
   selector: 'app-suppliers-table-section',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DafCellDirective],
+  imports: [DataTableComponent, DafCellDirective, RowActionsMenuComponent],
   host: { class: 'block' },
   template: `
     <daf-data-table
@@ -34,8 +35,13 @@ import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shar
         @if (row['_iban']) {
           <span class="font-mono text-[12px] text-on-surface-variant">{{ row['_iban'] }}</span>
         } @else {
-          <span class="text-[12px] text-outline">—</span>
+          <!-- Même texte que la carte (« Non renseigné »). -->
+          <span class="text-[12px] text-outline">{{ noIbanLabel() }}</span>
         }
+      </ng-template>
+
+      <ng-template dafCell="_actions" let-row>
+        <fact-row-actions [actions]="rowActions()" [row]="row" />
       </ng-template>
 
     </daf-data-table>
@@ -72,6 +78,7 @@ export class SuppliersTableSectionComponent {
       { key: 'tva',      label: t('SUPPLIERS.LIST.TABLE.TVA'),     type: 'text',   sortable: true },
       { key: 'bank',     label: t('SUPPLIERS.LIST.TABLE.IBAN'),    type: 'custom', sortable: true },
       { key: 'statut',   label: t('SUPPLIERS.LIST.TABLE.STATUS'),  type: 'badge',  sortable: true },
+      rowMenuColumn(),
     ];
     // Toutes triables, par le serveur (`manualSort`) : la liste est paginée côté serveur,
     // la clé de colonne part en `?sort=` et `SupplierService.SORT_COLUMNS` la traduit.
@@ -118,14 +125,24 @@ export class SuppliersTableSectionComponent {
       emptyMessage: this.emptyMessage(),
       ...tableTools(this.translate),
       ...delegatedSort(untracked(this.sort)),
-      // Inconditionnelle, donc sur `config.actions` plutôt qu'en cellule projetée — la
-      // cellule d'actions de la lib arrête déjà la propagation (§6b règle 4).
-      actions: [{
-        id:      'view',
-        tooltip: this.translate.instant('SUPPLIERS.LIST.TABLE.VIEW'),
-        onClick: (row: TableRow) => this.open.emit(row['id'] as number),
-      }],
     };
+  });
+
+  /** Actions de ligne, dans le menu ⋮ de la colonne `_actions` — le bouton du menu
+   *  arrête la propagation, ouvrir le menu ne déclenche pas `rowClick`. */
+  /** IBAN absent : même libellé que la vue cartes. */
+  protected readonly noIbanLabel = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant('SUPPLIERS.LIST.CARD.NO_IBAN');
+  });
+
+  protected readonly rowActions = computed<TableAction[]>(() => {
+    this.translate.currentLang();
+    return [{
+      id:      'view',
+      tooltip: this.translate.instant('SUPPLIERS.LIST.TABLE.VIEW'),
+      onClick: (row: TableRow) => this.open.emit(row['id'] as number),
+    }];
   });
 
   protected onRowClick(row: TableRow): void {
