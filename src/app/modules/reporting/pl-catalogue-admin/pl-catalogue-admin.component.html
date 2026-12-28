@@ -131,6 +131,14 @@
           [label]="('REPORTING.PL_CATALOGUE.CONFIG_STATUS.' + m.configStatus) | translate"
           [options]="{ variant: badgeVariant(m.configStatus) }" />
       }
+      <label class="flex items-center gap-2 text-sm text-neutral-600">
+        {{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS' | translate }}
+        <select class="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm"
+                [value]="mappingBasis()" (change)="onBasisChange($any($event.target).value)">
+          <option value="HT">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_HT' | translate }}</option>
+          <option value="TTC">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_TTC' | translate }}</option>
+        </select>
+      </label>
       <span class="text-sm tabular-nums"
             [class.text-success]="mappingCoverage().ok" [class.text-danger]="!mappingCoverage().ok">
         {{ 'REPORTING.PL_CATALOGUE.LINKS.COVERAGE' | translate: { linked: mappingCoverage().linked, total: mappingCoverage().total } }}
@@ -330,7 +338,7 @@
       @for (v of mappingHistory(); track v.version) {
         <div class="rounded-lg border border-neutral-200 p-3 text-sm">
           <div class="flex items-center justify-between gap-3">
-            <span class="font-semibold">v{{ v.version }}</span>
+            <span class="font-semibold">v{{ v.version }} · {{ v.amountBasis ?? 'HT' }}</span>
             <daf-badge [label]="('REPORTING.PL_CATALOGUE.CONFIG_STATUS.' + v.configStatus) | translate"
               [options]="{ variant: badgeVariant(v.configStatus) }" />
           </div>

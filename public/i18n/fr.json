@@ -6948,6 +6948,10 @@
       }
     },
     "PL_CATALOGUE": {
+      "AMOUNT_BASIS": "Montants comptés",
+      "AMOUNT_BASIS_HT": "HT (hors taxes)",
+      "AMOUNT_BASIS_TTC": "TTC (toutes taxes)",
+      "AMOUNT_BASIS_REVENUE_NOTE": "En TTC, seules les factures passent en TTC ; le WIP déclaré et ses reprises restent en HT : la TVA des factures qui reprennent un WIP apparaît dans le revenu.",
       "TITLE": "Catalogue des sources P&L",
       "SUBTITLE": "Statuts et mapping des catégories pris en compte dans le calcul du P&L.",
       "PAYS": "Pays / Entité",

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CoverageCheckResultDto, PlCataloguePreviewResultDto, PlCatalogueSourceType,
-  PlCatalogueStatusConfigDto, PlCatalogueStatusConfigVersionDto, PlCategoryLineMappingDto,
+  PlCatalogueStatusConfigDto, PlCatalogueStatusConfigVersionDto, PlCategoryLineMappingDto, PlAmountBasis,
   PlCategoryLineMappingVersionDto, PlCostCategoryDto, PlCostLineDto, SaveCategoryMappingRequest, SaveStatusConfigRequest,
   RevenueLineDto, RevenueMappingDto, RevenueMappingEntryDto, RevenueMappingVersionDto, RevenueSourceDto,
 } from './pl-catalogue.model';
@@ -108,8 +108,8 @@ export class PlCatalogueAdminService {
     return this.http.get<RevenueMappingDto>(`${this.base}/revenue-mapping`, { params: this.revenueParams(paysId) });
   }
 
-  saveRevenueMapping(paysId: number | null, entries: RevenueMappingEntryDto[]): Observable<RevenueMappingDto> {
-    return this.http.put<RevenueMappingDto>(`${this.base}/revenue-mapping`, { paysId, entries });
+  saveRevenueMapping(paysId: number | null, entries: RevenueMappingEntryDto[], amountBasis?: PlAmountBasis): Observable<RevenueMappingDto> {
+    return this.http.put<RevenueMappingDto>(`${this.base}/revenue-mapping`, { paysId, entries, amountBasis });
   }
 
   activateRevenueMapping(paysId: number | null, version: number): Observable<RevenueMappingDto> {
