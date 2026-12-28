@@ -21,7 +21,7 @@ import {
   PlBudgetRowDto, PlBudgetRowMappingDto, PlBudgetRowMappingEntryDto, PlBudgetRowTransform,
 } from '../pl-budget-row.model';
 import {
-  PL_CATALOGUE_SOURCE_TYPES, PlCataloguePreviewResultDto, PlCatalogueSourceType,
+  PL_CATALOGUE_SOURCE_TYPES, PlAmountBasis, PlCataloguePreviewResultDto, PlCatalogueSourceType,
   PlCatalogueStatusConfigDto, PlCatalogueStatusConfigVersionDto, PlCategoryLineMappingDto,
   PlCategoryLineMappingVersionDto, PlCategoryMappingRole, PlCostCategoryDto, PlCostLineDto,
 } from '../pl-catalogue.model';
@@ -504,6 +504,8 @@ export class PlCatalogueAdminComponent implements OnInit {
    *  `costLineCode`, so a legacy target such as HR_OVERHEAD shows on "Other Costs"), edited
    *  locally until "Enregistrer". One key per category: a category can only have one link. */
   readonly links = signal<Record<string, number>>({});
+  /** Base des montants du brouillon (HT par défaut), initialisée depuis la version chargée. */
+  readonly mappingBasis = signal<PlAmountBasis>('HT');
 
   private linksFrom(dto: PlCategoryLineMappingDto): Record<string, number> {
     const idByCode = new Map(this.costLines().map(l => [l.code, l.id]));
@@ -525,6 +527,7 @@ export class PlCatalogueAdminComponent implements OnInit {
         next: dto => {
           this.mapping.set(dto);
           this.links.set(this.linksFrom(dto));
+          this.mappingBasis.set(dto.amountBasis ?? 'HT');
           this.mappingLoading.set(false);
         },
         error: err => {
@@ -532,6 +535,11 @@ export class PlCatalogueAdminComponent implements OnInit {
           this.mappingLoading.set(false);
         },
       });
+  }
+
+  onBasisChange(value: string): void {
+    this.mappingSuccess.set(null);
+    this.mappingBasis.set(value === 'TTC' ? 'TTC' : 'HT');
   }
 
   onLinkChange(change: CategoryLinkChange): void {
@@ -569,7 +577,7 @@ export class PlCatalogueAdminComponent implements OnInit {
     const loaded = this.linksFrom(dto);
     const links = this.links();
     const keys = new Set([...Object.keys(loaded), ...Object.keys(links)]);
-    return [...keys].some(k => loaded[k] !== links[k]);
+    return this.mappingBasis() !== (dto.amountBasis ?? 'HT') || [...keys].some(k => loaded[k] !== links[k]);
   });
 
   saveMappingDraft(): void {
@@ -588,7 +596,7 @@ export class PlCatalogueAdminComponent implements OnInit {
     const entries = this.realCategories().map(c => ({
       categoryCode: c.code, catalogueLineId: links[c.code], mappingRole: 'COST' as PlCategoryMappingRole,
     }));
-    this.svc.saveCategoryMapping({ paysId: this.effectivePaysId, entries })
+    this.svc.saveCategoryMapping({ paysId: this.effectivePaysId, amountBasis: this.mappingBasis(), entries })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -606,7 +614,7 @@ export class PlCatalogueAdminComponent implements OnInit {
   /** Back to what was loaded (the current draft or active version). */
   resetLinks(): void {
     const dto = this.mapping();
-    if (dto) this.links.set(this.linksFrom(dto));
+    if (dto) { this.links.set(this.linksFrom(dto)); this.mappingBasis.set(dto.amountBasis ?? 'HT'); }
     this.mappingError.set(null);
   }
 
@@ -623,6 +631,7 @@ export class PlCatalogueAdminComponent implements OnInit {
         next: updated => {
           this.mapping.set(updated);
           this.links.set(this.linksFrom(updated));
+          this.mappingBasis.set(updated.amountBasis ?? 'HT');
           this.mappingActivating.set(false);
           this.mappingSuccess.set(this.translate.instant('REPORTING.PL_CATALOGUE.ACTIVATE_SUCCESS'));
         },

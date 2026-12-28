@@ -6941,6 +6941,10 @@
       }
     },
     "PL_CATALOGUE": {
+      "AMOUNT_BASIS": "Amounts counted",
+      "AMOUNT_BASIS_HT": "Net (excl. VAT)",
+      "AMOUNT_BASIS_TTC": "Gross (incl. VAT)",
+      "AMOUNT_BASIS_REVENUE_NOTE": "In TTC, only invoices switch to TTC; declared WIP and its reversals stay net: the VAT of invoices that settle WIP shows in revenue.",
       "TITLE": "P&L source catalogue",
       "SUBTITLE": "Statuses and category mapping used in the P&L calculation.",
       "PAYS": "Country / Entity",
