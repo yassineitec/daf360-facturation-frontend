@@ -650,6 +650,8 @@ export class ReportingListComponent implements OnInit {
           _canEdit:      !!report && report.status !== 'SUPERSEDED' && this.canManagePeriod(),
           _canArchive:   !!report && !archived && ARCHIVABLE_STATUSES.includes(report.status) && this.canManage(),
           _canUnarchive: !!report && archived && this.canManage(),
+          // V176: a draft can be deleted (soft delete); the month can then be generated again.
+          _canDelete:    !!report && report.status === 'DRAFT' && this.canManage(),
           _report:       report,
           _period:       period,
         };
@@ -707,6 +709,14 @@ export class ReportingListComponent implements OnInit {
         hidden:   row => !row['_canUnarchive'],
         disabled: () => this.archivingId() != null,
         onClick:  row => this.onReportAction('unarchive', row),
+      }, {
+        id:       'delete',
+        icon:     'delete',
+        variant:  'danger',
+        tooltip:  this.translate.instant('REPORTING.DELETE'),
+        hidden:   row => !row['_canDelete'],
+        disabled: () => this.archivingId() != null,
+        onClick:  row => this.onReportAction('delete', row),
       }],
       ...tableTools(this.translate),
     };
@@ -728,6 +738,42 @@ export class ReportingListComponent implements OnInit {
     if (id === 'edit') this.editReport(report);
     else if (id === 'archive') this.confirmArchive(report, true);
     else if (id === 'unarchive') this.confirmArchive(report, false);
+    else if (id === 'delete') this.confirmDelete(report);
+  }
+
+  /** V176: soft delete of a draft. The previous version (if any) comes back as the month's
+   *  report; otherwise the month has no report and « Générer » is offered again. */
+  private confirmDelete(report: PlReportDto): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const month = this.periods().find(p => p.id === report.plPeriodId);
+    const label = month ? this.periodLabel(month) : '';
+    const hasPrevious = report.previousVersionId != null;
+    this.modal.open({
+      title: t('REPORTING.DELETE_CONFIRM.TITLE'),
+      body:  t(hasPrevious ? 'REPORTING.DELETE_CONFIRM.TEXT_PREVIOUS' : 'REPORTING.DELETE_CONFIRM.TEXT',
+               { period: label, n: report.version, prev: report.version - 1 }),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t('REPORTING.DELETE'), variant: 'primary', icon: 'delete', action: ref => {
+            ref.close();
+            this.archivingId.set(report.id);
+            this.reportSvc.delete(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: restored => {
+                this.archivingId.set(null);
+                this.reports.update(list => list
+                  .filter(r => r.id !== report.id)
+                  .map(r => (restored && r.id === restored.id ? { ...r, ...restored } : r)));
+                this.toast.success(t('REPORTING.DELETED_TOAST', { period: label, n: report.version }));
+              },
+              error: (err: { error?: { detail?: string; message?: string } }) => {
+                this.archivingId.set(null);
+                this.error.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DELETE_ERROR'));
+              },
+            });
+          } },
+      ],
+    });
   }
 
   /** Straight to the Template tab when its values may change; otherwise say why and offer the

@@ -69,7 +69,7 @@ export class PlPeriodCardsSectionComponent {
   readonly close    = output<PlPeriodDto>();
   readonly generate = output<PlPeriodDto>();
   /** V174: « Modifier » / « Archiver » / « Restaurer » the row's report (the parent decides). */
-  readonly reportAction = output<{ id: 'edit' | 'archive' | 'unarchive'; row: TableRow }>();
+  readonly reportAction = output<{ id: 'edit' | 'archive' | 'unarchive' | 'delete'; row: TableRow }>();
 
   protected readonly skeletonSlots = [0, 1, 2, 3, 4, 5];
 
@@ -88,6 +88,7 @@ export class PlPeriodCardsSectionComponent {
       if (row['_canEdit'])      actions.push({ id: 'edit',      icon: 'edit',        tooltip: t('REPORTING.EDIT_REPORT') });
       if (row['_canArchive'])   actions.push({ id: 'archive',   icon: 'inventory_2', tooltip: t('REPORTING.ARCHIVE') });
       if (row['_canUnarchive']) actions.push({ id: 'unarchive', icon: 'unarchive',   tooltip: t('REPORTING.UNARCHIVE') });
+      if (row['_canDelete'])    actions.push({ id: 'delete',    icon: 'delete',      tooltip: t('REPORTING.DELETE'), variant: 'danger' });
 
       return {
         id:  period.id,
@@ -127,6 +128,6 @@ export class PlPeriodCardsSectionComponent {
     const period = row['_period'] as PlPeriodDto;
     if (id === 'close') this.close.emit(period);
     else if (id === 'generate') this.generate.emit(period);
-    else if (id === 'edit' || id === 'archive' || id === 'unarchive') this.reportAction.emit({ id, row });
+    else if (id === 'edit' || id === 'archive' || id === 'unarchive' || id === 'delete') this.reportAction.emit({ id, row });
   }
 }
