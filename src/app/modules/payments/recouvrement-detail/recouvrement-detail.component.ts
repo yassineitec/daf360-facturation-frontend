@@ -47,7 +47,7 @@ import {
   dunningActionKey, dunningStatusView, eventStepLabel, hasMail, mailOutcomeKey, receivableAgingLabel,
 } from './recouvrement-timeline.logic';
 import {
-  REMINDER_STATE_RANK, isReminderPending, isReminderSent, reminderRowState,
+  REMINDER_STATE_RANK, REMINDERS_SUMMARY_KEY, isReminderPending, isReminderSent, reminderRowState, remindersSummary,
 } from '../reminder-state.logic';
 import { ownerRolesLabel } from '../role-tokens';
 import {
@@ -374,7 +374,7 @@ export class RecouvrementDetailComponent implements OnInit {
 
   /** Il n'y a rien à réactiver si aucune relance en attente n'est suspendue. */
   readonly hasSuspended = computed(() =>
-    this.reminders().some(r => !r.isSent && r.isSuspended));
+    this.reminders().some(r => reminderRowState(r) === 'suspended'));
 
   // ═══ En-tête ══════════════════════════════════════════════════════════════
 
@@ -472,10 +472,7 @@ export class RecouvrementDetailComponent implements OnInit {
       { label: 'PAYMENTS.DETAIL.INFO.CURRENCY',   value: inv.devise },
       {
         label: 'PAYMENTS.DETAIL.INFO.REMINDERS_STATE',
-        value: this.translate.instant(
-          this.remindersActive()
-            ? 'PAYMENTS.DETAIL.REMINDERS.ACTIVE'
-            : 'PAYMENTS.DETAIL.REMINDERS.SUSPENDED'),
+        value: this.translate.instant(REMINDERS_SUMMARY_KEY[remindersSummary(this.reminders())]),
       },
       {
         label: 'PAYMENTS.DETAIL.INFO.LAST_SENT',

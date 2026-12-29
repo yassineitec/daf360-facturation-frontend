@@ -141,6 +141,8 @@
           <span class="font-bold">{{ detailAmount() }}</span>
           <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.DAYS_LATE' | translate }}</span>
           <span>{{ (d.row.daysSinceDue ?? 0) > 0 ? ('PAYMENTS.DASHBOARD.DAYS' | translate: { n: d.row.daysSinceDue }) : '—' }}</span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.OWNER' | translate }}</span>
+          <span>{{ detailOwner() || '—' }}</span>
         </div>
 
         @if (isContentious()) {

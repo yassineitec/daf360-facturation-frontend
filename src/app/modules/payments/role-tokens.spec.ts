@@ -23,5 +23,7 @@ describe('role tokens', () => {
   it('ownerRolesLabel splits the comma list', () => {
     expect(ownerRolesLabel('DAF, @AFFAIRE_RESPONSABLE', t)).toBe('DAF, T(ADMIN.REMINDERS.ROLE_TOKENS.AFFAIRE_RESPONSABLE)');
     expect(ownerRolesLabel(null, t)).toBe('');
+    // file de relance : jeton seul, casse ou espaces du serveur sans effet
+    expect(ownerRolesLabel(' @affaire_responsables ', t)).toBe('T(ADMIN.REMINDERS.ROLE_TOKENS.AFFAIRE_RESPONSABLES)');
   });
 });

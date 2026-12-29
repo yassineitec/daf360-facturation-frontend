@@ -7818,6 +7818,7 @@
         "TITLE": "Receivables aging",
         "TOTAL": "{{amount}} across {{n}} invoice(s)",
         "UNAVAILABLE": "Aging distribution unavailable.",
+        "HINT": "Amount due on unsettled receivables, based on the net payable (after deductions such as withholdings), less validated payments and write-offs; disputed and contentious invoices included. The “Outstanding receivables” tile starts from the gross (incl. VAT) total and excludes disputed invoices, so the two totals may differ.",
         "STATUSES": "Receivable status"
       }
     },
@@ -10893,7 +10894,9 @@
       "PROPOSAL": "Action proposed (dunning queue)",
       "STEP_PASSED": "Step passed",
       "SEE_TIMELINE": "See the timeline",
-      "SEE_QUEUE": "Open the dunning queue"
+      "SEE_QUEUE": "Open the dunning queue",
+      "SUMMARY_QUEUE": "Handled by the dunning queue",
+      "SUMMARY_NONE": "No upcoming reminders"
     },
     "TIMELINE": {
       "TAB": "Dunning",

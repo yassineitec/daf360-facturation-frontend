@@ -46,6 +46,11 @@ const CHIP_CLASS: Record<string, string> = {
           </span>
         }
       </div>
+      <!-- Ce que compte la distribution : la table des créances (net à payer), pas la lecture de la tuile (TTC). -->
+      <p class="-mt-2 flex items-start gap-1 text-[12px] text-on-surface-variant">
+        <span class="material-symbols-outlined text-[14px] leading-[18px]" aria-hidden="true">info</span>
+        <span>{{ 'PAYMENTS.DASHBOARD.AGING.HINT' | translate }}</span>
+      </p>
 
       @if (loading() && !data()) {
         <daf-skeleton variant="block" radius="xl" width="100%" height="96px" />

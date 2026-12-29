@@ -52,3 +52,32 @@ export const HANDLED_STATE_VIEW: Record<'proposal' | 'stepPassed', { labelKey: s
   proposal:   { labelKey: 'RECOUVREMENT.REMINDER_STATE.PROPOSAL',    icon: 'assignment_ind', chip: 'bg-info/10 text-info' },
   stepPassed: { labelKey: 'RECOUVREMENT.REMINDER_STATE.STEP_PASSED', icon: 'skip_next',      chip: 'bg-surface-container text-on-surface-variant' },
 };
+
+/**
+ * Résumé de l'échéancier pour la carte d'identité (« Relances ») :
+ *
+ * - `active`    : il reste au moins une ligne à venir (ni traitée ni suspendue) ;
+ * - `suspended` : sinon, au moins une ligne est réellement suspendue (`isSuspended`) ;
+ * - `queue`     : sinon, les lignes non envoyées ont été prises en charge par la file de relance
+ *                 (`PROPOSAL_CREATED` / `STEP_PASSED`) — ni actives ni suspendues ;
+ * - `none`      : rien à venir (liste vide, ou tout a été envoyé par l'ancien circuit).
+ */
+export type RemindersSummary = 'active' | 'suspended' | 'queue' | 'none';
+
+export function remindersSummary(
+  rows: readonly Pick<ReminderDto, 'isSent' | 'isSuspended' | 'handledBy'>[],
+): RemindersSummary {
+  const states = rows.map(reminderRowState);
+  if (states.includes('pending'))   return 'active';
+  if (states.includes('suspended')) return 'suspended';
+  if (states.some(s => s === 'proposal' || s === 'stepPassed')) return 'queue';
+  return 'none';
+}
+
+/** Clé i18n du résumé (« Actives », « Suspendues », « Gérées par la file de relance », …). */
+export const REMINDERS_SUMMARY_KEY: Record<RemindersSummary, string> = {
+  active:    'PAYMENTS.DETAIL.REMINDERS.ACTIVE',
+  suspended: 'PAYMENTS.DETAIL.REMINDERS.SUSPENDED',
+  queue:     'RECOUVREMENT.REMINDER_STATE.SUMMARY_QUEUE',
+  none:      'RECOUVREMENT.REMINDER_STATE.SUMMARY_NONE',
+};

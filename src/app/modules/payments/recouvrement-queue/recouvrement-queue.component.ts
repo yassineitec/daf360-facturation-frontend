@@ -30,6 +30,7 @@ import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { TableSort, searchTableRows, sortTableRows, tableTools, toTableSort, delegatedSort } from '../../../shared/table-tools';
 import { formatDate, retardVariant } from '../payments-display';
 import { RecouvrementBellComponent } from '../recouvrement-notifications/recouvrement-bell.component';
+import { ownerRolesLabel } from '../role-tokens';
 
 /**
  * La file entière tient en une requête : le serveur la construit de toute façon en mémoire
@@ -289,7 +290,7 @@ export class RecouvrementQueueComponent implements OnInit {
         ? `${r.amountDue.toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${native}`
         : '',
       bucket:   agingBucketLabel(r.agingBucket, lang),
-      owner:    (r.ownerRoles ?? '').split(',').map(s => s.trim()).filter(Boolean).join(', ') || '—',
+      owner:    ownerRolesLabel(r.ownerRoles, k => this.translate.instant(k)) || '—',
       _raw: r,
     };
   }
@@ -357,6 +358,12 @@ export class RecouvrementQueueComponent implements OnInit {
   readonly detailStepLabel  = computed(() => {
     const d = this.detail();
     return d ? stepLabel(d.row, this.translate.currentLang()) : '';
+  });
+  /** Rôles responsables du palier, jetons (`@AFFAIRE_RESPONSABLE…`) traduits. */
+  readonly detailOwner = computed(() => {
+    const d = this.detail();
+    this.translate.currentLang();
+    return d ? ownerRolesLabel(d.row.ownerRoles, k => this.translate.instant(k)) : '';
   });
   readonly detailAmount = computed(() => {
     const d = this.detail();
