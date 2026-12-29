@@ -27,6 +27,15 @@ describe('evaluate', () => {
     expect(evaluate('AVERAGE(A1:A3)', L({}))).toBeNull();
     expect(evaluate('IFERROR(AVERAGE(A1:A3),7)', L({}))).toBe(7);
   });
+  it('EBITDA (HT) rows: HT adjustment as a numeric literal (spec 2026-12-29)', () => {
+    const g = L({ E29: 100, E38: -60, E40: 27.5, E24: 150 });
+    expect(evaluate('=E29+E38-12.5', g)).toBeCloseTo(27.5, 9);
+    expect(evaluate('=E29+E38+12.5', g)).toBeCloseTo(52.5, 9);
+    expect(evaluate('=E29+E38+-12.5', g)).toBeCloseTo(27.5, 9);
+    expect(evaluate('=IFERROR(E40/(E24-100),0)', g)).toBeCloseTo(0.55, 9);
+    expect(evaluate('=IFERROR(E40/(E24+-150),0)', g)).toBe(0);
+    expect(evaluate('=IFERROR(E40/(E24+50.25),0)', g)).toBeCloseTo(27.5 / 200.25, 9);
+  });
   it('unsupported -> null', () => {
     expect(evaluate('VLOOKUP(A1,B1:C2,2)', L({}))).toBeNull();
     expect(evaluate('Sheet2!A1', L({}))).toBeNull();
