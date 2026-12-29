@@ -57,6 +57,11 @@
     <p class="-mt-4 text-body-sm text-on-surface-variant">{{ scope }}</p>
   }
 
+  <!-- Ancienneté par tranche de l'entité (F.06 WP1F.5) — même pays et même devise que les tuiles. -->
+  <app-aging-distribution-section data-guide="collections-aging"
+    [data]="agingDistribution()"
+    [loading]="agingLoading()" />
+
   <!-- Affaire, client, période and the overdue toggle live inside the filter panel.
        La recherche est servie par le serveur (`search` sur GET /payments/aging) et porte
        donc sur tout l'encours de l'entité, numéro de facture ou nom de client. Elle ne

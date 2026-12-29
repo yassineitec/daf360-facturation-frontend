@@ -11,7 +11,9 @@ import {
   SearchToolbarComponent, SearchToolbarFilterConfig, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PaymentService } from '../payment.service';
-import { AgingFilter, AgingRow, PaymentsDashboardStats } from '../payment.model';
+import { AgingDistribution, AgingFilter, AgingRow, PaymentsDashboardStats } from '../payment.model';
+import { AgingDistributionSectionComponent } from './aging-distribution-section.component';
+import { trancheOptions } from './aging-distribution.logic';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TableSort, sortParam } from '../../../shared/table-tools';
@@ -25,8 +27,6 @@ import { INVOICE_STATUT_CONFIG } from '../../invoicing/invoice.model';
 import { ReminderRuleService } from '../reminder-rule.service';
 import { ReminderRule } from '../reminder-rule.model';
 
-/** Tranches de retard — mêmes bornes que la colonne « Tranche » de l'export (serveur). */
-const AGING_TRANCHES = ['NOT_DUE', 'D1_30', 'D31_60', 'D61_90', 'D90_PLUS'] as const;
 /** Statuts listés par la balance âgée (factures ouvertes). */
 const AGING_STATUTS = ['EMITTED', 'SENT', 'PARTIALLY_PAID'] as const;
 /** Valeur du filtre « Dernière relance » pour une facture jamais relancée (côté serveur aussi). */
@@ -59,6 +59,7 @@ const GUIDE_STEPS: GuideStep[] = [
     TranslatePipe, PermissionDirective, PageComponent, PageHeaderComponent, ButtonComponent,
     MetricCardComponent, SearchToolbarComponent, PaginationComponent, DisplayCurrencyPipe,
     AgingCardsSectionComponent, AgingTableSectionComponent, PageGuideComponent,
+    AgingDistributionSectionComponent,
   ],
   host: { class: 'block' },
   // Conversion du P&L : TTC au taux moyen du mois d'émission, reste dû au taux de fin du mois en
@@ -152,6 +153,9 @@ export class PaymentsDashboardComponent implements OnInit {
   });
 
   stats  = signal<PaymentsDashboardStats | null>(null);
+  /** Distribution par tranche de l'entité des tuiles (F.06 WP1F.5) ; null = indisponible. */
+  readonly agingDistribution = signal<AgingDistribution | null>(null);
+  readonly agingLoading      = signal(false);
   error  = signal<string | null>(null);
 
   totalElements = signal(0);
@@ -176,7 +180,7 @@ export class PaymentsDashboardComponent implements OnInit {
   filterStatut     = signal('');
   /** THIRD_PARTY / INTER_COMPANY ; '' = tous. */
   filterClientType = signal('');
-  /** Tranche de retard (NOT_DUE, D1_30…D90_PLUS) ; '' = toutes. */
+  /** Tranche de retard : code de l'entité (NOT_DUE, 1-30…, 361+) ou ancien code ; '' = toutes. */
   filterTranche    = signal('');
   /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier ; '' = toutes. */
   filterReminder   = signal('');
@@ -367,8 +371,11 @@ export class PaymentsDashboardComponent implements OnInit {
     const t = (key: string) => this.translate.instant(key);
     const all = t('PAYMENTS.DASHBOARD.FILTER.ALL');
     return [
+      // Tranches de l'entité (GET /recouvrement/aging, F.06 WP1F.5) ; anciennes tant qu'elles
+      // ne sont pas connues — le serveur accepte les deux.
       { name: 'tranche',     label: t('PAYMENTS.DASHBOARD.FILTER.TRANCHE'), type: 'select', placeholder: all,
-        options: AGING_TRANCHES.map(code => ({ value: code, label: t(`PAYMENTS.DASHBOARD.FILTER.TRANCHE_${code}`) })) },
+        options: trancheOptions(this.agingDistribution(), this.translate.currentLang(),
+          code => t(`PAYMENTS.DASHBOARD.FILTER.TRANCHE_${code}`), untracked(() => this.filterTranche())) },
       { name: 'reminder',    label: t('PAYMENTS.DASHBOARD.FILTER.REMINDER'), type: 'select', placeholder: all,
         options: this.reminderOptions() },
       { name: 'statut',      label: t('PAYMENTS.DASHBOARD.FILTER.STATUT'), type: 'select', placeholder: all,
@@ -441,6 +448,21 @@ export class PaymentsDashboardComponent implements OnInit {
       next:  s  => { if (paysId === this.paysId() && currency === this.statsCurrencyAsked) this.stats.set(s); },
       // The tiles fall back to "—" on their own; a stats failure must not blank the list.
       error: () => this.stats.set(null),
+    });
+    this.loadAgingDistribution(paysId, currency);
+  }
+
+  /** Même pays et même devise que les tuiles : rechargée avec elles. */
+  private loadAgingDistribution(paysId: number | null, currency: string): void {
+    this.agingLoading.set(true);
+    this.svc.getAgingDistribution(paysId, currency).subscribe({
+      next: d => {
+        if (paysId !== this.paysId() || currency !== this.statsCurrencyAsked) return;
+        this.agingDistribution.set(d);
+        this.agingLoading.set(false);
+      },
+      // Section seule en « indisponible » : la liste et les tuiles restent.
+      error: () => { this.agingDistribution.set(null); this.agingLoading.set(false); },
     });
   }
 

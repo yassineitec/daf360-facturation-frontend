@@ -7813,6 +7813,12 @@
       "CARD": {
         "ON_TIME": "À échéance",
         "LAST_REMINDER": "Dernière relance"
+      },
+      "AGING": {
+        "TITLE": "Ancienneté des créances",
+        "TOTAL": "{{amount}} sur {{n}} facture(s)",
+        "UNAVAILABLE": "Distribution par tranche indisponible.",
+        "STATUSES": "Statut des créances"
       }
     },
     "DETAIL": {

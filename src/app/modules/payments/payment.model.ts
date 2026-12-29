@@ -76,7 +76,8 @@ export interface AgingFilter {
   statut?:     string | null;
   /** THIRD_PARTY / INTER_COMPANY. */
   clientType?: string | null;
-  /** Tranche de retard : NOT_DUE, D1_30, D31_60, D61_90, D90_PLUS. */
+  /** Tranche de retard : code de l'entité (`NOT_DUE`, `1-30`, `361+`… — GET /recouvrement/aging),
+   *  ou ancien code (D1_30, D31_60, D61_90, D90_PLUS), toujours accepté par le serveur. */
   tranche?:    string | null;
   /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier. */
   reminder?:   string | null;
@@ -143,3 +144,32 @@ export const MATCH_STATUT_CONFIG: Record<string, { label: string; bg: string; co
 // `agingRowColor()` lived here and returned raw hex for a hand-rolled row tint that
 // the aging table painted onto a wrapper div inside every one of its seven cells.
 // Aging severity is now a badge variant — see `retardVariant` in `payments-display.ts`.
+
+/**
+ * `GET /recouvrement/aging?paysId=&currency=` (F.06 WP1.7) — créances non soldées d'UNE entité
+ * par tranche d'ancienneté, dans l'ordre de l'entité : NOT_DUE, chaque borne, la tranche ouverte.
+ */
+export interface AgingDistributionBucket {
+  /** Code stable (`NOT_DUE`, `1-30`, `361+`) — accepté tel quel par le filtre `tranche`. */
+  code:    string;
+  labelFr: string | null;
+  labelEn: string | null;
+  minDays: number | null;
+  maxDays: number | null;
+  count:   number;
+  /** Dans `devise`. */
+  amount:  number;
+}
+
+export interface AgingDistribution {
+  paysId:        number | null;
+  devise:        string;
+  /** Au moins un montant converti à un taux approché (ou ignoré faute de taux) : « ≈ ». */
+  fxApproximate: boolean;
+  bounds:        number[];
+  buckets:       AgingDistributionBucket[];
+  /** Créances non PAID par statut : OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF. */
+  statusCounts:  Record<string, number>;
+  totalCount:    number;
+  totalAmount:   number;
+}
