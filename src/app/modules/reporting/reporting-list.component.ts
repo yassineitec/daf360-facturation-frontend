@@ -340,9 +340,11 @@ export class ReportingListComponent implements OnInit {
   readonly kpiNetRevenue = computed(() => this.sum(p => this.figuresOf(p).netRevenue));
   readonly kpiEbitda     = computed(() => this.sum(p => this.figuresOf(p).ebitda));
 
-  /** Same base as the backend's per-period `ebitdaPct`: EBITDA / Gross Revenue 2. */
+  /** Same base as the backend's per-period `ebitdaPct`: EBITDA HT / Gross Revenue 2 HT. EBITDA
+   *  is already HT; GR2 is in the chosen HT/TTC bases, so each period's GR2 HT adjustment is
+   *  added back (spec 2026-12-29). */
   readonly kpiMargin = computed<number | null>(() => {
-    const gr2 = this.sum(p => this.figuresOf(p).grossRevenue2);
+    const gr2 = this.sum(p => (this.figuresOf(p).grossRevenue2 ?? 0) + (p.grossRevenue2HtAdjustment ?? 0));
     return gr2 === 0 ? null : (this.kpiEbitda() / gr2) * 100;
   });
 

@@ -85,6 +85,12 @@ export interface PlPeriodDto {
   payablesClaimAtRisk?: number | null;
   /** Row 61 "Total invoices to receive". */
   invoicesToReceive?: number | null;
+  /** EBITDA HT − EBITDA in the chosen HT/TTC bases (V180); null/absent = 0. `ebitda` and
+   *  `ebitdaPct` already include it (always HT). */
+  ebitdaHtAdjustment?: number | null;
+  /** GR2 HT − GR2 in the chosen bases (V180); null/absent = 0. Denominator of EBITDA % only:
+   *  `grossRevenue2Local` stays in the chosen bases. */
+  grossRevenue2HtAdjustment?: number | null;
 }
 
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;

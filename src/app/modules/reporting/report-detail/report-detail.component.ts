@@ -163,8 +163,8 @@ type ConfirmedStep = 'SUBMIT' | 'ENDORSE' | 'ACCEPT';
 
 /**
  * Les 7 chiffres clés — D15, D24, D29, D38, D40, D42, D65 du classeur : les graphiques de la Vue
- * générale, et les KPI du haut sauf les encaissements (`kpi: false`). `pct` : EBITDA %, recalculé
- * par mois comme le serveur (EBITDA / CA brut 2). `chart` : proposé dans le graphique
+ * générale, et les KPI du haut sauf les encaissements (`kpi: false`). `pct` : EBITDA % (HT), lu
+ * sur la ligne 42 du serveur (EBITDA HT / CA brut 2 HT). `chart` : proposé dans le graphique
  * d'évolution mensuelle.
  * Tous se lisent « plus haut = mieux » : les coûts sont négatifs dans le classeur, une hausse
  * des coûts fait donc baisser la valeur (écart rouge).
@@ -1493,8 +1493,8 @@ export class ReportDetailComponent implements OnInit {
 
   /**
    * A metric's raw value (reporting currency) for month `m` of the report year: the row's own
-   * month value for the report month, its `monthly[m-1]` otherwise. EBITDA % is recomputed per
-   * month from EBITDA / CA brut 2, like the server. Null = not computed / no data.
+   * month value for the report month, its `monthly[m-1]` otherwise. EBITDA % (always HT) is the
+   * server's row 42; see the fallback below for earlier months. Null = not computed / no data.
    */
   private rawValue(def: SummaryMetricDef, m: number): number | null {
     const ym = this.reportYm();
@@ -1507,7 +1507,10 @@ export class ReportDetailComponent implements OnInit {
       return r.monthly?.[m - 1] ?? null;
     };
     if (def.pct) {
-      if (m === ym.month) return byRow.get(def.row)?.month ?? null;
+      // Row 42 comes from the server, already HT (EBITDA HT / GR2 HT, spec 2026-12-29). The
+      // server sends no `monthly` for PERCENT rows yet: until it does, an earlier month falls
+      // back to EBITDA (row 40, HT) / GR2 (row 24), whose GR2 is TTC when revenue is counted TTC.
+      if (m === ym.month || byRow.get(def.row)?.monthly) return at(def.row);
       const gr2 = at(24), ebitda = at(40);
       return gr2 && ebitda != null ? (ebitda / gr2) * 100 : null;
     }
