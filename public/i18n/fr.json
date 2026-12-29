@@ -10539,6 +10539,124 @@
         "DISPUTE_RESOLVED": "Litige résolu",
         "RECEIPT_RECORDED": "Encaissement validé"
       }
+    },
+    "RECEIVABLE": {
+      "OPEN": "Ouverte",
+      "PARTIALLY_PAID": "Partiellement payée",
+      "PAID": "Soldée",
+      "DISPUTED": "En litige",
+      "CONTENTIOUS": "Contentieux",
+      "WRITTEN_OFF": "Passée en perte"
+    },
+    "REQUEST_STATUS": {
+      "PENDING": "En attente",
+      "APPROVED": "Approuvée",
+      "REJECTED": "Refusée",
+      "CANCELLED": "Annulée"
+    },
+    "CASE": {
+      "RECEIVABLE_STATUS": "Statut de la créance",
+      "AGING_BUCKET": "Tranche d'ancienneté",
+      "TABS": {
+        "DISPUTES": "Litiges",
+        "APPROVALS": "Contentieux et perte"
+      },
+      "YOU": "vous",
+      "USER_ID": "utilisateur n° {{id}}",
+      "RATIONALE": "Justification",
+      "RATIONALE_COUNTER": "{{n}} caractère(s) — {{min}} minimum",
+      "AMOUNT_HINT": "Au plus le reste dû : {{max}}",
+      "OPENED_BY_AT": "Ouvert par {{by}} le {{at}}",
+      "RESOLVED_BY_AT": "Résolu par {{by}} le {{at}}",
+      "REQUESTED_BY_AT": "Demandé par {{by}} le {{at}}",
+      "BY_AT": "{{by}} — {{at}}",
+      "CANCELLED_AT": "Annulée le {{at}}",
+      "FORBIDDEN_SECTION": "Section non disponible pour votre profil.",
+      "LOAD_SECTION_ERROR": "Impossible de charger cette section.",
+      "FORM_TEXT": {
+        "dispute": "Motif du litige",
+        "resolve": "Notes de résolution",
+        "contentious": "Justification de la demande de contentieux",
+        "writeOff": "Justification du passage en perte"
+      },
+      "RESTRICTED": {
+        "TITLE": "Facture n° {{id}}",
+        "NOTE": "Votre profil voit la file de relance mais pas la fiche facture : seules les demandes de contentieux et de passage en perte de cette facture sont affichées."
+      },
+      "STEPS": {
+        "REQUESTED": "Demande",
+        "RH": "Approbation du responsable régional",
+        "CD": "Approbation du directeur pays",
+        "REJECTED": "Refusée",
+        "CANCELLED": "Annulée par le demandeur",
+        "WAITING": "En attente"
+      },
+      "DISPUTE": {
+        "OPEN": "Ouvrir un litige",
+        "OPEN_TITLE": "Ouvrir un litige",
+        "OPEN_CONFIRM": "Ouvrir le litige",
+        "RESOLVE": "Résoudre le litige",
+        "RESOLVE_TITLE": "Résoudre le litige",
+        "RESOLVE_CONFIRM": "Résoudre",
+        "AMOUNT": "Montant contesté",
+        "REASON": "Motif",
+        "RESOLUTION": "Résolution",
+        "STATUS_OPEN": "Litige ouvert",
+        "STATUS_RESOLVED": "Litige résolu",
+        "EMPTY": "Aucun litige sur cette facture."
+      },
+      "CONTENTIOUS": {
+        "REQUEST": "Demander le contentieux",
+        "TITLE": "Demander le passage en contentieux",
+        "CONFIRM": "Envoyer la demande",
+        "HELP": "La demande doit être approuvée par le responsable régional et par le directeur pays. Expliquez ce qui a été tenté et pourquoi le contentieux est nécessaire.",
+        "HISTORY": "Demandes de contentieux",
+        "EMPTY": "Aucune demande de contentieux.",
+        "NO_PERMISSION": "Votre profil ne permet pas de demander le contentieux.",
+        "NOT_AVAILABLE": "Le contentieux ne peut pas être demandé pour cette facture (statut de la créance, ou demande déjà en attente)."
+      },
+      "WRITE_OFF": {
+        "REQUEST": "Demander le passage en perte",
+        "TITLE": "Demander le passage en perte",
+        "CONFIRM": "Envoyer la demande",
+        "HELP": "La demande doit être approuvée par le directeur pays. Un montant inférieur au reste dû donne une perte partielle.",
+        "AMOUNT": "Montant passé en perte",
+        "HISTORY": "Demandes de passage en perte",
+        "EMPTY": "Aucune demande de passage en perte.",
+        "PARTIAL": "Partielle",
+        "APPROVED_BY_AT": "Approuvée par {{by}} le {{at}}",
+        "REJECTED_BY_AT": "Refusée par {{by}} le {{at}}",
+        "REF": "Référence de la perte :"
+      },
+      "CANCEL_REQUEST": {
+        "BUTTON": "Annuler ma demande",
+        "TITLE": "Annuler la demande",
+        "TEXT": "La demande sera annulée et les approbateurs ne la verront plus. Continuer ?",
+        "KEEP": "Garder la demande",
+        "CONFIRM": "Annuler la demande"
+      },
+      "SUCCESS": {
+        "DISPUTE": "Litige ouvert.",
+        "RESOLVE": "Litige résolu.",
+        "CONTENTIOUS": "Demande de contentieux envoyée aux approbateurs.",
+        "WRITEOFF": "Demande de passage en perte envoyée au directeur pays.",
+        "CANCELLED": "Demande annulée."
+      },
+      "ERRORS": {
+        "RATIONALE_MIN": "La justification doit compter au moins {{min}} caractères.",
+        "TEXT_MAX": "{{max}} caractères au plus.",
+        "AMOUNT_REQUIRED": "Saisissez un montant.",
+        "AMOUNT_POSITIVE": "Le montant doit être supérieur à zéro.",
+        "AMOUNT_MAX": "Le montant ne peut pas dépasser le reste dû.",
+        "AMOUNT_DECIMALS": "Trois décimales au plus.",
+        "REASON_REQUIRED": "Le motif est obligatoire.",
+        "REASON_MAX": "1000 caractères au plus."
+      }
+    },
+    "APPROVALS": {
+      "ERRORS": {
+        "NOTE_REQUIRED": "Une note expliquant le refus est obligatoire."
+      }
     }
   }
 }

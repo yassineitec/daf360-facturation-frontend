@@ -109,8 +109,9 @@ export class InvoiceService {
     return this.http.post<void>(`${this.base}/invoices/${id}/dispute`, dto);
   }
 
+  /** Le corps suit `ResolveDisputeRequest` (`resolutionNotes`) — `{ notes }` était ignoré par le serveur. */
   resolveDispute(id: number, notes: string | null): Observable<void> {
-    return this.http.post<void>(`${this.base}/invoices/${id}/dispute/resolve`, { notes });
+    return this.http.post<void>(`${this.base}/invoices/${id}/dispute/resolve`, { resolutionNotes: notes });
   }
 
   createCreditNote(id: number, dto: CreditNoteRequest): Observable<InvoiceDetail> {

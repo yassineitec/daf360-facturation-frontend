@@ -39,7 +39,7 @@ import { RecouvrementBellComponent } from '../recouvrement-notifications/recouvr
 const QUEUE_FETCH_SIZE = 1000;
 
 /** Permissions qui ouvrent la fiche de recouvrement d'une facture (route `:id`). */
-const DETAIL_PERMISSIONS = ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'];
+const DETAIL_PERMISSIONS = ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE'];
 
 /**
  * « Ma file de relance » — `/finance/recouvrement/queue` (F.06 WP1F.1).

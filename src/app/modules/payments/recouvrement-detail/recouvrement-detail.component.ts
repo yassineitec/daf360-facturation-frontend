@@ -1,11 +1,13 @@
 import { InvoiceHistoryTabComponent } from '../../invoicing/invoice-detail/invoice-history-tab.component';
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import {
   ButtonComponent, DafCellDirective, DataTableComponent, DrawerComponent,
-  FormFieldComponent, MetricCardComponent, PageComponent, PageHeaderComponent,
+  FormFieldComponent, MetricCardComponent, ModalService, PageComponent, PageHeaderComponent,
   SearchToolbarComponent, SectionCardComponent, TabsComponent,
   tabParam,
 } from '@khalilrebhiitec/daf360';
@@ -34,6 +36,39 @@ import { newestFirst, searchTableRows, tableTools } from '../../../shared/table-
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import { ExportService } from '../../../core/export.service';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
+import { UserStore } from '../../../core/user.store';
+import { ToastService } from '../../../core/toast.service';
+import { RecouvrementCaseService, asSection } from '../recouvrement-approvals/recouvrement-case.service';
+import type {
+  ContentiousRequestDto, DisputeCaseDto, SectionResult, WriteOffRequestDto,
+} from '../recouvrement-approvals/recouvrement-case.model';
+import {
+  RATIONALE_MIN, RECEIVABLE_BADGE, REQUEST_BADGE, TEXT_MAX, DISPUTE_REASON_MAX,
+  agingBucketFor, amountError, canCancel, canOpenDispute, canRequestContentious, canRequestWriteOff,
+  contentiousSteps, deriveReceivableStatus, disputeReasonError, parseAmount, rationaleError,
+  receivableLabelKey, remainingDue, round3,
+} from '../recouvrement-approvals/recouvrement-case.logic';
+import type { ApprovalStep } from '../recouvrement-approvals/recouvrement-case.logic';
+import { agingBucketLabel } from '../recouvrement-queue/recouvrement-queue.logic';
+
+/** Permissions d'une demande de contentieux / perte (RecouvrementApprovalController). */
+const ACT_PERMISSIONS = ['FACT_ACT_DUNNING', 'FACT_MANAGE_PAYMENT'];
+
+/** Ce que la modale « dossier » en cours édite — un seul gabarit de formulaire, quatre usages. */
+type CaseForm = 'dispute' | 'resolve' | 'contentious' | 'writeOff';
+
+const CHIP_CLASS: Record<string, string> = {
+  success:   'bg-success/10 text-success',
+  teal:      'bg-teal/10 text-teal',
+  warning:   'bg-warning/10 text-warning',
+  danger:    'bg-danger/10 text-danger',
+  info:      'bg-info/10 text-info',
+  primary:   'bg-primary/10 text-primary',
+  secondary: 'bg-secondary/10 text-secondary',
+  neutral:   'bg-surface-container text-on-surface-variant',
+};
+
+const emptySection =<T,>(data: T): SectionResult<T> => ({ data, forbidden: false, failed: false });
 
 /** Guide du dossier — `target` = un `data-guide` du gabarit, `tab` = l'onglet à ouvrir. */
 const step = (key: string, icon: string, target?: string, tab?: string): GuideStep => ({
@@ -95,7 +130,7 @@ interface KpiTile {
     PageComponent, PageHeaderComponent, SectionCardComponent, TabsComponent,
     MetricCardComponent, ButtonComponent, FormFieldComponent,
     DataTableComponent, DafCellDirective, SearchToolbarComponent, PaymentModalComponent,
-    PageGuideComponent, DrawerComponent, InvoiceHistoryTabComponent,
+    PageGuideComponent, DrawerComponent, InvoiceHistoryTabComponent, NgTemplateOutlet,
   ],
   // Conversion du P&L : la facture au taux moyen de son mois d'émission, chaque règlement au taux
   // de son mois, le reste dû au taux de fin du mois en cours (voir MonthlyCurrencyRateService).
@@ -111,6 +146,84 @@ export class RecouvrementDetailComponent implements OnInit {
   private readonly router    = inject(Router);
   private readonly route     = inject(ActivatedRoute);
   private readonly exportSvc = inject(ExportService);
+  private readonly caseSvc   = inject(RecouvrementCaseService);
+  private readonly userStore = inject(UserStore);
+  private readonly modals    = inject(ModalService);
+  private readonly toast     = inject(ToastService);
+
+  // ═══ Dossier de recouvrement (F.06 WP1F.2) ════════════════════════════════
+
+  /**
+   * La fiche facture (`GET /invoices/{id}`, FACT_VIEW_INVOICING) a répondu 403 : un profil « file
+   * de relance » seule (directeur pays, responsable de pôle…) arrive ici depuis sa file. La page
+   * passe alors en mode réduit — demandes de contentieux / perte seulement, avec une note.
+   */
+  readonly invoiceForbidden = signal(false);
+
+  readonly disputes    = signal<SectionResult<DisputeCaseDto[]>>(emptySection([]));
+  readonly contentious = signal<SectionResult<ContentiousRequestDto[]>>(emptySection([]));
+  readonly writeOffs   = signal<SectionResult<WriteOffRequestDto[]>>(emptySection([]));
+  /** Bornes d'ancienneté de l'entité ; `null` tant qu'inconnues ou si `/settings` est refusé. */
+  readonly agingBounds = signal<number[] | null>(null);
+
+  readonly rationaleMin = RATIONALE_MIN;
+  readonly textMax      = TEXT_MAX;
+
+  private readonly me = computed(() => this.userStore.user()?.userId ?? null);
+  /** Demander contentieux / perte, annuler sa demande : FACT_ACT_DUNNING ou FACT_MANAGE_PAYMENT. */
+  readonly canAct = computed(() => {
+    this.userStore.permissions();
+    return ACT_PERMISSIONS.some(p => this.userStore.hasPermission(p));
+  });
+  /** Ouvrir / résoudre un litige : FACT_MANAGE_INVOICING (InvoiceController). */
+  readonly canManageDispute = computed(() => {
+    this.userStore.permissions();
+    return this.userStore.hasPermission('FACT_MANAGE_INVOICING');
+  });
+
+  /** Statut de la créance, déduit (aucun endpoint n'expose la créance par facture). */
+  readonly receivableStatus = computed(() => deriveReceivableStatus(
+    this.invoice()?.statut, this.contentious().data, this.writeOffs().data));
+
+  /** Reste dû au sens du serveur : net à payer − encaissements − pertes approuvées. */
+  readonly amountDue = computed(() => {
+    const inv = this.invoice();
+    if (!inv) return null;
+    return remainingDue(inv.montantNetAPayer, inv.montantTtc, this.collected(), this.writeOffs().data);
+  });
+
+  /** Tranche d'ancienneté d'après les bornes de l'entité ; rien pour une créance soldée ou sans bornes. */
+  readonly agingBucket = computed(() => {
+    const bounds = this.agingBounds();
+    const inv = this.invoice();
+    const status = this.receivableStatus();
+    if (!bounds || !inv || !status || status === 'PAID' || status === 'WRITTEN_OFF') return null;
+    return agingBucketFor(daysPastDue(inv.dateEcheance), bounds);
+  });
+
+  readonly showOpenDispute = computed(() =>
+    this.canManageDispute() && !this.disputes().forbidden && canOpenDispute(this.invoice()?.statut, this.disputes().data));
+  readonly showResolveDispute = computed(() =>
+    this.canManageDispute() && this.invoice()?.statut === 'DISPUTED');
+  readonly showRequestContentious = computed(() =>
+    this.canAct() && !this.contentious().forbidden
+      && canRequestContentious(this.receivableStatus(), !!this.invoice(), this.contentious().data));
+  readonly showRequestWriteOff = computed(() =>
+    this.canAct() && !this.writeOffs().forbidden
+      && canRequestWriteOff(this.receivableStatus(), !!this.invoice(), this.writeOffs().data, this.amountDue()));
+
+  // ── Modale de formulaire ─────────────────────────────────────────────────
+  private readonly caseFormTpl = viewChild.required<TemplateRef<unknown>>('caseFormTpl');
+  readonly caseForm     = signal<CaseForm>('dispute');
+  readonly formText     = signal('');
+  readonly formAmount   = signal<string | number | null>(null);
+  readonly formError    = signal<string | null>(null);
+  readonly formBusy     = signal(false);
+  /** Compteur « 12 / 20 caractères minimum » sous la justification. */
+  readonly formTextLength = computed(() => this.formText().trim().length);
+
+  /** Plafond du montant de la modale : le reste dû (inconnu en mode réduit). */
+  readonly formAmountMax = computed(() => this.amountDue());
 
   /** Export Excel en cours — état de chargement du bouton, ignore un double clic. */
   readonly exporting = signal(false);
@@ -120,7 +233,7 @@ export class RecouvrementDetailComponent implements OnInit {
    * le routeur du shell, et `withComponentInputBinding()` est une option du *routeur
    * hôte*. Le paramètre d'URL, lui, est toujours là.
    */
-  private readonly invoiceId = Number(this.route.snapshot.paramMap.get('id'));
+  readonly invoiceId = Number(this.route.snapshot.paramMap.get('id'));
 
   invoice     = signal<InvoiceDetail | null>(null);
 
@@ -250,6 +363,16 @@ export class RecouvrementDetailComponent implements OnInit {
         icon:    'schedule',
       });
     }
+    // Statut de la créance, seulement quand il dit autre chose que le statut de la facture
+    // (CONTENTIOUS, WRITTEN_OFF) — sinon la même information s'afficherait deux fois.
+    const rs = this.receivableStatus();
+    if (rs === 'CONTENTIOUS' || rs === 'WRITTEN_OFF') {
+      badges.push({
+        label:   this.translate.instant(receivableLabelKey(rs)),
+        variant: RECEIVABLE_BADGE[rs].variant,
+        icon:    RECEIVABLE_BADGE[rs].icon,
+      });
+    }
     return badges;
   });
 
@@ -266,7 +389,8 @@ export class RecouvrementDetailComponent implements OnInit {
       this.fromTreasury
         ? { label: this.translate.instant('TREASURY.TITLE'), link: ['../../tresorerie'] }
         : { label: this.translate.instant('PAYMENTS.DETAIL.BACK'), link: ['..'] },
-      { label: this.invoice()?.invoiceNumber ?? this.translate.instant('PAYMENTS.COMMON.DRAFT') },
+      { label: this.invoice()?.invoiceNumber
+          ?? (this.invoiceForbidden() ? `#${this.invoiceId}` : this.translate.instant('PAYMENTS.COMMON.DRAFT')) },
       // Dernier fil = onglet daf-tabs actif ; le n° (sans lien → bouton de la lib) ramène au
       // premier onglet via onCrumb.
       ...this.tabCrumb(),
@@ -320,6 +444,24 @@ export class RecouvrementDetailComponent implements OnInit {
         value: formatDate(this.lastSentAt(), lang),
       },
     ];
+  });
+
+  /** Statut de la créance et tranche d'ancienneté — pastilles de la carte d'identité. */
+  readonly receivableChips = computed<{ label: string; value: string; variant: BadgeVariant; icon: string }[]>(() => {
+    const lang = this.translate.currentLang();
+    const out: { label: string; value: string; variant: BadgeVariant; icon: string }[] = [];
+    const rs = this.receivableStatus();
+    if (rs) {
+      out.push({ label: 'RECOUVREMENT.CASE.RECEIVABLE_STATUS', value: this.translate.instant(receivableLabelKey(rs)),
+                 variant: RECEIVABLE_BADGE[rs].variant, icon: RECEIVABLE_BADGE[rs].icon });
+    }
+    const bucket = this.agingBucket();
+    if (bucket) {
+      out.push({ label: 'RECOUVREMENT.CASE.AGING_BUCKET', value: agingBucketLabel(bucket, lang),
+                 variant: bucket === 'NOT_DUE' ? 'neutral' : retardVariant(daysPastDue(this.invoice()?.dateEcheance)) as BadgeVariant,
+                 icon: 'hourglass_bottom' });
+    }
+    return out;
   });
 
   private readonly lastSentAt = computed<string | null>(() => {
@@ -392,8 +534,91 @@ export class RecouvrementDetailComponent implements OnInit {
       // rendu, donc le libellé ne se décale pas quand les listes arrivent.
       { id: 'reminders', label: this.translate.instant('PAYMENTS.DETAIL.TABS.REMINDERS'), count: this.reminders().length || null },
       { id: 'payments',  label: this.translate.instant('PAYMENTS.DETAIL.TABS.PAYMENTS'),  count: this.payments().length  || null },
+      // F.06 WP1F.2 : dossier de litige, puis demandes de contentieux / perte et leurs approbations.
+      { id: 'disputes',  label: this.translate.instant('RECOUVREMENT.CASE.TABS.DISPUTES'),
+        count: this.disputes().data.length || null },
+      { id: 'approvals', label: this.translate.instant('RECOUVREMENT.CASE.TABS.APPROVALS'),
+        count: (this.contentious().data.length + this.writeOffs().data.length) || null },
     ];
   });
+
+  // ── Litiges ────────────────────────────────────────────────────────────────
+
+  readonly disputeCards = computed(() => {
+    const lang = this.translate.currentLang();
+    const devise = this.invoice()?.devise ?? '';
+    return this.disputes().data.map(d => ({
+      id:       d.id,
+      open:     d.status === 'OPEN',
+      amount:   d.disputedAmount != null ? this.currency.transform(d.disputedAmount, d.currency || devise, 'stock') : '—',
+      reason:   d.reason?.trim() || '—',
+      openedAt: formatDate(d.openedAt, lang),
+      openedBy: d.openedBy != null ? this.userLabel(d.openedBy) : '—',
+      resolution: d.resolution?.trim() || '',
+      resolvedAt: d.resolvedAt ? formatDate(d.resolvedAt, lang) : '',
+      resolvedBy: d.resolvedBy != null ? this.userLabel(d.resolvedBy) : '',
+    }));
+  });
+
+  // ── Contentieux / perte ────────────────────────────────────────────────────
+
+  readonly contentiousCards = computed(() => {
+    const lang = this.translate.currentLang();
+    const me = this.me();
+    return this.contentious().data.map(r => ({
+      id:        r.id,
+      status:    r.status,
+      variant:   REQUEST_BADGE[r.status] ?? 'neutral',
+      rationale: r.rationale ?? '',
+      steps:     contentiousSteps(r).map(s => this.stepView(s, lang)),
+      canCancel: this.canAct() && canCancel(r, me),
+    }));
+  });
+
+  readonly writeOffCards = computed(() => {
+    const lang = this.translate.currentLang();
+    const me = this.me();
+    const devise = this.invoice()?.devise ?? '';
+    return this.writeOffs().data.map(r => ({
+      id:        r.id,
+      status:    r.status,
+      variant:   REQUEST_BADGE[r.status] ?? 'neutral',
+      amount:    this.currency.transform(r.amount, r.currency || devise, 'stock'),
+      partial:   r.status === 'APPROVED' && r.partial,
+      rationale: r.rationale ?? '',
+      requestedBy: r.requestedByName ?? (r.requestedBy != null ? this.userLabel(r.requestedBy) : '—'),
+      requestedAt: formatDate(r.requestedAt, lang),
+      decidedBy:   r.decidedByName ?? (r.decidedBy != null ? this.userLabel(r.decidedBy) : ''),
+      decidedAt:   r.decidedAt ? formatDate(r.decidedAt, lang) : '',
+      decisionNote: r.decisionNote ?? '',
+      cancelledAt: r.cancelledAt ? formatDate(r.cancelledAt, lang) : '',
+      ref:         r.creditRecordRef ?? '',
+      canCancel:   this.canAct() && canCancel(r, me),
+    }));
+  });
+
+  private stepView(s: ApprovalStep, lang: string | null) {
+    return {
+      key:   s.key,
+      state: s.state,
+      label: this.translate.instant(`RECOUVREMENT.CASE.STEPS.${s.key}`),
+      by:    s.by ?? '',
+      at:    s.at ? formatDate(s.at, lang) : '',
+      note:  s.note ?? '',
+    };
+  }
+
+  /** Classes de pastille d'une variante — littérales et complètes (le CSS du remote ne voit que celles-ci). */
+  chipClass(variant: BadgeVariant | string): string {
+    return CHIP_CLASS[variant] ?? CHIP_CLASS['neutral'];
+  }
+
+  /** Les DTO de litige ne portent que l'id : « vous » quand c'est l'utilisateur, sinon « utilisateur n° X ». */
+  private userLabel(id: number): string {
+    return id === this.me()
+      ? this.translate.instant('RECOUVREMENT.CASE.YOU')
+      : this.translate.instant('RECOUVREMENT.CASE.USER_ID', { id });
+  }
 
   // ── Échéancier de relances ────────────────────────────────────────────────
 
@@ -578,32 +803,97 @@ export class RecouvrementDetailComponent implements OnInit {
    * l'une après l'autre ferait sauter les indicateurs (le reste dû dépend des
    * encaissements). `getReminders` / `getPayments` avalent déjà leurs erreurs et
    * renvoient `[]`, donc seule la facture peut faire échouer l'écran.
+   *
+   * F.06 WP1F.2 : le dossier (litiges, contentieux, perte) est lu en même temps, chaque section
+   * à part (`asSection`) — un 403 masque la section, il ne casse jamais la page. Un 403 sur la
+   * facture elle-même fait passer la page en mode réduit (`invoiceForbidden`).
    */
   load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.invoiceForbidden.set(false);
     forkJoin({
-      invoice:   this.svc.getInvoice(this.invoiceId),
-      reminders: this.svc.getReminders(this.invoiceId),
-      payments:  this.svc.getPayments(this.invoiceId),
-    }).subscribe({
-      next: ({ invoice, reminders, payments }) => {
+      main: forkJoin({
+        invoice:   this.svc.getInvoice(this.invoiceId),
+        reminders: this.svc.getReminders(this.invoiceId),
+        payments:  this.svc.getPayments(this.invoiceId),
+      }).pipe(
+        map(ok => ({ ok, err: null as unknown })),
+        catchError((err: unknown) => of({ ok: null, err })),
+      ),
+      kase: this.caseSections(),
+    }).subscribe(({ main, kase }) => {
+      this.applyCase(kase);
+      if (main.ok) {
+        const { invoice, reminders, payments } = main.ok;
         this.invoice.set(invoice);
         this.reminders.set(reminders);
         this.payments.set(payments);
-        this.loading.set(false);
         this.listSvc.getListValues('PAYMENT_METHOD', invoice.paysId)
           .subscribe(values => this.paymentMethods.set(values));
-      },
-      error: () => {
+        this.loadAgingBounds(invoice.paysId);
+      } else if (main.err instanceof HttpErrorResponse && main.err.status === 403) {
+        this.invoiceForbidden.set(true);
+      } else {
         this.error.set(this.translate.instant('PAYMENTS.DETAIL.LOAD_ERROR'));
-        this.loading.set(false);
-      },
+      }
+      this.loading.set(false);
+      this.handleActionParam();
     });
+  }
+
+  /** Les trois sections du dossier, chacune tolérante au 403. */
+  private caseSections() {
+    return forkJoin({
+      disputes:    asSection(this.caseSvc.disputes(this.invoiceId), [] as DisputeCaseDto[]),
+      contentious: asSection(this.caseSvc.contentiousHistory(this.invoiceId), [] as ContentiousRequestDto[]),
+      writeOffs:   asSection(this.caseSvc.writeOffHistory(this.invoiceId), [] as WriteOffRequestDto[]),
+    });
+  }
+
+  private applyCase(kase: {
+    disputes: SectionResult<DisputeCaseDto[]>;
+    contentious: SectionResult<ContentiousRequestDto[]>;
+    writeOffs: SectionResult<WriteOffRequestDto[]>;
+  }): void {
+    this.disputes.set(kase.disputes);
+    this.contentious.set(kase.contentious);
+    this.writeOffs.set(kase.writeOffs);
+  }
+
+  /** Bornes de l'entité (`/recouvrement/settings`, FACT_VIEW_PAYMENT) ; refusé → pas de tranche. */
+  private loadAgingBounds(paysId: number | null | undefined): void {
+    if (paysId == null) return;
+    this.caseSvc.settings(paysId).subscribe({
+      next:  s => this.agingBounds.set(Array.isArray(s?.agingBounds) ? s.agingBounds : null),
+      error: () => this.agingBounds.set(null),
+    });
+  }
+
+  /**
+   * `?action=contentious` (bouton « Demander le contentieux » de la file) : ouvre la demande une
+   * fois le dossier chargé, puis retire le paramètre pour qu'un rechargement ne la rouvre pas.
+   */
+  private actionHandled = false;
+  private handleActionParam(): void {
+    if (this.actionHandled) return;
+    this.actionHandled = true;
+    if (this.route.snapshot.queryParamMap.get('action') !== 'contentious') return;
+    this.router.navigate([], { relativeTo: this.route, queryParams: { action: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.activeTab.set('approvals');
+    if (this.showRequestContentious()) {
+      this.openContentiousRequest();
+    } else if (!this.canAct()) {
+      this.toast.warning(this.translate.instant('RECOUVREMENT.CASE.CONTENTIOUS.NO_PERMISSION'));
+    } else {
+      this.toast.warning(this.translate.instant('RECOUVREMENT.CASE.CONTENTIOUS.NOT_AVAILABLE'));
+    }
   }
 
   /** Rechargement partiel après une action — la page reste affichée pendant. */
   private refresh(): void {
+    this.refreshCase();
+    if (this.invoiceForbidden()) return;
     forkJoin({
       invoice:   this.svc.getInvoice(this.invoiceId),
       reminders: this.svc.getReminders(this.invoiceId),
@@ -618,7 +908,140 @@ export class RecouvrementDetailComponent implements OnInit {
     });
   }
 
+  private refreshCase(): void {
+    this.caseSections().subscribe(kase => this.applyCase(kase));
+  }
+
   // ═══ Actions ══════════════════════════════════════════════════════════════
+
+  // ── Dossier : litige, contentieux, perte ─────────────────────────────────
+
+  openDispute(): void {
+    // Montant contesté par défaut = tout le reste dû (le serveur fait de même sans montant).
+    const due = this.amountDue();
+    this.openCaseForm('dispute', 'RECOUVREMENT.CASE.DISPUTE.OPEN_TITLE', 'report',
+      'RECOUVREMENT.CASE.DISPUTE.OPEN_CONFIRM', due != null ? round3(due) : null);
+  }
+
+  openResolveDispute(): void {
+    this.openCaseForm('resolve', 'RECOUVREMENT.CASE.DISPUTE.RESOLVE_TITLE', 'gavel',
+      'RECOUVREMENT.CASE.DISPUTE.RESOLVE_CONFIRM', null);
+  }
+
+  openContentiousRequest(): void {
+    this.openCaseForm('contentious', 'RECOUVREMENT.CASE.CONTENTIOUS.TITLE', 'gavel',
+      'RECOUVREMENT.CASE.CONTENTIOUS.CONFIRM', null);
+  }
+
+  openWriteOffRequest(): void {
+    const due = this.amountDue();
+    this.openCaseForm('writeOff', 'RECOUVREMENT.CASE.WRITE_OFF.TITLE', 'money_off',
+      'RECOUVREMENT.CASE.WRITE_OFF.CONFIRM', due != null ? round3(due) : null);
+  }
+
+  private openCaseForm(form: CaseForm, titleKey: string, icon: string, confirmKey: string,
+                       amount: number | null): void {
+    this.actionError.set(null);
+    this.caseForm.set(form);
+    this.formText.set('');
+    this.formAmount.set(amount);
+    this.formError.set(null);
+    this.formBusy.set(false);
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t(titleKey),
+      icon,
+      size: 'md',
+      body: this.caseFormTpl(),
+      closeOnBackdrop: false,
+      minWidth: '360px',
+      buttons: [
+        { label: t('PAYMENTS.COMMON.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: t(confirmKey), variant: 'primary', icon,
+          action: r => this.submitCaseForm(() => r.close()) },
+      ],
+    });
+  }
+
+  /** Validation locale (mêmes bornes que le serveur), puis appel ; la modale reste ouverte en cas d'erreur. */
+  private submitCaseForm(close: () => void): void {
+    if (this.formBusy()) return;
+    const form = this.caseForm();
+    const text = this.formText().trim();
+    const amount = parseAmount(this.formAmount());
+    let err: string | null = null;
+    switch (form) {
+      case 'dispute':
+        err = disputeReasonError(text) ?? amountError(amount, this.formAmountMax());
+        break;
+      case 'resolve':
+        err = text.length > DISPUTE_REASON_MAX ? 'RECOUVREMENT.CASE.ERRORS.REASON_MAX' : null;
+        break;
+      case 'contentious':
+        err = rationaleError(text);
+        break;
+      case 'writeOff':
+        err = amountError(amount, this.formAmountMax()) ?? rationaleError(text);
+        break;
+    }
+    if (err) {
+      this.formError.set(this.translate.instant(err, { min: RATIONALE_MIN, max: TEXT_MAX }));
+      return;
+    }
+    const call = (() => {
+      switch (form) {
+        case 'dispute':     return this.caseSvc.openDispute(this.invoiceId, { reason: text, disputedAmount: amount });
+        case 'resolve':     return this.caseSvc.resolveDispute(this.invoiceId, text || null);
+        case 'contentious': return this.caseSvc.requestContentious(this.invoiceId, { rationale: text });
+        case 'writeOff':    return this.caseSvc.requestWriteOff(this.invoiceId, { amount: amount!, rationale: text });
+      }
+    })();
+    this.formBusy.set(true);
+    call.subscribe({
+      next: () => {
+        this.formBusy.set(false);
+        close();
+        this.toast.success(this.translate.instant(`RECOUVREMENT.CASE.SUCCESS.${form.toUpperCase()}`));
+        if (form === 'contentious' || form === 'writeOff') this.activeTab.set('approvals');
+        if (form === 'dispute' || form === 'resolve') this.activeTab.set('disputes');
+        this.refresh();
+      },
+      error: e => {
+        this.formBusy.set(false);
+        this.formError.set(e?.error?.message ?? this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR'));
+      },
+    });
+  }
+
+  cancelContentious(id: number): void {
+    this.confirmCancel(() => this.caseSvc.cancelContentious(id));
+  }
+
+  cancelWriteOff(id: number): void {
+    this.confirmCancel(() => this.caseSvc.cancelWriteOff(id));
+  }
+
+  private confirmCancel(call: () => Observable<unknown>): void {
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t('RECOUVREMENT.CASE.CANCEL_REQUEST.TITLE'),
+      icon: 'undo',
+      body: t('RECOUVREMENT.CASE.CANCEL_REQUEST.TEXT'),
+      size: 'sm',
+      closeOnBackdrop: false,
+      buttons: [
+        { label: t('RECOUVREMENT.CASE.CANCEL_REQUEST.KEEP'), variant: 'secondary', action: r => r.close() },
+        { label: t('RECOUVREMENT.CASE.CANCEL_REQUEST.CONFIRM'), variant: 'primary', icon: 'undo',
+          action: r => {
+            r.close();
+            call().subscribe({
+              next: () => { this.toast.success(t('RECOUVREMENT.CASE.SUCCESS.CANCELLED')); this.refreshCase(); },
+              error: e => this.toast.error(e?.error?.message ?? t('PAYMENTS.DETAIL.ACTION_ERROR')),
+            });
+          } },
+      ],
+    });
+  }
 
   openPaymentModal(): void {
     this.actionError.set(null);

@@ -33,10 +33,12 @@ export const PAYMENTS_ROUTES: Routes = [
       import('./recouvrement-queue/recouvrement-queue.component').then(m => m.RecouvrementQueueComponent),
   },
   // Après `reconciliation` et `queue` : `:id` capterait le segment sinon.
+  // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
+  // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {
     path: ':id',
     canActivate: [permissionGuard],
-    data: PAYMENT_SCREENS,
+    data: { permissions: [...PAYMENT_SCREENS.permissions, 'FACT_VIEW_RECOUVREMENT_QUEUE'] },
     loadComponent: () =>
       import('./recouvrement-detail/recouvrement-detail.component').then(m => m.RecouvrementDetailComponent),
   },

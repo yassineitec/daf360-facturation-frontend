@@ -10557,6 +10557,124 @@
         "DISPUTE_RESOLVED": "Dispute resolved",
         "RECEIPT_RECORDED": "Receipt validated"
       }
+    },
+    "RECEIVABLE": {
+      "OPEN": "Open",
+      "PARTIALLY_PAID": "Partially paid",
+      "PAID": "Paid",
+      "DISPUTED": "Disputed",
+      "CONTENTIOUS": "Contentious",
+      "WRITTEN_OFF": "Written off"
+    },
+    "REQUEST_STATUS": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled"
+    },
+    "CASE": {
+      "RECEIVABLE_STATUS": "Receivable status",
+      "AGING_BUCKET": "Aging bucket",
+      "TABS": {
+        "DISPUTES": "Disputes",
+        "APPROVALS": "Contentious & write-off"
+      },
+      "YOU": "you",
+      "USER_ID": "user #{{id}}",
+      "RATIONALE": "Rationale",
+      "RATIONALE_COUNTER": "{{n}} character(s) — {{min}} minimum",
+      "AMOUNT_HINT": "At most the amount due: {{max}}",
+      "OPENED_BY_AT": "Opened by {{by}} on {{at}}",
+      "RESOLVED_BY_AT": "Resolved by {{by}} on {{at}}",
+      "REQUESTED_BY_AT": "Requested by {{by}} on {{at}}",
+      "BY_AT": "{{by}} — {{at}}",
+      "CANCELLED_AT": "Cancelled on {{at}}",
+      "FORBIDDEN_SECTION": "This section is not available for your profile.",
+      "LOAD_SECTION_ERROR": "This section could not be loaded.",
+      "FORM_TEXT": {
+        "dispute": "Dispute reason",
+        "resolve": "Resolution notes",
+        "contentious": "Rationale for the contentious request",
+        "writeOff": "Rationale for the write-off"
+      },
+      "RESTRICTED": {
+        "TITLE": "Invoice #{{id}}",
+        "NOTE": "Your profile can see the dunning queue but not the invoice record: only this invoice's contentious and write-off requests are shown."
+      },
+      "STEPS": {
+        "REQUESTED": "Request",
+        "RH": "Regional Head approval",
+        "CD": "Country Director approval",
+        "REJECTED": "Rejected",
+        "CANCELLED": "Cancelled by the requester",
+        "WAITING": "Pending"
+      },
+      "DISPUTE": {
+        "OPEN": "Open a dispute",
+        "OPEN_TITLE": "Open a dispute",
+        "OPEN_CONFIRM": "Open the dispute",
+        "RESOLVE": "Resolve the dispute",
+        "RESOLVE_TITLE": "Resolve the dispute",
+        "RESOLVE_CONFIRM": "Resolve",
+        "AMOUNT": "Disputed amount",
+        "REASON": "Reason",
+        "RESOLUTION": "Resolution",
+        "STATUS_OPEN": "Dispute open",
+        "STATUS_RESOLVED": "Dispute resolved",
+        "EMPTY": "No dispute on this invoice."
+      },
+      "CONTENTIOUS": {
+        "REQUEST": "Request contentious",
+        "TITLE": "Request contentious proceedings",
+        "CONFIRM": "Send the request",
+        "HELP": "The request must be approved by the Regional Head and by the Country Director. Explain what was tried and why contentious proceedings are needed.",
+        "HISTORY": "Contentious requests",
+        "EMPTY": "No contentious request.",
+        "NO_PERMISSION": "Your profile cannot request contentious proceedings.",
+        "NOT_AVAILABLE": "Contentious proceedings cannot be requested for this invoice (receivable status, or a request is already pending)."
+      },
+      "WRITE_OFF": {
+        "REQUEST": "Request write-off",
+        "TITLE": "Request a write-off",
+        "CONFIRM": "Send the request",
+        "HELP": "The request must be approved by the Country Director. An amount below the amount due is a partial write-off.",
+        "AMOUNT": "Amount written off",
+        "HISTORY": "Write-off requests",
+        "EMPTY": "No write-off request.",
+        "PARTIAL": "Partial",
+        "APPROVED_BY_AT": "Approved by {{by}} on {{at}}",
+        "REJECTED_BY_AT": "Rejected by {{by}} on {{at}}",
+        "REF": "Write-off reference:"
+      },
+      "CANCEL_REQUEST": {
+        "BUTTON": "Cancel my request",
+        "TITLE": "Cancel the request",
+        "TEXT": "The request will be cancelled and approvers will no longer see it. Continue?",
+        "KEEP": "Keep the request",
+        "CONFIRM": "Cancel the request"
+      },
+      "SUCCESS": {
+        "DISPUTE": "Dispute opened.",
+        "RESOLVE": "Dispute resolved.",
+        "CONTENTIOUS": "Contentious request sent to the approvers.",
+        "WRITEOFF": "Write-off request sent to the Country Director.",
+        "CANCELLED": "Request cancelled."
+      },
+      "ERRORS": {
+        "RATIONALE_MIN": "The rationale must be at least {{min}} characters long.",
+        "TEXT_MAX": "{{max}} characters at most.",
+        "AMOUNT_REQUIRED": "Enter an amount.",
+        "AMOUNT_POSITIVE": "The amount must be greater than zero.",
+        "AMOUNT_MAX": "The amount cannot exceed the amount due.",
+        "AMOUNT_DECIMALS": "Three decimals at most.",
+        "REASON_REQUIRED": "The reason is required.",
+        "REASON_MAX": "1000 characters at most."
+      }
+    },
+    "APPROVALS": {
+      "ERRORS": {
+        "NOTE_REQUIRED": "A note explaining the rejection is required."
+      }
     }
   }
 }

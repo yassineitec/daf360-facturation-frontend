@@ -20,6 +20,25 @@
     </div>
   }
 
+  <!-- F.06 WP1F.2 — mode réduit : la fiche facture est refusée (403) à ce profil (file de relance
+       seule). Restent le dossier de contentieux / perte et ses demandes. -->
+  @if (invoiceForbidden()) {
+    <div class="flex flex-col gap-6" style="max-width:960px">
+      <daf-page-header
+        size="md"
+        [title]="'RECOUVREMENT.CASE.RESTRICTED.TITLE' | translate: { id: invoiceId }"
+        [breadcrumbs]="breadcrumbs()"
+        (breadcrumbNavigate)="onCrumb($event)"
+        [breadcrumbLabel]="'PAYMENTS.DETAIL.BREADCRUMB_ARIA' | translate" />
+      <div class="flex items-start gap-2 rounded-xl bg-info/10 px-4 py-3 text-body-sm text-on-surface">
+        <span class="material-symbols-outlined text-base text-info">lock</span>
+        <span>{{ 'RECOUVREMENT.CASE.RESTRICTED.NOTE' | translate }}</span>
+      </div>
+      <ng-container *ngTemplateOutlet="caseActions" />
+      <ng-container *ngTemplateOutlet="approvalsPanel" />
+    </div>
+  }
+
   @if (invoice(); as inv) {
     <div style="display:flex; flex-wrap:wrap; gap:2rem; align-items:flex-start">
 
@@ -60,6 +79,24 @@
                   </div>
                 }
               </div>
+
+              <!-- F.06 : statut de la créance (déduit) et tranche d'ancienneté de l'entité. -->
+              @if (receivableChips().length) {
+                <div style="display:flex; flex-wrap:wrap; gap:1.25rem">
+                  @for (c of receivableChips(); track c.label) {
+                    <div class="flex flex-col gap-1" style="flex:1 1 40%">
+                      <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                        {{ c.label | translate }}
+                      </p>
+                      <span class="inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-bold"
+                            [class]="chipClass(c.variant)">
+                        <span class="material-symbols-outlined text-[14px]">{{ c.icon }}</span>
+                        {{ c.value }}
+                      </span>
+                    </div>
+                  }
+                </div>
+              }
             </div>
 
             <!-- Actions de recouvrement. Nommées, jamais un « suivant » générique : ce
@@ -92,6 +129,8 @@
                     (onClick)="reactivate()" />
                 }
               </ng-container>
+
+              <div style="flex:1 1 100%"><ng-container *ngTemplateOutlet="caseActions" /></div>
 
               <daf-button
                 style="flex:1 1 45%"
@@ -314,12 +353,291 @@
             }
           }
 
+          <!-- ── Litiges (F.06 WP1F.2) ────────────────────────────────── -->
+          @if (activeTab() === 'disputes') {
+            <ng-container *ngTemplateOutlet="disputesPanel" />
+          }
+
+          <!-- ── Contentieux et passage en perte (F.06 WP1F.2) ────────── -->
+          @if (activeTab() === 'approvals') {
+            <ng-container *ngTemplateOutlet="approvalsPanel" />
+          }
+
         </div>
       </div>
     </div>
   }
 
 </daf-page>
+
+<!-- ══ Actions du dossier : litige, contentieux, perte. Chaque bouton n'apparaît qu'avec la
+     permission serveur correspondante ET quand l'état de la créance le permet. ══ -->
+<ng-template #caseActions>
+  @if (showOpenDispute() || showResolveDispute() || showRequestContentious() || showRequestWriteOff()) {
+    <div class="flex flex-col gap-2" data-guide="collection-case-actions">
+      @if (showOpenDispute()) {
+        <daf-button
+          [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'report',
+                       label: 'RECOUVREMENT.CASE.DISPUTE.OPEN' | translate }"
+          (onClick)="openDispute()" />
+      }
+      @if (showResolveDispute()) {
+        <daf-button
+          [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'gavel',
+                       label: 'RECOUVREMENT.CASE.DISPUTE.RESOLVE' | translate }"
+          (onClick)="openResolveDispute()" />
+      }
+      @if (showRequestContentious()) {
+        <daf-button
+          [options]="{ variant: 'danger', size: 'sm', fullWidth: true, iconStart: 'gavel',
+                       label: 'RECOUVREMENT.CASE.CONTENTIOUS.REQUEST' | translate }"
+          (onClick)="openContentiousRequest()" />
+      }
+      @if (showRequestWriteOff()) {
+        <daf-button
+          [options]="{ variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'money_off',
+                       label: 'RECOUVREMENT.CASE.WRITE_OFF.REQUEST' | translate }"
+          (onClick)="openWriteOffRequest()" />
+      }
+    </div>
+  }
+</ng-template>
+
+<!-- ══ Panneau « Litiges » : le dossier de chaque litige, le plus récent d'abord. ══ -->
+<ng-template #disputesPanel>
+  @if (disputes().forbidden) {
+    <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+      {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
+    </p>
+  } @else if (disputes().failed) {
+    <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ 'RECOUVREMENT.CASE.LOAD_SECTION_ERROR' | translate }}</p>
+  } @else if (!disputeCards().length) {
+    <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+      {{ 'RECOUVREMENT.CASE.DISPUTE.EMPTY' | translate }}
+    </p>
+  } @else {
+    @for (d of disputeCards(); track d.id) {
+      <daf-section-card>
+        <div class="flex flex-col gap-3 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                  [class]="d.open ? 'bg-danger/10 text-danger' : 'bg-teal/10 text-teal'">
+              <span class="material-symbols-outlined text-[14px]">{{ d.open ? 'report' : 'check_circle' }}</span>
+              {{ (d.open ? 'RECOUVREMENT.CASE.DISPUTE.STATUS_OPEN' : 'RECOUVREMENT.CASE.DISPUTE.STATUS_RESOLVED') | translate }}
+            </span>
+            <span class="text-title-sm font-extrabold text-on-surface">{{ d.amount }}</span>
+          </div>
+          <div class="flex flex-col gap-1">
+            <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+              {{ 'RECOUVREMENT.CASE.DISPUTE.REASON' | translate }}
+            </p>
+            <p class="whitespace-pre-line text-body-md text-on-surface">{{ d.reason }}</p>
+            <p class="text-[12px] text-on-surface-variant">
+              {{ 'RECOUVREMENT.CASE.OPENED_BY_AT' | translate: { by: d.openedBy, at: d.openedAt } }}
+            </p>
+          </div>
+          @if (!d.open) {
+            <div class="flex flex-col gap-1 border-t border-outline-variant/30 pt-3">
+              <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                {{ 'RECOUVREMENT.CASE.DISPUTE.RESOLUTION' | translate }}
+              </p>
+              <p class="whitespace-pre-line text-body-md text-on-surface">{{ d.resolution || '—' }}</p>
+              <p class="text-[12px] text-on-surface-variant">
+                {{ 'RECOUVREMENT.CASE.RESOLVED_BY_AT' | translate: { by: d.resolvedBy || '—', at: d.resolvedAt || '—' } }}
+              </p>
+            </div>
+          }
+        </div>
+      </daf-section-card>
+    }
+  }
+</ng-template>
+
+<!-- ══ Panneau « Contentieux et perte » : chaque demande, sa justification et qui a approuvé quoi. ══ -->
+<ng-template #approvalsPanel>
+  <div class="flex flex-col gap-4">
+    <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.CASE.CONTENTIOUS.HISTORY' | translate }}</h3>
+    @if (contentious().forbidden) {
+      <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+        {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
+      </p>
+    } @else if (contentious().failed) {
+      <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ 'RECOUVREMENT.CASE.LOAD_SECTION_ERROR' | translate }}</p>
+    } @else if (!contentiousCards().length) {
+      <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+        {{ 'RECOUVREMENT.CASE.CONTENTIOUS.EMPTY' | translate }}
+      </p>
+    } @else {
+      @for (c of contentiousCards(); track c.id) {
+        <daf-section-card>
+          <div class="flex flex-col gap-3 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="chipClass(c.variant)">
+                {{ ('RECOUVREMENT.REQUEST_STATUS.' + c.status) | translate }}
+              </span>
+              @if (c.canCancel) {
+                <daf-button
+                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'undo',
+                               label: 'RECOUVREMENT.CASE.CANCEL_REQUEST.BUTTON' | translate }"
+                  (onClick)="cancelContentious(c.id)" />
+              }
+            </div>
+            <div class="flex flex-col gap-1">
+              <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                {{ 'RECOUVREMENT.CASE.RATIONALE' | translate }}
+              </p>
+              <p class="whitespace-pre-line text-body-md text-on-surface">{{ c.rationale }}</p>
+            </div>
+            <ol class="flex flex-col gap-2 border-t border-outline-variant/30 pt-3">
+              @for (s of c.steps; track s.key) {
+                <li class="flex items-start gap-2 text-body-sm">
+                  <span class="material-symbols-outlined text-[18px]"
+                        [class]="s.state === 'done' ? 'text-teal' : s.state === 'rejected' ? 'text-danger'
+                                 : s.state === 'cancelled' ? 'text-on-surface-variant' : 'text-outline'">
+                    {{ s.state === 'done' ? 'check_circle' : s.state === 'rejected' ? 'cancel'
+                       : s.state === 'cancelled' ? 'block' : 'radio_button_unchecked' }}
+                  </span>
+                  <div class="flex flex-col">
+                    <span class="font-semibold text-on-surface">{{ s.label }}</span>
+                    @if (s.at) {
+                      <span class="text-[12px] text-on-surface-variant">
+                        {{ s.by ? ('RECOUVREMENT.CASE.BY_AT' | translate: { by: s.by, at: s.at }) : s.at }}
+                      </span>
+                    } @else {
+                      <span class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.CASE.STEPS.WAITING' | translate }}</span>
+                    }
+                    @if (s.note) {
+                      <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ s.note }} »</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          </div>
+        </daf-section-card>
+      }
+    }
+
+    <h3 class="mt-2 text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.CASE.WRITE_OFF.HISTORY' | translate }}</h3>
+    @if (writeOffs().forbidden) {
+      <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+        {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
+      </p>
+    } @else if (writeOffs().failed) {
+      <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ 'RECOUVREMENT.CASE.LOAD_SECTION_ERROR' | translate }}</p>
+    } @else if (!writeOffCards().length) {
+      <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+        {{ 'RECOUVREMENT.CASE.WRITE_OFF.EMPTY' | translate }}
+      </p>
+    } @else {
+      @for (w of writeOffCards(); track w.id) {
+        <daf-section-card>
+          <div class="flex flex-col gap-3 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="chipClass(w.variant)">
+                  {{ ('RECOUVREMENT.REQUEST_STATUS.' + w.status) | translate }}
+                </span>
+                @if (w.partial) {
+                  <span class="inline-flex items-center rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-bold text-on-surface-variant">
+                    {{ 'RECOUVREMENT.CASE.WRITE_OFF.PARTIAL' | translate }}
+                  </span>
+                }
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-title-sm font-extrabold text-on-surface">{{ w.amount }}</span>
+                @if (w.canCancel) {
+                  <daf-button
+                    [options]="{ variant: 'ghost', size: 'sm', iconStart: 'undo',
+                                 label: 'RECOUVREMENT.CASE.CANCEL_REQUEST.BUTTON' | translate }"
+                    (onClick)="cancelWriteOff(w.id)" />
+                }
+              </div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                {{ 'RECOUVREMENT.CASE.RATIONALE' | translate }}
+              </p>
+              <p class="whitespace-pre-line text-body-md text-on-surface">{{ w.rationale }}</p>
+              <p class="text-[12px] text-on-surface-variant">
+                {{ 'RECOUVREMENT.CASE.REQUESTED_BY_AT' | translate: { by: w.requestedBy, at: w.requestedAt } }}
+              </p>
+            </div>
+            @if (w.decidedAt || w.cancelledAt) {
+              <div class="flex flex-col gap-1 border-t border-outline-variant/30 pt-3 text-body-sm">
+                @if (w.decidedAt) {
+                  <span class="text-on-surface">
+                    {{ (w.status === 'REJECTED' ? 'RECOUVREMENT.CASE.WRITE_OFF.REJECTED_BY_AT' : 'RECOUVREMENT.CASE.WRITE_OFF.APPROVED_BY_AT')
+                       | translate: { by: w.decidedBy || '—', at: w.decidedAt } }}
+                  </span>
+                }
+                @if (w.cancelledAt) {
+                  <span class="text-on-surface-variant">{{ 'RECOUVREMENT.CASE.CANCELLED_AT' | translate: { at: w.cancelledAt } }}</span>
+                }
+                @if (w.decisionNote) {
+                  <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ w.decisionNote }} »</span>
+                }
+                @if (w.ref) {
+                  <span class="text-[12px] text-on-surface-variant">
+                    {{ 'RECOUVREMENT.CASE.WRITE_OFF.REF' | translate }} <span class="font-mono">{{ w.ref }}</span>
+                  </span>
+                }
+              </div>
+            }
+          </div>
+        </daf-section-card>
+      }
+    }
+  </div>
+</ng-template>
+
+<!-- ══ Formulaire des modales du dossier (litige, résolution, contentieux, perte). ══ -->
+<ng-template #caseFormTpl>
+  <div class="flex flex-col gap-4">
+    @switch (caseForm()) {
+      @case ('contentious') {
+        <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.CASE.CONTENTIOUS.HELP' | translate }}</p>
+      }
+      @case ('writeOff') {
+        <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.CASE.WRITE_OFF.HELP' | translate }}</p>
+      }
+    }
+
+    @if (caseForm() === 'dispute' || caseForm() === 'writeOff') {
+      <daf-form-field
+        [options]="{ type: 'number', required: true, fullWidth: true, align: 'end',
+                     suffixText: invoice()?.devise ?? '',
+                     label: ((caseForm() === 'dispute' ? 'RECOUVREMENT.CASE.DISPUTE.AMOUNT' : 'RECOUVREMENT.CASE.WRITE_OFF.AMOUNT') | translate),
+                     hint: formAmountMax() != null
+                       ? ('RECOUVREMENT.CASE.AMOUNT_HINT' | translate: { max: formAmountMax() })
+                       : undefined }"
+        [value]="formAmount()"
+        (valueChange)="formAmount.set($event); formError.set(null)" />
+    }
+
+    <daf-form-field
+      [options]="{ type: 'textarea', fullWidth: true, rows: 5,
+                   required: caseForm() !== 'resolve',
+                   maxLength: caseForm() === 'dispute' || caseForm() === 'resolve' ? 1000 : textMax,
+                   label: ('RECOUVREMENT.CASE.FORM_TEXT.' + caseForm()) | translate,
+                   placeholder: caseForm() === 'resolve' ? ('PAYMENTS.COMMON.OPTIONAL' | translate) : '' }"
+      [value]="formText()"
+      (valueChange)="formText.set($any($event) ?? ''); formError.set(null)" />
+
+    @if (caseForm() === 'contentious' || caseForm() === 'writeOff') {
+      <p class="text-[12px]" [class]="formTextLength() >= rationaleMin ? 'text-teal' : 'text-on-surface-variant'">
+        {{ 'RECOUVREMENT.CASE.RATIONALE_COUNTER' | translate: { n: formTextLength(), min: rationaleMin } }}
+      </p>
+    }
+
+    @if (formError()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-base">error</span>
+        {{ formError() }}
+      </div>
+    }
+  </div>
+</ng-template>
 
 <!-- Guide du dossier, lancé par « Aide & guides » ou la bulle « Première visite ? ». Une étape
      par onglet : le guide ouvre l'onglet expliqué, puis rend celui de l'utilisateur en se fermant. -->
