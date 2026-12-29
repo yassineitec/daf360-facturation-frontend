@@ -728,25 +728,27 @@
             @if (v.reason) {
               <p class="act__quote">{{ v.reason }}</p>
             }
-            @if (!v.current || v.canRestore || v.canDelete) {
-              <div class="ver__actions">
-                @if (!v.current) {
-                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'open_in_new',
-                                           label: ('REPORTING.DETAIL.VERSIONS.OPEN' | translate) }"
-                              (onClick)="activityOpen.set(false); openVersion(v.id)" />
-                }
-                @if (v.canRestore) {
-                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'restore', disabled: actionSaving(),
-                                           label: ('REPORTING.DETAIL.VERSIONS.RESTORE' | translate) }"
-                              (onClick)="restoreVersion(v)" />
-                }
-                @if (v.canDelete) {
-                  <daf-button [options]="{ variant: 'ghost', size: 'sm', iconStart: 'delete', disabled: actionSaving(),
-                                           label: ('REPORTING.DETAIL.VERSIONS.DELETE' | translate) }"
-                              (onClick)="deleteVersion(v)" />
-                }
-              </div>
-            }
+            <!-- Icon-only actions grouped on the right (2026-12-29), the tooltip names each one;
+                 same borderless buttons as the table row actions (fact-table-action). -->
+            <div class="ver__actions">
+              @if (!v.current) {
+                <fact-table-action icon="open_in_new" [tooltip]="'REPORTING.DETAIL.VERSIONS.OPEN' | translate"
+                                   (action)="activityOpen.set(false); openVersion(v.id)" />
+              }
+              @if (v.canRestore) {
+                <fact-table-action icon="restore" [tooltip]="'REPORTING.DETAIL.VERSIONS.RESTORE' | translate"
+                                   [disabled]="actionSaving()" (action)="restoreVersion(v)" />
+              }
+              <fact-table-action icon="download"
+                                 [tooltip]="'REPORTING.DETAIL.VERSIONS.EXPORT_TITLE' | translate: { n: v.version }"
+                                 [loading]="exportingVersionId() === v.id" [disabled]="exportingVersionId() != null"
+                                 (action)="openExportVersion(v)" />
+              @if (v.canDelete) {
+                <fact-table-action icon="delete" variant="danger"
+                                   [tooltip]="'REPORTING.DETAIL.VERSIONS.DELETE' | translate"
+                                   [disabled]="actionSaving()" (action)="deleteVersion(v)" />
+              }
+            </div>
           </li>
         }
       </ol>
@@ -900,6 +902,18 @@
       [options]="reasonFieldOptions()"
       [value]="reasonText()"
       (valueChange)="onReasonChange($event)" />
+  </div>
+</ng-template>
+
+<!-- « Exporter » une version : valeurs système ou personnalisées (2026-12-29). -->
+<ng-template #exportVersionTpl>
+  <div class="flex flex-col gap-3">
+    <daf-radio-group
+      [options]="exportValueOptions()"
+      [config]="{ label: ('REPORTING.DETAIL.VERSIONS.EXPORT_VALUES' | translate), layout: 'vertical' }"
+      [selected]="exportValues()"
+      (selectedChange)="exportValues.set($event === 'custom' ? 'custom' : 'system')" />
+    <p class="text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.VERSIONS.EXPORT_HINT' | translate }}</p>
   </div>
 </ng-template>
 

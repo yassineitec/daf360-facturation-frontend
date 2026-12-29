@@ -34,6 +34,7 @@ import { PlPeriodService } from '../pl-period.service';
 import { VarianceCommentaryService } from '../variance-commentary.service';
 import { PlTemplateStatementComponent } from '../pl-template-statement/pl-template-statement.component';
 import { ClosePeriodModel, PlClosePeriodFormComponent } from '../pl-close-period-form.component';
+import { TableActionComponent } from '../../../shared/table-action.component';
 import { plErrorMessage } from '../pl-error';
 import { ToastService } from '../../../core/toast.service';
 import {
@@ -299,7 +300,7 @@ const GUIDE_STEPS: GuideStep[] = [
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
     SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent, StatusBadgeComponent,
     ToggleComponent, PageGuideComponent, PlTemplateStatementComponent, NgTemplateOutlet,
-    PlClosePeriodFormComponent,
+    PlClosePeriodFormComponent, TableActionComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -377,7 +378,7 @@ const GUIDE_STEPS: GuideStep[] = [
     }
     .ver__item--current { border-color: var(--color-primary, #2563eb); }
     .ver__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-    .ver__actions { display: flex; gap: .25rem; flex-wrap: wrap; }
+    .ver__actions { display: flex; align-items: center; justify-content: flex-end; gap: .125rem; }
 
     @media (max-width: 1400px) {
       .detail-split { gap: 1.5rem; }
@@ -2161,6 +2162,57 @@ export class ReportDetailComponent implements OnInit {
     }));
   });
 
+  // ── « Exporter » a version (2026-12-29): its own stored figures, system or custom values ──
+
+  private readonly exportVersionTpl = viewChild.required<TemplateRef<unknown>>('exportVersionTpl');
+  readonly exportValues = signal<'system' | 'custom'>('system');
+  /** Version being exported (its button shows the spinner, the others wait). */
+  readonly exportingVersionId = signal<number | null>(null);
+
+  readonly exportValueOptions = computed<RadioOption[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { value: 'system', label: t('REPORTING.DETAIL.VERSIONS.EXPORT_SYSTEM'), hint: t('REPORTING.DETAIL.VERSIONS.EXPORT_SYSTEM_HINT') },
+      { value: 'custom', label: t('REPORTING.DETAIL.VERSIONS.EXPORT_CUSTOM'), hint: t('REPORTING.DETAIL.VERSIONS.EXPORT_CUSTOM_HINT') },
+    ];
+  });
+
+  openExportVersion(v: VersionVm): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    this.exportValues.set('custom');
+    this.modals.open({
+      title: t('REPORTING.DETAIL.VERSIONS.EXPORT_TITLE', { n: v.version }),
+      icon:  'download',
+      body:  this.exportVersionTpl(),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download', action: ref => {
+            ref.close();
+            this.exportVersion(v, this.exportValues());
+          } },
+      ],
+    });
+  }
+
+  private exportVersion(v: VersionVm, values: 'system' | 'custom'): void {
+    const r = this.report();
+    this.exportingVersionId.set(v.id);
+    this.actionError.set(null);
+    this.reportSvc.exportVersion(v.id, values).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.exportingVersionId.set(null);
+        const ym = r ? `${r.periodYear}_${String(r.periodMonth).padStart(2, '0')}` : '';
+        this.downloadBlob(blob, `P_L_${ym}_v${v.version}_${values === 'custom' ? 'personnalise' : 'systeme'}.xlsx`);
+      },
+      error: (err: unknown) => {
+        this.exportingVersionId.set(null);
+        this.readBlobError(err).then(msg => this.actionError.set(msg));
+      },
+    });
+  }
+
   /** V176: soft delete of one version. An older one is only hidden; the live one gives its place
    *  back to the highest version left; the last one deletes the month's report (back to the list). */
   deleteVersion(v: VersionVm): void {
@@ -2904,18 +2956,16 @@ export class ReportDetailComponent implements OnInit {
    *  pre-parsed JSON) — re-read it as text to extract the real `ProblemDetail.detail`.
    *  Same helper as `invoice-detail.component.ts`'s `readBlobError`. */
   private async readBlobError(err: unknown): Promise<string> {
-    const fallback = this.translate.instant('REPORTING.DETAIL.ACTION_ERROR');
+    // A blob request gets its error body as a Blob: read it, then the same wording as everywhere
+    // else (pl-error.ts: network, rights, 404, 500 + reference, business rule message).
+    const status = (err as { status?: number } | null)?.status;
     const body = (err as { error?: unknown } | null)?.error;
+    let parsed: unknown = undefined;
     if (body instanceof Blob) {
-      try {
-        const text = await body.text();
-        const parsed = JSON.parse(text);
-        return parsed?.detail ?? parsed?.message ?? fallback;
-      } catch {
-        return fallback;
-      }
+      try { parsed = JSON.parse(await body.text()); } catch { parsed = undefined; }
     }
-    return fallback;
+    return plErrorMessage({ status, error: parsed }, this.translate, 'REPORTING.DETAIL.ACTION_ERROR',
+      { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' });
   }
 
   /** Full 7-tab workbook export -- keyed by `PlPeriod.id` (via the joined `period()`), not

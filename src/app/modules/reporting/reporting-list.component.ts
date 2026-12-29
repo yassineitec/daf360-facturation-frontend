@@ -7,7 +7,7 @@ import { forkJoin } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, BadgeOptions, DafCellDirective, DataTableComponent,
-  FilterField, FilterResult, FormFieldComponent, MetricCardComponent, MetricCardOptions, MetricDelta,
+  FilterField, FilterResult, MetricCardComponent, MetricCardOptions, MetricDelta,
   ModalRef, ModalService, PageComponent, PageHeaderComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, SelectComponent, SelectOption, LoadingComponent, ButtonComponent,
   TableAction, TableColumn, TableConfig, TableRow, ToolbarToggleOption,
@@ -111,7 +111,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent,
     DataTableComponent, DafCellDirective,
-    FormFieldComponent, SelectComponent, MetricCardComponent, SearchToolbarComponent,
+    SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
     PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent,
   ],

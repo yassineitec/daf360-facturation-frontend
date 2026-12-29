@@ -7725,7 +7725,16 @@
         "DELETE_TEXT_OLD": "La version {{n}} disparaît de l'historique. La version en cours ne change pas.",
         "DELETE_TEXT_LIVE": "La version {{n}} est supprimée et la version {{prev}} redevient la version en cours, avec le statut qu'elle avait avant d'être remplacée.",
         "DELETE_TEXT_LAST": "C'est la seule version : le rapport et le mois sont supprimés. Pour le refaire, choisissez à nouveau ce mois dans « Nouvelle période ».",
-        "DELETED": "Version {{n}} supprimée"
+        "DELETED": "Version {{n}} supprimée",
+        "EXPORT": "Exporter",
+        "EXPORT_TITLE": "Exporter la version {{n}}",
+        "EXPORT_VALUES": "Valeurs à exporter",
+        "EXPORT_SYSTEM": "Valeurs système",
+        "EXPORT_SYSTEM_HINT": "Les chiffres calculés, sans valeur personnalisée.",
+        "EXPORT_CUSTOM": "Valeurs personnalisées",
+        "EXPORT_CUSTOM_HINT": "Les chiffres de la version avec ses valeurs personnalisées appliquées.",
+        "EXPORT_HINT": "Fichier Excel des lignes du P&L de cette version : chaque mois de l'année jusqu'au mois du rapport et le cumul.",
+        "EXPORT_DOWNLOAD": "Télécharger"
       },
       "SWITCHING": "Chargement de la version…",
       "PROVISIONAL": "Chiffres provisoires",

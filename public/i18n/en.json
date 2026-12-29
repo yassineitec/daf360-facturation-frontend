@@ -7725,7 +7725,16 @@
         "DELETE_TEXT_OLD": "Version {{n}} disappears from the history. The current version does not change.",
         "DELETE_TEXT_LIVE": "Version {{n}} is deleted and version {{prev}} becomes the current version again, with the status it had before it was replaced.",
         "DELETE_TEXT_LAST": "This is the only version: the report and the month are deleted. To make it again, pick this month again in «New period».",
-        "DELETED": "Version {{n}} deleted"
+        "DELETED": "Version {{n}} deleted",
+        "EXPORT": "Export",
+        "EXPORT_TITLE": "Export version {{n}}",
+        "EXPORT_VALUES": "Values to export",
+        "EXPORT_SYSTEM": "System values",
+        "EXPORT_SYSTEM_HINT": "The computed figures, without any custom value.",
+        "EXPORT_CUSTOM": "Custom values",
+        "EXPORT_CUSTOM_HINT": "The version's figures with its custom values applied.",
+        "EXPORT_HINT": "Excel file of this version's P&L lines: every month of the year up to the report month, and the YTD.",
+        "EXPORT_DOWNLOAD": "Download"
       },
       "SWITCHING": "Loading the version…",
       "PROVISIONAL": "Provisional figures",

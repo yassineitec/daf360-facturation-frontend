@@ -74,6 +74,12 @@ export class PlReportService {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/${reportId}/refresh-provisional`, {});
   }
 
+  /** Excel d'UNE version, depuis ses propres chiffres : valeurs système ou personnalisées. */
+  exportVersion(reportId: number, values: 'system' | 'custom'): Observable<Blob> {
+    return this.http.get(`${this.base}/pl-reports/${reportId}/export-version.xlsx`,
+      { responseType: 'blob', withCredentials: true, params: new HttpParams().set('values', values) });
+  }
+
   generateFromPeriod(periodId: number): Observable<PlReportDto> {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/from-period/${periodId}`, {});
   }
