@@ -7791,7 +7791,8 @@
       "VERSIONS_NOT_LOADED": "Les autres versions du mois n'ont pas pu être chargées.",
       "COMMENT_NOT_SAVED": "Le commentaire n'a pas été enregistré.",
       "RETRY": "Réessayer"
-    }
+    },
+    "NEW_PERIOD_INPUTS": "Saisies manuelles du mois (facultatives)"
   },
   "PAYMENTS": {
     "COMMON": {

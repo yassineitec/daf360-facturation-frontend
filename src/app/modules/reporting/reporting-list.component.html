@@ -200,6 +200,13 @@
           {{ 'REPORTING.NEW_PERIOD_PICK_MONTH' | translate }}
         </div>
       }
+
+      <!-- The close window's manual inputs, typed now (2026-12-29): the first figures include
+           them; they can still be changed in the close window. -->
+      <div class="flex flex-col gap-3 border-t border-outline-variant pt-4">
+        <span class="text-label-md font-semibold text-on-surface">{{ 'REPORTING.NEW_PERIOD_INPUTS' | translate }}</span>
+        <app-pl-close-period-form [model]="newPeriodInputs" />
+      </div>
     </div>
     }
   </ng-template>

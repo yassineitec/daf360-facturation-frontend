@@ -7813,7 +7813,8 @@
         "RG_PL_REVENUE_MAPPING_INVALID": "Every revenue source must be linked to exactly one line.",
         "RG_PL_AMOUNT_BASIS_INVALID": "Unknown amount basis (HT or TTC expected)."
       }
-    }
+    },
+    "NEW_PERIOD_INPUTS": "Manual inputs of the month (optional)"
   },
   "PAYMENTS": {
     "COMMON": {

@@ -25,14 +25,21 @@ export class ClosePeriodModel {
   /** The period whose inputs are being typed (kept after a refused close, for the next try). */
   periodId: number | null = null;
 
-  /** Pre-filled with what the period already holds; the intersede / recharge fields start empty. */
+  /** Every field empty (a new month, « Nouvelle période »). */
+  clear(): void {
+    this.periodId = null;
+    Object.values(this.values).forEach(v => v.set(null));
+  }
+
+  /** Pre-filled with what the month already holds -- since 2026-12-29 the values typed when the
+   *  report was created, all of them (the intersede / recharge fields included). */
   reset(p: PlPeriodDto): void {
     this.periodId = p.id;
     const v = this.values;
-    v.intersedeInbound.set(null);
-    v.intersedeOutbound.set(null);
-    v.salaryRecharges.set(null);
-    v.otherCostRecharges.set(null);
+    v.intersedeInbound.set(p.intersedeInbound ?? null);
+    v.intersedeOutbound.set(p.intersedeOutbound ?? null);
+    v.salaryRecharges.set(p.salaryRecharges ?? null);
+    v.otherCostRecharges.set(p.otherCostRecharges ?? null);
     v.averageFte.set(p.averageFte ?? null);
     v.orderIntake.set(p.orderIntake ?? null);
     v.normalization.set(p.normalization ?? null);

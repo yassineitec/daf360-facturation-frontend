@@ -31,6 +31,7 @@ import { CurrencyDisplayService } from '../../core/currency-display.service';
 import { sumInCurrency } from '../../shared/display-sum';
 import { PlPeriodService } from './pl-period.service';
 import { plErrorMessage } from './pl-error';
+import { ClosePeriodModel, PlClosePeriodFormComponent } from './pl-close-period-form.component';
 import { PlReportService } from './pl-report.service';
 import { PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
 
@@ -113,7 +114,7 @@ const GUIDE_STEPS: GuideStep[] = [
     DataTableComponent, DafCellDirective,
     SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
-    PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent,
+    PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent, PlClosePeriodFormComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -932,6 +933,9 @@ export class ReportingListComponent implements OnInit {
     this.loadNewPeriodTaken(id);
   }
   creatingPeriod = signal(false);
+  /** The manual P&L inputs typed when creating the report (2026-12-29): the close window's fields,
+   *  same behaviour (written on the month), shown here so the first figures include them. */
+  readonly newPeriodInputs = new ClosePeriodModel();
   createPeriodError = signal<string | null>(null);
 
   // Month calendar: same window as the old year select (current year −1 … +1).
@@ -1025,6 +1029,7 @@ export class ReportingListComponent implements OnInit {
     this.newPeriodFetchSeq++;
     this.newPeriodTakenLoading.set(false);
     this.newPeriodPaysId.set(this.paysId());
+    this.newPeriodInputs.clear();
     this.preselectNewPeriodMonth();
     const t = (k: string) => this.translate.instant(k);
     this.newPeriodRef = this.modal.open({
@@ -1063,6 +1068,7 @@ export class ReportingListComponent implements OnInit {
       paysId:      this.newPeriodPaysId() || this.paysId(),
       periodYear:  this.newPeriodYear(),
       periodMonth: this.newPeriodMonth(),
+      inputs:      this.newPeriodInputs.request(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: report => {
         this.creatingPeriod.set(false);

@@ -60,7 +60,7 @@ export class PlReportService {
 
   /** Generates a new DRAFT report from a CLOSED period. `FACT_MANAGE_PL_REPORT`. */
   /** Règle 2026-12-28 : « Nouvelle période » crée le mois et génère son rapport d'un coup. */
-  createFromMonth(req: CreatePlPeriodRequest): Observable<PlReportDto> {
+  createFromMonth(req: CreatePlPeriodRequest & { inputs?: ClosePeriodRequest }): Observable<PlReportDto> {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/from-month`, req);
   }
 
