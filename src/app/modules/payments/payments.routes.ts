@@ -9,6 +9,11 @@ import { permissionGuard } from '@khalilrebhiitec/daf360';
  */
 const PAYMENT_SCREENS = { permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'] };
 
+/** Approbateurs du recouvrement (F.06 WP1F.4) — l'une des trois suffit. */
+export const APPROVAL_PERMISSIONS = [
+  'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+];
+
 export const PAYMENTS_ROUTES: Routes = [
   {
     path: '',
@@ -32,13 +37,22 @@ export const PAYMENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./recouvrement-queue/recouvrement-queue.component').then(m => m.RecouvrementQueueComponent),
   },
-  // Après `reconciliation` et `queue` : `:id` capterait le segment sinon.
+  // Boîte d'approbation (F.06 WP1F.4) : contentieux (RH / CD) et passage en perte.
+  {
+    path: 'approvals',
+    canActivate: [permissionGuard],
+    data: { permissions: APPROVAL_PERMISSIONS },
+    loadComponent: () =>
+      import('./recouvrement-approvals/recouvrement-approvals.component').then(m => m.RecouvrementApprovalsComponent),
+  },
+  // Après `reconciliation`, `queue` et `approvals` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
   // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {
     path: ':id',
     canActivate: [permissionGuard],
-    data: { permissions: [...PAYMENT_SCREENS.permissions, 'FACT_VIEW_RECOUVREMENT_QUEUE'] },
+    // Les approbateurs l'ouvrent aussi depuis leur boîte (mode réduit sans FACT_VIEW_INVOICING).
+    data: { permissions: [...PAYMENT_SCREENS.permissions, 'FACT_VIEW_RECOUVREMENT_QUEUE', ...APPROVAL_PERMISSIONS] },
     loadComponent: () =>
       import('./recouvrement-detail/recouvrement-detail.component').then(m => m.RecouvrementDetailComponent),
   },

@@ -82,7 +82,8 @@
         "RATE_COMPUTATIONS": "Barèmes de taux",
         "ST_APPROVALS": "Sous-traitances à valider",
         "RECOVERY_DASHBOARD": "Balance âgée",
-        "RECOVERY_QUEUE": "Ma file de relance"
+        "RECOVERY_QUEUE": "Ma file de relance",
+        "RECOVERY_APPROVALS": "Approbations"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10656,6 +10657,42 @@
     "APPROVALS": {
       "ERRORS": {
         "NOTE_REQUIRED": "Une note expliquant le refus est obligatoire."
+      },
+      "TITLE": "Approbations du recouvrement",
+      "SUBTITLE": "Demandes de contentieux et de passage en perte qui attendent votre décision.",
+      "LOADING": "Chargement des demandes…",
+      "LOAD_ERROR": "Impossible de charger la boîte d'approbation.",
+      "ACTION_ERROR": "La décision n'a pas pu être enregistrée.",
+      "TABS_ARIA": "Onglets de la boîte d'approbation",
+      "TABS": {
+        "PENDING": "À décider",
+        "HISTORY": "Historique"
+      },
+      "CONTENTIOUS": "Contentieux",
+      "WRITE_OFFS": "Passage en perte",
+      "EMPTY_CONTENTIOUS": "Aucune demande de contentieux en attente de votre décision.",
+      "EMPTY_WRITE_OFFS": "Aucune demande de passage en perte en attente de votre décision.",
+      "EMPTY_HISTORY": "Aucune demande décidée.",
+      "HISTORY_SCOPE": "Historique des factures passées par votre boîte d'approbation pendant cette session (lecture seule).",
+      "APPROVE": "Approuver",
+      "REJECT": "Refuser",
+      "APPROVE_RH": "Approuver (responsable régional)",
+      "APPROVE_CD": "Approuver (directeur pays)",
+      "APPROVE_WRITE_OFF": "Approuver la perte",
+      "NOTE_OPTIONAL": "Note (facultative)",
+      "NOTE_REQUIRED": "Motif du refus",
+      "CONFIRM": {
+        "APPROVE_RH": "Approuver le contentieux — responsable régional",
+        "APPROVE_CD": "Approuver le contentieux — directeur pays",
+        "REJECT_CONTENTIOUS": "Refuser la demande de contentieux",
+        "APPROVE_WRITE_OFF": "Approuver le passage en perte",
+        "REJECT_WRITE_OFF": "Refuser le passage en perte",
+        "APPROVE_TEXT": "Votre approbation est enregistrée à votre nom, avec la date. Vous ne pouvez pas approuver votre propre demande.",
+        "REJECT_TEXT": "Le refus clôt la demande. Expliquez-en la raison au demandeur."
+      },
+      "SUCCESS": {
+        "APPROVED": "Approbation enregistrée.",
+        "REJECTED": "Refus enregistré."
       }
     }
   }

@@ -163,6 +163,14 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         labelKey: 'FACTURATION.layout.NAV.RECOVERY_QUEUE',
         permissions: ['FACT_VIEW_RECOUVREMENT_QUEUE'],
       },
+      {
+        id: 'recouvrement-approvals',
+        route: 'recouvrement/approvals',
+        icon: 'approval',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_APPROVALS',
+        permissions: ['FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF'],
+      },
     ],
   },
   {

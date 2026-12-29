@@ -1,0 +1,333 @@
+import { Component, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { Observable, forkJoin } from 'rxjs';
+import {
+  ButtonComponent, FormFieldComponent, ModalService, PageComponent, PageHeaderComponent,
+  SectionCardComponent, TabsComponent,
+} from '@khalilrebhiitec/daf360';
+import type { BadgeVariant, TabItem } from '@khalilrebhiitec/daf360';
+
+import { RecouvrementCaseService, asSection } from './recouvrement-case.service';
+import type { ContentiousRequestDto, ContentiousSide, WriteOffRequestDto } from './recouvrement-case.model';
+import {
+  REQUEST_BADGE, TEXT_MAX, canRejectContentious, contentiousApproveSides, contentiousDecidedAt,
+  contentiousSteps, decidedFirst, rejectNoteError, writeOffDecidedAt,
+} from './recouvrement-case.logic';
+import { inboxPaysParam, keepInScope } from './recouvrement-approvals.logic';
+import { HeaderPaysService } from '../../../core/header-pays.service';
+import { UserStore } from '../../../core/user.store';
+import { ToastService } from '../../../core/toast.service';
+import { PermissionDirective } from '../../../shared/permission.directive';
+import { formatDate } from '../payments-display';
+
+/** Ouvrir la fiche d'une facture (route `:id`, payments.routes.ts). */
+const DETAIL_PERMISSIONS = [
+  'FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE',
+  'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+];
+
+type Decision =
+  | { kind: 'contentious'; action: 'approve'; side: ContentiousSide; request: ContentiousRequestDto }
+  | { kind: 'contentious'; action: 'reject'; request: ContentiousRequestDto }
+  | { kind: 'writeOff'; action: 'approve' | 'reject'; request: WriteOffRequestDto };
+
+const CHIP_CLASS: Record<string, string> = {
+  success: 'bg-success/10 text-success',
+  warning: 'bg-warning/10 text-warning',
+  danger:  'bg-danger/10 text-danger',
+  neutral: 'bg-surface-container text-on-surface-variant',
+};
+
+/**
+ * Boîte d'approbation du recouvrement — `/finance/recouvrement/approvals` (F.06 WP1F.4).
+ *
+ * Onglet « À décider » : les demandes PENDING de contentieux (côtés RH / CD actionnables) et de
+ * passage en perte que le serveur renvoie pour l'appelant (`GET /recouvrement/approvals/inbox`,
+ * périmètre pays du drapeau). Un bouton par côté que l'utilisateur peut approuver ; refus avec
+ * note obligatoire ; chaque décision est confirmée.
+ *
+ * Onglet « Historique » (lecture seule) : aucun endpoint ne liste les décisions passées d'un
+ * approbateur. L'historique se lit donc facture par facture (GET …/contentious-requests et
+ * …/write-off-requests) pour les factures vues dans la boîte pendant la session, plus les
+ * décisions prises ici — limite documentée.
+ */
+@Component({
+  selector: 'app-recouvrement-approvals',
+  imports: [
+    TranslatePipe, PermissionDirective, PageComponent, PageHeaderComponent, ButtonComponent,
+    SectionCardComponent, TabsComponent, FormFieldComponent, NgTemplateOutlet,
+  ],
+  host: { class: 'block' },
+  templateUrl: './recouvrement-approvals.component.html',
+})
+export class RecouvrementApprovalsComponent implements OnInit {
+  private readonly svc       = inject(RecouvrementCaseService);
+  private readonly translate = inject(TranslateService);
+  private readonly modals    = inject(ModalService);
+  private readonly toast     = inject(ToastService);
+  private readonly userStore = inject(UserStore);
+  private readonly router    = inject(Router);
+  private readonly route     = inject(ActivatedRoute);
+
+  /** Ids FINANCE des drapeaux cochés (`178,63`) ; undefined = « Tous les pays ». */
+  private readonly headerPaysList = inject(HeaderPaysService).paysList;
+  private loadedPaysKey: string | undefined;
+
+  readonly firstLoad = signal(true);
+  readonly loading   = signal(false);
+  readonly error     = signal<string | null>(null);
+  readonly contentious = signal<ContentiousRequestDto[]>([]);
+  readonly writeOffs   = signal<WriteOffRequestDto[]>([]);
+
+  readonly activeTab = signal<'pending' | 'history'>('pending');
+
+  // ── Historique (lecture seule) ───────────────────────────────────────────
+  /** Factures rencontrées dans la boîte pendant la session : base de l'historique. */
+  private readonly seenInvoices = new Set<number>();
+  readonly historyLoading     = signal(false);
+  readonly historyForbidden   = signal(false);
+  readonly historyContentious = signal<ContentiousRequestDto[]>([]);
+  readonly historyWriteOffs   = signal<WriteOffRequestDto[]>([]);
+
+  readonly canOpenDetail = computed(() => {
+    this.userStore.permissions();
+    return DETAIL_PERMISSIONS.some(p => this.userStore.hasPermission(p));
+  });
+
+  readonly tabs = computed<TabItem[]>(() => {
+    this.translate.currentLang();
+    return [
+      { id: 'pending', label: this.translate.instant('RECOUVREMENT.APPROVALS.TABS.PENDING'),
+        count: (this.contentious().length + this.writeOffs().length) || null },
+      { id: 'history', label: this.translate.instant('RECOUVREMENT.APPROVALS.TABS.HISTORY') },
+    ];
+  });
+
+  /** Changement de drapeau : recharger la boîte. */
+  private readonly followHeaderCountry = effect(() => {
+    const key = this.headerPaysList() ?? '';
+    untracked(() => {
+      if (key === this.loadedPaysKey) return;
+      this.loadedPaysKey = key;
+      this.load();
+    });
+  });
+
+  ngOnInit(): void {
+    this.loadedPaysKey = this.headerPaysList() ?? '';
+    this.load();
+  }
+
+  load(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    const scope = this.headerPaysList() ?? null;
+    this.svc.inbox(inboxPaysParam(scope)).subscribe({
+      next: inbox => {
+        const contentious = keepInScope(inbox?.contentious ?? [], scope);
+        const writeOffs = keepInScope(inbox?.writeOffs ?? [], scope);
+        this.contentious.set(contentious);
+        this.writeOffs.set(writeOffs);
+        for (const r of [...contentious, ...writeOffs]) this.seenInvoices.add(r.invoiceId);
+        this.loading.set(false);
+        this.firstLoad.set(false);
+        if (this.activeTab() === 'history') this.loadHistory();
+      },
+      error: err => {
+        this.error.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.APPROVALS.LOAD_ERROR'));
+        this.loading.set(false);
+        this.firstLoad.set(false);
+      },
+    });
+  }
+
+  onTab(id: string): void {
+    this.activeTab.set(id === 'history' ? 'history' : 'pending');
+    if (id === 'history') this.loadHistory();
+  }
+
+  /** Historique des factures vues : leurs demandes décidées (approuvées, refusées, annulées). */
+  loadHistory(): void {
+    const ids = [...this.seenInvoices];
+    if (!ids.length) return;
+    this.historyLoading.set(true);
+    forkJoin(ids.map(id => forkJoin({
+      c: asSection(this.svc.contentiousHistory(id), [] as ContentiousRequestDto[]),
+      w: asSection(this.svc.writeOffHistory(id), [] as WriteOffRequestDto[]),
+    }))).subscribe(results => {
+      this.historyForbidden.set(results.some(r => r.c.forbidden || r.w.forbidden));
+      this.historyContentious.set(decidedFirst(results.flatMap(r => r.c.data), contentiousDecidedAt));
+      this.historyWriteOffs.set(decidedFirst(results.flatMap(r => r.w.data), writeOffDecidedAt));
+      this.historyLoading.set(false);
+    });
+  }
+
+  // ── Cartes ────────────────────────────────────────────────────────────────
+
+  readonly contentiousCards = computed(() => this.contentious().map(r => this.contentiousCard(r, true)));
+  readonly writeOffCards    = computed(() => this.writeOffs().map(r => this.writeOffCard(r)));
+  readonly historyContentiousCards = computed(() => this.historyContentious().map(r => this.contentiousCard(r, false)));
+  readonly historyWriteOffCards    = computed(() => this.historyWriteOffs().map(r => this.writeOffCard(r)));
+
+  private contentiousCard(r: ContentiousRequestDto, actionable: boolean) {
+    const lang = this.translate.currentLang();
+    this.userStore.permissions();
+    const has = (c: string) => this.userStore.hasPermission(c);
+    return {
+      raw: r,
+      id: r.id,
+      invoiceId: r.invoiceId,
+      invoice: r.invoiceNumber ?? `#${r.invoiceId}`,
+      status: r.status,
+      chip: this.chipClass(REQUEST_BADGE[r.status] ?? 'neutral'),
+      rationale: r.rationale ?? '',
+      requested: this.translate.instant('RECOUVREMENT.CASE.REQUESTED_BY_AT', {
+        by: r.requestedByName ?? (r.requestedBy != null ? `#${r.requestedBy}` : '—'),
+        at: formatDate(r.requestedAt, lang),
+      }),
+      steps: contentiousSteps(r).filter(s => s.key !== 'REQUESTED').map(s => ({
+        key: s.key,
+        state: s.state,
+        label: this.translate.instant(`RECOUVREMENT.CASE.STEPS.${s.key}`),
+        detail: s.at
+          ? (s.by ? this.translate.instant('RECOUVREMENT.CASE.BY_AT', { by: s.by, at: formatDate(s.at, lang) }) : formatDate(s.at, lang))
+          : this.translate.instant('RECOUVREMENT.CASE.STEPS.WAITING'),
+        note: s.note ?? '',
+      })),
+      approveSides: actionable ? contentiousApproveSides(r.actionableSides as string[] | null, has) : [],
+      canReject: actionable && canRejectContentious(r.actionableSides as string[] | null, has),
+    };
+  }
+
+  private writeOffCard(r: WriteOffRequestDto) {
+    const lang = this.translate.currentLang();
+    return {
+      raw: r,
+      id: r.id,
+      invoiceId: r.invoiceId,
+      invoice: r.invoiceNumber ?? `#${r.invoiceId}`,
+      status: r.status,
+      chip: this.chipClass(REQUEST_BADGE[r.status] ?? 'neutral'),
+      amount: formatAmount(r.amount, r.currency, lang),
+      partial: r.status === 'APPROVED' && r.partial,
+      rationale: r.rationale ?? '',
+      requested: this.translate.instant('RECOUVREMENT.CASE.REQUESTED_BY_AT', {
+        by: r.requestedByName ?? (r.requestedBy != null ? `#${r.requestedBy}` : '—'),
+        at: formatDate(r.requestedAt, lang),
+      }),
+      decided: r.decidedAt
+        ? this.translate.instant(r.status === 'REJECTED' ? 'RECOUVREMENT.CASE.WRITE_OFF.REJECTED_BY_AT' : 'RECOUVREMENT.CASE.WRITE_OFF.APPROVED_BY_AT', {
+            by: r.decidedByName ?? (r.decidedBy != null ? `#${r.decidedBy}` : '—'), at: formatDate(r.decidedAt, lang) })
+        : r.cancelledAt ? this.translate.instant('RECOUVREMENT.CASE.CANCELLED_AT', { at: formatDate(r.cancelledAt, lang) }) : '',
+      note: r.decisionNote ?? '',
+      ref: r.creditRecordRef ?? '',
+    };
+  }
+
+  chipClass(variant: BadgeVariant | string): string {
+    return CHIP_CLASS[variant] ?? CHIP_CLASS['neutral'];
+  }
+
+  openInvoice(invoiceId: number): void {
+    this.router.navigate(['..', invoiceId], { relativeTo: this.route });
+  }
+
+  // ── Décisions ─────────────────────────────────────────────────────────────
+
+  private readonly decisionTpl = viewChild.required<TemplateRef<unknown>>('decisionTpl');
+  readonly decision      = signal<Decision | null>(null);
+  readonly decisionNote  = signal('');
+  readonly decisionError = signal<string | null>(null);
+  readonly decisionBusy  = signal(false);
+  readonly textMax = TEXT_MAX;
+
+  approveContentious(r: ContentiousRequestDto, side: ContentiousSide): void {
+    this.openDecision({ kind: 'contentious', action: 'approve', side, request: r });
+  }
+  rejectContentious(r: ContentiousRequestDto): void {
+    this.openDecision({ kind: 'contentious', action: 'reject', request: r });
+  }
+  approveWriteOff(r: WriteOffRequestDto): void {
+    this.openDecision({ kind: 'writeOff', action: 'approve', request: r });
+  }
+  rejectWriteOff(r: WriteOffRequestDto): void {
+    this.openDecision({ kind: 'writeOff', action: 'reject', request: r });
+  }
+
+  /** Clé du titre de la modale de décision. */
+  decisionTitleKey(d: Decision): string {
+    if (d.kind === 'contentious' && d.action === 'approve') return `RECOUVREMENT.APPROVALS.CONFIRM.APPROVE_${d.side}`;
+    if (d.kind === 'contentious') return 'RECOUVREMENT.APPROVALS.CONFIRM.REJECT_CONTENTIOUS';
+    return d.action === 'approve' ? 'RECOUVREMENT.APPROVALS.CONFIRM.APPROVE_WRITE_OFF' : 'RECOUVREMENT.APPROVALS.CONFIRM.REJECT_WRITE_OFF';
+  }
+
+  private openDecision(d: Decision): void {
+    this.decision.set(d);
+    this.decisionNote.set('');
+    this.decisionError.set(null);
+    this.decisionBusy.set(false);
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
+    const reject = d.action === 'reject';
+    this.modals.open({
+      title: t(this.decisionTitleKey(d)),
+      subtitle: d.request.invoiceNumber ?? `#${d.request.invoiceId}`,
+      icon: reject ? 'block' : 'task_alt',
+      size: 'md',
+      body: this.decisionTpl(),
+      closeOnBackdrop: false,
+      buttons: [
+        { label: t('PAYMENTS.COMMON.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: t(reject ? 'RECOUVREMENT.APPROVALS.REJECT' : 'RECOUVREMENT.APPROVALS.APPROVE'),
+          variant: 'primary', icon: reject ? 'block' : 'task_alt',
+          action: r => this.submitDecision(() => r.close()) },
+      ],
+    });
+  }
+
+  private submitDecision(close: () => void): void {
+    const d = this.decision();
+    if (!d || this.decisionBusy()) return;
+    const note = this.decisionNote().trim();
+    if (d.action === 'reject') {
+      const err = rejectNoteError(note);
+      if (err) { this.decisionError.set(this.translate.instant(err, { max: TEXT_MAX })); return; }
+    } else if (note.length > TEXT_MAX) {
+      this.decisionError.set(this.translate.instant('RECOUVREMENT.CASE.ERRORS.TEXT_MAX', { max: TEXT_MAX }));
+      return;
+    }
+    const call: Observable<unknown> = d.kind === 'contentious'
+      ? (d.action === 'approve'
+          ? this.svc.approveContentious(d.request.id, d.side, note || null)
+          : this.svc.rejectContentious(d.request.id, note))
+      : (d.action === 'approve'
+          ? this.svc.approveWriteOff(d.request.id, note || null)
+          : this.svc.rejectWriteOff(d.request.id, note));
+    this.decisionBusy.set(true);
+    call.subscribe({
+      next: () => {
+        this.decisionBusy.set(false);
+        close();
+        this.toast.success(this.translate.instant(d.action === 'approve'
+          ? 'RECOUVREMENT.APPROVALS.SUCCESS.APPROVED' : 'RECOUVREMENT.APPROVALS.SUCCESS.REJECTED'));
+        this.seenInvoices.add(d.request.invoiceId);
+        this.load();
+      },
+      error: (e: { error?: { message?: string } }) => {
+        this.decisionBusy.set(false);
+        this.decisionError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.APPROVALS.ACTION_ERROR'));
+      },
+    });
+  }
+}
+
+function formatAmount(amount: number | null | undefined, currency: string | null, lang: string | null): string {
+  if (amount == null) return '—';
+  const locale = (lang ?? 'fr').startsWith('en') ? 'en-GB' : 'fr-FR';
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'EUR', maximumFractionDigits: 3 }).format(amount);
+  } catch {
+    return `${amount} ${currency ?? ''}`.trim();
+  }
+}

@@ -82,7 +82,8 @@
         "RATE_COMPUTATIONS": "Rate computations",
         "ST_APPROVALS": "Subcontracts to approve",
         "RECOVERY_DASHBOARD": "Aged balance",
-        "RECOVERY_QUEUE": "My dunning queue"
+        "RECOVERY_QUEUE": "My dunning queue",
+        "RECOVERY_APPROVALS": "Approvals"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10674,6 +10675,42 @@
     "APPROVALS": {
       "ERRORS": {
         "NOTE_REQUIRED": "A note explaining the rejection is required."
+      },
+      "TITLE": "Collection approvals",
+      "SUBTITLE": "Contentious and write-off requests awaiting your decision.",
+      "LOADING": "Loading requests…",
+      "LOAD_ERROR": "The approval inbox could not be loaded.",
+      "ACTION_ERROR": "The decision could not be saved.",
+      "TABS_ARIA": "Approval inbox tabs",
+      "TABS": {
+        "PENDING": "To decide",
+        "HISTORY": "History"
+      },
+      "CONTENTIOUS": "Contentious",
+      "WRITE_OFFS": "Write-off",
+      "EMPTY_CONTENTIOUS": "No contentious request awaiting your decision.",
+      "EMPTY_WRITE_OFFS": "No write-off request awaiting your decision.",
+      "EMPTY_HISTORY": "No decided request.",
+      "HISTORY_SCOPE": "History of the invoices that went through your approval inbox during this session (read-only).",
+      "APPROVE": "Approve",
+      "REJECT": "Reject",
+      "APPROVE_RH": "Approve (Regional Head)",
+      "APPROVE_CD": "Approve (Country Director)",
+      "APPROVE_WRITE_OFF": "Approve the write-off",
+      "NOTE_OPTIONAL": "Note (optional)",
+      "NOTE_REQUIRED": "Reason for rejection",
+      "CONFIRM": {
+        "APPROVE_RH": "Approve contentious — Regional Head",
+        "APPROVE_CD": "Approve contentious — Country Director",
+        "REJECT_CONTENTIOUS": "Reject the contentious request",
+        "APPROVE_WRITE_OFF": "Approve the write-off",
+        "REJECT_WRITE_OFF": "Reject the write-off",
+        "APPROVE_TEXT": "Your approval is recorded under your name, with the date. You cannot approve your own request.",
+        "REJECT_TEXT": "Rejecting closes the request. Explain the reason to the requester."
+      },
+      "SUCCESS": {
+        "APPROVED": "Approval recorded.",
+        "REJECTED": "Rejection recorded."
       }
     }
   }
