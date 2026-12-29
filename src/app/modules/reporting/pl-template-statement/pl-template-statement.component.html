@@ -12,6 +12,13 @@
       <p class="mt-1 text-body-sm text-on-surface-variant">
         {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.SUB' | translate: { month: columns().report, year: year(), currency: currency() } }}
       </p>
+      <!-- Month still OPEN (rule 2026-12-29): the custom values apply to provisional figures. -->
+      @if (provisionalMonth()) {
+        <p class="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1 text-body-sm text-warning">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">info</span>
+          {{ 'REPORTING.DETAIL.TEMPLATE_EDIT.PROVISIONAL_NOTE' | translate }}
+        </p>
+      }
     </div>
     @if (reportMonth() > 1) {
       <daf-button

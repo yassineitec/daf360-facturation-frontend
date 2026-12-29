@@ -7676,7 +7676,8 @@
         },
         "RESTORE": "Restore {{value}}",
         "RESTORED_COMMENT": "Restored from the value of {{date}} ({{author}})",
-        "RESTORE_SYSTEM": "Put the system value back"
+        "RESTORE_SYSTEM": "Put the system value back",
+        "PROVISIONAL_NOTE": "Month not closed: your values apply to provisional figures. They are kept at the close."
       },
       "WORKFLOW": {
         "RESUBMIT": "Submit again",
@@ -7762,7 +7763,48 @@
     },
     "CREATE_REPORT": "Create the report",
     "NEW_PERIOD_CREATE_REPORT": "Create the report",
-    "NEW_PERIOD_CREATED": "Report created: provisional figures until the period is closed"
+    "NEW_PERIOD_CREATED": "Report created: provisional figures until the period is closed",
+    "NEW_PERIOD_CREATING": "Creating the report…",
+    "NEW_PERIOD_CREATING_HINT": "The month is being created and its provisional figures computed. The report opens as soon as it is ready.",
+    "ERRORS": {
+      "NETWORK": "The server cannot be reached. Check your connection and try again.",
+      "SESSION": "Your session has expired. Sign in again to continue.",
+      "FORBIDDEN": "You are not allowed to do this. Ask an administrator for access.",
+      "NOT_FOUND": "Not found: it may have been deleted. Reload the page.",
+      "CONFLICT": "The data changed in the meantime. Reload the page and try again.",
+      "UNAVAILABLE": "The service is temporarily unavailable. Try again in a moment.",
+      "SERVER": "Unexpected server error. Try again; if it persists, contact support.",
+      "SERVER_REF": "Unexpected server error (ref. {{ref}}). Try again; if it persists, give this reference to support.",
+      "VALIDATION": "Invalid data: {{fields}}",
+      "REPORT_GONE": "This report no longer exists: it may have been deleted. Go back to the list.",
+      "PERIOD_GONE": "This month no longer exists: it may have been deleted. Reload the list.",
+      "FIGURES_NOT_REFRESHED": "Values saved, but the figures on screen could not be recomputed: reload the page to see them up to date.",
+      "VERSIONS_NOT_LOADED": "The other versions of the month could not be loaded.",
+      "COMMENT_NOT_SAVED": "The comment was not saved.",
+      "RETRY": "Try again",
+      "RULES": {
+        "RG_REPORT_SUBMIT": "This report cannot be submitted now: only a draft (or a report sent back for changes) whose period is closed can be submitted.",
+        "RG_REPORT_ENDORSE": "Only a submitted report can be endorsed by the CD.",
+        "RG_REPORT_ACCEPT": "Only a report endorsed by the CD can be accepted by the Group.",
+        "RG_REPORT_REQUEST_AMENDMENT": "Changes can only be requested on a submitted or CD-endorsed report.",
+        "RG_REPORT_REOPEN": "Only a report accepted by the Group can be reopened.",
+        "RG_REPORT_NEW_VERSION": "A new version cannot be created: check the report status and give a reason.",
+        "RG_REPORT_RESTORE": "This version cannot be restored.",
+        "RG_REPORT_ARCHIVE": "Only a report accepted by the Group or replaced can be archived.",
+        "RG_REPORT_DELETE": "This report was accepted by the Group: only a profile allowed to reopen it can delete it.",
+        "RG_REPORT_REFRESH": "Only a draft whose period is not closed can be refreshed.",
+        "RG_REPORT_DUPLICATE": "This month already has a report: open it instead of generating a new one.",
+        "RG_PERIOD_DUPLICATE": "This month already exists for this country.",
+        "RG_PERIOD_CLOSE": "The period cannot be closed.",
+        "RG_PL_CATALOGUE_SELF_APPROVAL": "You created this version: another administrator must activate it (four-eyes rule).",
+        "RG_PL_CATALOGUE_VERSION_NOT_FOUND": "This version no longer exists: reload the page.",
+        "RG_PL_CATALOGUE_COVERAGE": "Every category must be linked to exactly one line.",
+        "RG_PL_CATALOGUE_UNKNOWN_CATEGORY": "Unknown cost category for this country: reload the page.",
+        "RG_PL_CATALOGUE_UNKNOWN_LINE": "The chosen line is not a P&L cost line.",
+        "RG_PL_REVENUE_MAPPING_INVALID": "Every revenue source must be linked to exactly one line.",
+        "RG_PL_AMOUNT_BASIS_INVALID": "Unknown amount basis (HT or TTC expected)."
+      }
+    }
   },
   "PAYMENTS": {
     "COMMON": {

@@ -9,7 +9,7 @@ import {
   BadgeCell, BadgeOptions, DafCellDirective, DataTableComponent,
   FilterField, FilterResult, FormFieldComponent, MetricCardComponent, MetricCardOptions, MetricDelta,
   ModalRef, ModalService, PageComponent, PageHeaderComponent, SearchToolbarComponent,
-  SearchToolbarFilterConfig, SelectComponent, SelectOption,
+  SearchToolbarFilterConfig, SelectComponent, SelectOption, LoadingComponent, ButtonComponent,
   TableAction, TableColumn, TableConfig, TableRow, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { PlPeriodCardsSectionComponent } from './pl-period-cards-section.component';
@@ -30,6 +30,7 @@ import { CurrencyRateService } from '../../core/currency-rate.service';
 import { CurrencyDisplayService } from '../../core/currency-display.service';
 import { sumInCurrency } from '../../shared/display-sum';
 import { PlPeriodService } from './pl-period.service';
+import { plErrorMessage } from './pl-error';
 import { PlReportService } from './pl-report.service';
 import { PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
 
@@ -112,7 +113,7 @@ const GUIDE_STEPS: GuideStep[] = [
     DataTableComponent, DafCellDirective,
     FormFieldComponent, SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
-    PageGuideComponent, RowActionsMenuComponent,
+    PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -199,6 +200,8 @@ export class ReportingListComponent implements OnInit {
   firstLoad = signal(true);
   loading   = signal(false);
   error     = signal<string | null>(null);
+  /** The list itself could not be loaded: the error banner offers « Réessayer ». */
+  loadFailed = signal(false);
 
   /** Id of the period whose report is currently being generated — disables just that row's button. */
   generatingId = signal<number | null>(null);
@@ -246,9 +249,10 @@ export class ReportingListComponent implements OnInit {
           this.error.set(this.translate.instant('REPORTING.ERROR_PAYS'));
         }
       },
-      error: () => {
+      error: (err: unknown) => {
         this.firstLoad.set(false);
-        this.error.set(this.translate.instant('REPORTING.ERROR_PAYS'));
+        this.loadFailed.set(true);
+        this.error.set(plErrorMessage(err, this.translate, 'REPORTING.ERROR_PAYS'));
       },
     });
   }
@@ -264,6 +268,7 @@ export class ReportingListComponent implements OnInit {
     if (!paysId) return;
     this.loading.set(true);
     this.error.set(null);
+    this.loadFailed.set(false);
     forkJoin({
       periods: this.periodSvc.getPeriods(paysId),
       reports: this.reportSvc.getReports(paysId),
@@ -274,8 +279,9 @@ export class ReportingListComponent implements OnInit {
         this.loading.set(false);
         this.firstLoad.set(false);
       },
-      error: () => {
-        this.error.set(this.translate.instant('REPORTING.LOAD_ERROR'));
+      error: (err: unknown) => {
+        this.loadFailed.set(true);
+        this.error.set(plErrorMessage(err, this.translate, 'REPORTING.LOAD_ERROR'));
         this.loading.set(false);
         this.firstLoad.set(false);
       },
@@ -764,12 +770,16 @@ export class ReportingListComponent implements OnInit {
             this.reportSvc.deleteReport(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
               next: () => {
                 this.archivingId.set(null);
+                // The month goes with its reports (V178): off the list now, and free again in
+                // « Nouvelle période ».
                 this.reports.update(list => list.filter(r => r.plPeriodId !== report.plPeriodId));
+                this.periods.update(list => list.filter(p => p.id !== report.plPeriodId));
                 this.toast.success(t('REPORTING.DELETED_TOAST', { period: label }));
               },
-              error: (err: { error?: { detail?: string; message?: string } }) => {
+              error: (err: unknown) => {
                 this.archivingId.set(null);
-                this.error.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DELETE_ERROR'));
+                this.error.set(plErrorMessage(err, this.translate, 'REPORTING.DELETE_ERROR',
+                  { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
               },
             });
           } },
@@ -820,9 +830,10 @@ export class ReportingListComponent implements OnInit {
                 this.reports.update(list => list.map(r => (r.id === updated.id ? { ...r, ...updated } : r)));
                 this.toast.success(t(archive ? 'REPORTING.ARCHIVED_TOAST' : 'REPORTING.UNARCHIVED_TOAST', { period: label }));
               },
-              error: (err: { error?: { detail?: string; message?: string } }) => {
+              error: (err: unknown) => {
                 this.archivingId.set(null);
-                this.error.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.ARCHIVE_ERROR'));
+                this.error.set(plErrorMessage(err, this.translate, 'REPORTING.ARCHIVE_ERROR',
+                  { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
               },
             });
           } },
@@ -882,9 +893,10 @@ export class ReportingListComponent implements OnInit {
         this.generatingId.set(null);
         this.router.navigate([report.id], { relativeTo: this.route });
       },
-      error: () => {
+      error: (err: unknown) => {
         this.generatingId.set(null);
-        this.error.set(this.translate.instant('REPORTING.GENERATE_ERROR'));
+        this.error.set(plErrorMessage(err, this.translate, 'REPORTING.GENERATE_ERROR',
+          { notFoundKey: 'REPORTING.ERRORS.PERIOD_GONE' }));
       },
     });
   }
@@ -1060,9 +1072,7 @@ export class ReportingListComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.creatingPeriod.set(false);
-        const e = err as { error?: { detail?: string; message?: string } };
-        this.createPeriodError.set(e?.error?.detail ?? e?.error?.message
-          ?? this.translate.instant('REPORTING.NEW_PERIOD_ERROR'));
+        this.createPeriodError.set(plErrorMessage(err, this.translate, 'REPORTING.NEW_PERIOD_ERROR'));
       },
     });
   }

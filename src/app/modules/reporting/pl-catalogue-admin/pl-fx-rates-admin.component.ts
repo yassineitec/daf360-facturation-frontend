@@ -1,3 +1,4 @@
+import { plErrorMessage } from '../pl-error';
 import { Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { rememberPageState } from '../../../core/page-state';
@@ -755,7 +756,8 @@ export class PlFxRatesAdminComponent implements OnInit {
   }
 
   private backendErrorMessage(err: unknown, fallbackKey: string): string {
-    const body = (err as { error?: { detail?: string } } | undefined)?.error;
-    return body?.detail ?? this.translate.instant(fallbackKey);
+    // One wording for every P&L screen (pl-error.ts): network, rights, 404, 409, 500 + support
+    // reference, the business rule message of the server otherwise.
+    return plErrorMessage(err, this.translate, fallbackKey);
   }
 }

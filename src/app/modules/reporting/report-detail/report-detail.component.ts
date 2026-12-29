@@ -34,6 +34,7 @@ import { PlPeriodService } from '../pl-period.service';
 import { VarianceCommentaryService } from '../variance-commentary.service';
 import { PlTemplateStatementComponent } from '../pl-template-statement/pl-template-statement.component';
 import { ClosePeriodModel, PlClosePeriodFormComponent } from '../pl-close-period-form.component';
+import { plErrorMessage } from '../pl-error';
 import { ToastService } from '../../../core/toast.service';
 import {
   PlActivityKind, PlCloseBlockingLine, PlModifiedRowDto, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
@@ -782,11 +783,12 @@ export class ReportDetailComponent implements OnInit {
         this.templateGrid.set(grid);
         this.isLoadingGrid.set(false);
       },
-      error: () => {
+      error: (err: unknown) => {
         if (this.templateGridLoadedFor !== reportId) return;
         this.templateGridLoadedFor = null;
         this.templateGrid.set(null);
-        this.gridError.set(this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.LOAD_ERROR'));
+        this.gridError.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.TEMPLATE_CUSTOM.LOAD_ERROR',
+          { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
         this.isLoadingGrid.set(false);
       },
     });
@@ -808,10 +810,9 @@ export class ReportDetailComponent implements OnInit {
         this.reloadFigures(report.id);
         if (this.activityOpen()) this.loadActivity(report.id);
       },
-      error: (e: { status?: number; error?: { detail?: string; message?: string } }) => {
+      error: (e: unknown) => {
         this.savingGrid.set(false);
-        const msg = e?.error?.detail ?? e?.error?.message
-          ?? this.translate.instant('REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE_ERROR');
+        const msg = plErrorMessage(e, this.translate, 'REPORTING.DETAIL.TEMPLATE_CUSTOM.SAVE_ERROR');
         this.gridError.set(msg);
         // The error banner lives in the Template tab: from elsewhere (« Rétablir » in the
         // drawer, from the overview) the user would see nothing.
@@ -833,7 +834,8 @@ export class ReportDetailComponent implements OnInit {
         this.lines.set(detail.lines);
         this.commentaries.set(commentaries);
       },
-      error: () => { /* the figures on screen stay those before the save */ },
+      // The values are saved; only the refreshed figures failed: they stay those before the save.
+      error: () => this.toast.warning(this.translate.instant('REPORTING.ERRORS.FIGURES_NOT_REFRESHED')),
     });
   }
 
@@ -929,9 +931,10 @@ export class ReportDetailComponent implements OnInit {
         this.switching.set(false);
         this.loadSecondary(detail.report);
       },
-      error: () => {
+      error: (err: unknown) => {
         if (this.loadedId !== id) return;
-        this.error.set(this.translate.instant('REPORTING.DETAIL.LOAD_ERROR'));
+        this.error.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.LOAD_ERROR',
+          { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
         this.loading.set(false);
         this.switching.set(false);
         this.isLoadingTemplate.set(false);
@@ -982,10 +985,10 @@ export class ReportDetailComponent implements OnInit {
         this.resetSectionAccordions();
         this.resetLineAccordions();
       },
-      error: () => {
+      error: (err: unknown) => {
         if (this.report()?.id !== report.id) return;
         this.commentariesLoading.set(false);
-        this.actionError.set(this.translate.instant('REPORTING.DETAIL.SECONDARY_LOAD_ERROR'));
+        this.actionError.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.SECONDARY_LOAD_ERROR'));
       },
     });
   }
@@ -2116,9 +2119,17 @@ export class ReportDetailComponent implements OnInit {
       next: list => {
         if (this.report()?.id !== r.id) return;
         this.monthVersions.set(list.filter(x => x.plPeriodId === r.plPeriodId).sort((a, b) => b.version - a.version));
-        this.newerVersion.set(r.status === 'SUPERSEDED' ? list.find(x => x.previousVersionId === r.id) ?? null : null);
+        // From the month's versions, never the stored links: the list holds no deleted version,
+        // a previousVersionId may point to one (V176). The next one = the closest higher version.
+        const higher = this.monthVersions().filter(x => x.version > r.version);
+        this.newerVersion.set(r.status === 'SUPERSEDED' && higher.length
+          ? higher.reduce((a, b) => (b.version < a.version ? b : a)) : null);
       },
-      error: () => this.monthVersions.set([]),
+      // The other versions of the month could not be read: said, not shown as « none ».
+      error: () => {
+        this.monthVersions.set([]);
+        this.toast.warning(this.translate.instant('REPORTING.ERRORS.VERSIONS_NOT_LOADED'));
+      },
     });
   }
 
@@ -2189,9 +2200,9 @@ export class ReportDetailComponent implements OnInit {
                   this.loadVersions(shown);
                 }
               },
-              error: (err: { error?: { detail?: string; message?: string } }) => {
+              error: (err: unknown) => {
                 this.actionSaving.set(false);
-                this.actionError.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DETAIL.ACTION_ERROR'));
+                this.actionError.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.ACTION_ERROR', { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
               },
             });
           },
@@ -2230,9 +2241,9 @@ export class ReportDetailComponent implements OnInit {
                 }
                 this.openVersion(res.report.id);
               },
-              error: (err: { error?: { detail?: string; message?: string } }) => {
+              error: (err: unknown) => {
                 this.actionSaving.set(false);
-                this.actionError.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DETAIL.ACTION_ERROR'));
+                this.actionError.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.ACTION_ERROR', { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
               },
             });
           },
@@ -2306,11 +2317,14 @@ export class ReportDetailComponent implements OnInit {
                   options: { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'lock_open', disabled: saving,
                              label: t('REPORTING.DETAIL.ACTIONS.REOPEN') } });
     }
-    if (r.previousVersionId != null) {
-      const prevId = r.previousVersionId;
+    // The closest LOWER version still there (a deleted one is never offered, V176).
+    const lower = this.monthVersions().filter(x => x.version < r.version);
+    const prev = lower.length ? lower.reduce((a, b) => (b.version > a.version ? b : a)) : null;
+    if (prev) {
+      const prevId = prev.id;
       list.push({ id: 'previous', run: () => this.openVersion(prevId),
                   options: { variant: 'ghost', size: 'sm', fullWidth: true, iconStart: 'history',
-                             label: t('REPORTING.DETAIL.WORKFLOW.OPEN_PREVIOUS', { n: r.version - 1 }) } });
+                             label: t('REPORTING.DETAIL.WORKFLOW.OPEN_PREVIOUS', { n: prev.version }) } });
     }
     return list;
   });
@@ -2480,9 +2494,9 @@ export class ReportDetailComponent implements OnInit {
         });
         this.savingCommentaryIds.update(s => { const copy = new Set(s); copy.delete(c.id); return copy; });
       },
-      error: () => {
+      error: (err: unknown) => {
         this.savingCommentaryIds.update(s => { const copy = new Set(s); copy.delete(c.id); return copy; });
-        this.actionError.set(this.translate.instant('REPORTING.DETAIL.ACTION_ERROR'));
+        this.actionError.set(plErrorMessage(err, this.translate, 'REPORTING.ERRORS.COMMENT_NOT_SAVED'));
       },
     });
   }
@@ -2681,13 +2695,13 @@ export class ReportDetailComponent implements OnInit {
         this.toast.success(t('REPORTING.DETAIL.PERIOD_CLOSED_TOAST'));
         this.load(reportId);
       },
-      error: (err: { error?: { detail?: string; message?: string; blockingLines?: PlCloseBlockingLine[] } }) => {
+      error: (err: { status?: number; error?: { detail?: string; message?: string; blockingLines?: PlCloseBlockingLine[] } }) => {
         this.actionSaving.set(false);
         const blocking = err?.error?.blockingLines ?? [];
         this.closeBlockingLines.set(blocking);
         this.actionError.set(blocking.length
           ? t('REPORTING.CLOSE_BLOCKED', { count: blocking.length })
-          : err?.error?.detail ?? err?.error?.message ?? t('REPORTING.CLOSE_PERIOD_ERROR'));
+          : plErrorMessage(err, this.translate, 'REPORTING.CLOSE_PERIOD_ERROR'));
       },
     });
   }
@@ -2704,9 +2718,9 @@ export class ReportDetailComponent implements OnInit {
         this.toast.success(t('REPORTING.DETAIL.PROVISIONAL_REFRESHED'));
         this.load(r.id);
       },
-      error: (err: { error?: { detail?: string; message?: string } }) => {
+      error: (err: unknown) => {
         this.actionSaving.set(false);
-        this.actionError.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DETAIL.ACTION_ERROR'));
+        this.actionError.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.ACTION_ERROR', { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
       },
     });
   }
@@ -2761,9 +2775,8 @@ export class ReportDetailComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.actionSaving.set(false);
-        const e = err as { error?: { detail?: string; message?: string } };
-        this.actionError.set(e?.error?.detail ?? e?.error?.message
-          ?? this.translate.instant('REPORTING.DETAIL.ACTION_ERROR'));
+        this.actionError.set(plErrorMessage(err, this.translate, 'REPORTING.DETAIL.ACTION_ERROR',
+          { notFoundKey: 'REPORTING.ERRORS.REPORT_GONE' }));
       },
     });
   }

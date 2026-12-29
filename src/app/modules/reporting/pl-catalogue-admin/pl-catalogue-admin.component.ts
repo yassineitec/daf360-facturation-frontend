@@ -1,3 +1,4 @@
+import { plErrorMessage } from '../pl-error';
 import { Component, DestroyRef, OnInit, Pipe, PipeTransform, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { injectFlagEntity } from '../../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -267,11 +268,9 @@ export class PlCatalogueAdminComponent implements OnInit {
    * raw backend sentence, since it's the one error a user here is actually expected to hit.
    */
   private backendErrorMessage(err: unknown, fallbackKey: string): string {
-    const body = (err as { error?: { detail?: string; rule?: string } } | undefined)?.error;
-    if (body?.rule === 'RG_PL_CATALOGUE_SELF_APPROVAL') {
-      return this.translate.instant('REPORTING.PL_CATALOGUE.SELF_APPROVAL_ERROR');
-    }
-    return body?.detail ?? this.translate.instant(fallbackKey);
+    // One wording for every P&L screen (pl-error.ts): network, rights, 404, 409, 500 + support
+    // reference, the business rule message of the server otherwise.
+    return plErrorMessage(err, this.translate, fallbackKey);
   }
 
   /** WIP_DECLARATION has no server-side never-selectable set (D4: all statuses stay choosable),

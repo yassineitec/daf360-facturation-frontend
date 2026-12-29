@@ -1,3 +1,4 @@
+import { plErrorMessage } from '../pl-error';
 import { Component, DestroyRef, TemplateRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -322,10 +323,6 @@ export class PlRevenueMappingTabComponent {
   }
 
   private errorMessage(err: unknown, fallbackKey: string): string {
-    const body = (err as { error?: { detail?: string; rule?: string } } | undefined)?.error;
-    if (body?.rule === 'RG_PL_CATALOGUE_SELF_APPROVAL') {
-      return this.translate.instant('REPORTING.PL_CATALOGUE.SELF_APPROVAL_ERROR');
-    }
-    return body?.detail ?? this.translate.instant(fallbackKey);
+    return plErrorMessage(err, this.translate, fallbackKey);
   }
 }

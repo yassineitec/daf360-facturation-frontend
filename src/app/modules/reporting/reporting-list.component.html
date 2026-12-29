@@ -75,7 +75,12 @@
     <div class="rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-[18px]">error</span>
-        {{ error() }}
+        <span class="flex-1">{{ error() }}</span>
+        @if (loadFailed()) {
+          <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'refresh',
+                                   label: ('REPORTING.ERRORS.RETRY' | translate) }"
+                      (onClick)="loadData()" />
+        }
       </div>
     </div>
   }
@@ -123,6 +128,20 @@
 
   <!-- Modal body for `openCreatePeriod()` — country (pre-filled with the page's) + year + month. -->
   <ng-template #newPeriodTpl>
+    <!-- « Créer le rapport » sent (rule 2026-12-28: the month and its report are created in one
+         call, the provisional figures computed meanwhile): a waiting state instead of the form,
+         so the click is acknowledged and cannot be repeated. -->
+    @if (creatingPeriod()) {
+      <div class="flex min-h-[240px] flex-col items-center justify-center gap-2" aria-live="polite">
+        <daf-loading brand="CORE360°" [message]="'REPORTING.NEW_PERIOD_CREATING' | translate" />
+        @if (newPeriodSummary(); as summary) {
+          <span class="text-body-md font-semibold text-on-surface">{{ summary }}</span>
+        }
+        <span class="max-w-[42ch] text-center text-body-sm text-on-surface-variant">
+          {{ 'REPORTING.NEW_PERIOD_CREATING_HINT' | translate }}
+        </span>
+      </div>
+    } @else {
     <div class="flex flex-col gap-4">
       @if (createPeriodError()) {
         <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
@@ -182,6 +201,7 @@
         </div>
       }
     </div>
+    }
   </ng-template>
 
 </daf-page>

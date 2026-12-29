@@ -7676,7 +7676,8 @@
         },
         "RESTORE": "Rétablir {{value}}",
         "RESTORED_COMMENT": "Rétabli depuis la valeur du {{date}} ({{author}})",
-        "RESTORE_SYSTEM": "Rétablir la valeur système"
+        "RESTORE_SYSTEM": "Rétablir la valeur système",
+        "PROVISIONAL_NOTE": "Mois non clôturé : vos valeurs s'appliquent sur des chiffres provisoires. Elles sont conservées à la clôture."
       },
       "WORKFLOW": {
         "RESUBMIT": "Soumettre à nouveau",
@@ -7762,7 +7763,26 @@
     },
     "CREATE_REPORT": "Créer le rapport",
     "NEW_PERIOD_CREATE_REPORT": "Créer le rapport",
-    "NEW_PERIOD_CREATED": "Rapport créé : chiffres provisoires jusqu'à la clôture de la période"
+    "NEW_PERIOD_CREATED": "Rapport créé : chiffres provisoires jusqu'à la clôture de la période",
+    "NEW_PERIOD_CREATING": "Création du rapport en cours…",
+    "NEW_PERIOD_CREATING_HINT": "Le mois est créé et ses chiffres provisoires sont calculés. Le rapport s'ouvre dès qu'il est prêt.",
+    "ERRORS": {
+      "NETWORK": "Serveur injoignable. Vérifiez votre connexion puis réessayez.",
+      "SESSION": "Votre session a expiré. Reconnectez-vous pour continuer.",
+      "FORBIDDEN": "Vous n'avez pas le droit d'effectuer cette action. Demandez l'accès à un administrateur.",
+      "NOT_FOUND": "Élément introuvable : il a peut-être été supprimé. Rechargez la page.",
+      "CONFLICT": "Les données ont été modifiées entre-temps. Rechargez la page puis recommencez.",
+      "UNAVAILABLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
+      "SERVER": "Erreur inattendue du serveur. Réessayez ; si le problème persiste, contactez le support.",
+      "SERVER_REF": "Erreur inattendue du serveur (réf. {{ref}}). Réessayez ; si le problème persiste, transmettez cette référence au support.",
+      "VALIDATION": "Données invalides : {{fields}}",
+      "REPORT_GONE": "Ce rapport n'existe plus : il a peut-être été supprimé. Revenez à la liste.",
+      "PERIOD_GONE": "Ce mois n'existe plus : il a peut-être été supprimé. Rechargez la liste.",
+      "FIGURES_NOT_REFRESHED": "Valeurs enregistrées, mais les chiffres affichés n'ont pas pu être recalculés : rechargez la page pour les voir à jour.",
+      "VERSIONS_NOT_LOADED": "Les autres versions du mois n'ont pas pu être chargées.",
+      "COMMENT_NOT_SAVED": "Le commentaire n'a pas été enregistré.",
+      "RETRY": "Réessayer"
+    }
   },
   "PAYMENTS": {
     "COMMON": {

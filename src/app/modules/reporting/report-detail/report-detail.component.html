@@ -16,7 +16,13 @@
     <div class="rounded-xl bg-danger/10 px-4 py-3 text-body-md text-danger">
       <div class="flex items-center gap-2">
         <span class="material-symbols-outlined text-headline-md">error</span>
-        {{ error() ?? actionError() }}
+        <span class="flex-1">{{ error() ?? actionError() }}</span>
+        <!-- The report itself could not be loaded: reload it in place. -->
+        @if (error()) {
+          <daf-button [options]="{ variant: 'secondary', size: 'sm', iconStart: 'refresh',
+                                   label: ('REPORTING.ERRORS.RETRY' | translate) }"
+                      (onClick)="refresh()" />
+        }
       </div>
       <!-- Close refused (rule 2026-12-28, from this page): the cost lines still awaiting approval. -->
       @if (closeBlockingLines().length) {

@@ -244,8 +244,18 @@ export class PlTemplateStatementComponent {
     return st != null && CLOSED_STATUSES.has(st);
   }
 
+  /** Rule 2026-12-29: the report month takes custom values once closed, or while still OPEN
+   *  (provisional figures; the values are kept at the close). */
+  private isReportMonthOpenForValues(): boolean {
+    const st = this.grid().months[this.reportMonth() - 1]?.status;
+    return this.isMonthClosed(this.reportMonth()) || st === 'OPEN';
+  }
+
+  /** The report month is still OPEN: its custom values apply to provisional figures. */
+  readonly provisionalMonth = computed(() => this.grid().months[this.reportMonth() - 1]?.status === 'OPEN');
+
   private isEditable(cell: GridCell | undefined): boolean {
-    return !!cell && this.grid().canEdit && cell.editable && !cell.formula && this.isMonthClosed(this.reportMonth());
+    return !!cell && this.grid().canEdit && cell.editable && !cell.formula && this.isReportMonthOpenForValues();
   }
 
   // ── Formatting ───────────────────────────────────────────────────────────
