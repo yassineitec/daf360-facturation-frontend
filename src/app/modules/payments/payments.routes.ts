@@ -45,14 +45,24 @@ export const PAYMENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./recouvrement-approvals/recouvrement-approvals.component').then(m => m.RecouvrementApprovalsComponent),
   },
-  // Après `reconciliation`, `queue` et `approvals` : `:id` capterait le segment sinon.
+  // File de validation des encaissements manuels (F.06 WP1F.3) — Finance Manager.
+  {
+    path: 'receipts',
+    canActivate: [permissionGuard],
+    data: { permissions: ['FACT_VALIDATE_MANUAL_RECEIPT'] },
+    loadComponent: () =>
+      import('./recouvrement-receipts/recouvrement-receipts.component').then(m => m.RecouvrementReceiptsComponent),
+  },
+  // Après `reconciliation`, `queue`, `approvals` et `receipts` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
   // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {
     path: ':id',
     canActivate: [permissionGuard],
     // Les approbateurs l'ouvrent aussi depuis leur boîte (mode réduit sans FACT_VIEW_INVOICING).
-    data: { permissions: [...PAYMENT_SCREENS.permissions, 'FACT_VIEW_RECOUVREMENT_QUEUE', ...APPROVAL_PERMISSIONS] },
+    // Et le Finance Manager depuis sa file de validation (F.06 WP1F.3).
+    data: { permissions: [...PAYMENT_SCREENS.permissions, 'FACT_VIEW_RECOUVREMENT_QUEUE', ...APPROVAL_PERMISSIONS,
+                          'FACT_VALIDATE_MANUAL_RECEIPT'] },
     loadComponent: () =>
       import('./recouvrement-detail/recouvrement-detail.component').then(m => m.RecouvrementDetailComponent),
   },

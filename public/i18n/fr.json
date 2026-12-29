@@ -83,7 +83,8 @@
         "ST_APPROVALS": "Sous-traitances à valider",
         "RECOVERY_DASHBOARD": "Balance âgée",
         "RECOVERY_QUEUE": "Ma file de relance",
-        "RECOVERY_APPROVALS": "Approbations"
+        "RECOVERY_APPROVALS": "Approbations",
+        "RECOVERY_RECEIPTS": "Encaissements à valider"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10693,6 +10694,80 @@
       "SUCCESS": {
         "APPROVED": "Approbation enregistrée.",
         "REJECTED": "Refus enregistré."
+      }
+    },
+    "RECEIPTS": {
+      "CHANNEL": {
+        "SWIFT_INTL": "Virement SWIFT international",
+        "DOMESTIC_WIRE": "Virement domestique",
+        "CHEQUE": "Chèque",
+        "OTHER": "Autre"
+      },
+      "STATUS": {
+        "PENDING_VALIDATION": "En attente de validation",
+        "REJECTED": "Rejeté"
+      },
+      "ERRORS": {
+        "NOTE_REQUIRED": "Une note est obligatoire pour rejeter.",
+        "NOTE_MAX": "{{max}} caractères au maximum."
+      },
+      "DOCUMENT": "Pièce justificative",
+      "DOCUMENT_ERROR": "Impossible de télécharger la pièce justificative.",
+      "SOURCE_REF": "Pièce : {{ref}}",
+      "MODAL": {
+        "CHANNEL_LABEL": "Canal d'encaissement",
+        "MT103_LABEL": "Référence MT103",
+        "MT103_PLACEHOLDER": "Optionnel",
+        "WIRE_LABEL": "Détails du virement",
+        "WIRE_PLACEHOLDER": "Banque émettrice, libellé, référence… (optionnel)",
+        "CHEQUE_NUMBER": "Numéro de chèque",
+        "CHEQUE_BANK": "Banque du chèque",
+        "CHEQUE_DATE": "Date du chèque",
+        "SOURCE_REF_LABEL": "Référence de la pièce justificative",
+        "SOURCE_REF_PLACEHOLDER": "Optionnel",
+        "SOURCE_REF_HINT": "Ou déposez le fichier après l'enregistrement (il remplace cette référence).",
+        "THRESHOLD_HINT": "Au-delà de {{amount}} (équivalent), l'encaissement attend la validation du Finance Manager.",
+        "SAVED": "Encaissement enregistré.",
+        "UPDATED": "Encaissement modifié.",
+        "PENDING_MESSAGE": "En attente de validation par le Finance Manager (montant au-dessus du seuil). Il ne compte pas dans l'encaissé tant qu'il n'est pas validé.",
+        "DOCUMENT_TITLE": "Pièce justificative (facultatif)",
+        "DOCUMENT_HINT": "Avis SWIFT, copie du chèque, relevé… 10 Mo au maximum.",
+        "DOCUMENT_DONE": "Pièce déposée : {{name}}",
+        "UPLOAD": "Déposer la pièce",
+        "UPLOAD_ERROR": "Le dépôt de la pièce a échoué.",
+        "CLOSE": "Fermer"
+      },
+      "INBOX": {
+        "TITLE": "Encaissements à valider",
+        "SUBTITLE": "Encaissements saisis à la main au-dessus du seuil de l'entité : ils ne comptent pas tant qu'ils ne sont pas validés.",
+        "LOADING": "Chargement des encaissements…",
+        "LOAD_ERROR": "Impossible de charger les encaissements à valider.",
+        "EMPTY": "Aucun encaissement en attente de validation.",
+        "FOUR_EYES": "Vous ne pouvez pas valider un encaissement que vous avez saisi vous-même.",
+        "COL_INVOICE": "Facture",
+        "COL_AMOUNT": "Montant",
+        "COL_DATE": "Date de règlement",
+        "COL_CHANNEL": "Canal",
+        "COL_RECORDED": "Saisi par",
+        "COL_DOCUMENT": "Pièce",
+        "NO_DOCUMENT": "Aucune",
+        "YOU": "Vous",
+        "OWN_RECEIPT": "Saisi par vous : un autre valideur doit le valider.",
+        "VALIDATE": "Valider",
+        "REJECT": "Rejeter",
+        "NOTE_OPTIONAL": "Note (facultative)",
+        "NOTE_REQUIRED": "Motif du rejet",
+        "ACTION_ERROR": "L'action a échoué.",
+        "CONFIRM": {
+          "VALIDATE_TITLE": "Valider l'encaissement",
+          "REJECT_TITLE": "Rejeter l'encaissement",
+          "VALIDATE_TEXT": "L'encaissement comptera dans l'encaissé de la facture et mettra à jour son statut.",
+          "REJECT_TEXT": "L'encaissement restera tracé mais ne comptera jamais dans l'encaissé."
+        },
+        "SUCCESS": {
+          "VALIDATED": "Encaissement validé.",
+          "REJECTED": "Encaissement rejeté."
+        }
       }
     }
   }

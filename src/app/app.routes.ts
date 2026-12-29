@@ -75,8 +75,10 @@ export const routes: Routes = [
         canActivate: [permissionGuard],
         // + la file de relance : chaque écran enfant reprend sa propre garde (payments.routes.ts).
         // + la boîte d'approbation (F.06 WP1F.4) : approbateurs contentieux RH / CD et perte.
+        // + la file de validation des encaissements (F.06 WP1F.3) : Finance Manager.
         data: { permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE',
-                              'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF'] },
+                              'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+                              'FACT_VALIDATE_MANUAL_RECEIPT'] },
         loadChildren: () =>
           import('./modules/payments/payments.routes').then(m => m.PAYMENTS_ROUTES),
       },

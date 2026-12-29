@@ -328,6 +328,34 @@
                   @if (row['_ref']) {
                     <span class="font-mono text-[11px] text-on-surface-variant">{{ row['_ref'] }}</span>
                   }
+                  <!-- Canal et détail (F.06 WP1F.3) : SWIFT + MT103, chèque n° / banque… -->
+                  @if (row['_channel']) {
+                    <span class="text-[11px] text-on-surface-variant">{{ row['_channel'] }}</span>
+                  }
+                  @if (row['_document']) {
+                    <a href="" class="inline-flex items-center gap-1 text-[11px] font-semibold text-teal hover:underline"
+                       (click)="$event.preventDefault(); downloadReceiptDocument(row['id'])">
+                      <span class="material-symbols-outlined text-[14px]">attach_file</span>
+                      {{ 'RECOUVREMENT.RECEIPTS.DOCUMENT' | translate }}
+                    </a>
+                  } @else if (row['_sourceRef']) {
+                    <span class="text-[11px] text-on-surface-variant">{{ 'RECOUVREMENT.RECEIPTS.SOURCE_REF' | translate:{ ref: row['_sourceRef'] } }}</span>
+                  }
+                </div>
+              </ng-template>
+
+              <!-- Montant ; un encaissement en attente de validation ou rejeté n'entre pas dans
+                   l'encaissé (F.06 WP1F.3) : pastille, montant barré. -->
+              <ng-template dafCell="amount" let-row>
+                <div class="flex flex-col items-end gap-1 leading-snug">
+                  <span [class]="row['_badge'] ? 'text-on-surface-variant line-through' : ''">{{ row['amount'] }}</span>
+                  @if (row['_badge']; as b) {
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="b.chip"
+                          [attr.title]="row['_validationNote'] || null">
+                      <span class="material-symbols-outlined text-[13px]">{{ b.icon }}</span>
+                      {{ b.labelKey | translate }}
+                    </span>
+                  }
                 </div>
               </ng-template>
 

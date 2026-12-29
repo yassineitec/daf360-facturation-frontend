@@ -83,7 +83,8 @@
         "ST_APPROVALS": "Subcontracts to approve",
         "RECOVERY_DASHBOARD": "Aged balance",
         "RECOVERY_QUEUE": "My dunning queue",
-        "RECOVERY_APPROVALS": "Approvals"
+        "RECOVERY_APPROVALS": "Approvals",
+        "RECOVERY_RECEIPTS": "Receipts to validate"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10711,6 +10712,80 @@
       "SUCCESS": {
         "APPROVED": "Approval recorded.",
         "REJECTED": "Rejection recorded."
+      }
+    },
+    "RECEIPTS": {
+      "CHANNEL": {
+        "SWIFT_INTL": "International SWIFT transfer",
+        "DOMESTIC_WIRE": "Domestic wire transfer",
+        "CHEQUE": "Cheque",
+        "OTHER": "Other"
+      },
+      "STATUS": {
+        "PENDING_VALIDATION": "Pending validation",
+        "REJECTED": "Rejected"
+      },
+      "ERRORS": {
+        "NOTE_REQUIRED": "A note is required to reject.",
+        "NOTE_MAX": "{{max}} characters at most."
+      },
+      "DOCUMENT": "Supporting document",
+      "DOCUMENT_ERROR": "Could not download the supporting document.",
+      "SOURCE_REF": "Document: {{ref}}",
+      "MODAL": {
+        "CHANNEL_LABEL": "Receipt channel",
+        "MT103_LABEL": "MT103 reference",
+        "MT103_PLACEHOLDER": "Optional",
+        "WIRE_LABEL": "Wire details",
+        "WIRE_PLACEHOLDER": "Sending bank, wording, reference… (optional)",
+        "CHEQUE_NUMBER": "Cheque number",
+        "CHEQUE_BANK": "Cheque bank",
+        "CHEQUE_DATE": "Cheque date",
+        "SOURCE_REF_LABEL": "Supporting document reference",
+        "SOURCE_REF_PLACEHOLDER": "Optional",
+        "SOURCE_REF_HINT": "Or upload the file after saving (it replaces this reference).",
+        "THRESHOLD_HINT": "Above {{amount}} (equivalent), the receipt waits for Finance Manager validation.",
+        "SAVED": "Receipt recorded.",
+        "UPDATED": "Receipt updated.",
+        "PENDING_MESSAGE": "Pending Finance Manager validation (amount above the threshold). It is not counted as collected until validated.",
+        "DOCUMENT_TITLE": "Supporting document (optional)",
+        "DOCUMENT_HINT": "SWIFT advice, cheque copy, statement… 10 MB max.",
+        "DOCUMENT_DONE": "Document uploaded: {{name}}",
+        "UPLOAD": "Upload document",
+        "UPLOAD_ERROR": "The document upload failed.",
+        "CLOSE": "Close"
+      },
+      "INBOX": {
+        "TITLE": "Receipts to validate",
+        "SUBTITLE": "Manual receipts above the entity threshold: they are not counted until validated.",
+        "LOADING": "Loading receipts…",
+        "LOAD_ERROR": "Could not load the receipts to validate.",
+        "EMPTY": "No receipt pending validation.",
+        "FOUR_EYES": "You cannot validate a receipt you recorded yourself.",
+        "COL_INVOICE": "Invoice",
+        "COL_AMOUNT": "Amount",
+        "COL_DATE": "Payment date",
+        "COL_CHANNEL": "Channel",
+        "COL_RECORDED": "Recorded by",
+        "COL_DOCUMENT": "Document",
+        "NO_DOCUMENT": "None",
+        "YOU": "You",
+        "OWN_RECEIPT": "Recorded by you: another validator must validate it.",
+        "VALIDATE": "Validate",
+        "REJECT": "Reject",
+        "NOTE_OPTIONAL": "Note (optional)",
+        "NOTE_REQUIRED": "Rejection reason",
+        "ACTION_ERROR": "The action failed.",
+        "CONFIRM": {
+          "VALIDATE_TITLE": "Validate the receipt",
+          "REJECT_TITLE": "Reject the receipt",
+          "VALIDATE_TEXT": "The receipt will count as collected on the invoice and update its status.",
+          "REJECT_TEXT": "The receipt stays on record but will never count as collected."
+        },
+        "SUCCESS": {
+          "VALIDATED": "Receipt validated.",
+          "REJECTED": "Receipt rejected."
+        }
       }
     }
   }

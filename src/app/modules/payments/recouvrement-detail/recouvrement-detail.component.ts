@@ -50,6 +50,11 @@ import {
 } from '../recouvrement-approvals/recouvrement-case.logic';
 import type { ApprovalStep } from '../recouvrement-approvals/recouvrement-case.logic';
 import { agingBucketLabel } from '../recouvrement-queue/recouvrement-queue.logic';
+import { ReceiptService } from '../recouvrement-receipts/receipt.service';
+import {
+  channelDetailParts, channelLabelKey, countedPayments, receiptStatusBadge, sumCountedPayments,
+} from '../recouvrement-receipts/receipt.logic';
+import { saveBlob } from '../../../shared/blob-download';
 
 /** Permissions d'une demande de contentieux / perte (RecouvrementApprovalController). */
 const ACT_PERMISSIONS = ['FACT_ACT_DUNNING', 'FACT_MANAGE_PAYMENT'];
@@ -283,9 +288,12 @@ export class RecouvrementDetailComponent implements OnInit {
 
   // ═══ Dérivés métier ═══════════════════════════════════════════════════════
 
-  /** Total encaissé — la somme des règlements, pas un champ de la facture. */
-  readonly collected = computed(() =>
-    this.payments().reduce((sum, p) => sum + (p.amountLocal ?? 0), 0));
+  /**
+   * Total encaissé — la somme des règlements, pas un champ de la facture. Sans les encaissements
+   * en attente de validation ni les rejetés (F.06 WP1F.3) : le serveur ne les compte pas non plus.
+   * Le reste dû (`outstanding`, `amountDue`) en découle.
+   */
+  readonly collected = computed(() => sumCountedPayments(this.payments()));
 
   private readonly rates = inject(CurrencyRateService);
   private readonly displaySvc = inject(CurrencyDisplayService);
@@ -300,7 +308,7 @@ export class RecouvrementDetailComponent implements OnInit {
   private collectedText(): string {
     const devise = this.invoice()?.devise ?? 'EUR';
     const target = this.displaySvc.selectedCurrency();
-    const sum = sumInCurrency(this.rates, target, this.payments().map(p => ({
+    const sum = sumInCurrency(this.rates, target, countedPayments(this.payments()).map(p => ({
       amount: p.amountLocal ?? 0, currency: p.currency || devise, at: p.paymentDate,
     })));
     return this.currency.transform(sum.amount, target, undefined, sum.approximate);
@@ -717,7 +725,7 @@ export class RecouvrementDetailComponent implements OnInit {
       { key: 'method', label: t('PAYMENTS.DETAIL.PAYMENTS.COL_METHOD'), type: 'custom', sortable: true,
         sortAccessor: row => row['_method'] as string },
       { key: 'notes',  label: t('PAYMENTS.DETAIL.PAYMENTS.COL_NOTES'),  type: 'text',   sortable: true },
-      { key: 'amount', label: t('PAYMENTS.DETAIL.PAYMENTS.COL_AMOUNT'), type: 'text', align: 'right', sortable: true,
+      { key: 'amount', label: t('PAYMENTS.DETAIL.PAYMENTS.COL_AMOUNT'), type: 'custom', align: 'right', sortable: true,
         sortAccessor: row => src(row).amountLocal },
     ];
   });
@@ -738,6 +746,11 @@ export class RecouvrementDetailComponent implements OnInit {
         : '',
       _method: this.paymentModeLabel(p.paymentMethod),
       _ref:    p.bankReference?.trim() || '',
+      _channel: this.channelText(p),
+      _document: !!p.hasSourceDocument && this.canReadReceiptDocument(),
+      _sourceRef: p.sourceDocumentRef?.trim() || '',
+      _badge:  receiptStatusBadge(p.validationStatus),
+      _validationNote: p.validationNote ?? '',
     }));
   });
 
@@ -1107,5 +1120,29 @@ export class RecouvrementDetailComponent implements OnInit {
     if (value) return localizedLabel(value.labelFr, value.labelEn, this.translate.currentLang()) ?? mode;
     const key = PAYMENT_MODES[mode];
     return key ? this.translate.instant(key) : mode;
+  }
+
+  /** « SWIFT international · MT103 … » — le canal et son détail (F.06 WP1F.3). */
+  private channelText(p: InvoicePaymentDto): string {
+    const key = channelLabelKey(p.channel ?? null);
+    if (!key) return '';
+    return [this.translate.instant(key), ...channelDetailParts(p)].join(' · ');
+  }
+
+  // ── Pièce justificative (F.06 WP1F.3) ─────────────────────────────────────
+
+  private readonly receiptSvc = inject(ReceiptService);
+
+  /** Lecture de la pièce : FACT_VIEW_PAYMENT ou FACT_VALIDATE_MANUAL_RECEIPT. */
+  private canReadReceiptDocument(): boolean {
+    this.userStore.permissions();
+    return this.userStore.hasPermission('FACT_VIEW_PAYMENT') || this.userStore.hasPermission('FACT_VALIDATE_MANUAL_RECEIPT');
+  }
+
+  downloadReceiptDocument(paymentId: number): void {
+    this.receiptSvc.downloadDocument(paymentId).subscribe({
+      next: ({ blob, filename }) => saveBlob(blob, filename),
+      error: () => this.toast.error(this.translate.instant('RECOUVREMENT.RECEIPTS.DOCUMENT_ERROR')),
+    });
   }
 }

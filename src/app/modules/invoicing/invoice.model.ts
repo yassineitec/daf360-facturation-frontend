@@ -1,3 +1,4 @@
+import type { ReceiptChannelDetails, ReceiptFields } from '../payments/recouvrement-receipts/receipt.model';
 import { PageResponse } from '../affaires/affaire.model';
 
 export type { PageResponse };
@@ -142,7 +143,9 @@ export interface ReminderDto {
 }
 
 /** `GET /invoices/{id}/payments` → `PaymentResponseDto`. */
-export interface InvoicePaymentDto {
+/** Champs WP1.6 (canal, pièce, statut de validation) : voir `ReceiptFields`. Un encaissement
+ *  PENDING_VALIDATION ou REJECTED ne compte dans aucun total (`isCountedPayment`). */
+export interface InvoicePaymentDto extends ReceiptFields {
   id:            number;
   invoiceId:     number;
   paymentDate:   string;
@@ -247,7 +250,8 @@ export interface ApproveDecisionRequest {
   comment?: string | null;
 }
 
-export interface RecordPaymentRequest {
+/** Détails de canal F.06 WP1.6 facultatifs (`ReceiptChannelDetails`) ; absents = canal déduit du mode. */
+export interface RecordPaymentRequest extends ReceiptChannelDetails {
   paymentDate:    string;
   amountLocal:    number;
   paymentMethod:  string;

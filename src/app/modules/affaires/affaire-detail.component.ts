@@ -49,6 +49,7 @@ import { ChartYearsDirective } from './chart-years.directive';
 import { ChartLine, ChartValueLabel, ChartValuesDirective } from './chart-values.directive';
 import { ExpenseFormComponent } from './billing/modes/expense-form.component';
 import { PaymentModalComponent } from '../invoicing/payment-modal.component';
+import { isCountedPayment, receiptStatusBadge } from '../payments/recouvrement-receipts/receipt.logic';
 import type { InvoiceListItem } from '../invoicing/invoice.model';
 import { ExpenseHistoryComponent } from './billing/modes/expense-history.component';
 import { AffaireHistoryTabComponent } from './history/affaire-history-tab.component';
@@ -3653,7 +3654,7 @@ export class AffaireDetailComponent implements OnInit {
       { key: 'facture',  label: t('AFFAIRES.DETAIL.PAYMENTS.INVOICE'), sortable: true },
       { key: 'methode',  label: t('AFFAIRES.DETAIL.PAYMENTS.METHOD'), sortable: true },
       { key: 'ref',      label: t('AFFAIRES.DETAIL.PAYMENTS.REFERENCE'), sortable: true },
-      { key: 'montant',  label: t('AFFAIRES.DETAIL.PAYMENTS.AMOUNT'), align: 'right', sortable: true,
+      { key: 'montant',  label: t('AFFAIRES.DETAIL.PAYMENTS.AMOUNT'), type: 'custom', align: 'right', sortable: true,
         sortAccessor: row => src(row).amountLocal },
       ...(this.paymentShowDeleted() ? [{
         key: 'deletedAt', label: t('AFFAIRES.DETAIL.PAYMENTS.COL_DELETED_AT'), sortable: true,
@@ -3671,6 +3672,8 @@ export class AffaireDetailComponent implements OnInit {
     methode: this.enumText('PAYMENT_METHOD', p.paymentMethod),
     ref:     p.bankReference ?? '—',
     montant: this.currency.transform(p.amountLocal, p.currency || this.affaireDevise(), p.paymentDate),
+    // En attente de validation / rejeté (F.06 WP1F.3) : pastille, hors de tout total.
+    _badge:  receiptStatusBadge(p.validationStatus),
     deletedAt: p.deletedAt
       ? this.formatDateTimeShort(p.deletedAt)
         + (p.deletedWithInvoice ? ' · ' + this.translate.instant('AFFAIRES.DETAIL.PAYMENTS.DELETED_WITH_INVOICE') : '')
@@ -3994,7 +3997,7 @@ export class AffaireDetailComponent implements OnInit {
     const rows: ActivityRow[] = [];
 
     for (const p of this.payments()) {
-      if (!p.paymentDate) continue;
+      if (!p.paymentDate || !isCountedPayment(p)) continue;
       rows.push({
         id: `pay-${p.id}`, icon: 'payments',
         titleKey: 'AFFAIRES.DETAIL.OVERVIEW.ACT_PAYMENT',
@@ -4739,7 +4742,9 @@ export class AffaireDetailComponent implements OnInit {
         { label: 'AFFAIRES.DETAIL.PAYMENTS.INVOICE',   value: p.invoiceNumber ?? '—' },
         { label: 'AFFAIRES.DETAIL.PAYMENTS.METHOD',    value: this.enumText('PAYMENT_METHOD', p.paymentMethod) },
         { label: 'AFFAIRES.DETAIL.PAYMENTS.REFERENCE', value: p.bankReference ?? '—' },
-        { label: 'AFFAIRES.DETAIL.PAYMENTS.AMOUNT',    value: this.money(p.amountLocal, devise, p.paymentDate) },
+        { label: 'AFFAIRES.DETAIL.PAYMENTS.AMOUNT',    value: this.money(p.amountLocal, devise, p.paymentDate)
+            + (receiptStatusBadge(p.validationStatus)
+              ? ` (${this.translate.instant(receiptStatusBadge(p.validationStatus)!.labelKey)})` : '') },
         { label: 'AFFAIRES.DETAIL.SIDEBAR.CREATED_AT', value: this.formatDate(p.recordedAt) },
         { label: 'AFFAIRES.DETAIL.INFO.NOTES',         value: p.notes ?? '—' },
       ],

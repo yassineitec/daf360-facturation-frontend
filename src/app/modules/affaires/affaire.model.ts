@@ -1,3 +1,4 @@
+import type { ReceiptFields } from '../payments/recouvrement-receipts/receipt.model';
 export interface PageResponse<T> {
   content: T[];
   totalElements: number;
@@ -132,7 +133,8 @@ export interface AffaireChartsQuery {
 }
 
 // Affaire-scoped payment row (backend PaymentResponseDto).
-export interface AffairePaymentItem {
+/** Champs WP1.6 (canal, statut de validation) : voir `ReceiptFields`. */
+export interface AffairePaymentItem extends ReceiptFields {
   id:            number;
   invoiceId:     number;
   invoiceNumber: string | null;
