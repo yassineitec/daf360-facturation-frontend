@@ -1,5 +1,4 @@
 import { Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { rememberPageState } from '../../core/page-state';
 import { injectFlagEntity } from '../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,17 +9,16 @@ import {
   FilterField, FilterResult, MetricCardComponent, MetricCardOptions, MetricDelta,
   ModalRef, ModalService, PageComponent, PageHeaderComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, SelectComponent, SelectOption, LoadingComponent, ButtonComponent,
-  TableAction, TableColumn, TableConfig, TableRow, ToolbarToggleOption,
+  TableAction, TableColumn, TableConfig, TableRow,
   PageHeaderBadge, RadioGroupComponent, RadioOption, DualValueCardComponent, DualValueCardOptions,
   ComboChartComponent, ComboChartCombined, ComboChartLabels, ComboChartPeriod, ComboChartSeries,
-  DonutChartComponent, DonutChartLabels, DonutChartSlice, SectionTitleComponent,
+  DonutChartComponent, DonutChartLabels, DonutChartSlice,
 } from '@khalilrebhiitec/daf360';
 import { GroupCatalogueLineService } from './group-catalogue-line.service';
 import { FactListService } from '../../core/fact-list.service';
 import { ListValueDto } from '../cost/cost.model';
 import { BudgetReferenceService } from './budget-reference.service';
 import { PlMonthPickerComponent } from './pl-month-picker.component';
-import { PlPeriodCardsSectionComponent } from './pl-period-cards-section.component';
 import { PlActionsMenuComponent, PlActionsMenuItem } from './pl-actions-menu.component';
 import { ClientService } from '../clients/client.service';
 import { AffaireService } from '../affaires/affaire.service';
@@ -78,12 +76,14 @@ const REPORT_STATUS_VARIANT: Record<PlReportStatus, NonNullable<BadgeOptions['va
 /** Filter value for "period without any report" in the report-status filter. */
 const NO_REPORT_FILTER = 'NONE';
 
-/** Month-status filter « Mois clôturés » (every status but OPEN) — the list's default since the
- *  template table (2026-12-29) shows the closed months; « Tous » brings the open ones back. */
-const CLOSED_MONTHS_FILTER = 'CLOSED_ANY';
 
 /** Archive filter: hidden by default, only the archived ones, or everything (V174). */
 const ARCHIVE_ACTIVE = '';
+
+/** Bar chart colours (2026-12-29): Coûts dark blue, the EBITDA % curve orange (CA keeps the
+ *  palette's green `success`, like « Encaissé » on the affaire page). */
+const COSTS_BLUE    = '#1E4E8C';
+const EBITDA_ORANGE = '#E08A3C';
 const ARCHIVE_ONLY = 'ARCHIVED';
 const ARCHIVE_ALL = 'ALL';
 
@@ -127,10 +127,10 @@ const GUIDE_STEPS: GuideStep[] = [
     TranslatePipe, PageComponent, PageHeaderComponent,
     DataTableComponent, DafCellDirective,
     SelectComponent, MetricCardComponent, SearchToolbarComponent,
-    PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
+    PlActionsMenuComponent, MonthCalendarComponent,
     PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent, PlClosePeriodFormComponent,
     PlMonthPickerComponent, RadioGroupComponent, DualValueCardComponent,
-    ComboChartComponent, DonutChartComponent, SectionTitleComponent,
+    ComboChartComponent, DonutChartComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -348,6 +348,12 @@ export class ReportingListComponent implements OnInit {
              totalCosts: p.totalOperatingCost, ebitdaPct: p.ebitdaPct, modified: false };
   }
 
+  /** « 28/12/2026 14:05 » for the « Dernière modification » column. */
+  private formatDateTime(iso: string): string {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    return new Date(iso).toLocaleString(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
   private periodLabel(p: PlPeriodDto): string {
     const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
     const label = new Date(p.periodYear, p.periodMonth - 1, 1)
@@ -359,8 +365,10 @@ export class ReportingListComponent implements OnInit {
   /** `YYYY-MM` of the current month — last month the header picker offers. */
   readonly currentYm = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
 
-  /** Month picked in the header (template 2026-12-29); null = not picked yet. */
+  /** End month picked in the header (`YYYY-MM`); null = not picked yet. */
   readonly selectedYm = signal<string | null>(null);
+  /** First month of the picked range (calendar « C », 2026-12-29: T1 … T4, last month alone). */
+  readonly selectedFrom = signal(1);
 
   /** Before any pick: the latest month that has a report, else the latest month, else today. */
   private readonly defaultYm = computed<string>(() => {
@@ -376,6 +384,24 @@ export class ReportingListComponent implements OnInit {
   readonly kpiYm    = computed(() => this.selectedYm() ?? this.defaultYm());
   readonly kpiYear  = computed(() => Number(this.kpiYm().slice(0, 4)));
   private readonly kpiMonth = computed(() => Number(this.kpiYm().slice(5, 7)));
+  /** First month the KPIs, charts and export add up from (1 = year to date). */
+  private readonly kpiFromMonth = computed(() => this.selectedYm() ? Math.min(this.selectedFrom(), this.kpiMonth()) : 1);
+
+  /** The header picker's range. */
+  readonly pickerRange = computed(() => ({ year: this.kpiYear(), from: this.kpiFromMonth(), to: this.kpiMonth() }));
+
+  /** Latest month with figures — target of the picker's « Cumul à date ». */
+  readonly latestYm = computed<string | null>(() => {
+    const withFigures = this.periods().filter(p => this.hasFigures(p));
+    if (!withFigures.length) return null;
+    return this.periodAt(withFigures.reduce((a, b) => (this.periodAt(b) > this.periodAt(a) ? b : a)));
+  });
+
+  onRangeChange(r: { year: number; from: number; to: number }): void {
+    this.chartMonth.set(null);
+    this.selectedFrom.set(r.from);
+    this.selectedYm.set(`${r.year}-${String(r.to).padStart(2, '0')}`);
+  }
 
   /** The picked month's period, if it exists — what « Exporter Excel » exports. */
   readonly kpiPeriod = computed<PlPeriodDto | null>(() =>
@@ -397,10 +423,11 @@ export class ReportingListComponent implements OnInit {
    *  clicked in the bar chart (`chartMonth`) narrows it to that month alone. */
   private ytdPeriods(year: number): PlPeriodDto[] {
     const month = this.kpiMonth();
+    const from = this.kpiFromMonth();
     const only = this.chartMonth() ? Number(this.chartMonth()!.slice(5, 7)) : null;
     return this.periods()
       .filter(p => p.periodYear === year && this.hasFigures(p)
-        && (only != null ? p.periodMonth === only : p.periodMonth <= month))
+        && (only != null ? p.periodMonth === only : p.periodMonth >= from && p.periodMonth <= month))
       .sort((a, b) => a.periodMonth - b.periodMonth);
   }
 
@@ -538,8 +565,8 @@ export class ReportingListComponent implements OnInit {
     };
     const picked = this.chartMonth();
     if (picked) return `${name(Number(picked.slice(5, 7)))} ${this.kpiYear()}`;
-    const m = this.kpiMonth();
-    return m === 1 ? `${name(1)} ${this.kpiYear()}` : `${name(1)} – ${name(m)} ${this.kpiYear()}`;
+    const m = this.kpiMonth(), f = this.kpiFromMonth();
+    return m === f ? `${name(m)} ${this.kpiYear()}` : `${name(f)} – ${name(m)} ${this.kpiYear()}`;
   });
 
   /** Lib 5.34.0: 12px titles on the 4 KPI cards (default 10px), same on the dual card. */
@@ -624,7 +651,8 @@ export class ReportingListComponent implements OnInit {
   private readonly dropStaleChartMonth = effect(() => {
     const ym = this.kpiYm();
     const picked = untracked(this.chartMonth);
-    if (picked && (picked.slice(0, 4) !== ym.slice(0, 4) || picked > ym)) this.chartMonth.set(null);
+    const from = untracked(this.kpiFromMonth);
+    if (picked && (picked.slice(0, 4) !== ym.slice(0, 4) || picked > ym || Number(picked.slice(5, 7)) < from)) this.chartMonth.set(null);
   });
 
   private readonly amountsByPeriod = computed(() => {
@@ -707,7 +735,9 @@ export class ReportingListComponent implements OnInit {
   readonly chartPeriods = computed<ComboChartPeriod[]>(() => {
     const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
     const year = this.kpiYear();
-    return Array.from({ length: this.kpiMonth() }, (_, i) => {
+    const from = this.kpiFromMonth();
+    return Array.from({ length: this.kpiMonth() - from + 1 }, (_, k) => {
+      const i = from - 1 + k;
       const d = new Date(year, i, 1);
       const key = `${year}-${String(i + 1).padStart(2, '0')}`;
       const long = d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
@@ -743,14 +773,16 @@ export class ReportingListComponent implements OnInit {
         // EBITDA % of each month = EBITDA / Gross Revenue 2 (row 42): both read from hidden series.
         ratio: {
           numerator: 'EBITDA', denominator: 'GR2', mode: 'period',
+          // Orange curve and legend; a month without figures shows 0 % instead of breaking the line.
+          color: EBITDA_ORANGE, empty: 'zero',
           label: t('REPORTING.CHARTS.EBITDA_PCT'), kpiLabel: t('REPORTING.CHARTS.EBITDA_PCT'),
           numeratorTotalLabel: 'EBITDA', denominatorTotalLabel: 'Gross Revenue 2',
         },
       },
       {
-        // Blue of the app's other charts (affaire page WIP bars).
-        id: 'COSTS', label: costsLabel, title: costsLabel, variant: 'refused', combinedLabel: costsLabel,
-        parts: [{ id: 'costs', label: costsLabel, variant: 'refused', values: this.monthly(p => this.costsOf(p)) }],
+        // Dark blue (lib 5.36.0 `color`): the palette's blues are too light next to the green.
+        id: 'COSTS', label: costsLabel, title: costsLabel, variant: 'refused', color: COSTS_BLUE, combinedLabel: costsLabel,
+        parts: [{ id: 'costs', label: costsLabel, variant: 'refused', color: COSTS_BLUE, values: this.monthly(p => this.costsOf(p)) }],
       },
       {
         id: 'EBITDA', label: 'EBITDA', title: 'EBITDA', variant: 'teal', combinedLabel: 'EBITDA', hidden: true,
@@ -764,8 +796,8 @@ export class ReportingListComponent implements OnInit {
     ];
   });
 
-  /** Both bar series shown side by side by default; Ctrl + click shows one alone. */
-  readonly chartSelection = signal<string[]>(['CA', 'COSTS']);
+  /** CA and Coûts always shown together (lib 5.36.0 `showSeriesSelector: false`: no buttons). */
+  readonly chartSelection = ['CA', 'COSTS'];
 
   readonly chartCombined = computed<ComboChartCombined>(() => {
     this.translate.currentLang();
@@ -863,35 +895,58 @@ export class ReportingListComponent implements OnInit {
     ];
   });
 
+  /** The months the export carries: the year's periods from January to the picked month. */
+  readonly exportMonths = computed<PlPeriodDto[]>(() =>
+    this.periods().filter(p => p.periodYear === this.kpiYear() && p.periodMonth >= this.kpiFromMonth()
+      && p.periodMonth <= this.kpiMonth())
+      .sort((a, b) => a.periodMonth - b.periodMonth));
+
+  /** « Exporter Excel » (2026-12-29): ONE file, the Template of every month the charts show. */
   openExportWorkbook(): void {
-    const period = this.kpiPeriod();
-    if (!period) return;
+    if (!this.exportMonths().length) return;
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     this.exportValues.set('custom');
     this.modal.open({
-      title: t('REPORTING.EXPORT_EXCEL_TITLE', { period: this.periodLabel(period) }),
+      title: t('REPORTING.EXPORT_EXCEL_TITLE', { period: this.ytdLabelYear() }),
       icon:  'download',
       body:  this.exportWorkbookTpl(),
       size:  'sm',
       buttons: [
         { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
         { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download',
-          action: ref => { ref.close(); this.exportWorkbook(period, this.exportValues()); } },
+          action: ref => { ref.close(); this.exportYear(this.exportValues()); } },
       ],
     });
   }
 
-  private exportWorkbook(period: PlPeriodDto, version: WorkbookVersion): void {
+  /** « Janvier – Juin 2026 » — the header's span, whatever month is picked in the chart. */
+  private ytdLabelYear(): string {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const name = (m: number) => {
+      const s = new Date(this.kpiYear(), m - 1, 1).toLocaleDateString(locale, { month: 'long' });
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    };
+    const m = this.kpiMonth(), f = this.kpiFromMonth();
+    return m === f ? `${name(m)} ${this.kpiYear()}` : `${name(f)} – ${name(m)} ${this.kpiYear()}`;
+  }
+
+  private exportYear(version: WorkbookVersion): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const year = this.kpiYear(), fromMonth = this.kpiFromMonth(), toMonth = this.kpiMonth(), n = this.exportMonths().length;
     this.exportingWorkbook.set(true);
-    this.periodSvc.exportWorkbook(period.id, version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.openProgress(t('REPORTING.PROGRESS.EXPORT_TITLE'), t('REPORTING.PROGRESS.EXPORTING', { n }),
+      t('REPORTING.PROGRESS.EXPORTING_HINT'));
+    this.periodSvc.exportYear(this.paysId(), year, fromMonth, toMonth, version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
         this.exportingWorkbook.set(false);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `P_L_Workbook_${period.periodYear}_${period.periodMonth}${version === 'custom' ? '_personnalise' : ''}.xlsx`;
+        a.download = `P_L_${year}_${String(fromMonth).padStart(2, '0')}-${String(toMonth).padStart(2, '0')}_${version === 'custom' ? 'personnalise' : 'systeme'}.xlsx`;
         a.click();
         URL.revokeObjectURL(url);
+        this.closeProgress();
+        this.toast.success(t('REPORTING.PROGRESS.EXPORTED', { n }));
       },
       error: async (err: unknown) => {
         this.exportingWorkbook.set(false);
@@ -901,16 +956,43 @@ export class ReportingListComponent implements OnInit {
         if (body instanceof Blob) {
           try { parsed = JSON.parse(await body.text()); } catch { parsed = undefined; }
         }
-        this.toast.error(plErrorMessage({ status: (err as { status?: number } | null)?.status, error: parsed },
+        this.failProgress(plErrorMessage({ status: (err as { status?: number } | null)?.status, error: parsed },
           this.translate, 'REPORTING.EXPORT_EXCEL_ERROR', { notFoundKey: 'REPORTING.ERRORS.PERIOD_GONE' }));
       },
     });
   }
 
+  // ── Waiting window (2026-12-29): every long action says what is happening ──
+  // « Créer le rapport » from the table and « Exporter Excel » open it; it shows a daf-loading
+  // while the call runs, then closes on success (with a toast / the navigation) or shows the error.
+  private readonly progressTpl = viewChild.required<TemplateRef<unknown>>('progressTpl');
+  readonly progress = signal<{ message: string; hint: string; error: string | null } | null>(null);
+  private progressRef: ModalRef | null = null;
+
+  private openProgress(title: string, message: string, hint: string): void {
+    this.progress.set({ message, hint, error: null });
+    this.progressRef = this.modal.open({
+      title, icon: 'hourglass_top', body: this.progressTpl(), size: 'sm',
+      buttons: [{ label: this.translate.instant('REPORTING.PROGRESS.CLOSE'), variant: 'secondary',
+                  action: ref => { ref.close(); this.progressRef = null; } }],
+    });
+  }
+
+  private closeProgress(): void {
+    this.progressRef?.close();
+    this.progressRef = null;
+    this.progress.set(null);
+  }
+
+  private failProgress(message: string): void {
+    if (!this.progressRef) { this.toast.error(message); return; }
+    this.progress.update(p => p ? { ...p, error: message } : { message: '', hint: '', error: message });
+  }
+
   // ── Search & filters (client-side: the whole pays' periods are already loaded) ──
   searchText         = signal('');
   filterYear         = signal('');
-  filterPeriodStatus = signal(CLOSED_MONTHS_FILTER);
+  filterPeriodStatus = signal('');
   filterReportStatus = signal('');
   /** Archived reports hidden by default (V174). */
   filterArchive      = signal(ARCHIVE_ACTIVE);
@@ -925,8 +1007,8 @@ export class ReportingListComponent implements OnInit {
       { name: 'year', label: t('REPORTING.FILTER.YEAR'), type: 'select',
         options: [all, ...years.map(y => ({ value: String(y), label: String(y) }))] },
       { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'select',
-        options: [all, { value: CLOSED_MONTHS_FILTER, label: t('REPORTING.FILTER.CLOSED_MONTHS') },
-          ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
+        options: [all, ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
+          .filter(s => s !== 'OPEN')
           .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) }))] },
       { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'select',
         options: [all, { value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
@@ -970,7 +1052,7 @@ export class ReportingListComponent implements OnInit {
 
   resetFilters(): void {
     this.filterYear.set('');
-    this.filterPeriodStatus.set(CLOSED_MONTHS_FILTER);
+    this.filterPeriodStatus.set('');
     this.filterReportStatus.set('');
     this.filterArchive.set(ARCHIVE_ACTIVE);
   }
@@ -984,7 +1066,9 @@ export class ReportingListComponent implements OnInit {
     this.translate.currentLang();
     return this.periods().filter(p => {
       if (year > 0 && p.periodYear !== year) return false;
-      if (status === CLOSED_MONTHS_FILTER ? p.status === 'OPEN' : status && p.status !== status) return false;
+      // The table shows the CLOSED months only (rule, not a filter: the filters start empty).
+      if (p.status === 'OPEN') return false;
+      if (status && p.status !== status) return false;
       if (archive !== ARCHIVE_ALL) {
         const archived = !!this.currentReportFor(p.id)?.archivedAt;
         if (archive === ARCHIVE_ONLY ? !archived : archived) return false;
@@ -997,26 +1081,9 @@ export class ReportingListComponent implements OnInit {
     });
   });
 
-  // ── View mode (cards / table) — same toggle as the recouvrement dashboard ──
-  /** Table by default since the template (2026-12-29); the cards stay one click away. */
-  viewMode = signal<'grid' | 'list'>('list');
+  // Filters and search start empty on every visit (2026-12-29): nothing is remembered.
 
-  /** Recherche, filtres et vue gardés en changeant de page Finance. */
-  private readonly memory = rememberPageState('reporting.list', {
-    searchText: this.searchText, filterYear: this.filterYear,
-    filterPeriodStatus: this.filterPeriodStatus, filterReportStatus: this.filterReportStatus,
-    filterArchive: this.filterArchive, viewMode: this.viewMode,
-  });
-
-  readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
-    this.translate.currentLang();
-    return [
-      { id: 'grid', icon: 'grid_view',  tooltip: this.translate.instant('REPORTING.VIEW_GRID') },
-      { id: 'list', icon: 'table_rows', tooltip: this.translate.instant('REPORTING.VIEW_LIST') },
-    ];
-  });
-
-  /** Only rendered in list mode — the toolbar's column tools follow it (null in grid mode). */
+  /** The toolbar's column tools follow the table. */
   protected readonly plTable = viewChild(DataTableComponent);
 
   // ── Table ────────────────────────────────────────────────────────────────
@@ -1029,9 +1096,6 @@ export class ReportingListComponent implements OnInit {
     const num = (key: string) => (row: TableRow) => row[key] as number;
     return [
       { key: 'period',       label: t('REPORTING.TABLE.PERIOD'), type: 'text',   sortable: true, sortAccessor: num('_periodSort') },
-      { key: 'periodStatus', label: t('REPORTING.TABLE.STATUS'), type: 'badge',  sortable: true, sortAccessor: num('_statusSort') },
-      { key: 'report',       label: t('REPORTING.TABLE.REPORT'), type: 'badge',  sortable: true,
-        sortAccessor: (row: TableRow) => row['_reportSort'] as string },
       { key: 'revenue',      label: t('REPORTING.TABLE.REVENUE'), type: 'text',  sortable: true, align: 'right', sortAccessor: num('_revenueSort') },
       { key: 'budget',       label: t('REPORTING.TABLE.BUDGET'),  type: 'text',  sortable: true, align: 'right', sortAccessor: num('_budgetSort') },
       { key: 'gap',          label: t('REPORTING.TABLE.GAP'),     type: 'custom', sortable: true, align: 'right', sortAccessor: num('_gapSort') },
@@ -1040,6 +1104,13 @@ export class ReportingListComponent implements OnInit {
       { key: 'costs',        label: t('REPORTING.TABLE.TOTAL_COSTS'), type: 'text', sortable: true, align: 'right', sortAccessor: num('_costsSort') },
       { key: 'netResult',    label: t('REPORTING.TABLE.NET_RESULT'), type: 'custom', sortable: true, align: 'right', sortAccessor: num('_netSort') },
       { key: 'netPct',       label: t('REPORTING.TABLE.PCT_OF_REVENUE'), type: 'text', sortable: true, align: 'right', sortAccessor: num('_netPctSort') },
+      { key: 'version',      label: t('REPORTING.TABLE.VERSION'), type: 'text', sortable: true, align: 'center', sortAccessor: num('_versionSort') },
+      { key: 'lastEdit',     label: t('REPORTING.TABLE.LAST_EDIT'), type: 'custom', sortable: true,
+        sortAccessor: (row: TableRow) => row['_lastEditSort'] as string },
+      // Status columns last (2026-12-29).
+      { key: 'periodStatus', label: t('REPORTING.TABLE.STATUS'), type: 'badge',  sortable: true, sortAccessor: num('_statusSort') },
+      { key: 'report',       label: t('REPORTING.TABLE.REPORT'), type: 'badge',  sortable: true,
+        sortAccessor: (row: TableRow) => row['_reportSort'] as string },
       rowMenuColumn(),
     ];
   });
@@ -1093,6 +1164,12 @@ export class ReportingListComponent implements OnInit {
           ebitda:     open ? '—' : this.currency.transform(fig.ebitda, this.reportingCurrency(), this.periodAt(period)),
           ebitdaPct:  open || fig.ebitdaPct == null ? '—' : `${fig.ebitdaPct.toFixed(1)}%`,
           _figuresModified: !open && fig.modified,
+          // Last version of the report (the one the row represents) and who touched it last.
+          version:       report ? `v${report.version}` : '—',
+          _versionSort:  report?.version ?? 0,
+          _lastEditBy:   report?.lastEditedBy ?? null,
+          _lastEditAt:   report?.lastEditedAt ? this.formatDateTime(report.lastEditedAt) : null,
+          _lastEditSort: report?.lastEditedAt ?? '',
           revenue:   money(revenue),
           budget:    money(budget),
           gap:       signed(gap),
@@ -1352,16 +1429,21 @@ export class ReportingListComponent implements OnInit {
   onGenerate(period: PlPeriodDto, event?: MouseEvent): void {
     event?.stopPropagation();
     if (this.generatingId() != null) return;
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
     this.generatingId.set(period.id);
+    this.openProgress(t('REPORTING.PROGRESS.GENERATE_TITLE', { period: this.periodLabel(period) }),
+      t('REPORTING.NEW_PERIOD_CREATING'), t('REPORTING.NEW_PERIOD_CREATING_HINT'));
     this.reportSvc.generateFromPeriod(period.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: report => {
         this.reports.update(list => [...list, report]);
         this.generatingId.set(null);
+        this.closeProgress();
+        this.toast.success(t('REPORTING.PROGRESS.GENERATED', { period: this.periodLabel(period) }));
         this.router.navigate([report.id], { relativeTo: this.route });
       },
       error: (err: unknown) => {
         this.generatingId.set(null);
-        this.error.set(plErrorMessage(err, this.translate, 'REPORTING.GENERATE_ERROR',
+        this.failProgress(plErrorMessage(err, this.translate, 'REPORTING.GENERATE_ERROR',
           { notFoundKey: 'REPORTING.ERRORS.PERIOD_GONE' }));
       },
     });

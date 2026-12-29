@@ -6787,14 +6787,15 @@
       "REPORT": "Rapport",
       "EBITDA_MODIFIED": "EBITDA (HT) (modifié)",
       "MODIFIED_HINT": "Chiffres du rapport avec valeurs personnalisées",
-      "SECTION_TITLE": "Compte de résultat détaillé",
       "REVENUE": "Réel (CA)",
       "BUDGET": "Budget",
       "GAP": "Écart",
       "GAP_PCT": "Écart %",
       "TOTAL_COSTS": "Total coûts",
       "NET_RESULT": "Résultat net",
-      "PCT_OF_REVENUE": "% du CA"
+      "PCT_OF_REVENUE": "% du CA",
+      "VERSION": "Version",
+      "LAST_EDIT": "Dernière modification"
     },
     "KPI": {
       "NET_REVENUE": "CA net {{year}}",
@@ -6836,8 +6837,7 @@
       "ARCHIVE": "Archivage",
       "ARCHIVE_ACTIVE": "Non archivés",
       "ARCHIVE_ONLY": "Archivés",
-      "ARCHIVE_ALL": "Tous",
-      "CLOSED_MONTHS": "Mois clôturés"
+      "ARCHIVE_ALL": "Tous"
     },
     "PERIOD_STATUS": {
       "OPEN": "Ouverte",
@@ -7816,12 +7816,11 @@
     "PAGE_TITLE": "Compte de Résultat (P&L)",
     "PAGE_SUBTITLE": "Analyse de la performance financière, marges et structure de coûts",
     "CONSOLIDATED": "Consolidé {{year}}",
-    "MONTH_PICKER": "Mois des indicateurs (cumul depuis janvier)",
     "EXPORT_EXCEL": "Exporter Excel",
-    "EXPORT_EXCEL_HINT": "Classeur Excel complet du mois choisi",
-    "EXPORT_EXCEL_NONE": "Aucun rapport pour le mois choisi",
+    "EXPORT_EXCEL_HINT": "Un fichier : le Template de chaque mois des graphiques, un onglet par mois",
+    "EXPORT_EXCEL_NONE": "Aucun mois à exporter sur cette période",
     "EXPORT_EXCEL_TITLE": "Exporter {{period}}",
-    "EXPORT_EXCEL_MODAL_HINT": "Classeur complet du mois (Template, créances, cash manquant, prise de commandes, pipeline, budgets).",
+    "EXPORT_EXCEL_MODAL_HINT": "Un seul fichier : un onglet par mois (Template du mois, en valeurs), puis un onglet « Infos générales ». En version personnalisée, les valeurs saisies sont en ambre gras avec la valeur système en commentaire.",
     "EXPORT_EXCEL_ERROR": "L'export Excel a échoué.",
     "MORE_ACTIONS": "Plus d'actions",
     "CHARTS": {
@@ -7852,6 +7851,31 @@
       "CODE": {
         "PAYROLL_SALARIES": "Salaires (fiches de paie)",
         "SUBCONTRACTORS_INTERCO": "Sous-traitance intercompagnie"
+      }
+    },
+    "PROGRESS": {
+      "CLOSE": "Fermer",
+      "EXPORT_TITLE": "Export Excel",
+      "EXPORTING": "Génération du fichier ({{n}} mois)…",
+      "EXPORTING_HINT": "Chaque mois est calculé puis assemblé dans un seul fichier. Cela peut prendre quelques secondes par mois.",
+      "EXPORTED": "Fichier Excel téléchargé ({{n}} mois).",
+      "GENERATE_TITLE": "Rapport de {{period}}",
+      "GENERATED": "Rapport de {{period}} créé."
+    },
+    "PERIOD_PICKER": {
+      "TITLE": "Période des indicateurs, graphiques et export",
+      "PREV_YEAR": "Année précédente",
+      "NEXT_YEAR": "Année suivante",
+      "MONTH_TITLE": "Janvier → {{month}} {{year}}",
+      "HINT": "Cliquez sur un mois pour cumuler de janvier à ce mois.",
+      "PRESET": {
+        "TO_DATE": "Cumul à date",
+        "LAST_MONTH": "Mois dernier",
+        "Q1": "T1",
+        "Q2": "T2",
+        "Q3": "T3",
+        "Q4": "T4",
+        "YEAR": "Année complète"
       }
     }
   },

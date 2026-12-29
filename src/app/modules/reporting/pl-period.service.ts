@@ -88,6 +88,14 @@ export class PlPeriodService {
    * `PlReport.id`. `FACT_VIEW_PL_REPORT`. `version` = 'system' (default, no query param --
    * unchanged behaviour) or 'custom' (« Excel personnalisé »: saved Template overrides applied).
    */
+  /** « Exporter Excel » of the P&L page (2026-12-29): one file, the Template of every month from
+   *  `fromMonth` to `toMonth` (one sheet each), then « Infos générales ». `FACT_VIEW_PL_REPORT`. */
+  exportYear(paysId: number, year: number, fromMonth: number, toMonth: number, version: WorkbookVersion): Observable<Blob> {
+    const params = new HttpParams().set('paysId', String(paysId)).set('year', String(year))
+      .set('fromMonth', String(fromMonth)).set('toMonth', String(toMonth)).set('version', version);
+    return this.http.get(`${this.base}/pl-periods/export-year`, { responseType: 'blob', withCredentials: true, params });
+  }
+
   exportWorkbook(periodId: number, version: WorkbookVersion = 'system'): Observable<Blob> {
     const params = version === 'custom' ? new HttpParams().set('version', 'custom') : undefined;
     return this.http.get(`${this.base}/pl-periods/${periodId}/export-workbook`,

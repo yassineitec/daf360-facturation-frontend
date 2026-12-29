@@ -21,17 +21,17 @@
           </span>
         }
         <!-- Month of the KPIs (year to date up to it) — months only, no days. -->
+        <!-- Period of the KPIs, charts and export (calendar « C »: shortcuts + month grid). -->
         <app-pl-month-picker
-          [value]="kpiYm()"
+          [range]="pickerRange()"
           [max]="currentYm"
-          [locale]="newPeriodLocale()"
-          [title]="'REPORTING.MONTH_PICKER' | translate"
-          (valueChange)="selectedYm.set($event)" />
+          [latest]="latestYm()"
+          (rangeChange)="onRangeChange($event)" />
         <!-- Full workbook of the chosen month (system or custom values). -->
         <daf-button
           [options]="{ variant: 'secondary', label: ('REPORTING.EXPORT_EXCEL' | translate), iconStart: 'download',
-                       loading: exportingWorkbook(), disabled: !kpiPeriod(),
-                       title: (kpiPeriod() ? ('REPORTING.EXPORT_EXCEL_HINT' | translate) : ('REPORTING.EXPORT_EXCEL_NONE' | translate)) }"
+                       loading: exportingWorkbook(), disabled: !exportMonths().length,
+                       title: (exportMonths().length ? ('REPORTING.EXPORT_EXCEL_HINT' | translate) : ('REPORTING.EXPORT_EXCEL_NONE' | translate)) }"
           (onClick)="openExportWorkbook()" />
         <!-- « ⋮ »: the settings screens. « Nouvelle période » is the sidebar's create
              button (useSideNavAction in the component). -->
@@ -84,7 +84,9 @@
         [periods]="firstLoad() ? null : chartPeriods()"
         [series]="chartSeries()"
         [combined]="chartCombined()"
-        [(selection)]="chartSelection"
+        [selection]="chartSelection"
+        [showSeriesSelector]="false"
+        [fullHeight]="true"
         [(selectedPeriod)]="chartMonth"
         [subtitle]="chartSubtitle()"
         [loading]="loading()"
@@ -98,6 +100,7 @@
       <daf-donut-chart
         [slices]="donutSlices()"
         [(selected)]="chartCategory"
+        [fullHeight]="true"
         [title]="'REPORTING.CHARTS.DONUT_TITLE' | translate"
         [subtitle]="'REPORTING.CHARTS.DONUT_SUBTITLE' | translate: { period: ytdLabel() }"
         [help]="'REPORTING.CHARTS.DONUT_HELP' | translate"
@@ -111,6 +114,24 @@
   </section>
 
   <!-- Body of `openExportWorkbook()`: system or custom values. -->
+  <!-- Waiting window of the long actions (« Créer le rapport », « Exporter Excel »): what is
+       happening while it runs, then the error if it fails. -->
+  <ng-template #progressTpl>
+    @if (progress(); as p) {
+      @if (p.error) {
+        <div class="flex items-start gap-2 rounded-xl bg-danger/10 px-4 py-3 text-body-md text-danger">
+          <span class="material-symbols-outlined text-[18px]">error</span>
+          <span class="flex-1">{{ p.error }}</span>
+        </div>
+      } @else {
+        <div class="flex flex-col items-center gap-3 py-4 text-center">
+          <daf-loading brand="CORE360°" [message]="p.message" />
+          <p class="text-body-sm text-on-surface-variant max-w-sm">{{ p.hint }}</p>
+        </div>
+      }
+    }
+  </ng-template>
+
   <ng-template #exportWorkbookTpl>
     <div class="flex flex-col gap-3">
       <daf-radio-group
@@ -121,10 +142,6 @@
       <p class="text-body-sm text-on-surface-variant">{{ 'REPORTING.EXPORT_EXCEL_MODAL_HINT' | translate }}</p>
     </div>
   </ng-template>
-
-  <!-- « Compte de résultat détaillé » (template 2026-12-29): one row per month — closed months
-       by default (filter « Statut du mois »), template columns + status badges. -->
-  <daf-section-title [title]="'REPORTING.TABLE.SECTION_TITLE' | translate" />
 
   <!-- Search on the period label + year / period status / report status in the panel.
        All client-side: the pays' whole period list is already loaded. -->
@@ -137,9 +154,6 @@
     [filterConfig]="filterConfig()"
     (filterApply)="applyFilters($event)"
     (filterReset)="resetFilters()"
-    [views]="viewOptions()"
-    [view]="viewMode()"
-    (viewChange)="viewMode.set($any($event))"
     [table]="plTable() ?? null" />
 
   @if (error()) {
@@ -157,17 +171,7 @@
   }
 
   <!-- Content sits free in the page — no outer container card (same as the cost approval queue).
-       Both views render the same `rows()`: the cards are just another layout of the table. -->
-  @if (viewMode() === 'grid') {
-    <app-pl-period-cards-section data-guide="reporting-list"
-      [periodRows]="rows()"
-      [loading]="loading()"
-      [emptyMessage]="'REPORTING.EMPTY' | translate"
-      [generatingId]="generatingId()"
-      (open)="onRowClick($event)"
-      (generate)="onGenerate($event)"
-      (reportAction)="onReportAction($event.id, $event.row)" />
-  } @else {
+       Table only (2026-12-29: the cards view was removed). -->
   <daf-data-table data-guide="reporting-list"
     [columns]="columns()"
     [rows]="rows()"
@@ -203,13 +207,24 @@
       <span class="tabular-nums font-semibold" [class.text-danger]="row['_netNegative']">{{ row['netResult'] }}</span>
     </ng-template>
 
+    <!-- Dernière modification : qui, et quand (activity log of the report). -->
+    <ng-template dafCell="lastEdit" let-row>
+      @if (row['_lastEditBy']) {
+        <span class="flex flex-col leading-tight">
+          <span class="text-body-sm font-medium text-on-surface">{{ row['_lastEditBy'] }}</span>
+          <span class="text-body-sm text-on-surface-variant">{{ row['_lastEditAt'] }}</span>
+        </span>
+      } @else {
+        <span class="text-on-surface-variant">—</span>
+      }
+    </ng-template>
+
     <!-- Clôturer / Générer / Modifier / Archiver / Restaurer / Supprimer — menu ⋮ en fin de ligne. -->
     <ng-template dafCell="_actions" let-row>
       <fact-row-actions [actions]="rowActions()" [row]="row" />
     </ng-template>
 
   </daf-data-table>
-  }
 
   <!-- Modal body for `openCreatePeriod()` — country (pre-filled with the page's) + year + month. -->
   <ng-template #newPeriodTpl>

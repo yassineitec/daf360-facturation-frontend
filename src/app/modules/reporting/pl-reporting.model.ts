@@ -187,6 +187,9 @@ export interface PlReportDto {
   /** Row 38 « Total Costs » of the report month, POSITIVE (like `PlPeriod.totalOperatingCost`). */
   totalCosts?: number | null;
   figuresModified?: boolean;
+  /** Last action on this version (activity log, 2026-12-29): who and when; null = none known. */
+  lastEditedBy?: string | null;
+  lastEditedAt?: string | null;
 }
 
 export interface PlReportLineDto {

@@ -6787,14 +6787,15 @@
       "REPORT": "Report",
       "EBITDA_MODIFIED": "EBITDA (HT) (edited)",
       "MODIFIED_HINT": "Report figures with custom values",
-      "SECTION_TITLE": "Detailed income statement",
       "REVENUE": "Actual (revenue)",
       "BUDGET": "Budget",
       "GAP": "Variance",
       "GAP_PCT": "Variance %",
       "TOTAL_COSTS": "Total costs",
       "NET_RESULT": "Net result",
-      "PCT_OF_REVENUE": "% of revenue"
+      "PCT_OF_REVENUE": "% of revenue",
+      "VERSION": "Version",
+      "LAST_EDIT": "Last edited"
     },
     "KPI": {
       "NET_REVENUE": "Net revenue {{year}}",
@@ -6836,8 +6837,7 @@
       "ARCHIVE": "Archive",
       "ARCHIVE_ACTIVE": "Not archived",
       "ARCHIVE_ONLY": "Archived",
-      "ARCHIVE_ALL": "All",
-      "CLOSED_MONTHS": "Closed months"
+      "ARCHIVE_ALL": "All"
     },
     "PERIOD_STATUS": {
       "OPEN": "Open",
@@ -7838,12 +7838,11 @@
     "PAGE_TITLE": "Income Statement (P&L)",
     "PAGE_SUBTITLE": "Financial performance, margins and cost structure",
     "CONSOLIDATED": "Consolidated {{year}}",
-    "MONTH_PICKER": "Month of the indicators (year to date)",
     "EXPORT_EXCEL": "Export Excel",
-    "EXPORT_EXCEL_HINT": "Full Excel workbook of the chosen month",
-    "EXPORT_EXCEL_NONE": "No report for the chosen month",
+    "EXPORT_EXCEL_HINT": "One file: the Template of every month of the charts, one sheet per month",
+    "EXPORT_EXCEL_NONE": "No month to export in this range",
     "EXPORT_EXCEL_TITLE": "Export {{period}}",
-    "EXPORT_EXCEL_MODAL_HINT": "Full workbook of the month (Template, receivables, missing cash, order intake, pipeline, budgets).",
+    "EXPORT_EXCEL_MODAL_HINT": "One file: one sheet per month (the month’s Template, as values), then a « General information » sheet. In the custom version, entered values are bold amber with the system value as a comment.",
     "EXPORT_EXCEL_ERROR": "The Excel export failed.",
     "MORE_ACTIONS": "More actions",
     "CHARTS": {
@@ -7874,6 +7873,31 @@
       "CODE": {
         "PAYROLL_SALARIES": "Salaries (payslips)",
         "SUBCONTRACTORS_INTERCO": "Intercompany subcontracting"
+      }
+    },
+    "PROGRESS": {
+      "CLOSE": "Close",
+      "EXPORT_TITLE": "Excel export",
+      "EXPORTING": "Building the file ({{n}} months)…",
+      "EXPORTING_HINT": "Each month is computed, then assembled into one file. It can take a few seconds per month.",
+      "EXPORTED": "Excel file downloaded ({{n}} months).",
+      "GENERATE_TITLE": "{{period}} report",
+      "GENERATED": "{{period}} report created."
+    },
+    "PERIOD_PICKER": {
+      "TITLE": "Period of the indicators, charts and export",
+      "PREV_YEAR": "Previous year",
+      "NEXT_YEAR": "Next year",
+      "MONTH_TITLE": "January → {{month}} {{year}}",
+      "HINT": "Click a month for the year to date up to that month.",
+      "PRESET": {
+        "TO_DATE": "Year to date",
+        "LAST_MONTH": "Last month",
+        "Q1": "Q1",
+        "Q2": "Q2",
+        "Q3": "Q3",
+        "Q4": "Q4",
+        "YEAR": "Full year"
       }
     }
   },
