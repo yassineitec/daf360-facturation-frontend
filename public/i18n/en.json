@@ -80,7 +80,9 @@
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Salary advances",
         "RATE_COMPUTATIONS": "Rate computations",
-        "ST_APPROVALS": "Subcontracts to approve"
+        "ST_APPROVALS": "Subcontracts to approve",
+        "RECOVERY_DASHBOARD": "Aged balance",
+        "RECOVERY_QUEUE": "My dunning queue"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10460,6 +10462,85 @@
       "LEGEND_SAVED": "Saved entry",
       "LEGEND_AUTO": "CORE360 amount (greyed)",
       "SAVE_ERROR": "Unable to save the entries."
+    }
+  },
+  "RECOUVREMENT": {
+    "QUEUE": {
+      "TITLE": "My dunning queue",
+      "SUBTITLE": "Reminders proposed for your roles and entities: review, send or log an action.",
+      "LOADING": "Loading the queue…",
+      "REFRESH": "Refresh",
+      "COUNTERS": "Proposals per step",
+      "ALL_STEPS": "All steps",
+      "SEARCH_PH": "Invoice number, client…",
+      "EMPTY": "No reminder to handle.",
+      "ERROR_LOAD": "Could not load the dunning queue.",
+      "FILTER": {
+        "PANEL_TITLE": "Filter the queue",
+        "ALL": "All",
+        "STEP": "Step",
+        "BUCKET": "Aging bucket"
+      },
+      "TABLE": {
+        "STEP": "Step",
+        "TRIGGER": "Triggered on",
+        "DAYS_LATE": "Days late",
+        "INVOICE": "Invoice",
+        "CLIENT": "Client",
+        "AMOUNT": "Amount due",
+        "BUCKET": "Bucket",
+        "OWNER": "Owner role"
+      },
+      "MAIL_MODE": {
+        "DISABLED": "Test mode: no e-mail will leave (sending disabled).",
+        "SINK": "Test mode: the e-mail is recorded, it does not leave.",
+        "UNKNOWN": "Unknown mail mode: no e-mail is guaranteed."
+      },
+      "PANEL": {
+        "TITLE": "Proposed reminder",
+        "CLOSE": "Close",
+        "LOADING": "Loading the proposal…",
+        "ERROR_LOAD": "Could not load this proposal.",
+        "ERROR_PREVIEW": "Could not render the draft in this language.",
+        "DRAFT": "Draft for the client",
+        "LANGUAGE": "Language",
+        "LANGUAGE_HINT": "Switching language replaces the text with that language's template.",
+        "NO_TEMPLATE_LANG": "No template in this language: the draft stays in the other language.",
+        "RECIPIENTS": "Recipients",
+        "NO_RECIPIENT": "No client recipient: sending is not possible. Log an action instead.",
+        "SUBJECT": "Subject",
+        "BODY": "Message",
+        "NOTES": "Internal notes",
+        "NO_CLIENT_DRAFT": "This step has no client e-mail: log the action taken."
+      },
+      "SEND": {
+        "BUTTON": "Send",
+        "CONFIRM_TITLE": "Send the reminder?",
+        "CONFIRM_BODY": "The reminder for invoice {{invoice}} will be sent to {{n}} recipient(s).",
+        "CONFIRM_OK": "Send",
+        "SUCCESS_SENT": "Reminder sent",
+        "SUCCESS_SUNK": "Reminder recorded (test mode, no e-mail left)",
+        "NOT_SENT": "Reminder not sent",
+        "ERROR": "Sending failed."
+      },
+      "LOG": {
+        "TITLE": "Log an action",
+        "ACTION": "Action taken",
+        "ACTION_CALL_LOGGED": "Phone call",
+        "ACTION_MEETING_LOGGED": "Meeting",
+        "ACTION_LETTER_SENT": "Letter sent",
+        "ACTION_OTHER": "Other",
+        "NOTES": "Notes",
+        "NOTES_REQUIRED": "Notes are required.",
+        "EVIDENCE": "Evidence reference",
+        "BUTTON": "Log",
+        "SUCCESS": "Action logged.",
+        "ERROR": "Could not log the action."
+      },
+      "CONTENTIOUS": {
+        "TEXT": "This step does not remind the client: it proposes moving the receivable to litigation, after approvals.",
+        "REQUEST": "Request litigation"
+      }
     }
   }
 }

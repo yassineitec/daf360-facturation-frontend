@@ -80,7 +80,9 @@
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Avances sur salaire",
         "RATE_COMPUTATIONS": "Barèmes de taux",
-        "ST_APPROVALS": "Sous-traitances à valider"
+        "ST_APPROVALS": "Sous-traitances à valider",
+        "RECOVERY_DASHBOARD": "Balance âgée",
+        "RECOVERY_QUEUE": "Ma file de relance"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10442,6 +10444,85 @@
       "LEGEND_SAVED": "Saisie enregistrée",
       "LEGEND_AUTO": "Montant CORE360 (grisé)",
       "SAVE_ERROR": "Impossible d'enregistrer les saisies."
+    }
+  },
+  "RECOUVREMENT": {
+    "QUEUE": {
+      "TITLE": "Ma file de relance",
+      "SUBTITLE": "Les relances proposées pour vos rôles et vos entités : relisez, envoyez ou consignez une action.",
+      "LOADING": "Chargement de la file…",
+      "REFRESH": "Actualiser",
+      "COUNTERS": "Propositions par palier",
+      "ALL_STEPS": "Tous les paliers",
+      "SEARCH_PH": "Numéro de facture, client…",
+      "EMPTY": "Aucune relance à traiter.",
+      "ERROR_LOAD": "Impossible de charger la file de relance.",
+      "FILTER": {
+        "PANEL_TITLE": "Filtrer la file",
+        "ALL": "Tous",
+        "STEP": "Palier",
+        "BUCKET": "Tranche d'ancienneté"
+      },
+      "TABLE": {
+        "STEP": "Palier",
+        "TRIGGER": "Déclenchée le",
+        "DAYS_LATE": "Retard",
+        "INVOICE": "Facture",
+        "CLIENT": "Client",
+        "AMOUNT": "Reste dû",
+        "BUCKET": "Tranche",
+        "OWNER": "Rôle responsable"
+      },
+      "MAIL_MODE": {
+        "DISABLED": "Mode test : aucun e-mail ne partira (envoi désactivé).",
+        "SINK": "Mode test : l'e-mail est enregistré, il ne part pas.",
+        "UNKNOWN": "Mode d'envoi inconnu : aucun e-mail n'est garanti."
+      },
+      "PANEL": {
+        "TITLE": "Relance proposée",
+        "CLOSE": "Fermer",
+        "LOADING": "Chargement de la proposition…",
+        "ERROR_LOAD": "Impossible de charger cette proposition.",
+        "ERROR_PREVIEW": "Impossible de rendre le brouillon dans cette langue.",
+        "DRAFT": "Brouillon pour le client",
+        "LANGUAGE": "Langue",
+        "LANGUAGE_HINT": "Changer de langue remplace le texte par le modèle de cette langue.",
+        "NO_TEMPLATE_LANG": "Pas de modèle dans cette langue : le brouillon reste dans l'autre langue.",
+        "RECIPIENTS": "Destinataires",
+        "NO_RECIPIENT": "Aucun destinataire client : l'envoi est impossible. Consignez une action.",
+        "SUBJECT": "Objet",
+        "BODY": "Message",
+        "NOTES": "Notes internes",
+        "NO_CLIENT_DRAFT": "Ce palier n'a pas de courriel client : consignez l'action menée."
+      },
+      "SEND": {
+        "BUTTON": "Envoyer",
+        "CONFIRM_TITLE": "Envoyer la relance ?",
+        "CONFIRM_BODY": "La relance de la facture {{invoice}} sera adressée à {{n}} destinataire(s).",
+        "CONFIRM_OK": "Envoyer",
+        "SUCCESS_SENT": "Relance envoyée",
+        "SUCCESS_SUNK": "Relance enregistrée (mode test, aucun e-mail parti)",
+        "NOT_SENT": "Relance non envoyée",
+        "ERROR": "L'envoi a échoué."
+      },
+      "LOG": {
+        "TITLE": "Consigner une action",
+        "ACTION": "Action menée",
+        "ACTION_CALL_LOGGED": "Appel téléphonique",
+        "ACTION_MEETING_LOGGED": "Réunion",
+        "ACTION_LETTER_SENT": "Courrier envoyé",
+        "ACTION_OTHER": "Autre",
+        "NOTES": "Notes",
+        "NOTES_REQUIRED": "Les notes sont obligatoires.",
+        "EVIDENCE": "Référence de la pièce",
+        "BUTTON": "Consigner",
+        "SUCCESS": "Action consignée.",
+        "ERROR": "Impossible de consigner l'action."
+      },
+      "CONTENTIOUS": {
+        "TEXT": "Ce palier ne relance pas le client : il propose de passer la créance en contentieux, après approbations.",
+        "REQUEST": "Demander le contentieux"
+      }
     }
   }
 }

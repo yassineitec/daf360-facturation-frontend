@@ -143,6 +143,27 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
     tone: 'teal',
     labelKey: 'FACTURATION.layout.NAV.RECOVERY',
     descKey: 'HOME.MODULES.RECOVERY.DESC',
+    // Le premier enfant est l'écran que le parent ouvrait (voir `invoicing`). Permissions
+    // explicites : les enfants vivent sous un `loadChildren` (voir le champ `permissions`),
+    // identiques à celles de `payments.routes.ts`.
+    children: [
+      {
+        id: 'recouvrement-dashboard',
+        route: 'recouvrement',
+        icon: 'assignment_late',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_DASHBOARD',
+        permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'],
+      },
+      {
+        id: 'recouvrement-queue',
+        route: 'recouvrement/queue',
+        icon: 'forward_to_inbox',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_QUEUE',
+        permissions: ['FACT_VIEW_RECOUVREMENT_QUEUE'],
+      },
+    ],
   },
   {
     id: 'cost',

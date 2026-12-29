@@ -73,7 +73,8 @@ export const routes: Routes = [
         // `payments` reste en alias de redirection pour les liens déjà en circulation.
         path: 'recouvrement',
         canActivate: [permissionGuard],
-        data: { permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'] },
+        // + la file de relance : chaque écran enfant reprend sa propre garde (payments.routes.ts).
+        data: { permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE'] },
         loadChildren: () =>
           import('./modules/payments/payments.routes').then(m => m.PAYMENTS_ROUTES),
       },
