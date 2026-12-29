@@ -556,7 +556,8 @@ export class ReportingListComponent implements OnInit {
 
   /** EBITDA + EBITDA % side by side (lib `daf-dual-value-card`), red when negative. */
   readonly kpiEbitdaOptions = computed<DualValueCardOptions>(() => ({
-    icon: 'bar_chart', labelSize: 'md', size: 'lg',
+    // Lib 5.35.0: titles on the top row with the icon, values under them, like the metric cards.
+    icon: 'bar_chart', labelSize: 'md', size: 'lg', layout: 'top',
     ...(this.kpiEbitda() < 0
       ? { iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
       : { iconColor: 'text-primary', iconBg: 'bg-primary/10' }),
