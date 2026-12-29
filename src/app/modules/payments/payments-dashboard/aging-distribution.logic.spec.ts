@@ -1,4 +1,4 @@
-import { bucketLabel, receivableStatusCounts, toAgingSegments, trancheOptions } from './aging-distribution.logic';
+import { agingReceivableBadge, asReceivableFilter, bucketLabel, receivableFilterOptions, receivableStatusCounts, toAgingSegments, trancheOptions } from './aging-distribution.logic';
 import type { AgingDistribution } from '../payment.model';
 
 /** Distribution par tranche (F.06 WP1F.5) — données fictives uniquement. */
@@ -52,5 +52,34 @@ describe('aging-distribution.logic', () => {
       { status: 'OPEN', count: 3 }, { status: 'PARTIALLY_PAID', count: 2 }, { status: 'CONTENTIOUS', count: 1 },
     ]);
     expect(receivableStatusCounts(null)).toEqual([]);
+  });
+});
+
+describe('aging-distribution.logic — statut de la créance (balance âgée)', () => {
+  it('accepts only the five open receivable statuses as filter values', () => {
+    expect(asReceivableFilter('DISPUTED')).toBe('DISPUTED');
+    expect(asReceivableFilter(' written_off ')).toBe('WRITTEN_OFF');
+    expect(asReceivableFilter('PAID')).toBeNull();
+    expect(asReceivableFilter('')).toBeNull();
+    expect(asReceivableFilter(null)).toBeNull();
+  });
+
+  it('lists the filter options in the fixed order with F2 labels', () => {
+    expect(receivableFilterOptions(k => k)).toEqual([
+      { value: 'OPEN',           label: 'RECOUVREMENT.RECEIVABLE.OPEN' },
+      { value: 'PARTIALLY_PAID', label: 'RECOUVREMENT.RECEIVABLE.PARTIALLY_PAID' },
+      { value: 'DISPUTED',       label: 'RECOUVREMENT.RECEIVABLE.DISPUTED' },
+      { value: 'CONTENTIOUS',    label: 'RECOUVREMENT.RECEIVABLE.CONTENTIOUS' },
+      { value: 'WRITTEN_OFF',    label: 'RECOUVREMENT.RECEIVABLE.WRITTEN_OFF' },
+    ]);
+  });
+
+  it('badges the row status with the F2 palette, nothing when absent', () => {
+    expect(agingReceivableBadge('DISPUTED')).toEqual({ labelKey: 'RECOUVREMENT.RECEIVABLE.DISPUTED', variant: 'danger', icon: 'report' });
+    expect(agingReceivableBadge('CONTENTIOUS')?.variant).toBe('secondary');
+    expect(agingReceivableBadge('OPEN')?.variant).toBe('teal');
+    expect(agingReceivableBadge(null)).toBeNull();
+    expect(agingReceivableBadge('')).toBeNull();
+    expect(agingReceivableBadge('SOMETHING_NEW')).toEqual({ labelKey: 'RECOUVREMENT.RECEIVABLE.SOMETHING_NEW', variant: 'neutral', icon: 'label' });
   });
 });

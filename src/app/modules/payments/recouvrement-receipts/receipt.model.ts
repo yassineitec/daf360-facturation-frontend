@@ -69,6 +69,10 @@ export interface PendingReceiptDto {
   validatedBy:       number | null;
   validatedAt:       string | null;
   validationNote:    string | null;
+  /** Nom du client de la facture (backend round 2) ; absent sur un backend plus ancien. */
+  clientNom?:        string | null;
+  /** Nom de l'auteur de la saisie, résolu côté serveur ; absent sur un backend plus ancien. */
+  recordedByName?:   string | null;
 }
 
 /** Limites de saisie (`RecordPaymentRequest`, `ReceiptDecisionRequest`). */

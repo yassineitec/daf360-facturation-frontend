@@ -38,6 +38,7 @@ export class PaymentService {
     if (filter.clientType)  params = params.set('clientType',  filter.clientType);
     if (filter.tranche)     params = params.set('tranche',     filter.tranche);
     if (filter.reminder)    params = params.set('reminder',    filter.reminder);
+    if (filter.receivableStatus) params = params.set('receivableStatus', filter.receivableStatus);
     return this.http.get<PageResponse<AgingRow>>(`${this.base}/payments/aging`, { params });
   }
 

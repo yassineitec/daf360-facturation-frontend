@@ -13,7 +13,7 @@ import {
 import { PaymentService } from '../payment.service';
 import { AgingDistribution, AgingFilter, AgingRow, PaymentsDashboardStats } from '../payment.model';
 import { AgingDistributionSectionComponent } from './aging-distribution-section.component';
-import { trancheOptions } from './aging-distribution.logic';
+import { asReceivableFilter, receivableFilterOptions, trancheOptions } from './aging-distribution.logic';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TableSort, sortParam } from '../../../shared/table-tools';
@@ -184,6 +184,8 @@ export class PaymentsDashboardComponent implements OnInit {
   filterTranche    = signal('');
   /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier ; '' = toutes. */
   filterReminder   = signal('');
+  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) ; '' = tous. */
+  filterReceivableStatus = signal('');
   viewMode        = signal<ViewMode>('grid');
 
   private readonly listState = inject(PaymentsDashboardStateService);
@@ -205,6 +207,7 @@ export class PaymentsDashboardComponent implements OnInit {
       clientType:  this.filterClientType(),
       tranche:     this.filterTranche(),
       reminder:    this.filterReminder(),
+      receivableStatus: this.filterReceivableStatus(),
       sort:        this.sort(),
       page:        this.currentPage(),
       pageSize:    this.pageSize(),
@@ -228,6 +231,7 @@ export class PaymentsDashboardComponent implements OnInit {
     this.filterClientType.set(s.clientType ?? '');
     this.filterTranche.set(s.tranche ?? '');
     this.filterReminder.set(s.reminder ?? '');
+    this.filterReceivableStatus.set(s.receivableStatus ?? '');
     this.sort.set(s.sort);
     this.currentPage.set(s.page);
     this.pageSize.set(s.pageSize);
@@ -378,6 +382,8 @@ export class PaymentsDashboardComponent implements OnInit {
           code => t(`PAYMENTS.DASHBOARD.FILTER.TRANCHE_${code}`), untracked(() => this.filterTranche())) },
       { name: 'reminder',    label: t('PAYMENTS.DASHBOARD.FILTER.REMINDER'), type: 'select', placeholder: all,
         options: this.reminderOptions() },
+      { name: 'receivableStatus', label: t('RECOUVREMENT.CASE.RECEIVABLE_STATUS'), type: 'select', placeholder: all,
+        options: receivableFilterOptions(t) },
       { name: 'statut',      label: t('PAYMENTS.DASHBOARD.FILTER.STATUT'), type: 'select', placeholder: all,
         options: AGING_STATUTS.map(s => ({ value: s, label: t(INVOICE_STATUT_CONFIG[s].label) })) },
       { name: 'clientType',  label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'), type: 'select', placeholder: all,
@@ -413,6 +419,7 @@ export class PaymentsDashboardComponent implements OnInit {
         reminder:    this.filterReminder(),
         statut:      this.filterStatut(),
         clientType:  this.filterClientType(),
+        receivableStatus: this.filterReceivableStatus(),
       },
     };
   });
@@ -482,6 +489,8 @@ export class PaymentsDashboardComponent implements OnInit {
       search:      this.searchText().trim() || null,
       sort:        sortParam(this.sort()),
       ...this.extraFilters(),
+      // Liste seulement : l'export Excel ne filtre pas sur le statut de la créance (serveur).
+      receivableStatus: asReceivableFilter(this.filterReceivableStatus()),
     };
     this.svc.getAgingRows(filter).subscribe({
       next: res => {
@@ -535,6 +544,7 @@ export class PaymentsDashboardComponent implements OnInit {
     this.filterReminder.set((result['reminder'] as string | null) ?? '');
     this.filterStatut.set((result['statut'] as string | null) ?? '');
     this.filterClientType.set((result['clientType'] as string | null) ?? '');
+    this.filterReceivableStatus.set((result['receivableStatus'] as string | null) ?? '');
     this.currentPage.set(0);
     this.loadRows();
   }

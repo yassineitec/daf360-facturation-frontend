@@ -13,6 +13,7 @@ export interface PaymentsDashboardState {
   clientType:  string;
   tranche:     string;
   reminder:    string;
+  receivableStatus: string;
   sort:        TableSort | null;
   page:        number;
   pageSize:    number;

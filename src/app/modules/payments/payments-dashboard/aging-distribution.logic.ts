@@ -1,6 +1,8 @@
 import type { AgingDistribution, AgingDistributionBucket } from '../payment.model';
 import type { ReceivableStatus } from '../recouvrement-approvals/recouvrement-case.model';
 import { agingBucketLabel } from '../recouvrement-queue/recouvrement-queue.logic';
+import { RECEIVABLE_BADGE, receivableLabelKey } from '../recouvrement-approvals/recouvrement-case.logic';
+import type { BadgeVariant } from '@khalilrebhiitec/daf360';
 
 /**
  * Distribution par tranche de la balance âgée (F.06 WP1F.5). Pures, testées seules.
@@ -92,4 +94,30 @@ export function receivableStatusCounts(dto: AgingDistribution | null | undefined
     .filter(k => !(RECEIVABLE_OPEN_STATUSES as readonly string[]).includes(k))
     .map(status => ({ status, count: counts[status] ?? 0 }));
   return [...known, ...extra].filter(s => s.count > 0);
+}
+
+// ── Statut de la créance dans la balance âgée (GET /payments/aging) ─────────────
+
+/** Valeur du filtre « Statut de la créance » : un statut non soldé connu, sinon null (= tous). */
+export function asReceivableFilter(value: string | null | undefined): ReceivableStatus | null {
+  const v = (value ?? '').trim().toUpperCase();
+  return (RECEIVABLE_OPEN_STATUSES as readonly string[]).includes(v) ? (v as ReceivableStatus) : null;
+}
+
+/** Options du filtre, dans l'ordre fixe, libellés `RECOUVREMENT.RECEIVABLE.*` (comme la fiche). */
+export function receivableFilterOptions(t: (key: string) => string): { value: string; label: string }[] {
+  return RECEIVABLE_OPEN_STATUSES.map(s => ({ value: s, label: t(receivableLabelKey(s)) }));
+}
+
+/**
+ * Pastille du statut de créance d'une ligne (même palette que la fiche de recouvrement) ;
+ * null quand la ligne n'en porte pas (backend plus ancien, pas encore de créance). Statut
+ * inconnu : pastille neutre avec le code brut comme clé.
+ */
+export function agingReceivableBadge(status: string | null | undefined):
+  { labelKey: string; variant: BadgeVariant; icon: string } | null {
+  const s = (status ?? '').trim().toUpperCase();
+  if (!s) return null;
+  const meta = RECEIVABLE_BADGE[s as ReceivableStatus];
+  return { labelKey: receivableLabelKey(s), variant: meta?.variant ?? 'neutral', icon: meta?.icon ?? 'label' };
 }

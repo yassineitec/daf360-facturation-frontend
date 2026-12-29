@@ -6,14 +6,17 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type { UploadedFile } from '@khalilrebhiitec/daf360';
 import { InvoiceService } from './invoice.service';
-import { InvoiceListItem, InvoiceDetail, InvoicePaymentDto } from './invoice.model';
+import { Observable } from 'rxjs';
+import { InvoiceListItem, InvoiceDetail, RecordPaymentResponse } from './invoice.model';
 import { ReceiptService } from '../payments/recouvrement-receipts/receipt.service';
 import {
   RECEIPT_CHANNELS, RECEIPT_LIMITS, ReceiptChannel, ReceiptFields,
 } from '../payments/recouvrement-receipts/receipt.model';
 import {
   asChannel, channelAfterMethodChange, channelDetails, findCreatedPayment, methodAfterChannelChange,
+  savedPaymentFromRecordResponse,
 } from '../payments/recouvrement-receipts/receipt.logic';
+import type { SavedPaymentRef } from '../payments/recouvrement-receipts/receipt.logic';
 import { UserStore } from '../../core/user.store';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { FactListService } from '../../core/fact-list.service';
@@ -294,7 +297,7 @@ export class PaymentModalComponent {
 
   // ── Après enregistrement ──────────────────────────────────────────────────
   readonly step         = signal<'form' | 'done'>('form');
-  readonly savedPayment = signal<InvoicePaymentDto | null>(null);
+  readonly savedPayment = signal<SavedPaymentRef | null>(null);
   readonly files        = signal<UploadedFile[]>([]);
   readonly uploading    = signal(false);
   readonly uploadedName = signal<string | null>(null);
@@ -471,18 +474,28 @@ export class PaymentModalComponent {
       }),
     };
     const editingId = this.editingPaymentId();
-    const call$ = editingId ? this.svc.updatePayment(editingId, dto) : this.svc.recordPayment(invoice.id, dto);
+    const call$: Observable<RecordPaymentResponse | null | void> = editingId
+      ? this.svc.updatePayment(editingId, dto)
+      : this.svc.recordPayment(invoice.id, dto);
     call$.subscribe({
-      next: () => {
+      next: resp => {
         this.onSaved?.();
-        // La réponse ne porte pas l'encaissement : relire la liste pour son statut et son id.
+        // Création : la réponse porte l'id et le statut de l'encaissement (backend round 2).
+        const direct = editingId ? null : savedPaymentFromRecordResponse(resp || null);
+        if (direct) {
+          this.saving.set(false);
+          this.savedPayment.set(direct);
+          this.step.set('done');
+          return;
+        }
+        // Repli (modification, ou backend sans ces champs) : relire la liste pour le statut et l'id.
         this.svc.getPayments(invoice.id).subscribe(list => {
           this.saving.set(false);
-          const saved = editingId
+          const found = editingId
             ? list.find(p => p.id === editingId) ?? null
             : findCreatedPayment(list, this.beforeIds, dto.amountLocal, dto.paymentDate);
-          if (!saved) { this.modalRef?.close(); return; }
-          this.savedPayment.set(saved);
+          if (!found) { this.modalRef?.close(); return; }
+          this.savedPayment.set({ id: found.id, validationStatus: found.validationStatus ?? null });
           this.step.set('done');
         });
       },

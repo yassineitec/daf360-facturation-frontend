@@ -149,6 +149,19 @@ export function canValidateReceipt(
   return receipt.validationStatus === 'PENDING_VALIDATION' && !isOwnReceipt(receipt, me);
 }
 
+/**
+ * Auteur affiché dans la file : « vous » pour sa propre saisie, sinon le nom résolu par le serveur
+ * (`recordedByName`), sinon `#id` (backend plus ancien), sinon « — ».
+ */
+export function receiptRecorderLabel(
+  receipt: { recordedBy: number | null; recordedByName?: string | null }, me: number | null | undefined, youLabel: string,
+): string {
+  if (isOwnReceipt(receipt, me)) return youLabel;
+  const name = receipt.recordedByName?.trim();
+  if (name) return name;
+  return receipt.recordedBy != null ? `#${receipt.recordedBy}` : '—';
+}
+
 /** Note de refus : obligatoire, 500 caractères au plus. Renvoie une clé i18n ou null. */
 export function receiptRejectNoteError(raw: string | null | undefined, max = 500): string | null {
   const note = (raw ?? '').trim();
@@ -160,8 +173,8 @@ export function receiptRejectNoteError(raw: string | null | undefined, max = 500
 // ── Après enregistrement ────────────────────────────────────────────────────
 
 /**
- * L'encaissement qui vient d'être créé, retrouvé dans la liste relue de la facture :
- * `POST /invoices/{id}/payment` renvoie la facture, pas l'encaissement. Le plus récent (id le plus
+ * Repli : l'encaissement qui vient d'être créé, retrouvé dans la liste relue de la facture quand
+ * la réponse de `POST /invoices/{id}/payment` ne porte pas `recordedPaymentId` (backend ancien). Le plus récent (id le plus
  * grand) parmi ceux absents avant la saisie, avec le même montant et la même date.
  */
 export function findCreatedPayment<T extends { id: number; amountLocal: number | null; paymentDate: string | null }>(
@@ -171,4 +184,23 @@ export function findCreatedPayment<T extends { id: number; amountLocal: number |
   const fresh = after.filter(p => !beforeIds.has(p.id) && same(p));
   if (!fresh.length) return null;
   return fresh.reduce((a, b) => (b.id > a.id ? b : a));
+}
+
+/** L'encaissement minimal dont le récapitulatif a besoin (id pour la pièce, statut). */
+export interface SavedPaymentRef {
+  id: number;
+  validationStatus: ReceiptValidationStatus | string | null;
+}
+
+/**
+ * L'encaissement créé tel que le renvoie `POST /invoices/{id}/payment` (`recordedPaymentId` +
+ * `recordedPaymentValidationStatus`, backend ≥ round 2). null quand la réponse ne les porte pas
+ * (backend plus ancien, réponse vide) : l'écran retombe alors sur `findCreatedPayment`.
+ */
+export function savedPaymentFromRecordResponse(
+  resp: { recordedPaymentId?: number | null; recordedPaymentValidationStatus?: string | null } | null | undefined,
+): SavedPaymentRef | null {
+  const id = resp?.recordedPaymentId;
+  if (id == null || !Number.isFinite(Number(id))) return null;
+  return { id: Number(id), validationStatus: resp?.recordedPaymentValidationStatus ?? null };
 }

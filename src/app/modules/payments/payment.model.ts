@@ -60,6 +60,9 @@ export interface AgingRow {
   statut:             string;
   /** Émission (création si non émise), « YYYY-MM-DD » : le TTC se convertit au taux de ce mois. */
   dateEmission?:      string | null;
+  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) ; absent sur
+   *  un backend antérieur au recouvrement ou quand la créance n'existe pas encore. */
+  receivableStatus?:  string | null;
 }
 
 export interface AgingFilter {
@@ -81,6 +84,9 @@ export interface AgingFilter {
   tranche?:    string | null;
   /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier. */
   reminder?:   string | null;
+  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) — liste seulement,
+   *  l'export Excel ne le prend pas en compte. */
+  receivableStatus?: string | null;
   page?:       number;
   size?:       number;
   /** `colonne,asc|desc` — clé de colonne du tableau, traduite côté serveur (PaymentDashboardService.AGING_SORT_COLUMNS). */

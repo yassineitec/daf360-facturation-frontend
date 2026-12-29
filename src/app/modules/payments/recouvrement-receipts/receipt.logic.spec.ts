@@ -1,7 +1,7 @@
 import {
   asChannel, canValidateReceipt, channelAfterMethodChange, channelDetailParts, channelDetails, channelFromMethod,
   countedPayments, findCreatedPayment, isCountedPayment, isOwnReceipt, methodAfterChannelChange, methodFromChannel,
-  receiptRejectNoteError, receiptStatusBadge, sumCountedPayments,
+  receiptRecorderLabel, receiptRejectNoteError, receiptStatusBadge, savedPaymentFromRecordResponse, sumCountedPayments,
 } from './receipt.logic';
 
 /** Règles des encaissements manuels (F.06 WP1F.3) — données fictives uniquement. */
@@ -123,5 +123,32 @@ describe('receipt.logic — encaissement créé', () => {
     expect(findCreatedPayment(after, new Set([10]), 500, '2026-12-30')?.id).toBe(11);
     expect(findCreatedPayment(after, new Set([10, 11, 12]), 500, '2026-12-30')).toBeNull();
     expect(findCreatedPayment(after, new Set(), 999, '2026-12-30')).toBeNull();
+  });
+});
+
+describe('receipt.logic — réponse d’enregistrement', () => {
+  it('reads the recorded payment id and status from the POST response', () => {
+    expect(savedPaymentFromRecordResponse({ recordedPaymentId: 42, recordedPaymentValidationStatus: 'PENDING_VALIDATION' }))
+      .toEqual({ id: 42, validationStatus: 'PENDING_VALIDATION' });
+    expect(savedPaymentFromRecordResponse({ recordedPaymentId: 7, recordedPaymentValidationStatus: 'VALIDATED' }))
+      .toEqual({ id: 7, validationStatus: 'VALIDATED' });
+    expect(savedPaymentFromRecordResponse({ recordedPaymentId: 7 })).toEqual({ id: 7, validationStatus: null });
+  });
+
+  it('returns null when the fields are absent (older backend) so the screen falls back', () => {
+    expect(savedPaymentFromRecordResponse(null)).toBeNull();
+    expect(savedPaymentFromRecordResponse(undefined)).toBeNull();
+    expect(savedPaymentFromRecordResponse({})).toBeNull();
+    expect(savedPaymentFromRecordResponse({ recordedPaymentId: null, recordedPaymentValidationStatus: null })).toBeNull();
+  });
+});
+
+describe('receipt.logic — auteur affiché', () => {
+  it('shows you, then the server name, then #id, then a dash', () => {
+    expect(receiptRecorderLabel({ recordedBy: 5, recordedByName: 'Alice Martin' }, 5, 'vous')).toBe('vous');
+    expect(receiptRecorderLabel({ recordedBy: 5, recordedByName: 'Alice Martin' }, 9, 'vous')).toBe('Alice Martin');
+    expect(receiptRecorderLabel({ recordedBy: 5, recordedByName: '  ' }, 9, 'vous')).toBe('#5');
+    expect(receiptRecorderLabel({ recordedBy: 5 }, null, 'vous')).toBe('#5');
+    expect(receiptRecorderLabel({ recordedBy: null, recordedByName: null }, 9, 'vous')).toBe('—');
   });
 });

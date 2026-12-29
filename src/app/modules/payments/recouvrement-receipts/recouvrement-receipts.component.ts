@@ -10,7 +10,7 @@ import type { TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360
 import { ReceiptService } from './receipt.service';
 import { PendingReceiptDto, RECEIPT_LIMITS } from './receipt.model';
 import {
-  canValidateReceipt, channelDetailParts, channelLabelKey, isOwnReceipt, receiptRejectNoteError,
+  canValidateReceipt, channelDetailParts, channelLabelKey, isOwnReceipt, receiptRecorderLabel, receiptRejectNoteError,
 } from './receipt.logic';
 import { inboxPaysParam, keepInScope } from '../recouvrement-approvals/recouvrement-approvals.logic';
 import { HeaderPaysService } from '../../../core/header-pays.service';
@@ -28,8 +28,7 @@ const DETAIL_PERMISSIONS = [
 
 interface Decision { action: 'validate' | 'reject'; receipt: PendingReceiptDto; }
 
-/** Champs facultatifs que le serveur pourra ajouter plus tard (nom du client, de l'auteur). */
-type PendingRow = PendingReceiptDto & { clientNom?: string | null; recordedByName?: string | null };
+type PendingRow = PendingReceiptDto;
 
 /**
  * File de validation des encaissements manuels — `/finance/recouvrement/receipts` (F.06 WP1F.3).
@@ -141,16 +140,14 @@ export class RecouvrementReceiptsComponent implements OnInit {
         id: r.paymentId,
         _source: r,
         invoice: r.invoiceNumber ?? `#${r.invoiceId}`,
-        client: r.clientNom ?? '',
+        client: r.clientNom?.trim() || '',
         amount: formatAmount(r.amountLocal, r.currency, lang),
         date: formatDate(r.paymentDate, lang),
         channel: channelKey ? this.translate.instant(channelKey) : (r.paymentMethod ?? '—'),
         channelDetail: channelDetailParts(r).join(' · '),
         bankRef: r.bankReference?.trim() || '',
         notes: r.notes?.trim() || '',
-        recordedBy: own
-          ? this.translate.instant('RECOUVREMENT.RECEIPTS.INBOX.YOU')
-          : (r.recordedByName ?? (r.recordedBy != null ? `#${r.recordedBy}` : '—')),
+        recordedBy: receiptRecorderLabel(r, me, this.translate.instant('RECOUVREMENT.RECEIPTS.INBOX.YOU')),
         recordedAt: formatDate(r.recordedAt, lang),
         hasDocument: r.hasSourceDocument,
         sourceRef: r.sourceDocumentRef?.trim() || '',

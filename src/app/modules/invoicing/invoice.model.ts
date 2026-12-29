@@ -267,6 +267,17 @@ export interface RecordPaymentRequest extends ReceiptChannelDetails {
   notes?:         string | null;
 }
 
+/**
+ * Réponse de `POST /invoices/{id}/payment` (InvoiceResponseDto) — seuls les champs lus par l'écran.
+ * `recordedPaymentId` / `recordedPaymentValidationStatus` : backend recouvrement round 2 ; absents
+ * (ou null) sur un backend plus ancien.
+ */
+export interface RecordPaymentResponse {
+  id?: number;
+  recordedPaymentId?: number | null;
+  recordedPaymentValidationStatus?: 'VALIDATED' | 'PENDING_VALIDATION' | string | null;
+}
+
 export interface DisputeRequest { reason: string; }
 
 // Field names must match CreateCreditNoteRequest on the backend exactly — Jackson
