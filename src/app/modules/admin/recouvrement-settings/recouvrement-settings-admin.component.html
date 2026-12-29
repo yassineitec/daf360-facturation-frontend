@@ -1,0 +1,135 @@
+<!-- Paramètres de recouvrement par entité (F.06 WP1F.6) — même habillage que les autres onglets
+     de l'administration : bandeau d'explication, sélecteur, carte de formulaire. -->
+<div class="flex flex-col gap-6">
+
+  <div class="flex items-start gap-3 rounded-xl bg-surface-container px-5 py-4 text-body-sm text-on-surface-variant">
+    <span class="material-symbols-outlined text-headline-lg">info</span>
+    <p>{{ 'ADMIN.RECOUVREMENT_SETTINGS.INTRO' | translate }}</p>
+  </div>
+
+  @if (error(); as err) {
+    <daf-field-message [error]="err" />
+  }
+
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div style="flex:0 1 360px; min-width:240px">
+      <daf-select
+        [options]="entityOptions()"
+        [selected]="selectedPaysId() != null ? [selectedPaysId() + ''] : []"
+        (selectedChange)="onEntityChange($event)"
+        [config]="{ label: ('ADMIN.RECOUVREMENT_SETTINGS.ENTITY' | translate),
+                    placeholder: ('ADMIN.RECOUVREMENT_SETTINGS.ENTITY_PLACEHOLDER' | translate),
+                    searchable: true, fullWidth: true }" />
+    </div>
+    @if (current()) {
+      <span class="text-[12px] text-on-surface-variant">{{ updatedLabel() }}</span>
+    }
+  </div>
+
+  @if (loading()) {
+    <div class="flex items-center gap-2 text-on-surface-variant">
+      <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+      {{ 'ADMIN.RECOUVREMENT_SETTINGS.LOADING' | translate }}
+    </div>
+  } @else if (!entities().length) {
+    <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+      {{ 'ADMIN.RECOUVREMENT_SETTINGS.NO_ENTITY' | translate }}
+    </p>
+  } @else if (current()) {
+    <daf-section-card>
+      <div class="flex flex-col gap-6 p-6">
+
+        <!-- Bornes d'ancienneté -->
+        <section class="flex flex-col gap-3">
+          <div class="flex flex-col gap-1">
+            <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+              {{ 'ADMIN.RECOUVREMENT_SETTINGS.BOUNDS' | translate }}
+            </p>
+            <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.BOUNDS_HINT' | translate }}</p>
+          </div>
+          <div class="flex flex-wrap items-end gap-3">
+            @for (b of bounds(); track $index) {
+              <div class="flex items-end gap-1" style="flex:0 0 150px">
+                <daf-form-field
+                  [options]="{ type: 'number', fullWidth: true, align: 'end',
+                               suffixText: ('ADMIN.RECOUVREMENT_SETTINGS.DAYS_SUFFIX' | translate),
+                               label: ('ADMIN.RECOUVREMENT_SETTINGS.BOUND_N' | translate: { n: $index + 1 }),
+                               error: boundsCheck().index === $index ? ' ' : undefined }"
+                  [value]="b"
+                  (valueChange)="setBound($index, $event)" />
+                <button type="button"
+                        class="mb-2 inline-flex items-center rounded-full p-1 text-on-surface-variant hover:bg-danger/10 hover:text-danger"
+                        [attr.aria-label]="'ADMIN.RECOUVREMENT_SETTINGS.REMOVE_BOUND' | translate"
+                        [title]="'ADMIN.RECOUVREMENT_SETTINGS.REMOVE_BOUND' | translate"
+                        (click)="removeBound($index)">
+                  <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+              </div>
+            }
+            <daf-button
+              [options]="{ variant: 'ghost', size: 'sm', iconStart: 'add',
+                           label: 'ADMIN.RECOUVREMENT_SETTINGS.ADD_BOUND' | translate }"
+              (onClick)="addBound()" />
+          </div>
+          @if (boundsCheck().errorKey; as key) {
+            <p class="text-body-sm text-danger" role="alert">{{ key | translate: { n: (boundsCheck().index ?? 0) + 1 } }}</p>
+          } @else {
+            <div class="flex flex-col gap-2">
+              <p class="text-[12px] font-semibold text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.PREVIEW' | translate }}</p>
+              <div class="flex flex-wrap gap-2">
+                @for (p of preview(); track p.code) {
+                  <span class="inline-flex items-center rounded-full px-3 py-1 text-[12px] font-bold"
+                        [class]="p.code === 'NOT_DUE' ? 'bg-surface-container text-on-surface-variant' : 'bg-primary/10 text-primary'">
+                    {{ p.label }}
+                  </span>
+                }
+              </div>
+            </div>
+          }
+        </section>
+
+        <!-- Seuil et langue -->
+        <section class="flex flex-wrap gap-6 border-t border-outline-variant/30 pt-5">
+          <div style="flex:1 1 260px; max-width:360px">
+            <daf-form-field
+              [options]="{ type: 'number', fullWidth: true, align: 'end', suffixText: 'EUR', required: true,
+                           label: ('ADMIN.RECOUVREMENT_SETTINGS.THRESHOLD' | translate),
+                           hint: ('ADMIN.RECOUVREMENT_SETTINGS.THRESHOLD_HINT' | translate) }"
+              [value]="threshold()"
+              (valueChange)="setThreshold($event)" />
+          </div>
+          <div style="flex:1 1 220px; max-width:320px">
+            <daf-select
+              [options]="languageOptions()"
+              [selected]="[language()]"
+              (selectedChange)="setLanguage($event)"
+              [config]="{ label: ('ADMIN.RECOUVREMENT_SETTINGS.LANGUAGE' | translate), required: true, fullWidth: true,
+                          hint: ('ADMIN.RECOUVREMENT_SETTINGS.LANGUAGE_HINT' | translate) }" />
+          </div>
+        </section>
+
+        @if (saveError(); as err) {
+          <daf-field-message [error]="err" />
+        }
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 pt-5">
+          <daf-button
+            [options]="{ variant: 'secondary', size: 'sm', iconStart: 'sync', loading: resyncing(), disabled: resyncing(),
+                         label: 'ADMIN.RECOUVREMENT_SETTINGS.RESYNC' | translate }"
+            (onClick)="confirmResync()" />
+          <div class="flex flex-wrap items-center gap-2">
+            <daf-button
+              [options]="{ variant: 'ghost', size: 'sm', disabled: !dirty() || saving(),
+                           label: 'ADMIN.COMMON.CANCEL' | translate }"
+              (onClick)="reset()" />
+            <daf-button
+              [options]="{ variant: 'primary', iconStart: 'save', loading: saving(),
+                           disabled: saving() || !dirty() || !!boundsCheck().errorKey,
+                           label: 'ADMIN.COMMON.SAVE' | translate }"
+              (onClick)="save()" />
+          </div>
+        </div>
+      </div>
+    </daf-section-card>
+  }
+</div>

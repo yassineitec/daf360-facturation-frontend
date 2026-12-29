@@ -121,7 +121,9 @@ export const routes: Routes = [
       {
         path: 'admin',
         canActivate: [permissionGuard],
-        data: { permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST', 'FACT_MANAGE_FX_RATES', 'FACT_ADMIN_ST_MATRIX'] },
+        // + FACT_MANAGE_RECOUVREMENT_SETTINGS : l'onglet « Recouvrement » (F.06 WP1F.6).
+        data: { permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST', 'FACT_MANAGE_FX_RATES', 'FACT_ADMIN_ST_MATRIX',
+                              'FACT_MANAGE_RECOUVREMENT_SETTINGS'] },
         loadChildren: () =>
           import('./modules/admin/admin.routes').then(m => m.ADMIN_ROUTES),
       },
