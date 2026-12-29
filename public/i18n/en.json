@@ -10541,6 +10541,22 @@
         "TEXT": "This step does not remind the client: it proposes moving the receivable to litigation, after approvals.",
         "REQUEST": "Request litigation"
       }
+    },
+    "NOTIFICATIONS": {
+      "TITLE": "Collections notifications",
+      "SHORT": "Notifications",
+      "ARIA": "Collections notifications: {{n}} unread",
+      "MARK_ALL": "Mark all as read",
+      "LOADING": "Loading…",
+      "EMPTY": "No notifications.",
+      "ERROR": "Could not load notifications.",
+      "TYPE": {
+        "DUE_TOMORROW": "Due tomorrow",
+        "STEP_DUE": "Reminder to handle",
+        "DISPUTE_OPENED": "Dispute opened",
+        "DISPUTE_RESOLVED": "Dispute resolved",
+        "RECEIPT_RECORDED": "Receipt validated"
+      }
     }
   }
 }

@@ -29,6 +29,7 @@ import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { TableSort, searchTableRows, sortTableRows, tableTools, toTableSort, delegatedSort } from '../../../shared/table-tools';
 import { formatDate, retardVariant } from '../payments-display';
+import { RecouvrementBellComponent } from '../recouvrement-notifications/recouvrement-bell.component';
 
 /**
  * La file entière tient en une requête : le serveur la construit de toute façon en mémoire
@@ -53,7 +54,7 @@ const DETAIL_PERMISSIONS = ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'];
   imports: [
     TranslatePipe, PermissionDirective, PageComponent, PageHeaderComponent, ButtonComponent,
     DataTableComponent, DafCellDirective, PaginationComponent, SearchToolbarComponent,
-    DrawerComponent, FormFieldComponent, SelectComponent,
+    DrawerComponent, FormFieldComponent, SelectComponent, RecouvrementBellComponent,
   ],
   host: { class: 'block' },
   providers: [

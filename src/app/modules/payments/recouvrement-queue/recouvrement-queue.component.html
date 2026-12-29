@@ -3,8 +3,11 @@
   <daf-page-header
     [title]="'RECOUVREMENT.QUEUE.TITLE' | translate"
     [subtitle]="'RECOUVREMENT.QUEUE.SUBTITLE' | translate">
-    <!-- Racine statique : voir payments-dashboard (§10f). -->
+    <!-- Racine statique : voir payments-dashboard (§10f). La cloche est aussi au pied de la
+         barre latérale (bureau) ; ici elle reste atteignable sur mobile, où la barre devient
+         celle du bas, sans pied. Masquée à partir de `sm` pour ne pas doubler. -->
     <ng-container pageActions>
+      <app-recouvrement-bell class="sm:hidden" variant="icon" />
       <daf-button
         [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.REFRESH' | translate,
                      iconStart: 'refresh', loading: loading() }"

@@ -22,6 +22,9 @@
       (countryChange)="countryPicker.onCountryChange($event)"
       (countriesChange)="countryPicker.onCountriesChange($event)" />
     <app-currency-switch />
+    <!-- Notifications du recouvrement (F.06 WP1F.7) : boîte propre à la finance, la cloche
+         du shell étant celle du RH. C'est cette instance qui interroge le serveur (60 s). -->
+    <app-recouvrement-bell variant="row" />
   </app-help-center>
 </daf-side-nav>
 

@@ -10523,6 +10523,22 @@
         "TEXT": "Ce palier ne relance pas le client : il propose de passer la créance en contentieux, après approbations.",
         "REQUEST": "Demander le contentieux"
       }
+    },
+    "NOTIFICATIONS": {
+      "TITLE": "Notifications du recouvrement",
+      "SHORT": "Notifications",
+      "ARIA": "Notifications du recouvrement : {{n}} non lue(s)",
+      "MARK_ALL": "Tout marquer comme lu",
+      "LOADING": "Chargement…",
+      "EMPTY": "Aucune notification.",
+      "ERROR": "Impossible de charger les notifications.",
+      "TYPE": {
+        "DUE_TOMORROW": "Échéance demain",
+        "STEP_DUE": "Relance à traiter",
+        "DISPUTE_OPENED": "Litige ouvert",
+        "DISPUTE_RESOLVED": "Litige résolu",
+        "RECEIPT_RECORDED": "Encaissement validé"
+      }
     }
   }
 }
