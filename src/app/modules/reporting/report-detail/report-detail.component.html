@@ -13,9 +13,31 @@
           [loadingLabel]="'REPORTING.DETAIL.LOADING' | translate">
 
   @if (error() || actionError()) {
-    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-body-md text-danger">
-      <span class="material-symbols-outlined text-headline-md">error</span>
-      {{ error() ?? actionError() }}
+    <div class="rounded-xl bg-danger/10 px-4 py-3 text-body-md text-danger">
+      <div class="flex items-center gap-2">
+        <span class="material-symbols-outlined text-headline-md">error</span>
+        {{ error() ?? actionError() }}
+      </div>
+      <!-- Close refused (rule 2026-12-28, from this page): the cost lines still awaiting approval. -->
+      @if (closeBlockingLines().length) {
+        <ul class="mt-2 flex flex-col gap-1 pl-8 text-body-sm">
+          @for (line of closeBlockingLines(); track line.costLineId) {
+            <li class="flex flex-wrap items-center gap-x-2">
+              @if (line.costInvoiceId != null) {
+                <button type="button" class="font-semibold underline underline-offset-2 hover:opacity-80"
+                        [title]="'REPORTING.CLOSE_BLOCKED_OPEN' | translate"
+                        (click)="openBlockingInvoice(line)">
+                  {{ line.reference ?? ('#' + line.costLineId) }}
+                </button>
+              } @else {
+                <span class="font-semibold">{{ line.reference ?? ('#' + line.costLineId) }}</span>
+              }
+              <span>— {{ line.statusLabel }}</span>
+              @if (line.label) { <span class="opacity-80">· « {{ line.label }} »</span> }
+            </li>
+          }
+        </ul>
+      }
     </div>
   }
 
@@ -860,6 +882,11 @@
 </ng-template>
 
 <!-- Corps de modale « Nouvelle version » : explication + motif, requis. -->
+<!-- « Clôturer la période » (rule 2026-12-28): every manual P&L input, all optional. -->
+<ng-template #closePeriodTpl>
+  <app-pl-close-period-form [model]="closeModel" />
+</ng-template>
+
 <ng-template #newVersionTpl>
   <div class="flex flex-col gap-4">
     <p class="m-0 text-body-sm text-on-surface-variant">{{ 'REPORTING.DETAIL.NEW_VERSION.TEXT' | translate }}</p>

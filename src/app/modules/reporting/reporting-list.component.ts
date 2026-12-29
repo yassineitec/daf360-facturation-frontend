@@ -4,7 +4,6 @@ import { injectFlagEntity } from '../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { DecimalPipe } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, BadgeOptions, DafCellDirective, DataTableComponent,
@@ -32,7 +31,7 @@ import { CurrencyDisplayService } from '../../core/currency-display.service';
 import { sumInCurrency } from '../../shared/display-sum';
 import { PlPeriodService } from './pl-period.service';
 import { PlReportService } from './pl-report.service';
-import { PlCloseBlockingLine, PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
+import { PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
 
 /** `daf-badge` variant per `PlPeriod.status`. */
 const PERIOD_STATUS_VARIANT: Record<PlPeriodStatus, NonNullable<BadgeOptions['variant']>> = {
@@ -109,7 +108,7 @@ const GUIDE_STEPS: GuideStep[] = [
 @Component({
   selector: 'app-reporting-list',
   imports: [
-    TranslatePipe, DecimalPipe, PageComponent, PageHeaderComponent,
+    TranslatePipe, PageComponent, PageHeaderComponent,
     DataTableComponent, DafCellDirective,
     FormFieldComponent, SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
@@ -200,8 +199,6 @@ export class ReportingListComponent implements OnInit {
   firstLoad = signal(true);
   loading   = signal(false);
   error     = signal<string | null>(null);
-  /** Cost lines that refused the last close (422 `blockingLines`), shown as links under the error. */
-  closeBlockingLines = signal<PlCloseBlockingLine[]>([]);
 
   /** Id of the period whose report is currently being generated — disables just that row's button. */
   generatingId = signal<number | null>(null);
@@ -267,7 +264,6 @@ export class ReportingListComponent implements OnInit {
     if (!paysId) return;
     this.loading.set(true);
     this.error.set(null);
-    this.closeBlockingLines.set([]);
     forkJoin({
       periods: this.periodSvc.getPeriods(paysId),
       reports: this.reportSvc.getReports(paysId),
@@ -611,8 +607,9 @@ export class ReportingListComponent implements OnInit {
       .sort((a, b) => (b.periodYear - a.periodYear) || (b.periodMonth - a.periodMonth))
       .map(period => {
         const report = this.currentReportFor(period.id);
-        // An OPEN period has no snapshot yet: its amounts are not figures, show a dash.
-        const open = period.status === 'OPEN';
+        // An OPEN period has no snapshot yet: a dash, unless its report already holds provisional
+        // figures (rule 2026-12-28: the report is generated before the close).
+        const open = period.status === 'OPEN' && report?.ebitda == null;
         const fig = this.figuresOf(period);
         const archived = !!report?.archivedAt;
         const reportBadge: BadgeCell | null = report
@@ -651,8 +648,9 @@ export class ReportingListComponent implements OnInit {
           // Read by the card view's subtitle.
           _reportBadge: reportBadge,
           _reportId:     report?.id ?? null,
-          _canGenerate:  period.status === 'CLOSED' && !report && this.canManage(),
-          _canClose:     period.status === 'OPEN' && this.canManagePeriod(),
+          // Rule 2026-12-28: the month is closed from the report page, so a month without report
+          // (an older one, OPEN or CLOSED) only offers to create it.
+          _canGenerate:  !report && this.canManage(),
           // V174: « Modifier » opens the Template tab (custom values need FACT_MANAGE_COST);
           // archive / restore a finished report (FACT_MANAGE_PL_REPORT).
           _canEdit:      !!report && report.status !== 'SUPERSEDED' && this.canManagePeriod(),
@@ -683,25 +681,16 @@ export class ReportingListComponent implements OnInit {
     };
   });
 
-  /** "Clôturer", "Générer le rapport" and the report's Modifier / Archiver / Restaurer /
-   *  Supprimer, in the row's ⋮ menu (column `_actions`, projected
-   *  `<fact-row-actions>`; they used to be full buttons inside the status / report cells).
-   *  `hidden` keeps each to the rows where it applies — `_canClose`: OPEN period +
-   *  FACT_MANAGE_COST; `_canGenerate`: CLOSED period without report + FACT_MANAGE_PL_REPORT;
-   *  a row with none shows no menu. */
+  /** « Créer le rapport » and the report's Modifier / Archiver / Restaurer / Supprimer, in the
+   *  row's ⋮ menu (column `_actions`, projected `<fact-row-actions>`). `hidden` keeps each to
+   *  the rows where it applies — `_canGenerate`: a month without report + FACT_MANAGE_PL_REPORT;
+   *  a row with none shows no menu. The close is on the report page (rule 2026-12-28). */
   protected readonly rowActions = computed<TableAction[]>(() => {
     this.translate.currentLang();
     return [{
-      id:       'close',
-      icon:     'lock',
-      tooltip:  this.translate.instant('REPORTING.CLOSE_PERIOD'),
-      hidden:   row => !row['_canClose'],
-      disabled: row => this.closingId() === row['id'],
-      onClick:  row => this.openClosePeriod(row['_period'] as PlPeriodDto),
-    }, {
       id:       'generate',
       icon:     'auto_awesome',
-      tooltip:  this.translate.instant('REPORTING.GENERATE'),
+      tooltip:  this.translate.instant('REPORTING.CREATE_REPORT'),
       hidden:   row => !row['_canGenerate'],
       disabled: () => this.generatingId() != null,
       onClick:  row => this.onGenerate(row['_period'] as PlPeriodDto),
@@ -891,6 +880,7 @@ export class ReportingListComponent implements OnInit {
       next: report => {
         this.reports.update(list => [...list, report]);
         this.generatingId.set(null);
+        this.router.navigate([report.id], { relativeTo: this.route });
       },
       error: () => {
         this.generatingId.set(null);
@@ -1036,7 +1026,7 @@ export class ReportingListComponent implements OnInit {
       closeOnBackdrop: false,
       buttons: [
         { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: () => this.closeCreatePeriod() },
-        { label: t('REPORTING.NEW_PERIOD_CREATE'), variant: 'primary', icon: 'add', action: () => this.submitCreatePeriod() },
+        { label: t('REPORTING.NEW_PERIOD_CREATE_REPORT'), variant: 'primary', icon: 'auto_awesome', action: () => this.submitCreatePeriod() },
       ],
     });
   }
@@ -1055,18 +1045,18 @@ export class ReportingListComponent implements OnInit {
     }
     this.creatingPeriod.set(true);
     this.createPeriodError.set(null);
-    this.periodSvc.createPeriod({
+    // Rule 2026-12-28: choosing the month creates it AND generates its report, which opens
+    // right away; the month is closed later, from the report page.
+    this.reportSvc.createFromMonth({
       paysId:      this.newPeriodPaysId() || this.paysId(),
       periodYear:  this.newPeriodYear(),
       periodMonth: this.newPeriodMonth(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: period => {
+      next: report => {
         this.creatingPeriod.set(false);
         this.closeCreatePeriod();
-        // Created for another country: switch the page to it so the new period shows
-        // (selectPays reloads that country's periods and reports).
-        if (period.paysId !== this.paysId()) this.selectPays(period.paysId);
-        else this.periods.update(list => [...list, period]);
+        this.toast.success(this.translate.instant('REPORTING.NEW_PERIOD_CREATED'));
+        this.router.navigate([report.id], { relativeTo: this.route });
       },
       error: (err: unknown) => {
         this.creatingPeriod.set(false);
@@ -1077,137 +1067,6 @@ export class ReportingListComponent implements OnInit {
     });
   }
 
-  // ── Close period ─────────────────────────────────────────────────────────
-
-  private readonly closePeriodTpl = viewChild.required<TemplateRef<unknown>>('closePeriodTpl');
-  private closePeriodRef: ModalRef | null = null;
-  private periodBeingClosed: PlPeriodDto | null = null;
-
-  closingId = signal<number | null>(null);
-  closeIntersedeInbound     = signal<number | null>(null);
-  closeIntersedeOutbound    = signal<number | null>(null);
-  closeSalaryRecharges      = signal<number | null>(null);
-  closeOtherCostRecharges   = signal<number | null>(null);
-  /** Every manual P&L input is entered here, at close (rule 2026-12-22): rows 4 (fallback),
-   *  5, 22, 44 and 45 travel in the same close request as the waterfall fields. */
-  closeAverageFte           = signal<number | null>(null);
-  closeOrderIntake          = signal<number | null>(null);
-  closeNormalization        = signal<number | null>(null);
-  closeExtraordinaryCosts   = signal<number | null>(null);
-  closeExtraordinaryRevenue = signal<number | null>(null);
-  closeWipClaimAtRisk       = signal<number | null>(null);
-  closePayablesIco          = signal<number | null>(null);
-  closePayablesVat          = signal<number | null>(null);
-  closePayablesClaimAtRisk  = signal<number | null>(null);
-  closeInvoicesToReceive    = signal<number | null>(null);
-
-  /** Projected button in the 'periodStatus' cell — stops the click from also firing `rowClick`.
-   *  No event from the card view (see `onGenerate`). */
-  openClosePeriod(period: PlPeriodDto, event?: MouseEvent): void {
-    event?.stopPropagation();
-    this.periodBeingClosed = period;
-    // Reopened after a refused close of this same period: keep what was typed.
-    if (this.closeDraftPeriodId === period.id) {
-      this.openClosePeriodModal();
-      return;
-    }
-    this.closeDraftPeriodId = null;
-    this.closeIntersedeInbound.set(null);
-    this.closeIntersedeOutbound.set(null);
-    this.closeSalaryRecharges.set(null);
-    this.closeOtherCostRecharges.set(null);
-    this.closeAverageFte.set(period.averageFte ?? null);
-    this.closeOrderIntake.set(period.orderIntake ?? null);
-    this.closeNormalization.set(period.normalization ?? null);
-    this.closeExtraordinaryCosts.set(period.extraordinaryCosts ?? null);
-    this.closeExtraordinaryRevenue.set(period.extraordinaryRevenue ?? null);
-    this.closeWipClaimAtRisk.set(period.wipClaimAtRisk ?? null);
-    this.closePayablesIco.set(period.payablesIco ?? null);
-    this.closePayablesVat.set(period.payablesVat ?? null);
-    this.closePayablesClaimAtRisk.set(period.payablesClaimAtRisk ?? null);
-    this.closeInvoicesToReceive.set(period.invoicesToReceive ?? null);
-    this.openClosePeriodModal();
-  }
-
-  /** Period whose close was refused: its typed inputs are kept for the next try. */
-  private closeDraftPeriodId: number | null = null;
-
-  private openClosePeriodModal(): void {
-    const t = (k: string) => this.translate.instant(k);
-    this.closePeriodRef = this.modal.open({
-      minWidth:    '360px',
-      minHeight:   '260px',
-      resizable:   true,
-      maximizable: true,
-      title: t('REPORTING.CLOSE_PERIOD_TITLE'),
-      icon:  'lock',
-      body:  this.closePeriodTpl(),
-      closeOnBackdrop: false,
-      buttons: [
-        { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: () => this.closeClosePeriodModal() },
-        { label: t('REPORTING.CLOSE_PERIOD'), variant: 'primary', icon: 'lock', action: () => this.submitClosePeriod() },
-      ],
-    });
-  }
-
-  closeClosePeriodModal(): void {
-    this.closePeriodRef?.close();
-    this.closePeriodRef = null;
-    this.periodBeingClosed = null;
-  }
-
-  submitClosePeriod(): void {
-    const period = this.periodBeingClosed;
-    if (!period || this.closingId() != null) return;
-    this.closingId.set(period.id);
-    this.error.set(null);
-    this.closeBlockingLines.set([]);
-    this.periodSvc.closePeriod(period.id, {
-      intersedeInbound:     this.closeIntersedeInbound(),
-      intersedeOutbound:    this.closeIntersedeOutbound(),
-      salaryRecharges:      this.closeSalaryRecharges(),
-      otherCostRecharges:   this.closeOtherCostRecharges(),
-      averageFte:           this.closeAverageFte(),
-      orderIntake:          this.closeOrderIntake(),
-      normalization:        this.closeNormalization(),
-      extraordinaryCosts:   this.closeExtraordinaryCosts(),
-      extraordinaryRevenue: this.closeExtraordinaryRevenue(),
-      wipClaimAtRisk:       this.closeWipClaimAtRisk(),
-      payablesIco:          this.closePayablesIco(),
-      payablesVat:          this.closePayablesVat(),
-      payablesClaimAtRisk:  this.closePayablesClaimAtRisk(),
-      invoicesToReceive:    this.closeInvoicesToReceive(),
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: closed => {
-        this.periods.update(list => list.map(p => (p.id === closed.id ? closed : p)));
-        this.closingId.set(null);
-        this.closeDraftPeriodId = null;
-        this.closeClosePeriodModal();
-      },
-      error: (err: unknown) => {
-        this.closingId.set(null);
-        const e = err as { error?: { detail?: string; message?: string; blockingLines?: PlCloseBlockingLine[] } };
-        const blocking = e?.error?.blockingLines ?? [];
-        this.closeBlockingLines.set(blocking);
-        this.error.set(blocking.length
-          ? this.translate.instant('REPORTING.CLOSE_BLOCKED', { count: blocking.length })
-          : e?.error?.detail ?? e?.error?.message ?? this.translate.instant('REPORTING.CLOSE_PERIOD_ERROR'));
-        // Every refusal closes the modal so the page banner (which sits under it) is read;
-        // the typed inputs are kept for when the user reopens this period's close.
-        this.closeDraftPeriodId = period.id;
-        this.closeClosePeriodModal();
-      },
-    });
-  }
-
-  /** Opens the cost invoice of a line that blocked the close (cost module's read-only detail
-   *  page, `cost/:invoiceId`). Built from the current URL's prefix so it works both standalone
-   *  (`/reporting`) and inside the shell (`/finance/reporting`). */
-  openBlockingInvoice(line: PlCloseBlockingLine): void {
-    if (line.costInvoiceId == null) return;
-    const url = this.router.url.split('?')[0];
-    const base = url.includes('/reporting') ? url.slice(0, url.indexOf('/reporting')) : '';
-    this.router.navigateByUrl(`${base}/cost/${line.costInvoiceId}`);
-  }
+  // (« Clôturer la période » moved to the report page, rule 2026-12-28: PlClosePeriodFormComponent.)
 
 }

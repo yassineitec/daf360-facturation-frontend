@@ -131,14 +131,18 @@
           [label]="('REPORTING.PL_CATALOGUE.CONFIG_STATUS.' + m.configStatus) | translate"
           [options]="{ variant: badgeVariant(m.configStatus) }" />
       }
-      <label class="flex items-center gap-2 text-sm text-neutral-600">
-        {{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS' | translate }}
-        <select class="rounded-lg border border-neutral-300 bg-white px-2 py-1 text-sm"
-                [value]="mappingBasis()" (change)="onBasisChange($any($event.target).value)">
-          <option value="HT">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_HT' | translate }}</option>
-          <option value="TTC">{{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_TTC' | translate }}</option>
-        </select>
-      </label>
+      <!-- HT / TTC per cost category (2026-12-29): a switch on each card; this select sets them all. -->
+      <div class="w-56">
+        <daf-select
+          [options]="bulkBasisOptions()"
+          [selected]="bulkBasisSelection()"
+          [config]="{ placeholder: ('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_ALL' | translate) }"
+          [ariaLabel]="'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_ALL' | translate"
+          (selectedChange)="onBulkBasis($event)" />
+      </div>
+      <span class="text-sm text-neutral-600 tabular-nums">
+        {{ 'REPORTING.PL_CATALOGUE.AMOUNT_BASIS_COUNT' | translate: { ttc: ttcCount(), total: realCategories().length } }}
+      </span>
       <span class="text-sm tabular-nums"
             [class.text-success]="mappingCoverage().ok" [class.text-danger]="!mappingCoverage().ok">
         {{ 'REPORTING.PL_CATALOGUE.LINKS.COVERAGE' | translate: { linked: mappingCoverage().linked, total: mappingCoverage().total } }}
@@ -167,7 +171,9 @@
         [categories]="realCategories()"
         [costLines]="costLines()"
         [links]="links()"
-        (linkChange)="onLinkChange($event)" />
+        [bases]="bases()"
+        (linkChange)="onLinkChange($event)"
+        (basisChange)="onCategoryBasisChange($event)" />
     }
 
     <div class="flex items-center gap-3">
@@ -338,7 +344,7 @@
       @for (v of mappingHistory(); track v.version) {
         <div class="rounded-lg border border-neutral-200 p-3 text-sm">
           <div class="flex items-center justify-between gap-3">
-            <span class="font-semibold">v{{ v.version }} · {{ v.amountBasis ?? 'HT' }}</span>
+            <span class="font-semibold">v{{ v.version }} · {{ ('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_SUMMARY.' + (v.amountBasis ?? 'HT')) | translate }}</span>
             <daf-badge [label]="('REPORTING.PL_CATALOGUE.CONFIG_STATUS.' + v.configStatus) | translate"
               [options]="{ variant: badgeVariant(v.configStatus) }" />
           </div>

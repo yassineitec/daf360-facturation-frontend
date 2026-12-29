@@ -13,6 +13,8 @@ export type PlCatalogueSourceType = typeof PL_CATALOGUE_SOURCE_TYPES[number];
 
 /** Base des montants comptés par une version de rattachement (défaut HT). */
 export type PlAmountBasis = 'HT' | 'TTC';
+/** A category-mapping version's summary (2026-12-29: each cost category has its own basis). */
+export type PlAmountBasisSummary = PlAmountBasis | 'MIXTE';
 
 export type PlCatalogueConfigStatus = 'DEFAULT' | 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
@@ -55,6 +57,8 @@ export interface PlCategoryLineMappingEntryDto {
   /** The P&L cost line this entry feeds (legacy targets folded in, EXCLUDED = OUT_OF_PL);
    *  null when the target is no cost line. */
   costLineCode: string | null;
+  /** HT | TTC: base of this category's cost amounts (2026-12-29). */
+  amountBasis?: PlAmountBasis;
 }
 
 /** A P&L cost line a category can be linked to (`GET .../category-mapping/cost-lines`), in sheet
@@ -70,7 +74,8 @@ export interface PlCategoryLineMappingDto {
   paysId: number | null;
   version: number | null;
   configStatus: PlCatalogueConfigStatus;
-  amountBasis?: PlAmountBasis;
+  /** HT, TTC or MIXTE: summary of the categories' own bases. */
+  amountBasis?: PlAmountBasisSummary;
   entries: PlCategoryLineMappingEntryDto[];
 }
 
@@ -78,6 +83,7 @@ export interface SaveCategoryMappingRequestEntry {
   categoryCode: string;
   catalogueLineId: number;
   mappingRole: PlCategoryMappingRole;
+  amountBasis?: PlAmountBasis;
 }
 
 export interface SaveCategoryMappingRequest {
@@ -109,7 +115,7 @@ export interface PlCatalogueStatusConfigVersionDto {
 export interface PlCategoryLineMappingVersionDto {
   version: number;
   configStatus: PlCatalogueConfigStatus;
-  amountBasis?: PlAmountBasis;
+  amountBasis?: PlAmountBasisSummary;
   entries: PlCategoryLineMappingEntryDto[];
   createdBy: number | null;
   createdAt: string | null;

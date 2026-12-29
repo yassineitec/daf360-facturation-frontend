@@ -33,9 +33,10 @@ import { PlReportService } from '../pl-report.service';
 import { PlPeriodService } from '../pl-period.service';
 import { VarianceCommentaryService } from '../variance-commentary.service';
 import { PlTemplateStatementComponent } from '../pl-template-statement/pl-template-statement.component';
+import { ClosePeriodModel, PlClosePeriodFormComponent } from '../pl-close-period-form.component';
 import { ToastService } from '../../../core/toast.service';
 import {
-  PlActivityKind, PlModifiedRowDto, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
+  PlActivityKind, PlCloseBlockingLine, PlModifiedRowDto, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
   ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
   VarianceSectionType, WorkbookVersion,
 } from '../pl-reporting.model';
@@ -297,6 +298,7 @@ const GUIDE_STEPS: GuideStep[] = [
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
     SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent, StatusBadgeComponent,
     ToggleComponent, PageGuideComponent, PlTemplateStatementComponent, NgTemplateOutlet,
+    PlClosePeriodFormComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -1017,11 +1019,16 @@ export class ReportDetailComponent implements OnInit {
     const r = this.report();
     if (!r) return [];
     this.translate.currentLang();
-    return [{
+    const badges: PageHeaderBadge[] = [{
       label:   this.translate.instant(`REPORTING.REPORT_STATUS.${r.status}`),
       variant: REPORT_STATUS_VARIANT[r.status] ?? 'neutral',
       dot:     true,
     }];
+    // Rule 2026-12-28: the report exists before the close; its figures are provisional until then.
+    if (this.periodOpen()) {
+      badges.push({ label: this.translate.instant('REPORTING.DETAIL.PROVISIONAL'), variant: 'warning', dot: true });
+    }
+    return badges;
   });
 
   readonly breadcrumbs = computed<BreadcrumbItem[]>(() => {
@@ -2244,6 +2251,10 @@ export class ReportDetailComponent implements OnInit {
     const t = (k: string) => this.translate.instant(k);
     const base = { variant: 'primary' as const, size: 'lg' as const, fullWidth: true,
                    loading: this.actionSaving(), disabled: this.actionSaving() };
+    if (this.canClosePeriod()) {
+      return { id: 'close-period', run: () => this.openClosePeriod(),
+               options: { ...base, iconStart: 'lock', label: t('REPORTING.DETAIL.ACTIONS.CLOSE_PERIOD') } };
+    }
     if (this.canSubmit()) {
       const again = this.status() === 'AMENDMENT_REQUESTED';
       return { id: 'submit', run: () => this.confirmStep('SUBMIT'),
@@ -2273,6 +2284,11 @@ export class ReportDetailComponent implements OnInit {
       list.push({ id: 'amend', run: () => this.openRequestAmendmentModal(),
                   options: { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'undo', disabled: saving,
                              label: t('REPORTING.DETAIL.ACTIONS.REQUEST_AMENDMENT') } });
+    }
+    if (this.canRefreshProvisional()) {
+      list.push({ id: 'refresh-provisional', run: () => this.refreshProvisional(),
+                  options: { variant: 'secondary', size: 'sm', fullWidth: true, iconStart: 'refresh', disabled: saving,
+                             label: t('REPORTING.DETAIL.ACTIONS.REFRESH_PROVISIONAL') } });
     }
     const next = this.newerVersion();
     if (r.status === 'SUPERSEDED' && next) {
@@ -2579,8 +2595,22 @@ export class ReportDetailComponent implements OnInit {
 
   readonly status = computed<PlReportStatus | null>(() => this.report()?.status ?? null);
 
+  /** Rule 2026-12-28: the month is still OPEN, its figures provisional (closed from this page). */
+  readonly periodOpen = computed(() => this.period()?.status === 'OPEN');
+
+  /** Submitting needs the month closed first (the server refuses it too). */
   readonly canSubmit = computed(() =>
-    this.userStore.hasPermission('FACT_MANAGE_PL_REPORT')
+    this.userStore.hasPermission('FACT_MANAGE_PL_REPORT') && !this.periodOpen()
+    && ['DRAFT', 'AMENDMENT_REQUESTED'].includes(this.status() ?? ''));
+
+  /** « Clôturer la période »: first workflow step while the month is OPEN (same right as before). */
+  readonly canClosePeriod = computed(() =>
+    this.userStore.hasPermission('FACT_MANAGE_COST') && this.periodOpen()
+    && this.status() != null && this.status() !== 'SUPERSEDED');
+
+  /** « Actualiser les chiffres »: a draft whose month is OPEN, rebuilt from today's data. */
+  readonly canRefreshProvisional = computed(() =>
+    this.userStore.hasPermission('FACT_MANAGE_PL_REPORT') && this.periodOpen()
     && ['DRAFT', 'AMENDMENT_REQUESTED'].includes(this.status() ?? ''));
 
   readonly canEndorse = computed(() =>
@@ -2605,6 +2635,89 @@ export class ReportDetailComponent implements OnInit {
   readonly figuresEditable = computed(() => ['DRAFT', 'AMENDMENT_REQUESTED'].includes(this.status() ?? ''));
 
   private readonly newVersionTpl = viewChild.required<TemplateRef<unknown>>('newVersionTpl');
+
+  // ── « Clôturer la période » (rule 2026-12-28: from the report page) ──────
+
+  private readonly closePeriodTpl = viewChild.required<TemplateRef<unknown>>('closePeriodTpl');
+  /** The manual inputs of the close window (kept after a refused close of the same month). */
+  readonly closeModel = new ClosePeriodModel();
+  /** Cost lines still awaiting approval, named by a refused close (links to their invoice). */
+  readonly closeBlockingLines = signal<PlCloseBlockingLine[]>([]);
+
+  openClosePeriod(): void {
+    const r = this.report();
+    const p = this.period();
+    if (!r || !p) return;
+    if (this.closeModel.periodId !== p.id) this.closeModel.reset(p);
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      minWidth:    '360px',
+      minHeight:   '260px',
+      resizable:   true,
+      maximizable: true,
+      title: t('REPORTING.CLOSE_PERIOD_TITLE'),
+      icon:  'lock',
+      body:  this.closePeriodTpl(),
+      closeOnBackdrop: false,
+      buttons: [
+        { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t('REPORTING.CLOSE_PERIOD'), variant: 'primary', icon: 'lock', action: ref => {
+            ref.close();
+            this.submitClosePeriod(r.id);
+          } },
+      ],
+    });
+  }
+
+  private submitClosePeriod(reportId: number): void {
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    this.actionSaving.set(true);
+    this.actionError.set(null);
+    this.closeBlockingLines.set([]);
+    this.reportSvc.closePeriod(reportId, this.closeModel.request()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.actionSaving.set(false);
+        this.closeModel.periodId = null;
+        this.toast.success(t('REPORTING.DETAIL.PERIOD_CLOSED_TOAST'));
+        this.load(reportId);
+      },
+      error: (err: { error?: { detail?: string; message?: string; blockingLines?: PlCloseBlockingLine[] } }) => {
+        this.actionSaving.set(false);
+        const blocking = err?.error?.blockingLines ?? [];
+        this.closeBlockingLines.set(blocking);
+        this.actionError.set(blocking.length
+          ? t('REPORTING.CLOSE_BLOCKED', { count: blocking.length })
+          : err?.error?.detail ?? err?.error?.message ?? t('REPORTING.CLOSE_PERIOD_ERROR'));
+      },
+    });
+  }
+
+  refreshProvisional(): void {
+    const r = this.report();
+    if (!r) return;
+    const t = (k: string) => this.translate.instant(k);
+    this.actionSaving.set(true);
+    this.actionError.set(null);
+    this.reportSvc.refreshProvisional(r.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.actionSaving.set(false);
+        this.toast.success(t('REPORTING.DETAIL.PROVISIONAL_REFRESHED'));
+        this.load(r.id);
+      },
+      error: (err: { error?: { detail?: string; message?: string } }) => {
+        this.actionSaving.set(false);
+        this.actionError.set(err?.error?.detail ?? err?.error?.message ?? t('REPORTING.DETAIL.ACTION_ERROR'));
+      },
+    });
+  }
+
+  /** A blocking line of a refused close: its cost invoice, in the cost module. */
+  openBlockingInvoice(line: PlCloseBlockingLine): void {
+    if (line.costInvoiceId == null) return;
+    const url = this.router.url.split('?')[0];
+    const base = url.includes('/reporting') ? url.slice(0, url.indexOf('/reporting')) : '';
+    this.router.navigateByUrl(base + '/cost/' + line.costInvoiceId);
+  }
 
   openNewVersionModal(): void {
     this.reasonText.set('');

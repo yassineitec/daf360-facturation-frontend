@@ -7270,6 +7270,17 @@
           "SKIPPED": "Confirmés conservés",
           "UNCHANGED": "Inchangés"
         }
+      },
+      "AMOUNT_BASIS_ALL": "Tout passer en…",
+      "AMOUNT_BASIS_ALL_HT": "Toutes les catégories en HT",
+      "AMOUNT_BASIS_ALL_TTC": "Toutes les catégories en TTC",
+      "AMOUNT_BASIS_COUNT": "{{ttc}} catégorie(s) en TTC sur {{total}} (les autres en HT)",
+      "AMOUNT_BASIS_TTC_SHORT": "TTC",
+      "AMOUNT_BASIS_TOGGLE": "Compter cette catégorie en TTC (sinon HT)",
+      "AMOUNT_BASIS_SUMMARY": {
+        "HT": "HT",
+        "TTC": "TTC",
+        "MIXTE": "HT / TTC selon la catégorie"
       }
     },
     "DETAIL": {
@@ -7442,7 +7453,8 @@
           "RESTORED": "Version restaurée",
           "ARCHIVED": "Rapport archivé",
           "UNARCHIVED": "Rapport restauré (archive)",
-          "VERSION_DELETED": "Version supprimée"
+          "VERSION_DELETED": "Version supprimée",
+          "PERIOD_CLOSED": "Période clôturée"
         },
         "COMMENT": {
           "UPDATED": "Commentaire modifié : {{target}}",
@@ -7548,7 +7560,9 @@
         "EXPORT_WORKBOOK_SHORT": "Classeur complet",
         "QUICK_TITLE": "Actions rapides",
         "NOTHING_TO_DO": "Aucune action du workflow ne vous revient à ce stade.",
-        "NEW_VERSION": "Nouvelle version"
+        "NEW_VERSION": "Nouvelle version",
+        "CLOSE_PERIOD": "Clôturer la période",
+        "REFRESH_PROVISIONAL": "Actualiser les chiffres"
       },
       "REOPEN": {
         "METHOD_LABEL": "Méthode de réouverture",
@@ -7709,10 +7723,13 @@
         "DELETE_TITLE": "Supprimer la version {{n}} ?",
         "DELETE_TEXT_OLD": "La version {{n}} disparaît de l'historique. La version en cours ne change pas.",
         "DELETE_TEXT_LIVE": "La version {{n}} est supprimée et la version {{prev}} redevient la version en cours, avec le statut qu'elle avait avant d'être remplacée.",
-        "DELETE_TEXT_LAST": "C'est la seule version : le rapport du mois est supprimé. Vous pourrez le générer à nouveau depuis la liste.",
+        "DELETE_TEXT_LAST": "C'est la seule version : le rapport et le mois sont supprimés. Pour le refaire, choisissez à nouveau ce mois dans « Nouvelle période ».",
         "DELETED": "Version {{n}} supprimée"
       },
-      "SWITCHING": "Chargement de la version…"
+      "SWITCHING": "Chargement de la version…",
+      "PROVISIONAL": "Chiffres provisoires",
+      "PERIOD_CLOSED_TOAST": "Période clôturée : le rapport repart des chiffres figés",
+      "PROVISIONAL_REFRESHED": "Chiffres provisoires actualisés"
     },
     "ARCHIVED": "Archivé",
     "EDIT_REPORT": "Modifier les valeurs",
@@ -7740,9 +7757,12 @@
     "DELETE_ERROR": "La suppression n'a pas abouti.",
     "DELETE_CONFIRM": {
       "TITLE": "Supprimer le rapport ?",
-      "TEXT": "Le rapport de {{period}} sera supprimé. Le mois n'aura plus de rapport : vous pourrez le générer à nouveau. Les valeurs personnalisées du mois sont conservées.",
-      "TEXT_VERSIONS": "Le rapport de {{period}} et ses {{count}} versions seront supprimés. Le mois n'aura plus de rapport : vous pourrez le générer à nouveau. Les valeurs personnalisées du mois sont conservées."
-    }
+      "TEXT": "Le rapport de {{period}} sera supprimé et le mois disparaît de la liste. Pour le refaire, choisissez à nouveau ce mois dans « Nouvelle période ».",
+      "TEXT_VERSIONS": "Le rapport de {{period}} et ses {{count}} versions seront supprimés et le mois disparaît de la liste. Pour le refaire, choisissez à nouveau ce mois dans « Nouvelle période »."
+    },
+    "CREATE_REPORT": "Créer le rapport",
+    "NEW_PERIOD_CREATE_REPORT": "Créer le rapport",
+    "NEW_PERIOD_CREATED": "Rapport créé : chiffres provisoires jusqu'à la clôture de la période"
   },
   "PAYMENTS": {
     "COMMON": {

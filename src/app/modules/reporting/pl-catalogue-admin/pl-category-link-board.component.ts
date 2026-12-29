@@ -2,8 +2,14 @@ import {
   Component, DestroyRef, ElementRef, afterRenderEffect, computed, inject, input, output, signal, viewChild,
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { SelectComponent, SelectOption } from '@khalilrebhiitec/daf360';
-import { PlCostCategoryDto, PlCostLineDto } from '../pl-catalogue.model';
+import { SelectComponent, SelectOption, ToggleComponent } from '@khalilrebhiitec/daf360';
+import { PlAmountBasis, PlCostCategoryDto, PlCostLineDto } from '../pl-catalogue.model';
+
+/** HT/TTC of one category changed on the board (2026-12-29). */
+export interface CategoryBasisChange {
+  categoryCode: string;
+  basis: PlAmountBasis;
+}
 
 export interface CategoryLinkChange {
   categoryCode: string;
@@ -30,7 +36,7 @@ interface Arrow {
  */
 @Component({
   selector: 'app-pl-category-link-board',
-  imports: [TranslatePipe, SelectComponent],
+  imports: [TranslatePipe, SelectComponent, ToggleComponent],
   host: { class: 'block' },
   template: `
     <!-- Narrow screens: one select per category -->
@@ -43,6 +49,12 @@ interface Arrow {
              [class.border-danger]="!links()[c.code]" [class.border-neutral-200]="!!links()[c.code]">
           <span class="text-sm font-medium text-neutral-800">{{ c.labelFr }}</span>
           <span class="text-xs text-neutral-500">{{ c.code }}</span>
+          @if (bases(); as bs) {
+            <daf-toggle
+              [checked]="bs[c.code] === 'TTC'"
+              (checkedChange)="onBasis(c.code, $event)"
+              [options]="{ label: ('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_TTC_SHORT' | translate), labelPosition: 'left' }" />
+          }
           <daf-select
             [options]="lineOptions()"
             [selected]="links()[c.code] ? ['' + links()[c.code]] : []"
@@ -87,6 +99,16 @@ interface Arrow {
                 <span class="mt-0.5 inline-block rounded bg-neutral-100 px-1.5 text-[11px] font-medium text-neutral-600">{{ b }}</span>
               }
             </button>
+            <!-- HT / TTC of the category (2026-12-29); its clicks never start a drag nor pick it. -->
+            @if (bases(); as bs) {
+              <span class="shrink-0" (pointerdown)="$event.stopPropagation()" (click)="$event.stopPropagation()"
+                    [title]="('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_TOGGLE' | translate) + ' — ' + c.labelFr">
+                <daf-toggle
+                  [checked]="bs[c.code] === 'TTC'"
+                  (checkedChange)="onBasis(c.code, $event)"
+                  [options]="{ label: ('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_TTC_SHORT' | translate), labelPosition: 'left' }" />
+              </span>
+            }
             @if (links()[c.code]) {
               <button type="button"
                       class="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-neutral-400 hover:text-danger"
@@ -199,6 +221,14 @@ export class PlCategoryLinkBoardComponent {
     return i === 0 || this.groupOf()[cats[i - 1].code] !== g ? g : null;
   }
   readonly linkChange = output<CategoryLinkChange>();
+
+  /** categoryCode -> HT/TTC (cost categories tab only; null = no switch on the cards). */
+  readonly bases = input<Record<string, PlAmountBasis> | null>(null);
+  readonly basisChange = output<CategoryBasisChange>();
+
+  protected onBasis(categoryCode: string, ttc: boolean): void {
+    this.basisChange.emit({ categoryCode, basis: ttc ? 'TTC' : 'HT' });
+  }
 
   private readonly board = viewChild<ElementRef<HTMLElement>>('board');
   private readonly destroyRef = inject(DestroyRef);

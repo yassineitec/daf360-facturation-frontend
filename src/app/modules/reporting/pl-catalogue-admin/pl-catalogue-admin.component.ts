@@ -25,7 +25,7 @@ import {
   PlCatalogueStatusConfigDto, PlCatalogueStatusConfigVersionDto, PlCategoryLineMappingDto,
   PlCategoryLineMappingVersionDto, PlCategoryMappingRole, PlCostCategoryDto, PlCostLineDto,
 } from '../pl-catalogue.model';
-import { CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-link-board.component';
+import { CategoryBasisChange, CategoryLinkChange, PlCategoryLinkBoardComponent } from './pl-category-link-board.component';
 import { PlRevenueMappingTabComponent } from './pl-revenue-mapping-tab.component';
 
 /** Sentinel for the "Global Default" pays option — `paysId=null` server-side, never a real id. */
@@ -504,8 +504,32 @@ export class PlCatalogueAdminComponent implements OnInit {
    *  `costLineCode`, so a legacy target such as HR_OVERHEAD shows on "Other Costs"), edited
    *  locally until "Enregistrer". One key per category: a category can only have one link. */
   readonly links = signal<Record<string, number>>({});
-  /** Base des montants du brouillon (HT par défaut), initialisée depuis la version chargée. */
-  readonly mappingBasis = signal<PlAmountBasis>('HT');
+  /** categoryCode → HT/TTC of the draft (2026-12-29: each cost category has its own basis),
+   *  seeded from `mapping()` on every load; a category without one counts HT. */
+  readonly bases = signal<Record<string, PlAmountBasis>>({});
+
+  private basesFrom(dto: PlCategoryLineMappingDto): Record<string, PlAmountBasis> {
+    const out: Record<string, PlAmountBasis> = {};
+    for (const e of dto.entries) out[e.categoryCode] = e.amountBasis === 'TTC' ? 'TTC' : 'HT';
+    return out;
+  }
+
+  /** HT unless the category is TTC. */
+  basisOf(code: string): PlAmountBasis {
+    return this.bases()[code] === 'TTC' ? 'TTC' : 'HT';
+  }
+
+  /** « 3 catégories en TTC sur 12 », next to the bulk select. */
+  readonly ttcCount = computed(() => this.realCategories().filter(c => this.bases()[c.code] === 'TTC').length);
+
+  /** Options of the « Tout passer en… » select (a one-shot action, nothing stays selected). */
+  readonly bulkBasisOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return [
+      { value: 'HT',  label: this.translate.instant('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_ALL_HT') },
+      { value: 'TTC', label: this.translate.instant('REPORTING.PL_CATALOGUE.AMOUNT_BASIS_ALL_TTC') },
+    ];
+  });
 
   private linksFrom(dto: PlCategoryLineMappingDto): Record<string, number> {
     const idByCode = new Map(this.costLines().map(l => [l.code, l.id]));
@@ -527,7 +551,7 @@ export class PlCatalogueAdminComponent implements OnInit {
         next: dto => {
           this.mapping.set(dto);
           this.links.set(this.linksFrom(dto));
-          this.mappingBasis.set(dto.amountBasis ?? 'HT');
+          this.bases.set(this.basesFrom(dto));
           this.mappingLoading.set(false);
         },
         error: err => {
@@ -537,9 +561,25 @@ export class PlCatalogueAdminComponent implements OnInit {
       });
   }
 
-  onBasisChange(value: string): void {
+  /** One category's switch on the board. */
+  onCategoryBasisChange(change: CategoryBasisChange): void {
     this.mappingSuccess.set(null);
-    this.mappingBasis.set(value === 'TTC' ? 'TTC' : 'HT');
+    this.bases.update(current => ({ ...current, [change.categoryCode]: change.basis }));
+  }
+
+  /** The bulk select is an action, not a value: back to its placeholder once applied. */
+  readonly bulkBasisSelection = signal<string[]>([]);
+
+  /** « Tout passer en HT / TTC »: every category of the board at once. */
+  onBulkBasis(values: string[]): void {
+    const basis: PlAmountBasis | null = values[0] === 'TTC' ? 'TTC' : values[0] === 'HT' ? 'HT' : null;
+    if (!basis) return;
+    this.mappingSuccess.set(null);
+    const next: Record<string, PlAmountBasis> = {};
+    for (const c of this.realCategories()) next[c.code] = basis;
+    this.bases.set(next);
+    this.bulkBasisSelection.set(values);
+    setTimeout(() => this.bulkBasisSelection.set([]));
   }
 
   onLinkChange(change: CategoryLinkChange): void {
@@ -577,7 +617,10 @@ export class PlCatalogueAdminComponent implements OnInit {
     const loaded = this.linksFrom(dto);
     const links = this.links();
     const keys = new Set([...Object.keys(loaded), ...Object.keys(links)]);
-    return this.mappingBasis() !== (dto.amountBasis ?? 'HT') || [...keys].some(k => loaded[k] !== links[k]);
+    const loadedBases = this.basesFrom(dto);
+    const basisChanged = this.realCategories()
+      .some(c => (loadedBases[c.code] ?? 'HT') !== this.basisOf(c.code));
+    return basisChanged || [...keys].some(k => loaded[k] !== links[k]);
   });
 
   saveMappingDraft(): void {
@@ -595,8 +638,9 @@ export class PlCatalogueAdminComponent implements OnInit {
     const links = this.links();
     const entries = this.realCategories().map(c => ({
       categoryCode: c.code, catalogueLineId: links[c.code], mappingRole: 'COST' as PlCategoryMappingRole,
+      amountBasis: this.basisOf(c.code),
     }));
-    this.svc.saveCategoryMapping({ paysId: this.effectivePaysId, amountBasis: this.mappingBasis(), entries })
+    this.svc.saveCategoryMapping({ paysId: this.effectivePaysId, entries })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -614,7 +658,7 @@ export class PlCatalogueAdminComponent implements OnInit {
   /** Back to what was loaded (the current draft or active version). */
   resetLinks(): void {
     const dto = this.mapping();
-    if (dto) { this.links.set(this.linksFrom(dto)); this.mappingBasis.set(dto.amountBasis ?? 'HT'); }
+    if (dto) { this.links.set(this.linksFrom(dto)); this.bases.set(this.basesFrom(dto)); }
     this.mappingError.set(null);
   }
 
@@ -631,7 +675,7 @@ export class PlCatalogueAdminComponent implements OnInit {
         next: updated => {
           this.mapping.set(updated);
           this.links.set(this.linksFrom(updated));
-          this.mappingBasis.set(updated.amountBasis ?? 'HT');
+          this.bases.set(this.basesFrom(updated));
           this.mappingActivating.set(false);
           this.mappingSuccess.set(this.translate.instant('REPORTING.PL_CATALOGUE.ACTIVATE_SUCCESS'));
         },

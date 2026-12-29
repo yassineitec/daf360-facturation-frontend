@@ -1,0 +1,11 @@
+<div class="flex flex-col gap-4">
+  <p class="text-body-sm text-on-surface-variant">
+    {{ 'REPORTING.CLOSE_PERIOD_HELP' | translate }}
+  </p>
+  @for (f of fields; track f.key) {
+    <daf-form-field
+      [options]="{ type: 'number', label: (f.label | translate), hint: f.hint ? (f.hint | translate) : undefined }"
+      [value]="value(f.key)"
+      (valueChange)="set(f.key, $event)" />
+  }
+</div>

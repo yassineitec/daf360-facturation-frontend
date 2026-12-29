@@ -20,8 +20,8 @@ const PERIOD_ENTITY_STATUS: Record<PlPeriodStatus, string> = {
  *
  * Stateless: it takes the very rows the table view renders (`ReportingListComponent.rows()`,
  * already filtered, sorted and formatted) and hands every action back to the parent, which
- * owns the modals and the API calls. Close / generate are the table's row actions, with the
- * same gates (`_canClose` / `_canGenerate`).
+ * owns the modals and the API calls. Its actions are the table's row actions, with the same
+ * gates (`_canGenerate`, `_canEdit`, `_canArchive`...). The close is on the report page.
  */
 @Component({
   selector: 'app-pl-period-cards-section',
@@ -68,12 +68,10 @@ export class PlPeriodCardsSectionComponent {
    * grisées du menu ⋮ du tableau). `EntityCardAction` n'a pas d'état désactivé : l'icône
    * devient un sablier (hourglass_top) et le clic est ignoré.
    */
-  closingId    = input<number | null>(null);
   generatingId = input<number | null>(null);
 
   /** Emits the row of a period that already has a report (same rule as the table's rowClick). */
   readonly open     = output<TableRow>();
-  readonly close    = output<PlPeriodDto>();
   readonly generate = output<PlPeriodDto>();
   /** V174: « Modifier » / « Archiver » / « Restaurer » the row's report (the parent decides). */
   readonly reportAction = output<{ id: 'edit' | 'archive' | 'unarchive' | 'delete'; row: TableRow }>();
@@ -89,13 +87,10 @@ export class PlPeriodCardsSectionComponent {
       const report = row['_reportBadge'] as BadgeCell | null;
       const hasReport = row['_reportId'] != null;
 
-      const closing    = this.closingId() === period.id;
       const generating = this.generatingId() === period.id;
       const actions: EntityCardAction[] = [];
-      if (row['_canClose'])    actions.push({ id: 'close',    icon: closing ? 'hourglass_top' : 'lock',
-                                              tooltip: t('REPORTING.CLOSE_PERIOD_FULL') });
       if (row['_canGenerate']) actions.push({ id: 'generate', icon: generating ? 'hourglass_top' : 'auto_awesome',
-                                              tooltip: t('REPORTING.GENERATE') });
+                                              tooltip: t('REPORTING.CREATE_REPORT') });
       if (row['_canEdit'])      actions.push({ id: 'edit',      icon: 'edit',        tooltip: t('REPORTING.EDIT_REPORT') });
       if (row['_canArchive'])   actions.push({ id: 'archive',   icon: 'inventory_2', tooltip: t('REPORTING.ARCHIVE') });
       if (row['_canUnarchive']) actions.push({ id: 'unarchive', icon: 'unarchive',   tooltip: t('REPORTING.UNARCHIVE') });
@@ -139,8 +134,7 @@ export class PlPeriodCardsSectionComponent {
     const period = row['_period'] as PlPeriodDto;
     // Mêmes règles que le tableau : clôture bloquée pour la période en cours de clôture,
     // génération bloquée tant qu'une génération tourne.
-    if (id === 'close' && this.closingId() !== period.id) this.close.emit(period);
-    else if (id === 'generate' && this.generatingId() == null) this.generate.emit(period);
+    if (id === 'generate' && this.generatingId() == null) this.generate.emit(period);
     else if (id === 'edit' || id === 'archive' || id === 'unarchive' || id === 'delete') this.reportAction.emit({ id, row });
   }
 }

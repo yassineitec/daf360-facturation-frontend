@@ -7270,6 +7270,17 @@
           "SKIPPED": "Confirmed kept",
           "UNCHANGED": "Unchanged"
         }
+      },
+      "AMOUNT_BASIS_ALL": "Set all to…",
+      "AMOUNT_BASIS_ALL_HT": "All categories net (HT)",
+      "AMOUNT_BASIS_ALL_TTC": "All categories gross (TTC)",
+      "AMOUNT_BASIS_COUNT": "{{ttc}} categor(ies) gross (TTC) out of {{total}} (the others net)",
+      "AMOUNT_BASIS_TTC_SHORT": "TTC",
+      "AMOUNT_BASIS_TOGGLE": "Count this category gross (TTC), otherwise net (HT)",
+      "AMOUNT_BASIS_SUMMARY": {
+        "HT": "Net (HT)",
+        "TTC": "Gross (TTC)",
+        "MIXTE": "HT / TTC per category"
       }
     },
     "DETAIL": {
@@ -7442,7 +7453,8 @@
           "RESTORED": "Version restored",
           "ARCHIVED": "Report archived",
           "UNARCHIVED": "Report restored (archive)",
-          "VERSION_DELETED": "Version deleted"
+          "VERSION_DELETED": "Version deleted",
+          "PERIOD_CLOSED": "Period closed"
         },
         "COMMENT": {
           "UPDATED": "Commentary changed: {{target}}",
@@ -7548,7 +7560,9 @@
         "EXPORT_WORKBOOK_SHORT": "Full workbook",
         "QUICK_TITLE": "Quick actions",
         "NOTHING_TO_DO": "No workflow action is yours at this stage.",
-        "NEW_VERSION": "New version"
+        "NEW_VERSION": "New version",
+        "CLOSE_PERIOD": "Close the period",
+        "REFRESH_PROVISIONAL": "Refresh the figures"
       },
       "REOPEN": {
         "METHOD_LABEL": "Reopen method",
@@ -7709,10 +7723,13 @@
         "DELETE_TITLE": "Delete version {{n}}?",
         "DELETE_TEXT_OLD": "Version {{n}} disappears from the history. The current version does not change.",
         "DELETE_TEXT_LIVE": "Version {{n}} is deleted and version {{prev}} becomes the current version again, with the status it had before it was replaced.",
-        "DELETE_TEXT_LAST": "This is the only version: the month's report is deleted. You can generate it again from the list.",
+        "DELETE_TEXT_LAST": "This is the only version: the report and the month are deleted. To make it again, pick this month again in «New period».",
         "DELETED": "Version {{n}} deleted"
       },
-      "SWITCHING": "Loading the version…"
+      "SWITCHING": "Loading the version…",
+      "PROVISIONAL": "Provisional figures",
+      "PERIOD_CLOSED_TOAST": "Period closed: the report now uses the frozen figures",
+      "PROVISIONAL_REFRESHED": "Provisional figures refreshed"
     },
     "ARCHIVED": "Archived",
     "EDIT_REPORT": "Edit values",
@@ -7740,9 +7757,12 @@
     "DELETE_ERROR": "The deletion failed.",
     "DELETE_CONFIRM": {
       "TITLE": "Delete the report?",
-      "TEXT": "The {{period}} report will be deleted. The month will have no report: you can generate it again. The month's custom values are kept.",
-      "TEXT_VERSIONS": "The {{period}} report and its {{count}} versions will be deleted. The month will have no report: you can generate it again. The month's custom values are kept."
-    }
+      "TEXT": "The {{period}} report will be deleted and the month disappears from the list. To make it again, pick this month again in «New period».",
+      "TEXT_VERSIONS": "The {{period}} report and its {{count}} versions will be deleted and the month disappears from the list. To make it again, pick this month again in «New period»."
+    },
+    "CREATE_REPORT": "Create the report",
+    "NEW_PERIOD_CREATE_REPORT": "Create the report",
+    "NEW_PERIOD_CREATED": "Report created: provisional figures until the period is closed"
   },
   "PAYMENTS": {
     "COMMON": {

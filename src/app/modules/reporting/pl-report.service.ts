@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
-  PlReportDetailDto, PlReportDto, PlTemplateViewDto,
+  ClosePeriodRequest, CreatePlPeriodRequest, PlReportDetailDto, PlReportDto, PlTemplateViewDto,
   ReopenReportRequest, RequestAmendmentRequest, TemplateGridDto, TemplateOverrideChange,
   TemplateOverrideHistoryEntry, PlReportActivityEntry, RestoreVersionResult,
 } from './pl-reporting.model';
@@ -59,6 +59,21 @@ export class PlReportService {
   }
 
   /** Generates a new DRAFT report from a CLOSED period. `FACT_MANAGE_PL_REPORT`. */
+  /** Règle 2026-12-28 : « Nouvelle période » crée le mois et génère son rapport d'un coup. */
+  createFromMonth(req: CreatePlPeriodRequest): Observable<PlReportDto> {
+    return this.http.post<PlReportDto>(`${this.base}/pl-reports/from-month`, req);
+  }
+
+  /** « Clôturer la période » depuis la page du rapport : clôture + brouillon refait sur les chiffres figés. */
+  closePeriod(reportId: number, req: ClosePeriodRequest): Observable<PlReportDto> {
+    return this.http.post<PlReportDto>(`${this.base}/pl-reports/${reportId}/close-period`, req);
+  }
+
+  /** « Actualiser » les chiffres provisoires d'un brouillon dont le mois n'est pas clôturé. */
+  refreshProvisional(reportId: number): Observable<PlReportDto> {
+    return this.http.post<PlReportDto>(`${this.base}/pl-reports/${reportId}/refresh-provisional`, {});
+  }
+
   generateFromPeriod(periodId: number): Observable<PlReportDto> {
     return this.http.post<PlReportDto>(`${this.base}/pl-reports/from-period/${periodId}`, {});
   }
