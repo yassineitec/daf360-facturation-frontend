@@ -11,7 +11,15 @@ import {
   ModalRef, ModalService, PageComponent, PageHeaderComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, SelectComponent, SelectOption, LoadingComponent, ButtonComponent,
   TableAction, TableColumn, TableConfig, TableRow, ToolbarToggleOption,
+  PageHeaderBadge, RadioGroupComponent, RadioOption, DualValueCardComponent, DualValueCardOptions,
+  ComboChartComponent, ComboChartCombined, ComboChartLabels, ComboChartPeriod, ComboChartSeries,
+  DonutChartComponent, DonutChartLabels, DonutChartSlice, SectionTitleComponent,
 } from '@khalilrebhiitec/daf360';
+import { GroupCatalogueLineService } from './group-catalogue-line.service';
+import { FactListService } from '../../core/fact-list.service';
+import { ListValueDto } from '../cost/cost.model';
+import { BudgetReferenceService } from './budget-reference.service';
+import { PlMonthPickerComponent } from './pl-month-picker.component';
 import { PlPeriodCardsSectionComponent } from './pl-period-cards-section.component';
 import { PlActionsMenuComponent, PlActionsMenuItem } from './pl-actions-menu.component';
 import { ClientService } from '../clients/client.service';
@@ -24,6 +32,8 @@ import { MonthCalendarComponent, MonthCalendarTaken } from '../../shared/month-c
 import { tableTools } from '../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../shared/row-actions-menu.component';
 import { UserStore } from '../../core/user.store';
+import { useSideNavAction } from '../../core/side-nav-action.service';
+import type { SideNavAction } from '@khalilrebhiitec/daf360';
 import { ToastService } from '../../core/toast.service';
 import { CurrencyContextService } from '../../core/currency-context.service';
 import { CurrencyRateService } from '../../core/currency-rate.service';
@@ -33,7 +43,10 @@ import { PlPeriodService } from './pl-period.service';
 import { plErrorMessage } from './pl-error';
 import { ClosePeriodModel, PlClosePeriodFormComponent } from './pl-close-period-form.component';
 import { PlReportService } from './pl-report.service';
-import { PlPeriodDto, PlPeriodStatus, PlReportDto, PlReportStatus } from './pl-reporting.model';
+import {
+  BudgetReferenceDto, GroupCatalogueLineDto, PlPeriodCategoryAmountsDto, PlPeriodDto, PlPeriodStatus,
+  PlReportDto, PlReportStatus, WorkbookVersion,
+} from './pl-reporting.model';
 
 /** `daf-badge` variant per `PlPeriod.status`. */
 const PERIOD_STATUS_VARIANT: Record<PlPeriodStatus, NonNullable<BadgeOptions['variant']>> = {
@@ -62,11 +75,12 @@ const REPORT_STATUS_VARIANT: Record<PlReportStatus, NonNullable<BadgeOptions['va
   SUPERSEDED:           'neutral',
 };
 
-/** Report statuses still waiting on someone in the F.08 workflow — the "à traiter" KPI. */
-const PENDING_REPORT_STATUSES: PlReportStatus[] = ['SUBMITTED', 'CD_ENDORSED', 'AMENDMENT_REQUESTED'];
-
 /** Filter value for "period without any report" in the report-status filter. */
 const NO_REPORT_FILTER = 'NONE';
+
+/** Month-status filter « Mois clôturés » (every status but OPEN) — the list's default since the
+ *  template table (2026-12-29) shows the closed months; « Tous » brings the open ones back. */
+const CLOSED_MONTHS_FILTER = 'CLOSED_ANY';
 
 /** Archive filter: hidden by default, only the archived ones, or everything (V174). */
 const ARCHIVE_ACTIVE = '';
@@ -115,6 +129,8 @@ const GUIDE_STEPS: GuideStep[] = [
     SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlPeriodCardsSectionComponent, PlActionsMenuComponent, MonthCalendarComponent,
     PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent, PlClosePeriodFormComponent,
+    PlMonthPickerComponent, RadioGroupComponent, DualValueCardComponent,
+    ComboChartComponent, DonutChartComponent, SectionTitleComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -222,6 +238,18 @@ export class ReportingListComponent implements OnInit {
    *  responsibilities that can belong to different people. */
   readonly canManagePeriod = computed(() => this.userStore.hasPermission('FACT_MANAGE_COST'));
 
+  /** « Nouvelle période » lives in the sidebar's create button (daf-side-nav [action]) while
+   *  this page is open — hidden without FACT_MANAGE_COST, gone when leaving the page. */
+  private readonly _sideNavAction = useSideNavAction(
+    computed<SideNavAction | null>(() => {
+      this.translate.currentLang();
+      return this.canManagePeriod()
+        ? { label: this.translate.instant('REPORTING.NEW_PERIOD'), icon: 'add_chart' }
+        : null;
+    }),
+    () => this.openCreatePeriod(),
+  );
+
   // ── Lifecycle ────────────────────────────────────────────────────────────
   ngOnInit(): void {
     this.firstLoad.set(true);
@@ -306,14 +334,18 @@ export class ReportingListComponent implements OnInit {
    * frozen per version); the period's own figures while the report has none computed yet.
    */
   private figuresOf(p: PlPeriodDto): { netRevenue: number | null; ebitda: number | null;
-                                       grossRevenue2: number | null; ebitdaPct: number | null; modified: boolean } {
+                                       grossRevenue1: number | null; grossRevenue2: number | null;
+                                       totalCosts: number | null; ebitdaPct: number | null; modified: boolean } {
     const r = this.currentReportFor(p.id);
     if (r && r.ebitda != null) {
-      return { netRevenue: r.netRevenue ?? null, ebitda: r.ebitda, grossRevenue2: r.grossRevenue2 ?? null,
+      return { netRevenue: r.netRevenue ?? null, ebitda: r.ebitda,
+               grossRevenue1: r.grossRevenue1 ?? p.grossRevenue1Local, grossRevenue2: r.grossRevenue2 ?? null,
+               totalCosts: r.totalCosts ?? p.totalOperatingCost,
                ebitdaPct: r.ebitdaPct ?? null, modified: !!r.figuresModified };
     }
-    return { netRevenue: p.netRevenueLocal, ebitda: p.ebitda, grossRevenue2: p.grossRevenue2Local,
-             ebitdaPct: p.ebitdaPct, modified: false };
+    return { netRevenue: p.netRevenueLocal, ebitda: p.ebitda,
+             grossRevenue1: p.grossRevenue1Local, grossRevenue2: p.grossRevenue2Local,
+             totalCosts: p.totalOperatingCost, ebitdaPct: p.ebitdaPct, modified: false };
   }
 
   private periodLabel(p: PlPeriodDto): string {
@@ -324,56 +356,70 @@ export class ReportingListComponent implements OnInit {
   }
 
   // ── KPIs ─────────────────────────────────────────────────────────────────
-  /**
-   * The year the KPI row sums over: the one picked in the filter panel, otherwise the
-   * latest year that has at least one period (the current year when there is none yet).
-   * Only the year filter feeds the KPIs — status/search filters narrow the table, not the
-   * totals, so the tiles stay a stable picture of the year.
-   */
-  readonly kpiYear = computed<number>(() => {
-    const picked = Number(this.filterYear());
-    if (picked > 0) return picked;
-    const years = this.periods().map(p => p.periodYear);
-    return years.length ? Math.max(...years) : this.currentYear;
+  /** `YYYY-MM` of the current month — last month the header picker offers. */
+  readonly currentYm = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+
+  /** Month picked in the header (template 2026-12-29); null = not picked yet. */
+  readonly selectedYm = signal<string | null>(null);
+
+  /** Before any pick: the latest month that has a report, else the latest month, else today. */
+  private readonly defaultYm = computed<string>(() => {
+    const ps = this.periods();
+    const withReport = ps.filter(p => this.currentReportFor(p.id) != null);
+    const pool = withReport.length ? withReport : ps;
+    if (!pool.length) return this.currentYm;
+    const last = pool.reduce((a, b) => (this.periodAt(b) > this.periodAt(a) ? b : a));
+    return this.periodAt(last);
   });
 
-  /** Periods of `kpiYear` that are no longer OPEN — amounts are only snapshotted on close. */
-  private readonly closedPeriodsOfYear = computed(() =>
-    this.periods()
-      .filter(p => p.periodYear === this.kpiYear() && p.status !== 'OPEN')
-      .sort((a, b) => a.periodMonth - b.periodMonth));
+  /** The month the KPIs run to (year to date) and the header export uses. */
+  readonly kpiYm    = computed(() => this.selectedYm() ?? this.defaultYm());
+  readonly kpiYear  = computed(() => Number(this.kpiYm().slice(0, 4)));
+  private readonly kpiMonth = computed(() => Number(this.kpiYm().slice(5, 7)));
 
-  private readonly sum = (pick: (p: PlPeriodDto) => number | null | undefined) =>
-    this.closedPeriodsOfYear().reduce((acc, p) => acc + (pick(p) ?? 0), 0);
+  /** The picked month's period, if it exists — what « Exporter Excel » exports. */
+  readonly kpiPeriod = computed<PlPeriodDto | null>(() =>
+    this.periods().find(p => this.periodAt(p) === this.kpiYm()) ?? null);
 
-  readonly kpiNetRevenue = computed(() => this.sum(p => this.figuresOf(p).netRevenue));
-  readonly kpiEbitda     = computed(() => this.sum(p => this.figuresOf(p).ebitda));
-
-  /** Same base as the backend's per-period `ebitdaPct`: EBITDA HT / Gross Revenue 2 HT. EBITDA
-   *  is already HT; GR2 is in the chosen HT/TTC bases, so each period's GR2 HT adjustment is
-   *  added back (spec 2026-12-29). */
-  readonly kpiMargin = computed<number | null>(() => {
-    const gr2 = this.sum(p => (this.figuresOf(p).grossRevenue2 ?? 0) + (p.grossRevenue2HtAdjustment ?? 0));
-    return gr2 === 0 ? null : (this.kpiEbitda() / gr2) * 100;
+  readonly headerBadges = computed<PageHeaderBadge[]>(() => {
+    this.translate.currentLang();
+    return [{ label: this.translate.instant('REPORTING.CONSOLIDATED', { year: this.kpiYear() }),
+              variant: 'success', dot: true }];
   });
 
-  /** Current reports still in the workflow, across every period of the selected pays. */
-  private readonly pendingReports = computed(() =>
-    this.periods()
-      .map(p => this.currentReportFor(p.id))
-      .filter((r): r is PlReportDto => r != null && PENDING_REPORT_STATUSES.includes(r.status)));
+  /** A month counts once it has figures: closed (snapshot), or open with a computed report
+   *  (provisional figures, rule 2026-12-28). */
+  private hasFigures(p: PlPeriodDto): boolean {
+    return p.status !== 'OPEN' || this.currentReportFor(p.id)?.ebitda != null;
+  }
 
-  readonly pendingReportsCount = computed(() => this.pendingReports().length);
+  /** Months of `year` from January up to the picked month, with figures, in order. A month
+   *  clicked in the bar chart (`chartMonth`) narrows it to that month alone. */
+  private ytdPeriods(year: number): PlPeriodDto[] {
+    const month = this.kpiMonth();
+    const only = this.chartMonth() ? Number(this.chartMonth()!.slice(5, 7)) : null;
+    return this.periods()
+      .filter(p => p.periodYear === year && this.hasFigures(p)
+        && (only != null ? p.periodMonth === only : p.periodMonth <= month))
+      .sort((a, b) => a.periodMonth - b.periodMonth);
+  }
+
+  private readonly ytd     = computed(() => this.ytdPeriods(this.kpiYear()));
+  private readonly ytdPrev = computed(() => this.ytdPeriods(this.kpiYear() - 1));
+
+  private sumOf(periods: PlPeriodDto[], pick: (p: PlPeriodDto) => number | null | undefined): number {
+    return periods.reduce((acc, p) => acc + (pick(p) ?? 0), 0);
+  }
 
   /** Mois d'une période (« YYYY-MM ») : taux moyen de ce mois, comme le calcul du P&L. */
   private periodAt(p: PlPeriodDto): string {
     return `${p.periodYear}-${String(p.periodMonth).padStart(2, '0')}`;
   }
 
-  /** Cumul de l'année dans la devise d'affichage : chaque période convertie au taux moyen de son
-   *  mois puis additionnée, comme le P&L — et non le total converti d'un seul taux. */
-  private yearTotalDisplay(selector: (p: PlPeriodDto) => number | null | undefined): string {
-    const periods = this.closedPeriodsOfYear();
+  /** Cumul dans la devise d'affichage : chaque mois converti au taux moyen de son mois puis
+   *  additionné, comme le P&L — et non le total converti d'un seul taux. */
+  private ytdDisplay(selector: (p: PlPeriodDto) => number | null | undefined): string {
+    const periods = this.ytd();
     if (!periods.length) return '—';
     const target = this.displaySvc.selectedCurrency();
     const sum = sumInCurrency(this.rates, target, periods.map(p => ({
@@ -382,105 +428,488 @@ export class ReportingListComponent implements OnInit {
     return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 
-  readonly kpiNetRevenueDisplay = computed(() => this.yearTotalDisplay(p => this.figuresOf(p).netRevenue));
-  readonly kpiEbitdaDisplay = computed(() => this.yearTotalDisplay(p => this.figuresOf(p).ebitda));
-  readonly kpiMarginDisplay = computed(() => {
-    const m = this.kpiMargin();
-    return m == null ? '—' : `${m.toFixed(1)}%`;
-  });
-
-  readonly kpiNetRevenueLabel = computed(() => this.kpiLabel('NET_REVENUE'));
-  readonly kpiEbitdaLabel     = computed(() => this.kpiLabel('EBITDA'));
-  readonly kpiMarginLabel     = computed(() => this.kpiLabel('MARGIN'));
-  readonly kpiPendingLabel    = computed(() => this.kpiLabel('PENDING'));
-
-  private kpiLabel(kpi: string): string {
-    this.translate.currentLang();
-    return this.translate.instant(`REPORTING.KPI.${kpi}`, { year: this.kpiYear() });
+  // The 4 KPIs (rule 2026-12-29), per month then summed over the year to date:
+  //   CA           = Gross Revenue 1 (row 15) + Gross Revenue 2 (row 24)
+  //   EBITDA       = row 40, with EBITDA % = Σ EBITDA / Σ Gross Revenue 2 (row 42's base)
+  //   Total coûts  = row 38 « Total Costs », as a positive cost
+  //   Résultat net = CA − Total coûts
+  // A cost category clicked in the donut (`chartCategory`) narrows « Total coûts » and the
+  // « Coûts » bars to that category (system values: custom values are per P&L row, not per
+  // category). CA, EBITDA and Résultat net do not split by cost category: they stay whole.
+  private revenueOf(p: PlPeriodDto): number {
+    const f = this.figuresOf(p);
+    return (f.grossRevenue1 ?? 0) + (f.grossRevenue2 ?? 0);
+  }
+  /** Row 38, whole (never category-filtered). */
+  private totalCostsOf(p: PlPeriodDto): number {
+    return this.figuresOf(p).totalCosts ?? 0;
+  }
+  /** What « Total coûts » and the « Coûts » bars show: row 38, or the picked category. */
+  private costsOf(p: PlPeriodDto): number {
+    const code = this.chartCategory();
+    return code ? this.categoryAmountOf(p, code) : this.totalCostsOf(p);
+  }
+  private netOf(p: PlPeriodDto): number {
+    return this.revenueOf(p) - this.totalCostsOf(p);
   }
 
-  readonly kpiNetRevenueOptions = computed<MetricCardOptions>(() => ({
-    icon: 'trending_up', iconColor: 'text-primary', iconBg: 'bg-primary/10',
-    deltaColor: 'text-on-surface-variant',
-    ...this.help('NET_REVENUE'),
-  }));
+  readonly kpiRevenueDisplay   = computed(() => this.ytdDisplay(p => this.revenueOf(p)));
+  readonly kpiEbitdaDisplay    = computed(() => this.ytdDisplay(p => this.figuresOf(p).ebitda));
+  readonly kpiCostsDisplay     = computed(() => this.ytdDisplay(p => this.costsOf(p)));
+  readonly kpiNetResultDisplay = computed(() => this.ytdDisplay(p => this.netOf(p)));
 
-  readonly kpiEbitdaOptions = computed<MetricCardOptions>(() => ({
-    icon: 'account_balance_wallet',
-    ...(this.kpiEbitda() < 0
-      ? { iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
-      : { iconColor: 'text-teal', iconBg: 'bg-teal/10' }),
-    ...this.help('EBITDA'),
-  }));
+  private readonly kpiEbitda    = computed(() => this.sumOf(this.ytd(), p => this.figuresOf(p).ebitda));
+  private readonly kpiNetResult = computed(() => this.sumOf(this.ytd(), p => this.netOf(p)));
 
-  readonly kpiMarginOptions = computed<MetricCardOptions>(() => {
-    const delta = this.marginVariation();
-    return {
-      icon: 'percent', iconColor: 'text-secondary', iconBg: 'bg-secondary/10',
-      ...((this.kpiMargin() ?? 0) < 0 ? { valueColor: 'text-danger' } : {}),
-      deltaColor: delta == null || delta === 0 ? 'text-on-surface-variant'
-        : delta > 0 ? 'text-success' : 'text-danger',
-      ...this.help('MARGIN'),
-    };
+  /** Same base as the backend's per-period `ebitdaPct`: EBITDA / Gross Revenue 2. */
+  private readonly kpiEbitdaMargin = computed<number | null>(() => {
+    const gr2 = this.sumOf(this.ytd(), p => this.gr2HtOf(p));
+    return gr2 === 0 ? null : (this.kpiEbitda() / gr2) * 100;
   });
 
-  readonly kpiPendingOptions = computed<MetricCardOptions>(() => ({
-    icon: 'pending_actions',
-    ...(this.pendingReports().length > 0
-      ? { iconColor: 'text-warning', iconBg: 'bg-warning/10', valueColor: 'text-warning' }
-      : { iconColor: 'text-secondary', iconBg: 'bg-secondary/10' }),
-    deltaColor: 'text-on-surface-variant',
-    ...this.help('PENDING'),
-  }));
-
-  private help(kpi: string): Pick<MetricCardOptions, 'help' | 'helpTitle'> {
-    this.translate.currentLang();
-    return {
-      helpTitle: this.translate.instant(`REPORTING.KPI.${kpi}`, { year: this.kpiYear() }),
-      help:      this.translate.instant(`REPORTING.KPI.${kpi}_HELP`),
-    };
+  /** GR2 HT, the base of EBITDA % (spec 2026-12-29, V180): EBITDA is always HT, GR2 is in the
+   *  admin's HT/TTC bases, so the period's GR2 HT adjustment is added back. */
+  private gr2HtOf(p: PlPeriodDto): number {
+    return (this.figuresOf(p).grossRevenue2 ?? 0) + (p.grossRevenue2HtAdjustment ?? 0);
   }
 
-  readonly kpiNetRevenueDelta = computed<MetricDelta | null>(() => {
-    this.translate.currentLang();
-    const n = this.closedPeriodsOfYear().length;
-    return { value: this.translate.instant('REPORTING.KPI.CLOSED_COUNT', { n }) };
+  /** Right half of the EBITDA card: « 12,3 % ». */
+  readonly kpiEbitdaPctDisplay = computed(() => {
+    const m = this.kpiEbitdaMargin();
+    return m == null ? '—' : `${this.pct(m)} %`;
   });
 
-  /** EBITDA % of the last closed month minus the one before it, in points. */
-  private readonly marginVariation = computed<number | null>(() => {
-    const closed = this.closedPeriodsOfYear().map(p => this.figuresOf(p).ebitdaPct)
-      .filter((v): v is number => v != null);
-    if (closed.length < 2) return null;
-    return closed[closed.length - 1] - closed[closed.length - 2];
+  /** CA vs the same months of the year before (in the reporting currency); null without N-1. */
+  private readonly revenueVsPrev = computed<number | null>(() => {
+    const prev = this.ytdPrev();
+    if (!prev.length || !this.ytd().length) return null;
+    const before = this.sumOf(prev, p => this.revenueOf(p));
+    if (before === 0) return null;
+    const now = this.sumOf(this.ytd(), p => this.revenueOf(p));
+    return ((now - before) / Math.abs(before)) * 100;
   });
 
-  readonly kpiMarginDelta = computed<MetricDelta | null>(() => {
-    const d = this.marginVariation();
-    if (d == null) return null;
+  private pct(v: number): string {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    return v.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  readonly kpiRevenueDelta = computed<MetricDelta | null>(() => {
     this.translate.currentLang();
-    const sign = d > 0 ? '+' : '';
+    const d = this.revenueVsPrev();
+    if (d == null) {
+      return { value: this.translate.instant('REPORTING.KPI.MONTHS_COUNTED', { n: this.ytd().length }) };
+    }
     return {
-      value: this.translate.instant('REPORTING.KPI.MARGIN_DELTA', { delta: `${sign}${d.toFixed(1)}` }),
+      value: this.translate.instant('REPORTING.KPI.VS_PREV_YEAR', { delta: `${d > 0 ? '+' : ''}${this.pct(d)}` }),
       direction: d > 0 ? 'up' : d < 0 ? 'down' : 'neutral',
     };
   });
 
-  readonly kpiPendingDelta = computed<MetricDelta | null>(() => {
+  /** Under « Résultat net »: the months added up. */
+  readonly kpiSpanDelta = computed<MetricDelta>(() => {
     this.translate.currentLang();
-    const count = (s: PlReportStatus) => this.pendingReports().filter(r => r.status === s).length;
-    const parts = [
-      { n: count('SUBMITTED'),           key: 'REPORTING.KPI.TO_ENDORSE' },
-      { n: count('CD_ENDORSED'),         key: 'REPORTING.KPI.TO_ACCEPT' },
-      { n: count('AMENDMENT_REQUESTED'), key: 'REPORTING.KPI.TO_AMEND' },
-    ].filter(p => p.n > 0).map(p => this.translate.instant(p.key, { n: p.n }));
-    return { value: parts.length ? parts.join(' · ') : this.translate.instant('REPORTING.KPI.NOTHING_PENDING') };
+    return { value: this.translate.instant('REPORTING.KPI.MONTHS_COUNTED', { n: this.ytd().length }) };
   });
+
+  /** Under « Total coûts »: the picked donut category, else the months added up. */
+  readonly kpiCostsDelta = computed<MetricDelta>(() => {
+    this.translate.currentLang();
+    const label = this.chartCategoryLabel();
+    return label
+      ? { value: this.translate.instant('REPORTING.CHARTS.FILTERED_ON', { label }) }
+      : { value: this.translate.instant('REPORTING.KPI.MONTHS_COUNTED', { n: this.ytd().length }) };
+  });
+
+  private help(kpi: string): Pick<MetricCardOptions, 'help' | 'helpTitle'> {
+    this.translate.currentLang();
+    return {
+      helpTitle: this.translate.instant(`REPORTING.KPI.${kpi}`),
+      help:      this.translate.instant(`REPORTING.KPI.${kpi}_HELP`, { period: this.ytdLabel() }),
+    };
+  }
+
+  /** « Janvier – Juin 2026 », the span the KPIs add up — or « Mars 2026 » when a bar is picked. */
+  readonly ytdLabel = computed(() => {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const name = (m: number) => {
+      const s = new Date(this.kpiYear(), m - 1, 1).toLocaleDateString(locale, { month: 'long' });
+      return s.charAt(0).toUpperCase() + s.slice(1);
+    };
+    const picked = this.chartMonth();
+    if (picked) return `${name(Number(picked.slice(5, 7)))} ${this.kpiYear()}`;
+    const m = this.kpiMonth();
+    return m === 1 ? `${name(1)} ${this.kpiYear()}` : `${name(1)} – ${name(m)} ${this.kpiYear()}`;
+  });
+
+  /** Lib 5.34.0: 12px titles on the 4 KPI cards (default 10px), same on the dual card. */
+  private static readonly TILE = { iconColor: 'text-primary', iconBg: 'bg-primary/10', labelSize: 'md' } as const;
+
+  readonly kpiRevenueOptions = computed<MetricCardOptions>(() => {
+    const d = this.revenueVsPrev();
+    return {
+      icon: 'trending_up', ...ReportingListComponent.TILE,
+      deltaColor: d == null || d === 0 ? 'text-on-surface-variant' : d > 0 ? 'text-success' : 'text-danger',
+      ...this.help('REVENUE'),
+    };
+  });
+
+  /** EBITDA + EBITDA % side by side (lib `daf-dual-value-card`), red when negative. */
+  readonly kpiEbitdaOptions = computed<DualValueCardOptions>(() => ({
+    icon: 'bar_chart', labelSize: 'md', size: 'lg',
+    ...(this.kpiEbitda() < 0
+      ? { iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
+      : { iconColor: 'text-primary', iconBg: 'bg-primary/10' }),
+    ...this.help('EBITDA_TILE'),
+  }));
+
+  readonly kpiCostsOptions = computed<MetricCardOptions>(() => ({
+    icon: 'payments', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10', labelSize: 'md',
+    deltaColor: this.chartCategory() ? 'text-tertiary' : 'text-on-surface-variant',
+    ...this.help('TOTAL_COSTS'),
+  }));
+
+  /** Last tile, highlighted like the template (primary value); red when negative. */
+  readonly kpiNetResultOptions = computed<MetricCardOptions>(() => ({
+    icon: 'verified', labelSize: 'md',
+    ...(this.kpiNetResult() < 0
+      ? { iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
+      : { iconColor: 'text-on-primary', iconBg: 'bg-primary', valueColor: 'text-primary' }),
+    deltaColor: 'text-on-surface-variant',
+    ...this.help('NET_RESULT'),
+  }));
+
+  // ── Charts (template 2026-12-29) — both are filters for the page ───────────
+  // « Évolution CA, Coûts & Marge EBITDA » (daf-combo-chart): a bar clicked = that month only
+  // in the KPIs and the donut. « Répartition des charges » (daf-donut-chart): a slice clicked =
+  // « Total coûts » and the « Coûts » bars on that cost category. Clicking again clears.
+  private readonly catalogueSvc = inject(GroupCatalogueLineService);
+  private readonly budgetSvc    = inject(BudgetReferenceService);
+
+  /** `YYYY-MM` of the bar picked in the combo chart; null = whole year to date. */
+  readonly chartMonth    = signal<string | null>(null);
+  /** Catalogue code of the slice picked in the donut; null = every category. */
+  readonly chartCategory = signal<string | null>(null);
+
+  /** The 13 global catalogue lines (REVENUE + cost categories): labels and the budget's REVENUE id. */
+  private readonly catalogueLines = signal<GroupCatalogueLineDto[]>([]);
+  private readonly loadCatalogue = this.catalogueSvc.list()
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe({ next: lines => this.catalogueLines.set(lines), error: () => this.catalogueLines.set([]) });
+
+  /** Per-month amounts by catalogue code of `kpiYear` (null = loading). */
+  readonly categoryAmounts = signal<PlPeriodCategoryAmountsDto[] | null>(null);
+  readonly categoryError   = signal<string | null>(null);
+
+  /** Reloaded with the country, the year, and every reload of the list (generate, delete…). */
+  private readonly loadCategoryAmounts = effect(() => {
+    const paysId = this.paysId();
+    const year = this.kpiYear();
+    this.periods();
+    if (!paysId) return;
+    untracked(() => {
+      this.categoryError.set(null);
+      this.periodSvc.getCategoryAmounts(paysId, year).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: rows => this.categoryAmounts.set(rows),
+        error: (err: unknown) => {
+          this.categoryAmounts.set([]);
+          this.categoryError.set(plErrorMessage(err, this.translate, 'REPORTING.CHARTS.LOAD_ERROR'));
+        },
+      });
+    });
+  });
+
+  /** A month picked earlier than the header's span (or in another year) no longer applies. */
+  private readonly dropStaleChartMonth = effect(() => {
+    const ym = this.kpiYm();
+    const picked = untracked(this.chartMonth);
+    if (picked && (picked.slice(0, 4) !== ym.slice(0, 4) || picked > ym)) this.chartMonth.set(null);
+  });
+
+  private readonly amountsByPeriod = computed(() => {
+    const map = new Map<number, Record<string, number>>();
+    for (const r of this.categoryAmounts() ?? []) map.set(r.periodId, r.amountsLocal ?? {});
+    return map;
+  });
+
+  private categoryAmountOf(p: PlPeriodDto, code: string): number {
+    return Number(this.amountsByPeriod().get(p.id)?.[code] ?? 0);
+  }
+
+  /** The pays' cost categories as the app manages them (Admin → Listes, COST_CATEGORY): the
+   *  labels and order of the donut's slices. */
+  private readonly listSvc = inject(FactListService);
+  private readonly costCategoryList = signal<ListValueDto[]>([]);
+  private readonly loadCostCategories = effect(() => {
+    const paysId = this.paysId();
+    if (!paysId) return;
+    untracked(() => this.listSvc.getListValues('COST_CATEGORY', paysId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(values => this.costCategoryList.set(values)));
+  });
+
+  /** Computed cost lines that are no COST_CATEGORY: their own label. */
+  private static readonly COMPUTED_COST_KEYS: Record<string, string> = {
+    PAYROLL_SALARIES:       'REPORTING.CHARTS.CODE.PAYROLL_SALARIES',
+    SUBCONTRACTORS_INTERCO: 'REPORTING.CHARTS.CODE.SUBCONTRACTORS_INTERCO',
+  };
+
+  /** Label of a cost code: the pays' COST_CATEGORY value, else the catalogue line, else a fixed
+   *  label for a computed line, else the code itself. */
+  private costLabel(code: string): string {
+    const en = this.translate.currentLang() === 'en';
+    const cat = this.costCategoryList().find(v => v.code === code);
+    if (cat) return en ? (cat.labelEn || cat.labelFr) : (cat.labelFr || cat.labelEn || code);
+    const line = this.catalogueLines().find(l => l.code === code);
+    if (line) return en ? (line.labelEn || line.labelFr) : (line.labelFr || line.labelEn);
+    const key = ReportingListComponent.COMPUTED_COST_KEYS[code];
+    return key ? this.translate.instant(key) : code;
+  }
+
+  /**
+   * The donut's slices: every cost code with an amount in one of the year's months (the server
+   * already left revenue codes out), in the pays' COST_CATEGORY order, then catalogue order,
+   * then by code. Fixed for the year, so a slice keeps its colour when a month is picked.
+   */
+  private readonly costCodes = computed<string[]>(() => {
+    const present = new Set<string>();
+    for (const r of this.categoryAmounts() ?? []) {
+      for (const [code, v] of Object.entries(r.amountsLocal ?? {})) if (Number(v) !== 0) present.add(code);
+    }
+    const listOrder = new Map(this.costCategoryList().map(v => [v.code, v.displayOrder]));
+    const lineOrder = new Map(this.catalogueLines().map(l => [l.code, l.sortOrder]));
+    const rank = (c: string) => listOrder.has(c) ? listOrder.get(c)! : 10_000 + (lineOrder.get(c) ?? 10_000);
+    return [...present].sort((a, b) => (rank(a) - rank(b)) || a.localeCompare(b));
+  });
+
+  readonly chartCategoryLabel = computed<string | null>(() => {
+    this.translate.currentLang();
+    const code = this.chartCategory();
+    return code ? this.costLabel(code) : null;
+  });
+
+  /** An amount of the pays' currency, in the display currency at that month's average rate. */
+  private toDisplay(amount: number, at: string): number {
+    return this.rates.convert(amount, this.reportingCurrency(), this.displaySvc.selectedCurrency(), at);
+  }
+
+  /** Every amount of both charts: already converted, only formatted here. */
+  readonly chartMoney = (value: number): string =>
+    this.currency.transform(value, this.displaySvc.selectedCurrency());
+  readonly chartAxis = (value: number): string =>
+    new Intl.NumberFormat(this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR',
+      { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+
+  readonly chartLocale = computed(() => (this.translate.currentLang() === 'en' ? 'en' : 'fr'));
+
+  /** January → the header's month, every month drawn (0 when it has no figures yet). */
+  readonly chartPeriods = computed<ComboChartPeriod[]>(() => {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const year = this.kpiYear();
+    return Array.from({ length: this.kpiMonth() }, (_, i) => {
+      const d = new Date(year, i, 1);
+      const key = `${year}-${String(i + 1).padStart(2, '0')}`;
+      const long = d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+      return {
+        key,
+        label: d.toLocaleDateString(locale, { month: 'short' }).replace('.', '').toUpperCase(),
+        longLabel: long.charAt(0).toUpperCase() + long.slice(1),
+        current: key === this.currentYm,
+      };
+    });
+  });
+
+  /** One value per chart month, converted; 0 for a month without period or figures. */
+  private monthly(pick: (p: PlPeriodDto) => number): number[] {
+    const byKey = new Map(this.periods().filter(p => this.hasFigures(p)).map(p => [this.periodAt(p), p]));
+    return this.chartPeriods().map(m => {
+      const p = byKey.get(m.key);
+      return p ? this.toDisplay(pick(p), m.key) : 0;
+    });
+  }
+
+  readonly chartSeries = computed<ComboChartSeries[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    const category = this.chartCategoryLabel();
+    const costsLabel = category ? t('REPORTING.CHARTS.COSTS_OF', { label: category }) : t('REPORTING.CHARTS.COSTS');
+    return [
+      {
+        id: 'CA', label: t('REPORTING.CHARTS.REVENUE'), title: t('REPORTING.KPI.REVENUE'),
+        // Colours of the app's other charts (affaire page): green = money in (« Encaissé »).
+        help: t('REPORTING.CHARTS.REVENUE_HELP'), variant: 'success', combinedLabel: t('REPORTING.CHARTS.REVENUE'),
+        parts: [{ id: 'ca', label: t('REPORTING.CHARTS.REVENUE'), variant: 'success', values: this.monthly(p => this.revenueOf(p)) }],
+        // EBITDA % of each month = EBITDA / Gross Revenue 2 (row 42): both read from hidden series.
+        ratio: {
+          numerator: 'EBITDA', denominator: 'GR2', mode: 'period',
+          label: t('REPORTING.CHARTS.EBITDA_PCT'), kpiLabel: t('REPORTING.CHARTS.EBITDA_PCT'),
+          numeratorTotalLabel: 'EBITDA', denominatorTotalLabel: 'Gross Revenue 2',
+        },
+      },
+      {
+        // Blue of the app's other charts (affaire page WIP bars).
+        id: 'COSTS', label: costsLabel, title: costsLabel, variant: 'refused', combinedLabel: costsLabel,
+        parts: [{ id: 'costs', label: costsLabel, variant: 'refused', values: this.monthly(p => this.costsOf(p)) }],
+      },
+      {
+        id: 'EBITDA', label: 'EBITDA', title: 'EBITDA', variant: 'teal', combinedLabel: 'EBITDA', hidden: true,
+        parts: [{ id: 'ebitda', label: 'EBITDA', variant: 'teal', values: this.monthly(p => this.figuresOf(p).ebitda ?? 0) }],
+      },
+      {
+        id: 'GR2', label: 'GR2', title: 'Gross Revenue 2', variant: 'secondary', combinedLabel: 'GR2', hidden: true,
+        // GR2 HT: the curve's base, like row 42 (EBITDA HT / GR2 HT).
+        parts: [{ id: 'gr2', label: 'GR2', variant: 'secondary', values: this.monthly(p => this.gr2HtOf(p)) }],
+      },
+    ];
+  });
+
+  /** Both bar series shown side by side by default; Ctrl + click shows one alone. */
+  readonly chartSelection = signal<string[]>(['CA', 'COSTS']);
+
+  readonly chartCombined = computed<ComboChartCombined>(() => {
+    this.translate.currentLang();
+    return {
+      title: () => this.translate.instant('REPORTING.CHARTS.EVOLUTION_TITLE'),
+      help:  this.translate.instant('REPORTING.CHARTS.EVOLUTION_HELP'),
+      totalOrder: ['CA', 'COSTS'],
+    };
+  });
+
+  readonly chartSubtitle = computed(() => {
+    this.translate.currentLang();
+    return this.translate.instant('REPORTING.CHARTS.EVOLUTION_SUBTITLE', {
+      period: this.ytdLabel(), currency: this.displaySvc.selectedCurrency(),
+    });
+  });
+
+  readonly comboLabels = computed<Partial<ComboChartLabels>>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return {
+      empty: t('REPORTING.CHARTS.EMPTY'), clearSelection: t('REPORTING.CHARTS.CLEAR_MONTH'),
+      helpAria: t('REPORTING.CHARTS.HELP_ARIA'), helpTitle: t('REPORTING.CHARTS.HELP_TITLE'),
+      multiSelectHint: t('REPORTING.CHARTS.MULTI_HINT'),
+    };
+  });
+
+  /** Year to date (or the picked month) per cost code, converted. The list is the year's
+   *  (`costCodes`), so a category at 0 in the picked month stays, greyed, at its place. */
+  readonly donutSlices = computed<DonutChartSlice[]>(() => {
+    this.translate.currentLang();
+    const periods = this.ytd();
+    return this.costCodes().map(code => ({
+      id: code,
+      label: this.costLabel(code),
+      value: periods.reduce((acc, p) => acc + this.toDisplay(this.categoryAmountOf(p, code), this.periodAt(p)), 0),
+    }));
+  });
+
+  readonly donutLabels = computed<Partial<DonutChartLabels>>(() => {
+    this.translate.currentLang();
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    return {
+      empty: t('REPORTING.CHARTS.DONUT_EMPTY'), clearSelection: t('REPORTING.CHARTS.CLEAR_CATEGORY'),
+      helpAria: t('REPORTING.CHARTS.HELP_ARIA'), helpTitle: t('REPORTING.CHARTS.HELP_TITLE'),
+      legend: t('REPORTING.CHARTS.DONUT_LEGEND'),
+      ringAria: (title: string, total: string, selection: string | null) => selection
+        ? t('REPORTING.CHARTS.DONUT_ARIA_SELECTED', { title, total, selection })
+        : t('REPORTING.CHARTS.DONUT_ARIA', { title, total }),
+    };
+  });
+
+  // ── Budget (table « Budget » / « Écart » columns) ────────────────────────
+  /** Budget reference per `paysId-year` (null = no budget for that year). */
+  private readonly budgets = signal<Record<string, BudgetReferenceDto | null>>({});
+
+  /** Loads the budget of every year the list shows, once per country and year. */
+  private readonly loadBudgets = effect(() => {
+    const paysId = this.paysId();
+    const years = [...new Set(this.periods().map(p => p.periodYear))];
+    if (!paysId) return;
+    untracked(() => {
+      for (const year of years) {
+        const key = `${paysId}-${year}`;
+        if (key in this.budgets()) continue;
+        this.budgets.update(b => ({ ...b, [key]: null }));
+        this.budgetSvc.getByPaysAndYear(paysId, year).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: ref => this.budgets.update(b => ({ ...b, [key]: ref })),
+          error: () => { /* no budget: the columns show « — » */ },
+        });
+      }
+    });
+  });
+
+  /** The month's budgeted revenue (catalogue line REVENUE), null when none was entered. */
+  private budgetRevenueOf(p: PlPeriodDto): number | null {
+    const ref = this.budgets()[`${this.paysId()}-${p.periodYear}`];
+    const revenueId = this.catalogueLines().find(l => l.code === 'REVENUE')?.id;
+    if (!ref || revenueId == null) return null;
+    const line = ref.lines.find(l => l.catalogueLineId === revenueId && l.month === p.periodMonth);
+    return line ? Number(line.amountLocal) : null;
+  }
+
+  // ── Header « Exporter Excel » ────────────────────────────────────────────
+  private readonly exportWorkbookTpl = viewChild.required<TemplateRef<unknown>>('exportWorkbookTpl');
+  readonly exportValues      = signal<WorkbookVersion>('custom');
+  readonly exportingWorkbook = signal(false);
+
+  readonly exportValueOptions = computed<RadioOption[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    return [
+      { value: 'system', label: t('REPORTING.DETAIL.VERSIONS.EXPORT_SYSTEM'), hint: t('REPORTING.DETAIL.VERSIONS.EXPORT_SYSTEM_HINT') },
+      { value: 'custom', label: t('REPORTING.DETAIL.VERSIONS.EXPORT_CUSTOM'), hint: t('REPORTING.DETAIL.VERSIONS.EXPORT_CUSTOM_HINT') },
+    ];
+  });
+
+  openExportWorkbook(): void {
+    const period = this.kpiPeriod();
+    if (!period) return;
+    const t = (k: string, p?: object) => this.translate.instant(k, p);
+    this.exportValues.set('custom');
+    this.modal.open({
+      title: t('REPORTING.EXPORT_EXCEL_TITLE', { period: this.periodLabel(period) }),
+      icon:  'download',
+      body:  this.exportWorkbookTpl(),
+      size:  'sm',
+      buttons: [
+        { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download',
+          action: ref => { ref.close(); this.exportWorkbook(period, this.exportValues()); } },
+      ],
+    });
+  }
+
+  private exportWorkbook(period: PlPeriodDto, version: WorkbookVersion): void {
+    this.exportingWorkbook.set(true);
+    this.periodSvc.exportWorkbook(period.id, version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: blob => {
+        this.exportingWorkbook.set(false);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `P_L_Workbook_${period.periodYear}_${period.periodMonth}${version === 'custom' ? '_personnalise' : ''}.xlsx`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: async (err: unknown) => {
+        this.exportingWorkbook.set(false);
+        // Blob request: the error body arrives as a Blob — read it for the real message.
+        const body = (err as { error?: unknown } | null)?.error;
+        let parsed: unknown = undefined;
+        if (body instanceof Blob) {
+          try { parsed = JSON.parse(await body.text()); } catch { parsed = undefined; }
+        }
+        this.toast.error(plErrorMessage({ status: (err as { status?: number } | null)?.status, error: parsed },
+          this.translate, 'REPORTING.EXPORT_EXCEL_ERROR', { notFoundKey: 'REPORTING.ERRORS.PERIOD_GONE' }));
+      },
+    });
+  }
 
   // ── Search & filters (client-side: the whole pays' periods are already loaded) ──
   searchText         = signal('');
   filterYear         = signal('');
-  filterPeriodStatus = signal('');
+  filterPeriodStatus = signal(CLOSED_MONTHS_FILTER);
   filterReportStatus = signal('');
   /** Archived reports hidden by default (V174). */
   filterArchive      = signal(ARCHIVE_ACTIVE);
@@ -495,7 +924,8 @@ export class ReportingListComponent implements OnInit {
       { name: 'year', label: t('REPORTING.FILTER.YEAR'), type: 'select',
         options: [all, ...years.map(y => ({ value: String(y), label: String(y) }))] },
       { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'select',
-        options: [all, ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
+        options: [all, { value: CLOSED_MONTHS_FILTER, label: t('REPORTING.FILTER.CLOSED_MONTHS') },
+          ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
           .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) }))] },
       { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'select',
         options: [all, { value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
@@ -539,7 +969,7 @@ export class ReportingListComponent implements OnInit {
 
   resetFilters(): void {
     this.filterYear.set('');
-    this.filterPeriodStatus.set('');
+    this.filterPeriodStatus.set(CLOSED_MONTHS_FILTER);
     this.filterReportStatus.set('');
     this.filterArchive.set(ARCHIVE_ACTIVE);
   }
@@ -553,7 +983,7 @@ export class ReportingListComponent implements OnInit {
     this.translate.currentLang();
     return this.periods().filter(p => {
       if (year > 0 && p.periodYear !== year) return false;
-      if (status && p.status !== status) return false;
+      if (status === CLOSED_MONTHS_FILTER ? p.status === 'OPEN' : status && p.status !== status) return false;
       if (archive !== ARCHIVE_ALL) {
         const archived = !!this.currentReportFor(p.id)?.archivedAt;
         if (archive === ARCHIVE_ONLY ? !archived : archived) return false;
@@ -567,7 +997,8 @@ export class ReportingListComponent implements OnInit {
   });
 
   // ── View mode (cards / table) — same toggle as the recouvrement dashboard ──
-  viewMode = signal<'grid' | 'list'>('grid');
+  /** Table by default since the template (2026-12-29); the cards stay one click away. */
+  viewMode = signal<'grid' | 'list'>('list');
 
   /** Recherche, filtres et vue gardés en changeant de page Finance. */
   private readonly memory = rememberPageState('reporting.list', {
@@ -591,19 +1022,23 @@ export class ReportingListComponent implements OnInit {
   readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
+    // Template 2026-12-29 columns, one row per month (not the template's line × column matrix):
+    // Réel (CA) · Budget · Écart € · Écart % · % du CA, plus EBITDA %, Total coûts and Résultat
+    // net, and the two status badges (month, report).
+    const num = (key: string) => (row: TableRow) => row[key] as number;
     return [
-      { key: 'period',       label: t('REPORTING.TABLE.PERIOD'), type: 'text',   sortable: true,
-        sortAccessor: (row: TableRow) => row['_periodSort'] as number },
-      { key: 'periodStatus', label: t('REPORTING.TABLE.STATUS'), type: 'badge', sortable: true,
-        sortAccessor: (row: TableRow) => row['_statusSort'] as number },
-      { key: 'report',       label: t('REPORTING.TABLE.REPORT'), type: 'badge', sortable: true,
+      { key: 'period',       label: t('REPORTING.TABLE.PERIOD'), type: 'text',   sortable: true, sortAccessor: num('_periodSort') },
+      { key: 'periodStatus', label: t('REPORTING.TABLE.STATUS'), type: 'badge',  sortable: true, sortAccessor: num('_statusSort') },
+      { key: 'report',       label: t('REPORTING.TABLE.REPORT'), type: 'badge',  sortable: true,
         sortAccessor: (row: TableRow) => row['_reportSort'] as string },
-      { key: 'netRevenue',   label: t('REPORTING.TABLE.NET_REVENUE'), type: 'text', sortable: true, align: 'right',
-        sortAccessor: (row: TableRow) => row['_netRevenueSort'] as number },
-      { key: 'ebitda',       label: t('REPORTING.TABLE.EBITDA'), type: 'text',   sortable: true, align: 'right',
-        sortAccessor: (row: TableRow) => row['_ebitdaSort'] as number },
-      { key: 'ebitdaPct',    label: t('REPORTING.TABLE.EBITDA_PCT'), type: 'custom', sortable: true, align: 'right',
-        sortAccessor: (row: TableRow) => row['_ebitdaPctSort'] as number },
+      { key: 'revenue',      label: t('REPORTING.TABLE.REVENUE'), type: 'text',  sortable: true, align: 'right', sortAccessor: num('_revenueSort') },
+      { key: 'budget',       label: t('REPORTING.TABLE.BUDGET'),  type: 'text',  sortable: true, align: 'right', sortAccessor: num('_budgetSort') },
+      { key: 'gap',          label: t('REPORTING.TABLE.GAP'),     type: 'custom', sortable: true, align: 'right', sortAccessor: num('_gapSort') },
+      { key: 'gapPct',       label: t('REPORTING.TABLE.GAP_PCT'), type: 'custom', sortable: true, align: 'right', sortAccessor: num('_gapPctSort') },
+      { key: 'ebitdaPct',    label: t('REPORTING.TABLE.EBITDA_PCT'), type: 'custom', sortable: true, align: 'right', sortAccessor: num('_ebitdaPctSort') },
+      { key: 'costs',        label: t('REPORTING.TABLE.TOTAL_COSTS'), type: 'text', sortable: true, align: 'right', sortAccessor: num('_costsSort') },
+      { key: 'netResult',    label: t('REPORTING.TABLE.NET_RESULT'), type: 'custom', sortable: true, align: 'right', sortAccessor: num('_netSort') },
+      { key: 'netPct',       label: t('REPORTING.TABLE.PCT_OF_REVENUE'), type: 'text', sortable: true, align: 'right', sortAccessor: num('_netPctSort') },
       rowMenuColumn(),
     ];
   });
@@ -621,6 +1056,19 @@ export class ReportingListComponent implements OnInit {
         const open = period.status === 'OPEN' && report?.ebitda == null;
         const fig = this.figuresOf(period);
         const archived = !!report?.archivedAt;
+        // Template columns (2026-12-29), in the pays' currency at the month's rate.
+        const money = (v: number | null) => v == null ? '—' : this.currency.transform(v, this.reportingCurrency(), this.periodAt(period));
+        const signed = (v: number | null) => v == null ? '—' : `${v > 0 ? '+' : ''}${money(v)}`;
+        const pct = (v: number | null, sign = false) => v == null ? '—'
+          : `${sign && v > 0 ? '+' : ''}${v.toLocaleString(this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR',
+              { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+        const revenue = open ? null : this.revenueOf(period);
+        const budget  = this.budgetRevenueOf(period);
+        const gap     = revenue != null && budget != null ? revenue - budget : null;
+        const gapPct  = gap != null && budget ? (gap / Math.abs(budget)) * 100 : null;
+        const costs   = open ? null : this.totalCostsOf(period);
+        const net     = open ? null : this.netOf(period);
+        const netPct  = net != null && revenue ? (net / Math.abs(revenue)) * 100 : null;
         const reportBadge: BadgeCell | null = report
           ? {
               label:   t(`REPORTING.REPORT_STATUS.${report.status}`),
@@ -644,6 +1092,22 @@ export class ReportingListComponent implements OnInit {
           ebitda:     open ? '—' : this.currency.transform(fig.ebitda, this.reportingCurrency(), this.periodAt(period)),
           ebitdaPct:  open || fig.ebitdaPct == null ? '—' : `${fig.ebitdaPct.toFixed(1)}%`,
           _figuresModified: !open && fig.modified,
+          revenue:   money(revenue),
+          budget:    money(budget),
+          gap:       signed(gap),
+          gapPct:    pct(gapPct, true),
+          costs:     money(costs),
+          netResult: money(net),
+          netPct:    pct(netPct),
+          _gapTone:  gap == null || gap === 0 ? 0 : gap > 0 ? 1 : -1,
+          _netNegative: (net ?? 0) < 0,
+          _revenueSort: revenue ?? -Infinity,
+          _budgetSort:  budget ?? -Infinity,
+          _gapSort:     gap ?? -Infinity,
+          _gapPctSort:  gapPct ?? -Infinity,
+          _costsSort:   costs ?? -Infinity,
+          _netSort:     net ?? -Infinity,
+          _netPctSort:  netPct ?? -Infinity,
 
           // Sort keys (the displayed values are formatted strings) and the EBITDA % cell's colour.
           _periodSort:     period.periodYear * 100 + period.periodMonth,
@@ -854,10 +1318,9 @@ export class ReportingListComponent implements OnInit {
   readonly actionItems = computed<PlActionsMenuItem[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
-    const canCreate = this.canManagePeriod();
+    // « Nouvelle période » moved to the sidebar's create button (see _sideNavAction).
     return [
-      ...(canCreate ? [{ id: 'new-period', icon: 'add_chart', label: t('REPORTING.NEW_PERIOD') }] : []),
-      { id: 'calendar', icon: 'calendar_month', label: t('REPORTING.CALENDAR.TITLE'), separatorBefore: canCreate },
+      { id: 'calendar', icon: 'calendar_month', label: t('REPORTING.CALENDAR.TITLE') },
       { id: 'budget',   icon: 'request_quote',  label: t('REPORTING.BUDGET.TITLE') },
       ...(this.canAdminCatalogue()
         ? [{ id: 'pl-catalogue', icon: 'rule', label: t('REPORTING.PL_CATALOGUE.TITLE') }]
@@ -866,8 +1329,7 @@ export class ReportingListComponent implements OnInit {
   });
 
   onActionItem(id: string): void {
-    if (id === 'new-period') this.openCreatePeriod();
-    else if (id === 'calendar') this.goToCalendar();
+    if (id === 'calendar') this.goToCalendar();
     else if (id === 'budget') this.goToBudget();
     else if (id === 'pl-catalogue') this.goToPlCatalogue();
   }

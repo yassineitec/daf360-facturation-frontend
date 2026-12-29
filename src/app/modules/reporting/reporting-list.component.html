@@ -2,11 +2,14 @@
      `daf-page-header` carries the h1. Same skeleton as the other finance list screens. -->
 <daf-page [kpis]="4" [loading]="firstLoad()" [loadingLabel]="'REPORTING.TITLE' | translate">
 
+  <!-- Header — template 2026-12-29: title + « Consolidé {année} » badge, then the month
+       picker (YTD of the KPIs), « Exporter Excel » and the « ⋮ » settings menu. -->
   <daf-page-header
-    [title]="'REPORTING.TITLE' | translate"
-    [subtitle]="'REPORTING.SUBTITLE' | translate">
+    [title]="'REPORTING.PAGE_TITLE' | translate"
+    [badges]="headerBadges()"
+    [subtitle]="'REPORTING.PAGE_SUBTITLE' | translate">
     <ng-container pageActions>
-      <div class="flex items-center gap-3" data-guide="reporting-actions">
+      <div class="flex flex-wrap items-center gap-2.5" data-guide="reporting-actions">
         <!-- L'entité vient des drapeaux de la barre (une seule : voir injectFlagEntity) ;
              plus de sélecteur de pays ici, on montre seulement laquelle. -->
         @if (currentPays(); as p) {
@@ -17,43 +20,111 @@
             {{ p.label }}
           </span>
         }
-        <!-- One "Actions" menu: the main action (new period, only with FACT_MANAGE_COST)
-             first, then the two rarely-used settings screens. -->
+        <!-- Month of the KPIs (year to date up to it) — months only, no days. -->
+        <app-pl-month-picker
+          [value]="kpiYm()"
+          [max]="currentYm"
+          [locale]="newPeriodLocale()"
+          [title]="'REPORTING.MONTH_PICKER' | translate"
+          (valueChange)="selectedYm.set($event)" />
+        <!-- Full workbook of the chosen month (system or custom values). -->
+        <daf-button
+          [options]="{ variant: 'secondary', label: ('REPORTING.EXPORT_EXCEL' | translate), iconStart: 'download',
+                       loading: exportingWorkbook(), disabled: !kpiPeriod(),
+                       title: (kpiPeriod() ? ('REPORTING.EXPORT_EXCEL_HINT' | translate) : ('REPORTING.EXPORT_EXCEL_NONE' | translate)) }"
+          (onClick)="openExportWorkbook()" />
+        <!-- « ⋮ »: the settings screens. « Nouvelle période » is the sidebar's create
+             button (useSideNavAction in the component). -->
         <app-pl-actions-menu
-          [label]="'REPORTING.ACTIONS' | translate"
+          icon="more_vert"
+          [label]="'REPORTING.MORE_ACTIONS' | translate"
           [items]="actionItems()"
           (itemClick)="onActionItem($event.id)" />
       </div>
     </ng-container>
   </daf-page-header>
 
-  <!-- KPIs — one row, never wraps (same layout as the recouvrement dashboard). Summed
-       client-side over the selected pays' CLOSED periods of `kpiYear()`: amounts only
-       exist once a period is closed (snapshot), so OPEN months are left out. -->
-  <section data-guide="reporting-kpis" class="grid grid-cols-4 gap-2 sm:gap-6">
+  <!-- KPIs (rule 2026-12-29) — year to date up to the picked month, summed client-side over
+       the months that have figures (closed, or provisional on an open month's report):
+       CA = GR1 + GR2 · EBITDA + EBITDA % · Total coûts (row 38) · Résultat net = CA − Total coûts. -->
+  <section data-guide="reporting-kpis" class="grid grid-cols-4 gap-2 sm:gap-4">
     <daf-metric-card
-      [label]="kpiNetRevenueLabel()"
-      [value]="kpiNetRevenueDisplay()"
-      [delta]="kpiNetRevenueDelta()"
-      [options]="kpiNetRevenueOptions()" />
+      [label]="'REPORTING.KPI.REVENUE' | translate"
+      [value]="kpiRevenueDisplay()"
+      [delta]="kpiRevenueDelta()"
+      [options]="kpiRevenueOptions()" />
 
-    <daf-metric-card
-      [label]="kpiEbitdaLabel()"
-      [value]="kpiEbitdaDisplay()"
+    <!-- EBITDA and EBITDA % side by side, equal weight (lib daf-dual-value-card). -->
+    <daf-dual-value-card
+      [topLabel]="'REPORTING.KPI.EBITDA_TILE' | translate"
+      [topValue]="kpiEbitdaDisplay()"
+      [bottomLabel]="'REPORTING.KPI.EBITDA_PCT' | translate"
+      [bottomValue]="kpiEbitdaPctDisplay()"
       [options]="kpiEbitdaOptions()" />
 
     <daf-metric-card
-      [label]="kpiMarginLabel()"
-      [value]="kpiMarginDisplay()"
-      [delta]="kpiMarginDelta()"
-      [options]="kpiMarginOptions()" />
+      [label]="'REPORTING.KPI.TOTAL_COSTS' | translate"
+      [value]="kpiCostsDisplay()"
+      [delta]="kpiCostsDelta()"
+      [options]="kpiCostsOptions()" />
 
     <daf-metric-card
-      [label]="kpiPendingLabel()"
-      [value]="pendingReportsCount().toString()"
-      [delta]="kpiPendingDelta()"
-      [options]="kpiPendingOptions()" />
+      [label]="'REPORTING.KPI.NET_RESULT' | translate"
+      [value]="kpiNetResultDisplay()"
+      [delta]="kpiSpanDelta()"
+      [options]="kpiNetResultOptions()" />
   </section>
+
+  <!-- Charts (template 2026-12-29, lib 5.34.0) — both filter the page: a month bar = that month
+       only (KPIs + donut), a donut slice = « Total coûts » and the « Coûts » bars on that cost
+       category. Clicking again (or the chip) clears. -->
+  <section data-guide="reporting-charts" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="lg:col-span-8 min-w-0">
+      <daf-combo-chart
+        [periods]="firstLoad() ? null : chartPeriods()"
+        [series]="chartSeries()"
+        [combined]="chartCombined()"
+        [(selection)]="chartSelection"
+        [(selectedPeriod)]="chartMonth"
+        [subtitle]="chartSubtitle()"
+        [loading]="loading()"
+        [formatValue]="chartMoney"
+        [formatAxis]="chartAxis"
+        [locale]="chartLocale()"
+        [labels]="comboLabels()"
+        height="260px" />
+    </div>
+    <div class="lg:col-span-4 min-w-0">
+      <daf-donut-chart
+        [slices]="donutSlices()"
+        [(selected)]="chartCategory"
+        [title]="'REPORTING.CHARTS.DONUT_TITLE' | translate"
+        [subtitle]="'REPORTING.CHARTS.DONUT_SUBTITLE' | translate: { period: ytdLabel() }"
+        [help]="'REPORTING.CHARTS.DONUT_HELP' | translate"
+        [centerLabel]="'REPORTING.CHARTS.DONUT_CENTER' | translate"
+        [formatValue]="chartMoney"
+        [loading]="categoryAmounts() === null"
+        [error]="categoryError()"
+        [locale]="chartLocale()"
+        [labels]="donutLabels()" />
+    </div>
+  </section>
+
+  <!-- Body of `openExportWorkbook()`: system or custom values. -->
+  <ng-template #exportWorkbookTpl>
+    <div class="flex flex-col gap-3">
+      <daf-radio-group
+        [options]="exportValueOptions()"
+        [config]="{ label: ('REPORTING.DETAIL.VERSIONS.EXPORT_VALUES' | translate), layout: 'vertical' }"
+        [selected]="exportValues()"
+        (selectedChange)="exportValues.set($event === 'custom' ? 'custom' : 'system')" />
+      <p class="text-body-sm text-on-surface-variant">{{ 'REPORTING.EXPORT_EXCEL_MODAL_HINT' | translate }}</p>
+    </div>
+  </ng-template>
+
+  <!-- « Compte de résultat détaillé » (template 2026-12-29): one row per month — closed months
+       by default (filter « Statut du mois »), template columns + status badges. -->
+  <daf-section-title [title]="'REPORTING.TABLE.SECTION_TITLE' | translate" />
 
   <!-- Search on the period label + year / period status / report status in the panel.
        All client-side: the pays' whole period list is already loaded. -->
@@ -116,6 +187,20 @@
           {{ row['ebitdaPct'] }}
         </span>
       </span>
+    </ng-template>
+
+    <!-- Écart € / Écart % vs budget: green above, red below. -->
+    <ng-template dafCell="gap" let-row>
+      <span class="tabular-nums" [class.text-success]="row['_gapTone'] > 0" [class.text-danger]="row['_gapTone'] < 0"
+            [class.font-semibold]="row['_gapTone'] !== 0">{{ row['gap'] }}</span>
+    </ng-template>
+    <ng-template dafCell="gapPct" let-row>
+      <span class="tabular-nums" [class.text-success]="row['_gapTone'] > 0" [class.text-danger]="row['_gapTone'] < 0">{{ row['gapPct'] }}</span>
+    </ng-template>
+
+    <!-- Résultat net — red when the month lost money. -->
+    <ng-template dafCell="netResult" let-row>
+      <span class="tabular-nums font-semibold" [class.text-danger]="row['_netNegative']">{{ row['netResult'] }}</span>
     </ng-template>
 
     <!-- Clôturer / Générer / Modifier / Archiver / Restaurer / Supprimer — menu ⋮ en fin de ligne. -->

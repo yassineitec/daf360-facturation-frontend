@@ -4,7 +4,9 @@
   [items]="navItems()"
   [config]="sideNavConfig()"
   [activeRoute]="activeRoute()"
-  (itemClick)="onNavClick($event)">
+  [action]="navAction.action()"
+  (itemClick)="onNavClick($event)"
+  (actionClick)="onNavAction()">
   <!-- Bottom of the sidebar rail (desktop): the display currency, then « Aide & guides ».
        In the rail's footer slot (lib 5.13.0): the list scrolls above it, not under it. -->
   <!-- From the top: the country picker (lib 5.19.0 — no separator of its own,

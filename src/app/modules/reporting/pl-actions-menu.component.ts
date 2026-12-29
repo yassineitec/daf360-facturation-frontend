@@ -21,10 +21,17 @@ export interface PlActionsMenuItem extends ActionMenuItem {
   imports: [ButtonComponent],
   host: { class: 'relative inline-block' },
   template: `
-    <daf-button
-      [options]="{ variant: 'teal', label: label(), iconStart: 'add', iconEnd: 'expand_more',
-                   ariaLabel: label() }"
-      (onClick)="toggle()" />
+    @if (icon(); as ic) {
+      <!-- Icon-only trigger (« ⋮ » of the page header): the label becomes the tooltip. -->
+      <daf-button
+        [options]="{ variant: 'secondary', iconStart: ic, title: label(), active: open() }"
+        (onClick)="toggle()" />
+    } @else {
+      <daf-button
+        [options]="{ variant: 'teal', label: label(), iconStart: 'add', iconEnd: 'expand_more',
+                     ariaLabel: label() }"
+        (onClick)="toggle()" />
+    }
 
     @if (open()) {
       <div role="menu"
@@ -56,6 +63,8 @@ export class PlActionsMenuComponent {
 
   label = input.required<string>();
   items = input.required<PlActionsMenuItem[]>();
+  /** Set (e.g. `'more_vert'`): icon-only trigger, `label` shown as its tooltip. */
+  icon  = input<string | null>(null);
 
   /** Fires with the picked entry, after the menu has closed. */
   readonly itemClick = output<PlActionsMenuItem>();

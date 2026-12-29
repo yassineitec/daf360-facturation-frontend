@@ -7,6 +7,7 @@ import { CountryPickerComponent, RadialMenuComponent, SideNavComponent } from '@
 import { CountryPickerService } from '../core/country-picker.service';
 import type { NavItem, RadialMenuConfig, RadialMenuItem, SideNavConfig } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../core/user.store';
+import { SideNavActionService } from '../core/side-nav-action.service';
 import {
   FINANCE_MODULES, activeNavRoute, isNavigableRoute, routePermissions,
 } from '../modules/finance-modules';
@@ -176,6 +177,14 @@ export class FactShellComponent {
 
   onCurrencyPick(item: RadialMenuItem): void {
     this.currencySvc.setCurrency(item.id);
+  }
+
+  /** The page's create button (« Nouvelle période »…), set by the page itself — see SideNavActionService. */
+  readonly navAction = inject(SideNavActionService);
+
+  onNavAction(): void {
+    this.closeSidebar();
+    this.navAction.click();
   }
 
   onNavClick(item: NavItem): void {

@@ -6786,7 +6786,15 @@
       "EBITDA_PCT": "EBITDA % (HT)",
       "REPORT": "Report",
       "EBITDA_MODIFIED": "EBITDA (HT) (edited)",
-      "MODIFIED_HINT": "Report figures with custom values"
+      "MODIFIED_HINT": "Report figures with custom values",
+      "SECTION_TITLE": "Detailed income statement",
+      "REVENUE": "Actual (revenue)",
+      "BUDGET": "Budget",
+      "GAP": "Variance",
+      "GAP_PCT": "Variance %",
+      "TOTAL_COSTS": "Total costs",
+      "NET_RESULT": "Net result",
+      "PCT_OF_REVENUE": "% of revenue"
     },
     "KPI": {
       "NET_REVENUE": "Net revenue {{year}}",
@@ -6802,7 +6810,18 @@
       "TO_ENDORSE": "{{n}} to endorse",
       "TO_ACCEPT": "{{n}} to accept",
       "TO_AMEND": "{{n}} to amend",
-      "NOTHING_PENDING": "Nothing pending"
+      "NOTHING_PENDING": "Nothing pending",
+      "REVENUE": "Revenue",
+      "REVENUE_HELP": "Revenue = Gross Revenue 1 + Gross Revenue 2, {{period}} year to date (closed months and open months whose report has provisional figures, custom values included). Compared with the same months of the previous year.",
+      "EBITDA_TILE": "EBITDA (HT)",
+      "NET_RESULT": "Net result",
+      "NET_RESULT_HELP": "Net result = Revenue − Total costs, {{period}} year to date.",
+      "VS_PREV_YEAR": "{{delta}} % vs PY",
+      "MONTHS_COUNTED": "{{n}} month(s) to date",
+      "TOTAL_COSTS": "Total costs",
+      "TOTAL_COSTS_HELP": "P&L « Total Costs » line (salaries, recharges, HQ cost, other costs), {{period}} year to date.",
+      "EBITDA_TILE_HELP": "EBITDA, {{period}} year to date. EBITDA % = cumulative EBITDA / cumulative Gross Revenue 2, same base as each month’s EBITDA %.",
+      "EBITDA_PCT": "EBITDA % (HT)"
     },
     "FILTER": {
       "SEARCH_PH": "Search a period…",
@@ -6817,7 +6836,8 @@
       "ARCHIVE": "Archive",
       "ARCHIVE_ACTIVE": "Not archived",
       "ARCHIVE_ONLY": "Archived",
-      "ARCHIVE_ALL": "All"
+      "ARCHIVE_ALL": "All",
+      "CLOSED_MONTHS": "Closed months"
     },
     "PERIOD_STATUS": {
       "OPEN": "Open",
@@ -7814,7 +7834,48 @@
         "RG_PL_AMOUNT_BASIS_INVALID": "Unknown amount basis (HT or TTC expected)."
       }
     },
-    "NEW_PERIOD_INPUTS": "Manual inputs of the month (optional)"
+    "NEW_PERIOD_INPUTS": "Manual inputs of the month (optional)",
+    "PAGE_TITLE": "Income Statement (P&L)",
+    "PAGE_SUBTITLE": "Financial performance, margins and cost structure",
+    "CONSOLIDATED": "Consolidated {{year}}",
+    "MONTH_PICKER": "Month of the indicators (year to date)",
+    "EXPORT_EXCEL": "Export Excel",
+    "EXPORT_EXCEL_HINT": "Full Excel workbook of the chosen month",
+    "EXPORT_EXCEL_NONE": "No report for the chosen month",
+    "EXPORT_EXCEL_TITLE": "Export {{period}}",
+    "EXPORT_EXCEL_MODAL_HINT": "Full workbook of the month (Template, receivables, missing cash, order intake, pipeline, budgets).",
+    "EXPORT_EXCEL_ERROR": "The Excel export failed.",
+    "MORE_ACTIONS": "More actions",
+    "CHARTS": {
+      "LOAD_ERROR": "The cost breakdown could not be loaded.",
+      "FILTERED_ON": "Filtered: {{label}}",
+      "REVENUE": "Revenue",
+      "COSTS": "Costs",
+      "COSTS_OF": "Costs · {{label}}",
+      "REVENUE_HELP": "Revenue = Gross Revenue 1 + Gross Revenue 2 of each month.",
+      "EBITDA_PCT": "EBITDA margin HT (%)",
+      "EVOLUTION_TITLE": "Revenue, costs & EBITDA margin (%)",
+      "EVOLUTION_HELP": "Per month: revenue (GR1 + GR2), costs (« Total Costs » line, or the category picked in the breakdown) and the month’s EBITDA margin (EBITDA / Gross Revenue 2). Click a month to filter the page on it; click again for the year to date. Ctrl + click a series to show it alone.",
+      "EVOLUTION_SUBTITLE": "Monthly trend — {{period}} (in {{currency}})",
+      "EMPTY": "No month in this range.",
+      "CLEAR_MONTH": "All months",
+      "HELP_ARIA": "Help on this chart",
+      "HELP_TITLE": "Calculation rules",
+      "MULTI_HINT": "Ctrl + click to show one series",
+      "DONUT_TITLE": "Cost breakdown",
+      "DONUT_SUBTITLE": "By cost category — {{period}}",
+      "DONUT_HELP": "The period’s costs by category (system values, before custom values). The total includes every category, material & energy and subcontractors too, which sit above Net Revenue: it can exceed the « Total costs » card (Total Costs line). Click a category to filter « Total costs » and the « Costs » bars; click again to clear.",
+      "DONUT_CENTER": "Total costs",
+      "DONUT_EMPTY": "No cost in this period.",
+      "CLEAR_CATEGORY": "All categories",
+      "DONUT_LEGEND": "Cost categories",
+      "DONUT_ARIA": "{{title}}: total {{total}}",
+      "DONUT_ARIA_SELECTED": "{{title}}: total {{total}}, filtered on {{selection}}",
+      "CODE": {
+        "PAYROLL_SALARIES": "Salaries (payslips)",
+        "SUBCONTRACTORS_INTERCO": "Intercompany subcontracting"
+      }
+    }
   },
   "PAYMENTS": {
     "COMMON": {

@@ -93,6 +93,19 @@ export interface PlPeriodDto {
   grossRevenue2HtAdjustment?: number | null;
 }
 
+/** GET /pl-periods/category-amounts -- one month's amounts per catalogue code (costs positive),
+ *  for the P&L page donut and its category filter (2026-12-29). */
+export interface PlPeriodCategoryAmountsDto {
+  periodId: number;
+  periodYear: number;
+  periodMonth: number;
+  status: PlPeriodStatus;
+  /** OPEN month: computed live, never stored. */
+  provisional: boolean;
+  /** Catalogue code → amount (pays' currency); empty when the month has no figures yet. */
+  amountsLocal: Record<string, number>;
+}
+
 /** Body of POST /pl-periods/{id}/close -- the manual waterfall inputs. Every field optional;
  *  the backend treats a missing/null value as zero. */
 export interface ClosePeriodRequest {
@@ -169,6 +182,10 @@ export interface PlReportDto {
   grossRevenue2?: number | null;
   ebitda?: number | null;
   ebitdaPct?: number | null;
+  /** Row 15 « Gross Revenue 1 » of the report month (2026-12-29). */
+  grossRevenue1?: number | null;
+  /** Row 38 « Total Costs » of the report month, POSITIVE (like `PlPeriod.totalOperatingCost`). */
+  totalCosts?: number | null;
   figuresModified?: boolean;
 }
 

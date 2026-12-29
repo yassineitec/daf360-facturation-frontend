@@ -6786,7 +6786,15 @@
       "EBITDA_PCT": "EBITDA % (HT)",
       "REPORT": "Rapport",
       "EBITDA_MODIFIED": "EBITDA (HT) (modifié)",
-      "MODIFIED_HINT": "Chiffres du rapport avec valeurs personnalisées"
+      "MODIFIED_HINT": "Chiffres du rapport avec valeurs personnalisées",
+      "SECTION_TITLE": "Compte de résultat détaillé",
+      "REVENUE": "Réel (CA)",
+      "BUDGET": "Budget",
+      "GAP": "Écart",
+      "GAP_PCT": "Écart %",
+      "TOTAL_COSTS": "Total coûts",
+      "NET_RESULT": "Résultat net",
+      "PCT_OF_REVENUE": "% du CA"
     },
     "KPI": {
       "NET_REVENUE": "CA net {{year}}",
@@ -6802,7 +6810,18 @@
       "TO_ENDORSE": "{{n}} à endosser",
       "TO_ACCEPT": "{{n}} à accepter",
       "TO_AMEND": "{{n}} à amender",
-      "NOTHING_PENDING": "Rien en attente"
+      "NOTHING_PENDING": "Rien en attente",
+      "REVENUE": "Chiffre d'affaires",
+      "REVENUE_HELP": "CA = Gross Revenue 1 + Gross Revenue 2, cumulé de {{period}} (mois clôturés et mois ouverts dont le rapport a des chiffres provisoires, valeurs personnalisées comprises). Comparé aux mêmes mois de l’année précédente.",
+      "EBITDA_TILE": "EBITDA (HT)",
+      "NET_RESULT": "Résultat net",
+      "NET_RESULT_HELP": "Résultat net = CA − Total coûts, cumulé de {{period}}.",
+      "VS_PREV_YEAR": "{{delta}} % vs N-1",
+      "MONTHS_COUNTED": "{{n}} mois cumulé(s)",
+      "TOTAL_COSTS": "Total coûts",
+      "TOTAL_COSTS_HELP": "Ligne « Total Costs » du P&L (salaires, refacturations, frais siège, autres coûts), cumulée de {{period}}.",
+      "EBITDA_TILE_HELP": "EBITDA cumulé de {{period}}. EBITDA % = EBITDA cumulé / Gross Revenue 2 cumulé, même base que le % EBITDA de chaque mois.",
+      "EBITDA_PCT": "EBITDA % (HT)"
     },
     "FILTER": {
       "SEARCH_PH": "Rechercher une période…",
@@ -6817,7 +6836,8 @@
       "ARCHIVE": "Archivage",
       "ARCHIVE_ACTIVE": "Non archivés",
       "ARCHIVE_ONLY": "Archivés",
-      "ARCHIVE_ALL": "Tous"
+      "ARCHIVE_ALL": "Tous",
+      "CLOSED_MONTHS": "Mois clôturés"
     },
     "PERIOD_STATUS": {
       "OPEN": "Ouverte",
@@ -7792,7 +7812,48 @@
       "COMMENT_NOT_SAVED": "Le commentaire n'a pas été enregistré.",
       "RETRY": "Réessayer"
     },
-    "NEW_PERIOD_INPUTS": "Saisies manuelles du mois (facultatives)"
+    "NEW_PERIOD_INPUTS": "Saisies manuelles du mois (facultatives)",
+    "PAGE_TITLE": "Compte de Résultat (P&L)",
+    "PAGE_SUBTITLE": "Analyse de la performance financière, marges et structure de coûts",
+    "CONSOLIDATED": "Consolidé {{year}}",
+    "MONTH_PICKER": "Mois des indicateurs (cumul depuis janvier)",
+    "EXPORT_EXCEL": "Exporter Excel",
+    "EXPORT_EXCEL_HINT": "Classeur Excel complet du mois choisi",
+    "EXPORT_EXCEL_NONE": "Aucun rapport pour le mois choisi",
+    "EXPORT_EXCEL_TITLE": "Exporter {{period}}",
+    "EXPORT_EXCEL_MODAL_HINT": "Classeur complet du mois (Template, créances, cash manquant, prise de commandes, pipeline, budgets).",
+    "EXPORT_EXCEL_ERROR": "L'export Excel a échoué.",
+    "MORE_ACTIONS": "Plus d'actions",
+    "CHARTS": {
+      "LOAD_ERROR": "La répartition des charges n’a pas pu être chargée.",
+      "FILTERED_ON": "Filtré : {{label}}",
+      "REVENUE": "CA",
+      "COSTS": "Coûts",
+      "COSTS_OF": "Coûts · {{label}}",
+      "REVENUE_HELP": "CA = Gross Revenue 1 + Gross Revenue 2 de chaque mois.",
+      "EBITDA_PCT": "Marge EBITDA HT (%)",
+      "EVOLUTION_TITLE": "Évolution CA, Coûts & Marge EBITDA (%)",
+      "EVOLUTION_HELP": "Par mois : CA (GR1 + GR2), Coûts (ligne « Total Costs », ou la catégorie choisie dans la répartition) et la marge EBITDA du mois (EBITDA / Gross Revenue 2). Cliquez sur un mois pour filtrer la page sur ce mois ; recliquez pour revenir au cumul. Ctrl + clic sur une série pour l’afficher seule.",
+      "EVOLUTION_SUBTITLE": "Suivi mensuel — {{period}} (en {{currency}})",
+      "EMPTY": "Aucun mois sur cette période.",
+      "CLEAR_MONTH": "Tous les mois",
+      "HELP_ARIA": "Aide sur ce graphique",
+      "HELP_TITLE": "Règles de calcul",
+      "MULTI_HINT": "Ctrl + clic pour afficher une seule série",
+      "DONUT_TITLE": "Répartition des charges",
+      "DONUT_SUBTITLE": "Par catégorie de coût — {{period}}",
+      "DONUT_HELP": "Les coûts de la période par catégorie (valeurs système, avant valeurs personnalisées). Le total comprend toutes les catégories, y compris matériel & énergie et sous-traitance, situées au-dessus du Net Revenue : il peut donc dépasser la carte « Total coûts » (ligne Total Costs). Cliquez sur une catégorie pour filtrer « Total coûts » et les barres « Coûts » ; recliquez pour enlever le filtre.",
+      "DONUT_CENTER": "Total charges",
+      "DONUT_EMPTY": "Aucun coût sur cette période.",
+      "CLEAR_CATEGORY": "Toutes les catégories",
+      "DONUT_LEGEND": "Catégories de coût",
+      "DONUT_ARIA": "{{title}} : total {{total}}",
+      "DONUT_ARIA_SELECTED": "{{title}} : total {{total}}, filtré sur {{selection}}",
+      "CODE": {
+        "PAYROLL_SALARIES": "Salaires (fiches de paie)",
+        "SUBCONTRACTORS_INTERCO": "Sous-traitance intercompagnie"
+      }
+    }
   },
   "PAYMENTS": {
     "COMMON": {

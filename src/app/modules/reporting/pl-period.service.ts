@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ClosePeriodRequest, CreatePlPeriodRequest, PlPeriodDto, WorkbookVersion } from './pl-reporting.model';
+import { ClosePeriodRequest, CreatePlPeriodRequest, PlPeriodCategoryAmountsDto, PlPeriodDto, WorkbookVersion } from './pl-reporting.model';
 
 /**
  * Thin wrapper over `GET/POST /api/fact/pl-periods` — period GETs need `FACT_VIEW_COST`,
@@ -16,6 +16,12 @@ export class PlPeriodService {
   getPeriods(paysId: number): Observable<PlPeriodDto[]> {
     const params = new HttpParams().set('paysId', String(paysId));
     return this.http.get<PlPeriodDto[]>(`${this.base}/pl-periods`, { params });
+  }
+
+  /** Every month of `year` with its amounts per catalogue code (P&L page donut + category filter). */
+  getCategoryAmounts(paysId: number, year: number): Observable<PlPeriodCategoryAmountsDto[]> {
+    const params = new HttpParams().set('paysId', String(paysId)).set('year', String(year));
+    return this.http.get<PlPeriodCategoryAmountsDto[]>(`${this.base}/pl-periods/category-amounts`, { params });
   }
 
   getPeriod(id: number): Observable<PlPeriodDto> {
