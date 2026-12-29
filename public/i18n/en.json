@@ -9913,7 +9913,11 @@
       "ERROR_LOAD": "Unable to load the reminder stages.",
       "ERROR_SAVE": "Unable to save this stage.",
       "ERROR_DELETE": "Unable to delete this stage.",
-      "ERROR_REQUIRED": "Fill in the code, both labels and a whole number of days for the offset."
+      "ERROR_REQUIRED": "Fill in the code, both labels and a whole number of days for the offset.",
+      "ROLE_TOKENS": {
+        "AFFAIRE_RESPONSABLE": "Affaire manager (project manager)",
+        "AFFAIRE_RESPONSABLES": "Affaire managers"
+      }
     },
     "COST_REMINDERS": {
       "INTRO": "Configure the reminder schedule that nudges internal staff to pay suppliers on time, based on each invoice's due date.",
@@ -10698,7 +10702,6 @@
       "EMPTY_CONTENTIOUS": "No contentious request awaiting your decision.",
       "EMPTY_WRITE_OFFS": "No write-off request awaiting your decision.",
       "EMPTY_HISTORY": "No decided request.",
-      "HISTORY_SCOPE": "History of the invoices that went through your approval inbox during this session (read-only).",
       "APPROVE": "Approve",
       "REJECT": "Reject",
       "APPROVE_RH": "Approve (Regional Head)",
@@ -10718,7 +10721,15 @@
       "SUCCESS": {
         "APPROVED": "Approval recorded.",
         "REJECTED": "Rejection recorded."
-      }
+      },
+      "HISTORY_FROM": "Decided from",
+      "HISTORY_TO": "Until",
+      "HISTORY_CLEAR": "Clear the period",
+      "HISTORY_RANGE_ERROR": "The start date is after the end date.",
+      "HISTORY_ERROR": "Unable to load the decision history.",
+      "TYPE_CONTENTIOUS": "Contentious",
+      "TYPE_WRITE_OFF": "Write-off",
+      "DECIDED_AT": "Decided on {{at}}"
     },
     "RECEIPTS": {
       "CHANNEL": {
@@ -10792,6 +10803,56 @@
           "VALIDATED": "Receipt validated.",
           "REJECTED": "Receipt rejected."
         }
+      }
+    },
+    "REMINDER_STATE": {
+      "PROPOSAL": "Action proposed (dunning queue)",
+      "STEP_PASSED": "Step passed",
+      "SEE_TIMELINE": "See the timeline",
+      "SEE_QUEUE": "Open the dunning queue"
+    },
+    "TIMELINE": {
+      "TAB": "Dunning",
+      "TITLE": "Dunning timeline",
+      "EMPTY": "No dunning action on this invoice yet.",
+      "TRIGGERED": "Triggered on {{at}}",
+      "PROPOSED_AT": "Proposed on {{at}}",
+      "OWNER": "owner: {{roles}}",
+      "ACTED_BY_AT": "Handled by {{by}} on {{at}}",
+      "ACTED_AT": "Handled on {{at}}",
+      "CHANNEL_LABEL": "Channel: {{channel}}",
+      "RECIPIENTS": "{{n}} recipient(s)",
+      "EVIDENCE": "Evidence: {{ref}}",
+      "SHOW_MAIL": "Show the e-mail sent",
+      "HIDE_MAIL": "Hide the e-mail",
+      "SUBJECT": "Subject",
+      "BODY": "Message",
+      "STATUS": {
+        "PROPOSED": "Proposed",
+        "DONE": "Done",
+        "SUPERSEDED": "Superseded"
+      },
+      "ACTION": {
+        "EMAIL_SENT": "E-mail sent",
+        "CALL_LOGGED": "Phone call",
+        "MEETING_LOGGED": "Meeting",
+        "LETTER_SENT": "Letter sent",
+        "OTHER": "Other action"
+      },
+      "CHANNEL": {
+        "EMAIL": "e-mail",
+        "CALL": "phone",
+        "MEETING": "meeting",
+        "LETTER": "letter",
+        "OTHER": "other"
+      },
+      "OUTCOME": {
+        "SENT": "E-mail sent",
+        "SUNK": "Recorded in test mode (no e-mail left)",
+        "DISABLED": "Sending disabled (no e-mail left)",
+        "FAILED": "Sending failed",
+        "NOT_SENT_STUB": "Not sent (stub mode)",
+        "NO_RECIPIENT": "No recipient"
       }
     }
   }

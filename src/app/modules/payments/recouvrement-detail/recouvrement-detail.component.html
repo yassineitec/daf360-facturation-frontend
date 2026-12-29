@@ -36,6 +36,10 @@
       </div>
       <ng-container *ngTemplateOutlet="caseActions" />
       <ng-container *ngTemplateOutlet="approvalsPanel" />
+      @if (!dunningEvents().forbidden) {
+        <h3 class="mt-2 text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.TIMELINE.TITLE' | translate }}</h3>
+        <ng-container *ngTemplateOutlet="timelinePanel" />
+      }
     </div>
   }
 
@@ -268,6 +272,31 @@
               <ng-template dafCell="state" let-row>
                 <div class="flex flex-col items-start gap-1">
                   @switch (row['_state']) {
+                    <!-- F.06 : la relance est devenue une proposition de la file de relance. -->
+                    @case ('proposal') {
+                      <span class="inline-flex items-center gap-1 rounded-full bg-info/10 px-2 py-0.5 text-[11px] font-bold text-info">
+                        <span class="material-symbols-outlined text-[14px]">assignment_ind</span>
+                        {{ 'RECOUVREMENT.REMINDER_STATE.PROPOSAL' | translate }}
+                      </span>
+                      <span class="flex flex-wrap items-center gap-2 text-[11px]">
+                        <a href="" class="font-semibold text-teal hover:underline"
+                           (click)="$event.preventDefault(); activeTab.set('dunning')">
+                          {{ 'RECOUVREMENT.REMINDER_STATE.SEE_TIMELINE' | translate }}
+                        </a>
+                        @if (canOpenQueue()) {
+                          <a href="" class="font-semibold text-teal hover:underline"
+                             (click)="$event.preventDefault(); openQueue()">
+                            {{ 'RECOUVREMENT.REMINDER_STATE.SEE_QUEUE' | translate }}
+                          </a>
+                        }
+                      </span>
+                    }
+                    @case ('stepPassed') {
+                      <span class="inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-bold text-on-surface-variant">
+                        <span class="material-symbols-outlined text-[14px]">skip_next</span>
+                        {{ 'RECOUVREMENT.REMINDER_STATE.STEP_PASSED' | translate }}
+                      </span>
+                    }
                     @case ('sent') {
                       <span class="inline-flex items-center gap-1 rounded-full bg-teal/10 px-2 py-0.5 text-[11px] font-bold text-teal">
                         <span class="material-symbols-outlined text-[14px]">check_circle</span>
@@ -381,6 +410,11 @@
             }
           }
 
+          <!-- ── Chronologie de relance (F.06) ────────────────────────── -->
+          @if (activeTab() === 'dunning') {
+            <ng-container *ngTemplateOutlet="timelinePanel" />
+          }
+
           <!-- ── Litiges (F.06 WP1F.2) ────────────────────────────────── -->
           @if (activeTab() === 'disputes') {
             <ng-container *ngTemplateOutlet="disputesPanel" />
@@ -428,6 +462,114 @@
           (onClick)="openWriteOffRequest()" />
       }
     </div>
+  }
+</ng-template>
+
+<!-- ══ Panneau « Relances » : chaque événement de relance de la facture, le plus récent d'abord —
+     palier, statut, proposé / traité le, par qui, quelle action, quel canal, issue de l'envoi,
+     notes ; le courriel envoyé se déplie. ══ -->
+<ng-template #timelinePanel>
+  @if (dunningEvents().forbidden) {
+    <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+      {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
+    </p>
+  } @else if (dunningEvents().failed) {
+    <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ 'RECOUVREMENT.CASE.LOAD_SECTION_ERROR' | translate }}</p>
+  } @else if (!timelineEntries().length) {
+    <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+      {{ 'RECOUVREMENT.TIMELINE.EMPTY' | translate }}
+    </p>
+  } @else {
+    <ol class="flex flex-col gap-3">
+      @for (e of timelineEntries(); track e.id) {
+        <li>
+          <daf-section-card>
+            <div class="flex flex-col gap-3 p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-body-md font-bold text-on-surface">{{ e.step }}</span>
+                  <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="e.statusChip">
+                    <span class="material-symbols-outlined text-[14px]">{{ e.statusIcon }}</span>
+                    {{ e.statusLabel }}
+                  </span>
+                </div>
+                <span class="text-[12px] text-on-surface-variant">
+                  {{ 'RECOUVREMENT.TIMELINE.TRIGGERED' | translate: { at: e.triggered } }}
+                </span>
+              </div>
+
+              <div class="flex flex-col gap-1 text-body-sm text-on-surface">
+                @if (e.proposedAt) {
+                  <span>
+                    {{ 'RECOUVREMENT.TIMELINE.PROPOSED_AT' | translate: { at: e.proposedAt } }}
+                    @if (e.owner) { <span class="text-on-surface-variant"> · {{ 'RECOUVREMENT.TIMELINE.OWNER' | translate: { roles: e.owner } }}</span> }
+                  </span>
+                }
+                @if (e.actedAt) {
+                  <span class="font-semibold">
+                    {{ (e.actor ? 'RECOUVREMENT.TIMELINE.ACTED_BY_AT' : 'RECOUVREMENT.TIMELINE.ACTED_AT')
+                       | translate: { by: e.actor, at: e.actedAt } }}
+                  </span>
+                }
+                @if (e.action || e.channel) {
+                  <span class="flex flex-wrap items-center gap-2">
+                    @if (e.action) {
+                      <span class="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">{{ e.action }}</span>
+                    }
+                    @if (e.channel) {
+                      <span class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.TIMELINE.CHANNEL_LABEL' | translate: { channel: e.channel } }}</span>
+                    }
+                    @if (e.language) {
+                      <span class="text-[12px] text-on-surface-variant">· {{ e.language }}</span>
+                    }
+                    @if (e.recipients != null) {
+                      <span class="text-[12px] text-on-surface-variant">· {{ 'RECOUVREMENT.TIMELINE.RECIPIENTS' | translate: { n: e.recipients } }}</span>
+                    }
+                  </span>
+                }
+                @if (e.outcome) {
+                  <span class="inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                        [class]="e.outcomeWarn ? 'bg-warning/10 text-warning' : 'bg-teal/10 text-teal'">
+                    <span class="material-symbols-outlined text-[14px]">{{ e.outcomeWarn ? 'warning' : 'mark_email_read' }}</span>
+                    {{ e.outcome }}
+                  </span>
+                }
+                @if (e.notes) {
+                  <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ e.notes }} »</span>
+                }
+                @if (e.evidence) {
+                  <span class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.TIMELINE.EVIDENCE' | translate: { ref: e.evidence } }}</span>
+                }
+              </div>
+
+              @if (e.hasMail) {
+                <div class="border-t border-outline-variant/30 pt-2">
+                  <button type="button"
+                          class="flex items-center gap-1 text-[12px] font-semibold text-teal hover:underline"
+                          [attr.aria-expanded]="e.mailOpen"
+                          (click)="toggleMail(e.id)">
+                    <span class="material-symbols-outlined text-[16px]">{{ e.mailOpen ? 'expand_less' : 'expand_more' }}</span>
+                    {{ (e.mailOpen ? 'RECOUVREMENT.TIMELINE.HIDE_MAIL' : 'RECOUVREMENT.TIMELINE.SHOW_MAIL') | translate }}
+                  </button>
+                  @if (e.mailOpen) {
+                    <div class="mt-2 flex flex-col gap-2 rounded-xl bg-surface-container/60 px-4 py-3">
+                      <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                        {{ 'RECOUVREMENT.TIMELINE.SUBJECT' | translate }}
+                      </p>
+                      <p class="text-body-sm font-semibold text-on-surface">{{ e.subject || '—' }}</p>
+                      <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                        {{ 'RECOUVREMENT.TIMELINE.BODY' | translate }}
+                      </p>
+                      <p class="whitespace-pre-line text-body-sm text-on-surface">{{ e.body || '—' }}</p>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </daf-section-card>
+        </li>
+      }
+    </ol>
   }
 </ng-template>
 

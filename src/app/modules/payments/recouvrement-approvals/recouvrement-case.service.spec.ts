@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { throwError, of, firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RecouvrementCaseService, asSection } from './recouvrement-case.service';
+import { RecouvrementCaseService, asOptionalSection, asSection } from './recouvrement-case.service';
 
 /** URLs et corps du dossier de recouvrement — données fictives uniquement. */
 describe('RecouvrementCaseService', () => {
@@ -16,6 +16,25 @@ describe('RecouvrementCaseService', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('approvalHistory GETs /recouvrement/approvals/history with the paging params', () => {
+    service.approvalHistory({ paysId: 7, from: '2026-12-01', page: 1, size: 10 }).subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/api/fact/recouvrement/approvals/history'));
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('paysId')).toBe('7');
+    expect(req.request.params.get('from')).toBe('2026-12-01');
+    expect(req.request.params.has('to')).toBe(false);
+    expect(req.request.params.get('page')).toBe('1');
+    expect(req.request.params.get('size')).toBe('10');
+    req.flush({ items: [], total: 0, page: 1, size: 10 });
+  });
+
+  it('receivable and dunningEvents GET the invoice sub-resources', () => {
+    service.receivable(12).subscribe();
+    http.expectOne(r => r.url.endsWith('/api/fact/recouvrement/invoices/12/receivable')).flush({});
+    service.dunningEvents(12).subscribe();
+    http.expectOne(r => r.url.endsWith('/api/fact/recouvrement/invoices/12/dunning-events')).flush([]);
+  });
 
   it('disputes GETs /invoices/{id}/disputes', () => {
     service.disputes(5).subscribe();
@@ -118,5 +137,22 @@ describe('asSection', () => {
       .toEqual({ data: [], forbidden: true, failed: false });
     expect(await firstValueFrom(asSection(throwError(() => new HttpErrorResponse({ status: 500 })), [] as number[])))
       .toEqual({ data: [], forbidden: false, failed: true });
+  });
+});
+
+describe('asOptionalSection', () => {
+  const err = (status: number) => throwError(() => new HttpErrorResponse({ status }));
+
+  it('404 = no resource: null data, neither forbidden nor failed (frontend fallback)', async () => {
+    expect(await firstValueFrom(asOptionalSection(err(404)))).toEqual({ data: null, forbidden: false, failed: false });
+  });
+
+  it('403 = forbidden, 500 = failed', async () => {
+    expect(await firstValueFrom(asOptionalSection(err(403)))).toEqual({ data: null, forbidden: true, failed: false });
+    expect(await firstValueFrom(asOptionalSection(err(500)))).toEqual({ data: null, forbidden: false, failed: true });
+  });
+
+  it('passes data through', async () => {
+    expect(await firstValueFrom(asOptionalSection(of({ amountDue: 10 })))).toEqual({ data: { amountDue: 10 }, forbidden: false, failed: false });
   });
 });

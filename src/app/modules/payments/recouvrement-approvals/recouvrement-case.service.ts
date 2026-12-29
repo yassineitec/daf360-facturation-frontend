@@ -3,10 +3,12 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Observable, catchError, map, of } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
-  ApprovalDecisionRequest, ApprovalInboxDto, ContentiousRequestDto, CreateContentiousRequest,
-  CreateWriteOffRequest, DisputeCaseDto, OpenDisputeRequest, RecouvrementSettingsDto, SectionResult,
-  WriteOffRequestDto,
+  ApprovalDecisionRequest, ApprovalHistoryDto, ApprovalHistoryQuery, ApprovalInboxDto,
+  ContentiousRequestDto, CreateContentiousRequest, CreateWriteOffRequest, DisputeCaseDto,
+  DunningEventHistoryDto, OpenDisputeRequest, ReceivableSummaryDto, RecouvrementSettingsDto,
+  SectionResult, WriteOffRequestDto,
 } from './recouvrement-case.model';
+import { approvalHistoryParams } from './recouvrement-approvals.logic';
 
 /**
  * Dossier de recouvrement d'une facture (F.06 WP1F.2 / WP1F.4) : litiges, demandes de contentieux
@@ -99,6 +101,28 @@ export class RecouvrementCaseService {
     return this.http.get<ApprovalInboxDto>(`${this.rec}/approvals/inbox`, { params });
   }
 
+  /**
+   * Décisions passées (APPROVED / REJECTED / CANCELLED), la plus récente d'abord, paginées serveur.
+   * Contentieux avec une permission d'approbation de contentieux, pertes avec FACT_APPROVE_WRITE_OFF,
+   * les deux avec FACT_MANAGE_PAYMENT (filtrage serveur).
+   */
+  approvalHistory(q: ApprovalHistoryQuery = {}): Observable<ApprovalHistoryDto> {
+    return this.http.get<ApprovalHistoryDto>(`${this.rec}/approvals/history`,
+      { params: new HttpParams({ fromObject: approvalHistoryParams(q) }) });
+  }
+
+  // ── Fiche : créance et chronologie de relance ─────────────────────────────
+
+  /** La créance de la facture (statut, reste dû, tranche) ; 404 quand il n'y en a pas. */
+  receivable(invoiceId: number): Observable<ReceivableSummaryDto> {
+    return this.http.get<ReceivableSummaryDto>(`${this.rec}/invoices/${invoiceId}/receivable`);
+  }
+
+  /** Tous les événements de relance de la facture, quel que soit leur statut, le plus récent d'abord. */
+  dunningEvents(invoiceId: number): Observable<DunningEventHistoryDto[]> {
+    return this.http.get<DunningEventHistoryDto[]>(`${this.rec}/invoices/${invoiceId}/dunning-events`);
+  }
+
   // ── Paramètres (bornes d'ancienneté) ──────────────────────────────────────
 
   settings(paysId: number): Observable<RecouvrementSettingsDto> {
@@ -119,5 +143,19 @@ export function asSection<T>(source: Observable<T>, fallback: T): Observable<Sec
       forbidden: err instanceof HttpErrorResponse && err.status === 403,
       failed: !(err instanceof HttpErrorResponse && err.status === 403),
     })),
+  );
+}
+
+/**
+ * Comme `asSection`, mais un 404 n'est pas une erreur : la ressource n'existe pas (créance absente)
+ * et `data` vaut `null` — l'écran retombe alors sur son propre calcul.
+ */
+export function asOptionalSection<T>(source: Observable<T>): Observable<SectionResult<T | null>> {
+  return source.pipe(
+    map(data => ({ data: data ?? null, forbidden: false, failed: false })),
+    catchError((err: unknown) => {
+      const status = err instanceof HttpErrorResponse ? err.status : 0;
+      return of({ data: null, forbidden: status === 403, failed: status !== 403 && status !== 404 });
+    }),
   );
 }

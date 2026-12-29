@@ -9895,7 +9895,11 @@
       "ERROR_LOAD": "Impossible de charger les paliers de relance.",
       "ERROR_SAVE": "Impossible d’enregistrer ce palier.",
       "ERROR_DELETE": "Impossible de supprimer ce palier.",
-      "ERROR_REQUIRED": "Renseignez le code, les deux libellés et un décalage en jours entier."
+      "ERROR_REQUIRED": "Renseignez le code, les deux libellés et un décalage en jours entier.",
+      "ROLE_TOKENS": {
+        "AFFAIRE_RESPONSABLE": "Responsable de l'affaire (chef de projet)",
+        "AFFAIRE_RESPONSABLES": "Responsables de l'affaire"
+      }
     },
     "COST_REMINDERS": {
       "INTRO": "Configurez l'échéancier de relance qui rappelle au personnel interne de payer les fournisseurs à temps, en fonction de la date d'échéance de chaque facture.",
@@ -10680,7 +10684,6 @@
       "EMPTY_CONTENTIOUS": "Aucune demande de contentieux en attente de votre décision.",
       "EMPTY_WRITE_OFFS": "Aucune demande de passage en perte en attente de votre décision.",
       "EMPTY_HISTORY": "Aucune demande décidée.",
-      "HISTORY_SCOPE": "Historique des factures passées par votre boîte d'approbation pendant cette session (lecture seule).",
       "APPROVE": "Approuver",
       "REJECT": "Refuser",
       "APPROVE_RH": "Approuver (responsable régional)",
@@ -10700,7 +10703,15 @@
       "SUCCESS": {
         "APPROVED": "Approbation enregistrée.",
         "REJECTED": "Refus enregistré."
-      }
+      },
+      "HISTORY_FROM": "Décidées depuis le",
+      "HISTORY_TO": "Jusqu'au",
+      "HISTORY_CLEAR": "Effacer la période",
+      "HISTORY_RANGE_ERROR": "La date de début est après la date de fin.",
+      "HISTORY_ERROR": "Impossible de charger l'historique des décisions.",
+      "TYPE_CONTENTIOUS": "Contentieux",
+      "TYPE_WRITE_OFF": "Passage en perte",
+      "DECIDED_AT": "Décision du {{at}}"
     },
     "RECEIPTS": {
       "CHANNEL": {
@@ -10774,6 +10785,56 @@
           "VALIDATED": "Encaissement validé.",
           "REJECTED": "Encaissement rejeté."
         }
+      }
+    },
+    "REMINDER_STATE": {
+      "PROPOSAL": "Action proposée (file de relance)",
+      "STEP_PASSED": "Étape dépassée",
+      "SEE_TIMELINE": "Voir la chronologie",
+      "SEE_QUEUE": "Ouvrir la file de relance"
+    },
+    "TIMELINE": {
+      "TAB": "Relances",
+      "TITLE": "Chronologie de relance",
+      "EMPTY": "Aucune action de relance sur cette facture pour l'instant.",
+      "TRIGGERED": "Déclenchée le {{at}}",
+      "PROPOSED_AT": "Proposée le {{at}}",
+      "OWNER": "à traiter par : {{roles}}",
+      "ACTED_BY_AT": "Traitée par {{by}} le {{at}}",
+      "ACTED_AT": "Traitée le {{at}}",
+      "CHANNEL_LABEL": "Canal : {{channel}}",
+      "RECIPIENTS": "{{n}} destinataire(s)",
+      "EVIDENCE": "Pièce : {{ref}}",
+      "SHOW_MAIL": "Voir le courriel envoyé",
+      "HIDE_MAIL": "Masquer le courriel",
+      "SUBJECT": "Objet",
+      "BODY": "Message",
+      "STATUS": {
+        "PROPOSED": "Proposée",
+        "DONE": "Traitée",
+        "SUPERSEDED": "Remplacée"
+      },
+      "ACTION": {
+        "EMAIL_SENT": "Courriel envoyé",
+        "CALL_LOGGED": "Appel téléphonique",
+        "MEETING_LOGGED": "Réunion",
+        "LETTER_SENT": "Courrier envoyé",
+        "OTHER": "Autre action"
+      },
+      "CHANNEL": {
+        "EMAIL": "e-mail",
+        "CALL": "téléphone",
+        "MEETING": "réunion",
+        "LETTER": "courrier",
+        "OTHER": "autre"
+      },
+      "OUTCOME": {
+        "SENT": "E-mail parti",
+        "SUNK": "Enregistré en mode test (aucun e-mail parti)",
+        "DISABLED": "Envoi désactivé (aucun e-mail parti)",
+        "FAILED": "Échec de l'envoi",
+        "NOT_SENT_STUB": "Non envoyé (mode simulé)",
+        "NO_RECIPIENT": "Aucun destinataire"
       }
     }
   }

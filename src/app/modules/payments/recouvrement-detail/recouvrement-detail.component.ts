@@ -38,10 +38,18 @@ import { ExportService } from '../../../core/export.service';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
 import { UserStore } from '../../../core/user.store';
 import { ToastService } from '../../../core/toast.service';
-import { RecouvrementCaseService, asSection } from '../recouvrement-approvals/recouvrement-case.service';
+import { RecouvrementCaseService, asOptionalSection, asSection } from '../recouvrement-approvals/recouvrement-case.service';
 import type {
-  ContentiousRequestDto, DisputeCaseDto, SectionResult, WriteOffRequestDto,
+  ContentiousRequestDto, DisputeCaseDto, DunningEventHistoryDto, ReceivableStatus, ReceivableSummaryDto,
+  SectionResult, WriteOffRequestDto,
 } from '../recouvrement-approvals/recouvrement-case.model';
+import {
+  dunningActionKey, dunningStatusView, eventStepLabel, hasMail, mailOutcomeKey, receivableAgingLabel,
+} from './recouvrement-timeline.logic';
+import {
+  REMINDER_STATE_RANK, isReminderPending, isReminderSent, reminderRowState,
+} from '../reminder-state.logic';
+import { ownerRolesLabel } from '../role-tokens';
 import {
   RATIONALE_MIN, RECEIVABLE_BADGE, REQUEST_BADGE, TEXT_MAX, DISPUTE_REASON_MAX,
   agingBucketFor, amountError, canCancel, canOpenDispute, canRequestContentious, canRequestWriteOff,
@@ -90,9 +98,6 @@ const GUIDE_STEPS: GuideStep[] = [
   step('PAYMENTS',  'payments',      'collection-panel', 'payments'),
   step('END',       'help'),
 ];
-
-/** Tri de la colonne statut des relances : l'ordre du cycle d'une relance. */
-const REMINDER_STATE_RANK: Record<string, number> = { pending: 0, suspended: 1, sent: 2 };
 
 /** Une paire libellé/valeur en lecture seule. `label` est toujours une clé i18n. */
 interface DetailField { label: string; value: string; }
@@ -168,6 +173,15 @@ export class RecouvrementDetailComponent implements OnInit {
   readonly disputes    = signal<SectionResult<DisputeCaseDto[]>>(emptySection([]));
   readonly contentious = signal<SectionResult<ContentiousRequestDto[]>>(emptySection([]));
   readonly writeOffs   = signal<SectionResult<WriteOffRequestDto[]>>(emptySection([]));
+  /**
+   * La créance vue par le serveur (`…/receivable`) : statut, reste dû, tranche. `data = null` sur
+   * un 404 (facture sans créance) — la fiche retombe alors sur son propre calcul.
+   */
+  readonly receivable = signal<SectionResult<ReceivableSummaryDto | null>>(emptySection(null));
+  /** Chronologie de relance (`…/dunning-events`), la plus récente d'abord. */
+  readonly dunningEvents = signal<SectionResult<DunningEventHistoryDto[]>>(emptySection([]));
+  /** Événements dont le courriel envoyé est déplié. */
+  readonly openMails = signal<ReadonlySet<number>>(new Set());
   /** Bornes d'ancienneté de l'entité ; `null` tant qu'inconnues ou si `/settings` est refusé. */
   readonly agingBounds = signal<number[] | null>(null);
 
@@ -186,19 +200,29 @@ export class RecouvrementDetailComponent implements OnInit {
     return this.userStore.hasPermission('FACT_MANAGE_INVOICING');
   });
 
-  /** Statut de la créance, déduit (aucun endpoint n'expose la créance par facture). */
-  readonly receivableStatus = computed(() => deriveReceivableStatus(
-    this.invoice()?.statut, this.contentious().data, this.writeOffs().data));
+  /** Statut de la créance : celui du serveur, sinon déduit de la facture et des demandes. */
+  readonly receivableStatus = computed<ReceivableStatus | null>(() => {
+    const server = this.receivable().data?.status;
+    if (server && server in RECEIVABLE_BADGE) return server as ReceivableStatus;
+    return deriveReceivableStatus(this.invoice()?.statut, this.contentious().data, this.writeOffs().data);
+  });
 
-  /** Reste dû au sens du serveur : net à payer − encaissements − pertes approuvées. */
+  /** Reste dû : celui de la créance, sinon net à payer − encaissements − pertes approuvées. */
   readonly amountDue = computed(() => {
+    const server = this.receivable().data?.amountDue;
+    if (server != null) return Math.max(0, server);
     const inv = this.invoice();
     if (!inv) return null;
     return remainingDue(inv.montantNetAPayer, inv.montantTtc, this.collected(), this.writeOffs().data);
   });
 
-  /** Tranche d'ancienneté d'après les bornes de l'entité ; rien pour une créance soldée ou sans bornes. */
+  /**
+   * Tranche d'ancienneté : celle de la créance (serveur, `null` si soldée), sinon calculée d'après
+   * les bornes de l'entité ; rien pour une créance soldée ou sans bornes.
+   */
   readonly agingBucket = computed(() => {
+    const rec = this.receivable().data;
+    if (rec) return rec.agingBucket ?? null;
     const bounds = this.agingBounds();
     const inv = this.invoice();
     const status = this.receivableStatus();
@@ -314,9 +338,15 @@ export class RecouvrementDetailComponent implements OnInit {
     return this.currency.transform(sum.amount, target, undefined, sum.approximate);
   }
 
-  /** Reste dû, plancher à zéro : un trop-perçu n'est pas une dette négative. */
-  readonly outstanding = computed(() =>
-    Math.max(0, (this.invoice()?.montantTtc ?? 0) - this.collected()));
+  /**
+   * Reste dû, plancher à zéro : un trop-perçu n'est pas une dette négative. Celui de la créance
+   * quand le serveur en a une (il déduit aussi les pertes approuvées), sinon TTC − encaissé.
+   */
+  readonly outstanding = computed(() => {
+    const server = this.receivable().data?.amountDue;
+    if (server != null) return Math.max(0, server);
+    return Math.max(0, (this.invoice()?.montantTtc ?? 0) - this.collected());
+  });
 
   /**
    * Jours de retard, recalculés ici : la fiche facture ne porte pas ce champ.
@@ -340,7 +370,7 @@ export class RecouvrementDetailComponent implements OnInit {
    * les lignes juste en dessous.
    */
   readonly remindersActive = computed(() =>
-    this.reminders().some(r => !r.isSent && !r.isSuspended));
+    this.reminders().some(isReminderPending));
 
   /** Il n'y a rien à réactiver si aucune relance en attente n'est suspendue. */
   readonly hasSuspended = computed(() =>
@@ -465,15 +495,17 @@ export class RecouvrementDetailComponent implements OnInit {
     }
     const bucket = this.agingBucket();
     if (bucket) {
-      out.push({ label: 'RECOUVREMENT.CASE.AGING_BUCKET', value: agingBucketLabel(bucket, lang),
+      out.push({ label: 'RECOUVREMENT.CASE.AGING_BUCKET',
+                 value: receivableAgingLabel(this.receivable().data, lang) ?? agingBucketLabel(bucket, lang),
                  variant: bucket === 'NOT_DUE' ? 'neutral' : retardVariant(daysPastDue(this.invoice()?.dateEcheance)) as BadgeVariant,
                  icon: 'hourglass_bottom' });
     }
     return out;
   });
 
+  /** Dernier courriel réellement envoyé — une proposition de la file ou un palier dépassé n'en sont pas. */
   private readonly lastSentAt = computed<string | null>(() => {
-    const sent = this.reminders().filter(r => r.isSent && r.sentAt);
+    const sent = this.reminders().filter(r => isReminderSent(r) && r.sentAt);
     if (!sent.length) return null;
     return sent.reduce((a, b) => (a.sentAt! > b.sentAt! ? a : b)).sentAt;
   });
@@ -542,6 +574,9 @@ export class RecouvrementDetailComponent implements OnInit {
       // rendu, donc le libellé ne se décale pas quand les listes arrivent.
       { id: 'reminders', label: this.translate.instant('PAYMENTS.DETAIL.TABS.REMINDERS'), count: this.reminders().length || null },
       { id: 'payments',  label: this.translate.instant('PAYMENTS.DETAIL.TABS.PAYMENTS'),  count: this.payments().length  || null },
+      // F.06 : la chronologie de relance — propositions, envois, actions consignées, qui et quand.
+      { id: 'dunning',   label: this.translate.instant('RECOUVREMENT.TIMELINE.TAB'),
+        count: this.dunningEvents().data.length || null },
       // F.06 WP1F.2 : dossier de litige, puis demandes de contentieux / perte et leurs approbations.
       { id: 'disputes',  label: this.translate.instant('RECOUVREMENT.CASE.TABS.DISPUTES'),
         count: this.disputes().data.length || null },
@@ -561,10 +596,10 @@ export class RecouvrementDetailComponent implements OnInit {
       amount:   d.disputedAmount != null ? this.currency.transform(d.disputedAmount, d.currency || devise, 'stock') : '—',
       reason:   d.reason?.trim() || '—',
       openedAt: formatDate(d.openedAt, lang),
-      openedBy: d.openedBy != null ? this.userLabel(d.openedBy) : '—',
+      openedBy: d.openedByName?.trim() || (d.openedBy != null ? this.userLabel(d.openedBy) : '—'),
       resolution: d.resolution?.trim() || '',
       resolvedAt: d.resolvedAt ? formatDate(d.resolvedAt, lang) : '',
-      resolvedBy: d.resolvedBy != null ? this.userLabel(d.resolvedBy) : '',
+      resolvedBy: d.resolvedByName?.trim() || (d.resolvedBy != null ? this.userLabel(d.resolvedBy) : ''),
     }));
   });
 
@@ -621,6 +656,69 @@ export class RecouvrementDetailComponent implements OnInit {
     return CHIP_CLASS[variant] ?? CHIP_CLASS['neutral'];
   }
 
+  // ── Chronologie de relance (F.06) ─────────────────────────────────────────
+
+  readonly timelineEntries = computed(() => {
+    const lang = this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const open = this.openMails();
+    return this.dunningEvents().data.map(e => {
+      const status = dunningStatusView(e.status);
+      const actionKey = dunningActionKey(e.action);
+      const outcomeKey = mailOutcomeKey(e.mailOutcome);
+      const channelKey = e.channel ? `RECOUVREMENT.TIMELINE.CHANNEL.${e.channel.toUpperCase()}` : null;
+      const channel = channelKey ? this.translate.instant(channelKey) : '';
+      return {
+        id:          e.id,
+        step:        eventStepLabel(e, lang),
+        statusLabel: status.key ? t(status.key) : (e.status ?? ''),
+        statusChip:  status.chip,
+        statusIcon:  status.icon,
+        triggered:   formatDate(e.triggerDate, lang),
+        proposedAt:  e.proposedAt ? formatDate(e.proposedAt, lang) : '',
+        owner:       ownerRolesLabel(e.ownerRoles, t),
+        actedAt:     e.actedAt ? formatDate(e.actedAt, lang) : '',
+        actor:       e.actorName?.trim() || (e.actorUserId != null ? this.userLabel(e.actorUserId) : ''),
+        action:      actionKey ? t(actionKey) : (e.action ?? ''),
+        // Un canal non traduit (code inconnu) s'affiche brut plutôt que sous sa clé.
+        channel:     channel && channel !== channelKey ? channel : (e.channel ?? ''),
+        outcome:     outcomeKey ? t(outcomeKey) : (e.mailOutcome ?? ''),
+        outcomeWarn: !!e.mailOutcome && !['SENT', 'SUNK'].includes(e.mailOutcome.toUpperCase()),
+        language:    e.templateLanguage ?? '',
+        recipients:  e.recipientsCount,
+        notes:       e.notes?.trim() ?? '',
+        evidence:    e.evidenceRef?.trim() ?? '',
+        hasMail:     hasMail(e),
+        mailOpen:    open.has(e.id),
+        subject:     e.emailSubject ?? '',
+        body:        e.emailBody ?? '',
+      };
+    });
+  });
+
+  toggleMail(id: number): void {
+    this.openMails.update(set => {
+      const next = new Set(set);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  /** La file de relance, à la proposition de cette facture si elle est encore ouverte. */
+  openQueue(): void {
+    const proposed = this.dunningEvents().data.find(e => (e.status ?? '').toUpperCase() === 'PROPOSED');
+    this.router.navigate(['../queue'], {
+      relativeTo: this.route,
+      queryParams: proposed ? { event: proposed.id } : {},
+    });
+  }
+
+  /** Accès à la file : le lien « Action proposée » n'y mène que pour ses utilisateurs. */
+  readonly canOpenQueue = computed(() => {
+    this.userStore.permissions();
+    return this.userStore.hasPermission('FACT_VIEW_RECOUVREMENT_QUEUE');
+  });
+
   /** Les DTO de litige ne portent que l'id : « vous » quand c'est l'utilisateur, sinon « utilisateur n° X ». */
   private userLabel(id: number): string {
     return id === this.me()
@@ -645,7 +743,7 @@ export class RecouvrementDetailComponent implements OnInit {
         sortAccessor: row => src(row).sentAt },
       // En attente, puis suspendue, puis envoyée — l'ordre du cycle d'une relance.
       { key: 'state',     label: t('PAYMENTS.DETAIL.REMINDERS.COL_STATUS'),    type: 'custom', sortable: true,
-        sortAccessor: row => REMINDER_STATE_RANK[row['_state'] as string] ?? 0 },
+        sortAccessor: row => REMINDER_STATE_RANK[row['_state'] as keyof typeof REMINDER_STATE_RANK] ?? 0 },
     ];
   });
 
@@ -667,8 +765,9 @@ export class RecouvrementDetailComponent implements OnInit {
         _offset:  offsetLabel(r.offsetDays, t),
         scheduled: formatDate(r.scheduledDate, lang),
         sent:      formatDate(r.sentAt, lang),
-        // Rendus par le gabarit projeté : la pastille et son motif de suspension.
-        _state:  r.isSent ? 'sent' : r.isSuspended ? 'suspended' : 'pending',
+        // Rendus par le gabarit projeté : la pastille et son motif de suspension. F.06 : une ligne
+        // traitée par le recouvrement (proposition créée, palier dépassé) n'est pas « envoyée ».
+        _state:  reminderRowState(r),
         _reason: r.suspensionReason ?? '',
       };
     });
@@ -683,6 +782,8 @@ export class RecouvrementDetailComponent implements OnInit {
   readonly filteredReminderRows = computed(() => {
     const t = (k: string) => this.translate.instant(k);
     const STATE_KEY: Record<string, string> = {
+      proposal:   'RECOUVREMENT.REMINDER_STATE.PROPOSAL',
+      stepPassed: 'RECOUVREMENT.REMINDER_STATE.STEP_PASSED',
       sent:      'PAYMENTS.DETAIL.REMINDERS.STATUS_SENT',
       suspended: 'PAYMENTS.DETAIL.REMINDERS.STATUS_SUSPENDED',
       pending:   'PAYMENTS.DETAIL.REMINDERS.STATUS_PENDING',
@@ -855,12 +956,17 @@ export class RecouvrementDetailComponent implements OnInit {
     });
   }
 
-  /** Les trois sections du dossier, chacune tolérante au 403. */
+  /**
+   * Les sections du dossier, chacune tolérante au 403 : litiges, demandes, créance (404 = pas de
+   * créance, repli sur le calcul local) et chronologie de relance.
+   */
   private caseSections() {
     return forkJoin({
       disputes:    asSection(this.caseSvc.disputes(this.invoiceId), [] as DisputeCaseDto[]),
       contentious: asSection(this.caseSvc.contentiousHistory(this.invoiceId), [] as ContentiousRequestDto[]),
       writeOffs:   asSection(this.caseSvc.writeOffHistory(this.invoiceId), [] as WriteOffRequestDto[]),
+      receivable:  asOptionalSection(this.caseSvc.receivable(this.invoiceId)),
+      events:      asSection(this.caseSvc.dunningEvents(this.invoiceId), [] as DunningEventHistoryDto[]),
     });
   }
 
@@ -868,10 +974,14 @@ export class RecouvrementDetailComponent implements OnInit {
     disputes: SectionResult<DisputeCaseDto[]>;
     contentious: SectionResult<ContentiousRequestDto[]>;
     writeOffs: SectionResult<WriteOffRequestDto[]>;
+    receivable: SectionResult<ReceivableSummaryDto | null>;
+    events: SectionResult<DunningEventHistoryDto[]>;
   }): void {
     this.disputes.set(kase.disputes);
     this.contentious.set(kase.contentious);
     this.writeOffs.set(kase.writeOffs);
+    this.receivable.set(kase.receivable);
+    this.dunningEvents.set(kase.events);
   }
 
   /** Bornes de l'entité (`/recouvrement/settings`, FACT_VIEW_PAYMENT) ; refusé → pas de tranche. */

@@ -140,6 +140,14 @@ export interface ReminderDto {
   isSent:           boolean;
   isSuspended:      boolean;
   suspensionReason: string | null;
+  /** Objet écrit sur la ligne : courriel envoyé, ou marqueur du recouvrement (F.06). */
+  emailSubject?:    string | null;
+  /**
+   * Ce qui a traité la ligne (F.06 phase 1) : `PROPOSAL_CREATED` (devenue une proposition de la
+   * file de relance), `STEP_PASSED` (palier dépassé), `SENT` (envoyée, ancien circuit) ;
+   * `null` tant qu'elle est en attente. Voir `reminderRowState()`.
+   */
+  handledBy?:       'PROPOSAL_CREATED' | 'STEP_PASSED' | 'SENT' | string | null;
 }
 
 /** `GET /invoices/{id}/payments` → `PaymentResponseDto`. */

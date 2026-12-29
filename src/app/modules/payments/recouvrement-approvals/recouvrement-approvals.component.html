@@ -61,40 +61,83 @@
     }
 
     @if (activeTab() === 'history') {
-      <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.APPROVALS.HISTORY_SCOPE' | translate }}</p>
+      <!-- Historique des décisions (GET /recouvrement/approvals/history) : période de décision,
+           pagination serveur, contentieux et pertes mêlés avec leur badge. -->
+      <div class="flex flex-wrap items-end gap-3">
+        <div style="flex:0 1 200px; min-width:160px">
+          <daf-form-field
+            [options]="{ type: 'date', fullWidth: true, label: ('RECOUVREMENT.APPROVALS.HISTORY_FROM' | translate) }"
+            [value]="historyFrom()"
+            (valueChange)="onHistoryRange('from', $event)" />
+        </div>
+        <div style="flex:0 1 200px; min-width:160px">
+          <daf-form-field
+            [options]="{ type: 'date', fullWidth: true, label: ('RECOUVREMENT.APPROVALS.HISTORY_TO' | translate) }"
+            [value]="historyTo()"
+            (valueChange)="onHistoryRange('to', $event)" />
+        </div>
+        @if (historyFrom() || historyTo()) {
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', iconStart: 'filter_alt_off',
+                         label: 'RECOUVREMENT.APPROVALS.HISTORY_CLEAR' | translate }"
+            (onClick)="clearHistoryRange()" />
+        }
+      </div>
+      @if (historyRangeError()) {
+        <p class="rounded-xl bg-warning/10 px-4 py-3 text-body-sm text-warning" role="alert">
+          {{ 'RECOUVREMENT.APPROVALS.HISTORY_RANGE_ERROR' | translate }}
+        </p>
+      }
       @if (historyForbidden()) {
         <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
           {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
         </p>
+      }
+      @if (historyError()) {
+        <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ historyError() }}</p>
       }
       @if (historyLoading()) {
         <div class="flex items-center gap-2 text-on-surface-variant">
           <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
           {{ 'RECOUVREMENT.APPROVALS.LOADING' | translate }}
         </div>
-      } @else {
+      } @else if (historyLoaded() && !historyForbidden() && !historyError()) {
         <section class="flex flex-col gap-3">
-          <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.APPROVALS.CONTENTIOUS' | translate }}</h2>
-          @if (!historyContentiousCards().length) {
+          @for (h of historyCards(); track h.key) {
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2 text-[12px] text-on-surface-variant">
+                <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                      [class]="h.kind === 'contentious' ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'">
+                  <span class="material-symbols-outlined text-[14px]">{{ h.kind === 'contentious' ? 'gavel' : 'money_off' }}</span>
+                  {{ (h.kind === 'contentious' ? 'RECOUVREMENT.APPROVALS.TYPE_CONTENTIOUS' : 'RECOUVREMENT.APPROVALS.TYPE_WRITE_OFF') | translate }}
+                </span>
+                @if (h.decidedAt) {
+                  <span>{{ 'RECOUVREMENT.APPROVALS.DECIDED_AT' | translate: { at: h.decidedAt } }}</span>
+                }
+              </div>
+              @if (h.kind === 'contentious') {
+                <ng-container *ngTemplateOutlet="contentiousCard; context: { $implicit: h.card }" />
+              } @else {
+                <ng-container *ngTemplateOutlet="writeOffCard; context: { $implicit: h.card, actionable: false }" />
+              }
+            </div>
+          } @empty {
             <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
               {{ 'RECOUVREMENT.APPROVALS.EMPTY_HISTORY' | translate }}
             </p>
           }
-          @for (c of historyContentiousCards(); track c.id) {
-            <ng-container *ngTemplateOutlet="contentiousCard; context: { $implicit: c }" />
-          }
         </section>
-        <section class="flex flex-col gap-3">
-          <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.APPROVALS.WRITE_OFFS' | translate }}</h2>
-          @if (!historyWriteOffCards().length) {
-            <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
-              {{ 'RECOUVREMENT.APPROVALS.EMPTY_HISTORY' | translate }}
-            </p>
-          }
-          @for (w of historyWriteOffCards(); track w.id) {
-            <ng-container *ngTemplateOutlet="writeOffCard; context: { $implicit: w, actionable: false }" />
-          }
-        </section>
+      }
+      @if (historyTotal() > 0) {
+        <daf-pagination
+          [currentPage]="historyPage()"
+          [totalPages]="historyPages()"
+          [totalElements]="historyTotal()"
+          [pageSize]="historySize()"
+          [pageSizeOptions]="historyPageSizes"
+          [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+          (pageChange)="onHistoryPage($event)"
+          (pageSizeChange)="onHistorySize($event)" />
       }
     }
   </div>

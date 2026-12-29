@@ -22,11 +22,13 @@ export interface DisputeCaseDto {
   disputedAmount: number | null;
   currency:       string | null;
   reason:         string | null;
-  /** Id utilisateur seulement : le DTO ne porte pas (encore) le nom. */
   openedBy:       number | null;
+  /** Nom complet (users_ref) de qui a ouvert le litige ; absent sur un ancien serveur. */
+  openedByName?:  string | null;
   openedAt:       string | null;
   resolution:     string | null;
   resolvedBy:     number | null;
+  resolvedByName?: string | null;
   resolvedAt:     string | null;
 }
 
@@ -120,4 +122,87 @@ export interface SectionResult<T> {
   data:      T;
   forbidden: boolean;
   failed:    boolean;
+}
+
+// ── Fiche recouvrement : créance et chronologie de relance (backend 40927f2a) ──────
+
+/** `GET /recouvrement/invoices/{id}/receivable` — 404 quand la facture n'a pas de créance. */
+export interface ReceivableSummaryDto {
+  invoiceId:        number;
+  paysId:           number | null;
+  status:           ReceivableStatus | string;
+  amountTotal:      number | null;
+  amountPaid:       number | null;
+  amountWrittenOff: number | null;
+  amountDue:        number | null;
+  currency:         string | null;
+  dueDate:          string | null;
+  /** `null` pour une créance soldée. */
+  agingBucket:      string | null;
+  agingLabelFr:     string | null;
+  agingLabelEn:     string | null;
+  disputeFlag:      boolean | null;
+  writtenOffAt:     string | null;
+  contentiousAt:    string | null;
+}
+
+/** PROPOSED | DONE | SUPERSEDED */
+export type DunningEventStatus = 'PROPOSED' | 'DONE' | 'SUPERSEDED' | string;
+
+/** `GET /recouvrement/invoices/{id}/dunning-events` — le plus récent d'abord. */
+export interface DunningEventHistoryDto {
+  id:               number;
+  invoiceId:        number;
+  paysId:           number | null;
+  stepCode:         string;
+  stepLabelFr:      string | null;
+  stepLabelEn:      string | null;
+  status:           DunningEventStatus;
+  triggerDate:      string | null;
+  proposedAt:       string | null;
+  ownerRoles:       string | null;
+  ownerUserId:      number | null;
+  action:           string | null;
+  actorUserId:      number | null;
+  actorName:        string | null;
+  actedAt:          string | null;
+  channel:          string | null;
+  templateLanguage: string | null;
+  emailSubject:     string | null;
+  emailBody:        string | null;
+  notes:            string | null;
+  evidenceRef:      string | null;
+  mailOutcome:      string | null;
+  recipientsCount:  number | null;
+}
+
+// ── Historique des décisions (backend 5a33c28e) ───────────────────────────────────
+
+export type ApprovalHistoryType = 'CONTENTIOUS' | 'WRITE_OFF';
+
+export interface ApprovalHistoryItemDto {
+  type:        ApprovalHistoryType | string;
+  id:          number;
+  invoiceId:   number;
+  paysId:      number | null;
+  status:      ApprovalRequestStatus;
+  decidedAt:   string | null;
+  contentious: ContentiousRequestDto | null;
+  writeOff:    WriteOffRequestDto | null;
+}
+
+export interface ApprovalHistoryDto {
+  items: ApprovalHistoryItemDto[];
+  total: number;
+  page:  number;
+  size:  number;
+}
+
+/** Filtres de `GET /recouvrement/approvals/history` ; dates ISO `yyyy-MM-dd`. */
+export interface ApprovalHistoryQuery {
+  paysId?: number | null;
+  from?:   string | null;
+  to?:     string | null;
+  page?:   number;
+  size?:   number;
 }

@@ -25,3 +25,43 @@ export function keepInScope<T extends { paysId: number | null }>(rows: readonly 
   const set = new Set(ids);
   return rows.filter(r => r.paysId == null || set.has(r.paysId));
 }
+
+/** Taille de page de l'historique des décisions. */
+export const HISTORY_PAGE_SIZE = 20;
+
+/**
+ * Paramètres de `GET /recouvrement/approvals/history` : seulement ceux renseignés, dates
+ * `yyyy-MM-dd` (le serveur lit `ISO.DATE`), page ≥ 0 et taille 1..100.
+ */
+export function approvalHistoryParams(q: {
+  paysId?: number | null; from?: string | null; to?: string | null; page?: number; size?: number;
+}): Record<string, string> {
+  const out: Record<string, string> = {
+    page: String(Math.max(0, Math.floor(q.page ?? 0))),
+    size: String(Math.min(100, Math.max(1, Math.floor(q.size ?? HISTORY_PAGE_SIZE)))),
+  };
+  if (q.paysId != null && q.paysId > 0) out['paysId'] = String(q.paysId);
+  const from = isoDate(q.from);
+  const to = isoDate(q.to);
+  if (from) out['from'] = from;
+  if (to) out['to'] = to;
+  return out;
+}
+
+/** `yyyy-MM-dd` d'une saisie (date seule ou ISO complète), `null` si vide ou invalide. */
+export function isoDate(v: string | null | undefined): string | null {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec((v ?? '').trim());
+  return m ? m[1] : null;
+}
+
+/** Une plage de dates incohérente (début après fin) : le filtre n'est pas envoyé. */
+export function historyRangeInvalid(from: string | null | undefined, to: string | null | undefined): boolean {
+  const f = isoDate(from);
+  const t = isoDate(to);
+  return !!f && !!t && f > t;
+}
+
+/** Nombre de pages d'un total, au moins 1. */
+export function pageCount(total: number, size: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, size)));
+}

@@ -2,20 +2,25 @@ import { Component, OnInit, TemplateRef, computed, effect, inject, signal, untra
 import { ActivatedRoute, Router } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { Observable, forkJoin } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable } from 'rxjs';
 import {
   ButtonComponent, FormFieldComponent, ModalService, PageComponent, PageHeaderComponent,
-  SectionCardComponent, TabsComponent,
+  PaginationComponent, SectionCardComponent, TabsComponent,
 } from '@khalilrebhiitec/daf360';
 import type { BadgeVariant, TabItem } from '@khalilrebhiitec/daf360';
 
-import { RecouvrementCaseService, asSection } from './recouvrement-case.service';
-import type { ContentiousRequestDto, ContentiousSide, WriteOffRequestDto } from './recouvrement-case.model';
+import { RecouvrementCaseService } from './recouvrement-case.service';
+import type {
+  ApprovalHistoryItemDto, ContentiousRequestDto, ContentiousSide, WriteOffRequestDto,
+} from './recouvrement-case.model';
 import {
-  REQUEST_BADGE, TEXT_MAX, canRejectContentious, contentiousApproveSides, contentiousDecidedAt,
-  contentiousSteps, decidedFirst, rejectNoteError, writeOffDecidedAt,
+  REQUEST_BADGE, TEXT_MAX, canRejectContentious, contentiousApproveSides, contentiousSteps,
+  rejectNoteError,
 } from './recouvrement-case.logic';
-import { inboxPaysParam, keepInScope } from './recouvrement-approvals.logic';
+import {
+  HISTORY_PAGE_SIZE, historyRangeInvalid, inboxPaysParam, keepInScope, pageCount,
+} from './recouvrement-approvals.logic';
 import { HeaderPaysService } from '../../../core/header-pays.service';
 import { UserStore } from '../../../core/user.store';
 import { ToastService } from '../../../core/toast.service';
@@ -48,16 +53,15 @@ const CHIP_CLASS: Record<string, string> = {
  * périmètre pays du drapeau). Un bouton par côté que l'utilisateur peut approuver ; refus avec
  * note obligatoire ; chaque décision est confirmée.
  *
- * Onglet « Historique » (lecture seule) : aucun endpoint ne liste les décisions passées d'un
- * approbateur. L'historique se lit donc facture par facture (GET …/contentious-requests et
- * …/write-off-requests) pour les factures vues dans la boîte pendant la session, plus les
- * décisions prises ici — limite documentée.
+ * Onglet « Historique » (lecture seule) : `GET /recouvrement/approvals/history` — les demandes
+ * décidées (approuvées, refusées, annulées) du périmètre, la plus récente d'abord, paginées par le
+ * serveur, filtrables par période de décision. Contentieux et pertes mêlés, chacun avec son badge.
  */
 @Component({
   selector: 'app-recouvrement-approvals',
   imports: [
     TranslatePipe, PermissionDirective, PageComponent, PageHeaderComponent, ButtonComponent,
-    SectionCardComponent, TabsComponent, FormFieldComponent, NgTemplateOutlet,
+    SectionCardComponent, TabsComponent, FormFieldComponent, NgTemplateOutlet, PaginationComponent,
   ],
   host: { class: 'block' },
   templateUrl: './recouvrement-approvals.component.html',
@@ -83,13 +87,22 @@ export class RecouvrementApprovalsComponent implements OnInit {
 
   readonly activeTab = signal<'pending' | 'history'>('pending');
 
-  // ── Historique (lecture seule) ───────────────────────────────────────────
-  /** Factures rencontrées dans la boîte pendant la session : base de l'historique. */
-  private readonly seenInvoices = new Set<number>();
-  readonly historyLoading     = signal(false);
-  readonly historyForbidden   = signal(false);
-  readonly historyContentious = signal<ContentiousRequestDto[]>([]);
-  readonly historyWriteOffs   = signal<WriteOffRequestDto[]>([]);
+  // ── Historique (lecture seule, paginé serveur) ───────────────────────────
+  readonly historyLoading   = signal(false);
+  readonly historyLoaded    = signal(false);
+  readonly historyForbidden = signal(false);
+  readonly historyError     = signal<string | null>(null);
+  readonly historyItems     = signal<ApprovalHistoryItemDto[]>([]);
+  readonly historyTotal     = signal(0);
+  /** Page courante, base 0 (comme `daf-pagination` et le serveur). */
+  readonly historyPage      = signal(0);
+  readonly historySize      = signal(HISTORY_PAGE_SIZE);
+  readonly historyPageSizes = [10, 20, 50];
+  /** Période de décision, `yyyy-MM-dd` (champs date), vide = pas de borne. */
+  readonly historyFrom      = signal('');
+  readonly historyTo        = signal('');
+  readonly historyRangeError = computed(() => historyRangeInvalid(this.historyFrom(), this.historyTo()));
+  readonly historyPages     = computed(() => pageCount(this.historyTotal(), this.historySize()));
 
   readonly canOpenDetail = computed(() => {
     this.userStore.permissions();
@@ -130,7 +143,6 @@ export class RecouvrementApprovalsComponent implements OnInit {
         const writeOffs = keepInScope(inbox?.writeOffs ?? [], scope);
         this.contentious.set(contentious);
         this.writeOffs.set(writeOffs);
-        for (const r of [...contentious, ...writeOffs]) this.seenInvoices.add(r.invoiceId);
         this.loading.set(false);
         this.firstLoad.set(false);
         if (this.activeTab() === 'history') this.loadHistory();
@@ -148,28 +160,86 @@ export class RecouvrementApprovalsComponent implements OnInit {
     if (id === 'history') this.loadHistory();
   }
 
-  /** Historique des factures vues : leurs demandes décidées (approuvées, refusées, annulées). */
+  /**
+   * Une page de l'historique des décisions. Un seul pays coché → `paysId` ; plusieurs → tout le
+   * périmètre serveur puis filtre local (le total reste celui du serveur). Une période incohérente
+   * (début après fin) n'est pas envoyée.
+   */
   loadHistory(): void {
-    const ids = [...this.seenInvoices];
-    if (!ids.length) return;
+    if (this.historyRangeError()) return;
+    const scope = this.headerPaysList() ?? null;
     this.historyLoading.set(true);
-    forkJoin(ids.map(id => forkJoin({
-      c: asSection(this.svc.contentiousHistory(id), [] as ContentiousRequestDto[]),
-      w: asSection(this.svc.writeOffHistory(id), [] as WriteOffRequestDto[]),
-    }))).subscribe(results => {
-      this.historyForbidden.set(results.some(r => r.c.forbidden || r.w.forbidden));
-      this.historyContentious.set(decidedFirst(results.flatMap(r => r.c.data), contentiousDecidedAt));
-      this.historyWriteOffs.set(decidedFirst(results.flatMap(r => r.w.data), writeOffDecidedAt));
-      this.historyLoading.set(false);
+    this.historyError.set(null);
+    this.svc.approvalHistory({
+      paysId: inboxPaysParam(scope),
+      from:   this.historyFrom() || null,
+      to:     this.historyTo() || null,
+      page:   this.historyPage(),
+      size:   this.historySize(),
+    }).subscribe({
+      next: res => {
+        this.historyForbidden.set(false);
+        this.historyItems.set(keepInScope(res?.items ?? [], scope));
+        this.historyTotal.set(res?.total ?? 0);
+        this.historyLoading.set(false);
+        this.historyLoaded.set(true);
+      },
+      error: (err: unknown) => {
+        const forbidden = err instanceof HttpErrorResponse && err.status === 403;
+        this.historyForbidden.set(forbidden);
+        this.historyItems.set([]);
+        this.historyTotal.set(0);
+        this.historyError.set(forbidden ? null : this.translate.instant('RECOUVREMENT.APPROVALS.HISTORY_ERROR'));
+        this.historyLoading.set(false);
+        this.historyLoaded.set(true);
+      },
     });
+  }
+
+  onHistoryPage(page: number): void {
+    this.historyPage.set(page);
+    this.loadHistory();
+  }
+
+  onHistorySize(size: number): void {
+    this.historySize.set(size);
+    this.historyPage.set(0);
+    this.loadHistory();
+  }
+
+  /** Changement de période : retour à la première page. */
+  onHistoryRange(which: 'from' | 'to', value: unknown): void {
+    (which === 'from' ? this.historyFrom : this.historyTo).set(typeof value === 'string' ? value : '');
+    this.historyPage.set(0);
+    this.loadHistory();
+  }
+
+  clearHistoryRange(): void {
+    this.historyFrom.set('');
+    this.historyTo.set('');
+    this.historyPage.set(0);
+    this.loadHistory();
   }
 
   // ── Cartes ────────────────────────────────────────────────────────────────
 
   readonly contentiousCards = computed(() => this.contentious().map(r => this.contentiousCard(r, true)));
   readonly writeOffCards    = computed(() => this.writeOffs().map(r => this.writeOffCard(r)));
-  readonly historyContentiousCards = computed(() => this.historyContentious().map(r => this.contentiousCard(r, false)));
-  readonly historyWriteOffCards    = computed(() => this.historyWriteOffs().map(r => this.writeOffCard(r)));
+  /** Une carte par décision, contentieux et pertes mêlés dans l'ordre du serveur (plus récente d'abord). */
+  readonly historyCards = computed(() => {
+    const lang = this.translate.currentLang();
+    // `card` : le contexte des gabarits de carte (contentieux ou perte), lu sans type par `let-c`.
+    return this.historyItems().flatMap((item): { key: string; kind: 'contentious' | 'writeOff'; decidedAt: string; card: object }[] => {
+      const decidedAt = item.decidedAt ? formatDate(item.decidedAt, lang) : '';
+      if (item.type === 'WRITE_OFF' && item.writeOff) {
+        return [{ key: `W${item.id}`, kind: 'writeOff' as const, decidedAt, card: this.writeOffCard(item.writeOff) }];
+      }
+      if (item.type === 'CONTENTIOUS' && item.contentious) {
+        return [{ key: `C${item.id}`, kind: 'contentious' as const, decidedAt, card: this.contentiousCard(item.contentious, false) }];
+      }
+      return [];
+    });
+  });
 
   private contentiousCard(r: ContentiousRequestDto, actionable: boolean) {
     const lang = this.translate.currentLang();
@@ -311,7 +381,6 @@ export class RecouvrementApprovalsComponent implements OnInit {
         close();
         this.toast.success(this.translate.instant(d.action === 'approve'
           ? 'RECOUVREMENT.APPROVALS.SUCCESS.APPROVED' : 'RECOUVREMENT.APPROVALS.SUCCESS.REJECTED'));
-        this.seenInvoices.add(d.request.invoiceId);
         this.load();
       },
       error: (e: { error?: { message?: string } }) => {
