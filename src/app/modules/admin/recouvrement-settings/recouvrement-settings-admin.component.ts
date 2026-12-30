@@ -1,10 +1,12 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ButtonComponent, CheckboxComponent, FieldMessageComponent, FormFieldComponent, ModalService, SectionCardComponent,
   SelectComponent, SelectOption,
 } from '@khalilrebhiitec/daf360';
 import { HeaderPaysService } from '../../../core/header-pays.service';
+import { FinancePaths } from '../../../core/finance-paths';
 import { ToastService } from '../../../core/toast.service';
 import { formatDate } from '../../payments/payments-display';
 import type { RecouvrementSettingsDto } from '../../payments/recouvrement-approvals/recouvrement-case.model';
@@ -445,6 +447,14 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
         this.toast.error(serverMessage(e, this.translate.instant('RECOUVREMENT.MCR.RUN_ERROR')));
       },
     });
+  }
+
+  // ═══ Import de reprise (F.06 phase 2, WP2F.7) : écran dédié Recouvrement › Reprise des données ═══
+  private readonly router = inject(Router);
+  private readonly paths  = inject(FinancePaths);
+
+  openImport(): void {
+    this.router.navigateByUrl(`${this.paths.root()}/recouvrement/import`);
   }
 
   /** Recalcul des créances de l'entité (statut, tranche) — après confirmation. */

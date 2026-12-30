@@ -3,6 +3,7 @@ import { permissionGuard } from '@khalilrebhiitec/daf360';
 import { PROVISION_READ_PERMISSIONS } from './recouvrement-provisions/provision.logic';
 import { PLAN_READ_PERMISSIONS } from './recouvrement-plans/payment-plan.logic';
 import { KPI_SCREEN_PERMISSIONS } from './recouvrement-kpi/kpi.logic';
+import { IMPORT_PERMISSION } from './recouvrement-import/import.logic';
 
 /**
  * Le parent `recouvrement` (app.routes.ts) laisse entrer FACT_VIEW_PAYMENT, FACT_MANAGE_PAYMENT
@@ -87,6 +88,15 @@ export const PAYMENTS_ROUTES: Routes = [
     data: { permissions: KPI_SCREEN_PERMISSIONS },
     loadComponent: () =>
       import('./recouvrement-kpi/recouvrement-kpi.component').then(m => m.RecouvrementKpiComponent),
+  },
+  // Import de reprise (F.06 phase 2, WP2F.7) — administration seulement (FACT_MANAGE_RECOUVREMENT_SETTINGS) ;
+  // ouvert aussi depuis Admin › Recouvrement.
+  {
+    path: 'import',
+    canActivate: [permissionGuard],
+    data: { permissions: [IMPORT_PERMISSION] },
+    loadComponent: () =>
+      import('./recouvrement-import/recouvrement-import.component').then(m => m.RecouvrementImportComponent),
   },
   // Après `reconciliation`, `queue`, `approvals`, `receipts`, `provisions`, `plans`, `kpi` et `import` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un

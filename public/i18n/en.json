@@ -87,7 +87,8 @@
         "RECOVERY_RECEIPTS": "Receipts to validate",
         "RECOVERY_PROVISIONS": "Provisions",
         "RECOVERY_PLANS": "Payment plans",
-        "RECOVERY_KPI": "KPIs & exports"
+        "RECOVERY_KPI": "KPIs & exports",
+        "RECOVERY_IMPORT": "Data migration"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10216,7 +10217,9 @@
           "WIP_FACTOR": "WIP factor: between 0 and {{factorMax}}.",
           "LOOKBACK": "WIP look-back: a whole number of months between 1 and {{lookbackMax}}, or empty."
         }
-      }
+      },
+      "IMPORT_HINT": "Migration of open receivables and history from the previous tool: Excel template, dry run (check without writing), then commit.",
+      "IMPORT_OPEN": "Open the migration import"
     }
   },
   "ENUMS": {
@@ -11417,6 +11420,153 @@
         "WRITEOFFS": "Write-offs (.xlsx)",
         "PROVISIONS": "Provisions (.xlsx)",
         "PROVISIONS_HINT": "Provisions: the runs of the months covered by the period."
+      }
+    },
+    "IMPORT": {
+      "LOADING": "Loading…",
+      "TITLE": "Migration import",
+      "SUBTITLE": "Open receivables at cutover and monthly history, checked by a dry run before anything is written.",
+      "TEMPLATE": "Download the template",
+      "TEMPLATE_FILE": "Collections_migration_template",
+      "INTRO": "Upload the filled template (.xlsx, or one .csv per sheet). The dry run checks every row against DAF360 (invoice, amount due, due date, status, bucket) and only records its report.",
+      "INTRO_SAFE": "The commit is offered only after a dry run without rejects of the same file; it is applied in one go, without notifications or emails. Receivables already handled (active plan, contentious requested…) are skipped.",
+      "NO_ENTITY": "No ARX entity in your scope.",
+      "ENTITY": "Entity",
+      "TYPE_LABEL": "Import type",
+      "TYPE": {
+        "RECEIVABLES": "Open receivables",
+        "HISTORY": "Monthly history"
+      },
+      "TYPE_HINT": {
+        "RECEIVABLES": "One row per invoice open at cutover: amount due, due date and bucket are checked; payment plan, dispute or contentious depending on the filled columns.",
+        "HISTORY": "One row per month (and per client, or entity total): outstanding by bucket, collected, invoiced — for analysis only, no effect on receivables."
+      },
+      "CUTOVER": "Cutover date",
+      "CUTOVER_HINT": "Never in the future; buckets are checked at this date.",
+      "FILE": "File",
+      "FILE_HINT": ".xlsx or .csv (UTF-8, ; or , separator), {{max}} MB max.",
+      "DRY_RUN": "Run the dry run",
+      "DRY_RUN_HINT": "Nothing is applied by the dry run: it records the check report (batch) and its issues.",
+      "DRY_RUN_ERROR": "The dry run failed.",
+      "RESULT": "Dry run — batch #{{id}}",
+      "RESULT_CONSULT": "Batch #{{id}} (read-only)",
+      "BATCH_FACTS": "{{type}} · {{file}} · checked on {{at}} · cutover {{cutover}}",
+      "STATUS": {
+        "DRY_RUN_OK": "Dry run OK",
+        "DRY_RUN_FAILED": "Dry run failed",
+        "COMMITTED": "Committed",
+        "COMMIT_FAILED": "Commit refused"
+      },
+      "COUNT": {
+        "TOTAL": "Rows",
+        "VALID": "Valid",
+        "REJECTS": "Rejects",
+        "DUP_IN_FILE": "Duplicates in file",
+        "DUP_EXISTING": "Already present",
+        "APPLIED": "Applied",
+        "SKIPPED": "Skipped"
+      },
+      "PLAN": "What the commit will do",
+      "SUMMARY": {
+        "checkOnly": "Check only",
+        "plansToCreate": "Payment plans to create",
+        "plansFromDueDateOverride": "of which postponed due date",
+        "contentiousRequests": "Contentious requests",
+        "disputesToOpen": "Disputes to open",
+        "alreadyPlanned": "Plan already active",
+        "alreadyContentious": "Already contentious",
+        "contentiousAlreadyRequested": "Contentious already requested",
+        "alreadyDisputed": "Dispute already open",
+        "rowsToInsert": "History rows to add",
+        "alreadyImported": "Already imported (identical)",
+        "unmatchedClientCodes": "Unknown client codes (kept as text)"
+      },
+      "READY": "Dry run without rejects for this file: the commit will apply {{rows}} row(s); {{skipped}} already present will be skipped.",
+      "COMMIT": "Commit the import",
+      "COMMITTING": "Committing…",
+      "CONFIRM_TITLE": "Commit the import?",
+      "CONFIRM_TEXT": "Batch #{{batch}} of {{entity}} will be applied in one go: {{rows}} row(s), {{skipped}} already present skipped. No notifications or emails. The file is checked again: if it changed since the dry run, nothing is applied.",
+      "COMMIT_DONE": "Import committed: {{applied}} effect(s) applied, {{skipped}} row(s) skipped.",
+      "COMMIT_ALREADY": "This batch was already committed: nothing was redone.",
+      "COMMIT_NOT_COMMITTABLE": "This batch cannot be committed (no successful dry run): run a dry run again.",
+      "COMMIT_FAILED": "Commit refused, nothing was applied: data changed since the dry run. Run a dry run again.",
+      "COMMIT_ERROR": "The commit failed.",
+      "FIX_AND_RETRY": "Some rows are rejected: fix the file, then run the dry run again (commit stays unavailable).",
+      "CONSULT_HINT": "Read-only: to commit, run the dry run again on the file.",
+      "ISSUES": "Issues ({{n}})",
+      "NO_ISSUES": "No issues.",
+      "FILE_LEVEL": "File",
+      "KIND": {
+        "REJECT": "Reject",
+        "DUPLICATE": "Duplicate"
+      },
+      "COL": {
+        "KIND": "Kind",
+        "ROW": "Row",
+        "COLUMN": "Column",
+        "REASON": "Reason",
+        "BATCH": "Batch",
+        "AT": "Date",
+        "TYPE": "Type",
+        "FILE": "File",
+        "STATUS": "Status",
+        "ROWS": "Valid / rows",
+        "REJECTS": "Rejects",
+        "APPLIED": "Applied (+ skipped)"
+      },
+      "BATCHES": "Entity batches",
+      "BATCHES_HINT": "The latest 50 batches (dry runs and commits); click one to see its issues.",
+      "BATCHES_ERROR": "Could not load the batches.",
+      "NO_BATCHES": "No batch for this entity.",
+      "ERRORS": {
+        "FORMAT": "Unsupported format: upload an .xlsx or .csv file.",
+        "TOO_LARGE": "File too large: {{max}} MB max.",
+        "EMPTY": "Empty file.",
+        "CUTOVER_INVALID": "Invalid cutover date.",
+        "CUTOVER_FUTURE": "The cutover date cannot be in the future."
+      },
+      "ISSUE": {
+        "FILE": "Unreadable file or sheet not found",
+        "EMPTY": "No data rows",
+        "TOO_MANY_ROWS": "Too many rows (20,000 max)",
+        "REQUIRED": "Required column empty",
+        "DUPLICATE_IN_FILE": "Duplicate row in the file",
+        "INVOICE_NOT_FOUND": "Invoice not found in the entity",
+        "INVOICE_NOT_OPEN": "Invoice not open (paid, cancelled or credit note)",
+        "RECEIVABLE_MISSING": "Receivable missing in DAF360",
+        "CURRENCY_MISMATCH": "Currency differs from the invoice's",
+        "AMOUNT_DUE_MISMATCH": "Amount due differs from DAF360",
+        "DUE_DATE_MISMATCH": "Due date differs from the invoice's",
+        "AGING_BUCKET_MISMATCH": "Bucket differs from the one computed at cutover",
+        "STATUS_INVALID": "Invalid status",
+        "STATUS_MISMATCH": "Status incompatible with the DAF360 receivable",
+        "DISPUTE_IMPORT_DISABLED": "Dispute import disabled",
+        "DISPUTE_NOT_ALLOWED": "Dispute not allowed on this invoice",
+        "DISPUTE_REASON_REQUIRED": "Dispute reason required",
+        "TEXT_TOO_LONG": "Text too long",
+        "DISPUTE_AMOUNT": "Invalid dispute amount",
+        "DISPUTE_OPENED_ON": "Invalid dispute opening date",
+        "CONTENTIOUS_RATIONALE_REQUIRED": "Contentious rationale required (at least 20 characters)",
+        "DISPUTE_WITHOUT_STATUS": "Dispute filled without the DISPUTED status",
+        "RATIONALE_WITHOUT_CONTENTIOUS": "Rationale filled without the CONTENTIOUS status",
+        "PLAN_AND_OVERRIDE": "Both a plan and a postponed due date",
+        "DUE_DATE_OVERRIDE_EARLIER": "Invalid postponed due date (before the due date or past)",
+        "PLAN_FORMAT": "Unreadable instalments (YYYY-MM-DD=amount|…)",
+        "PLAN_STATUS": "Plan not allowed for this status",
+        "PLAN_INVALID": "Invalid instalments (total, dates)",
+        "PERIOD_INVALID": "Invalid period (YYYY-MM)",
+        "PERIOD_FUTURE": "Period after the cutover month",
+        "PERIOD_TOO_OLD": "Period too old (60 months max)",
+        "CURRENCY_INVALID": "Invalid currency",
+        "CONFLICT_EXISTING": "Already imported with other values (no overwrite)",
+        "AMOUNT_INVALID": "Invalid amount",
+        "DATE_INVALID": "Invalid date",
+        "ALREADY_DISPUTED": "Dispute already open: nothing to do",
+        "ALREADY_CONTENTIOUS": "Already contentious: nothing to do",
+        "CONTENTIOUS_ALREADY_REQUESTED": "Contentious already requested: nothing to do",
+        "ALREADY_PLANNED": "Plan already active: plan skipped",
+        "ALREADY_IMPORTED": "Already imported identically: skipped",
+        "DATA_CHANGED": "Data changed since the dry run"
       }
     }
   }

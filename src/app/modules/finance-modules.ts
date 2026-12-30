@@ -208,6 +208,15 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         labelKey: 'FACTURATION.layout.NAV.RECOVERY_KPI',
         permissions: ['FACT_VIEW_RECOUVREMENT_KPI', 'FACT_EXPORT_ACCOUNTING'],
       },
+      // F.06 phase 2, WP2F.7 — import de reprise, administration (IMPORT_PERMISSION, import.logic.ts).
+      {
+        id: 'recouvrement-import',
+        route: 'recouvrement/import',
+        icon: 'upload_file',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_IMPORT',
+        permissions: ['FACT_MANAGE_RECOUVREMENT_SETTINGS'],
+      },
     ],
   },
   {

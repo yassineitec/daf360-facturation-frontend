@@ -87,7 +87,8 @@
         "RECOVERY_RECEIPTS": "Encaissements à valider",
         "RECOVERY_PROVISIONS": "Provisions",
         "RECOVERY_PLANS": "Plans de paiement",
-        "RECOVERY_KPI": "Indicateurs et exports"
+        "RECOVERY_KPI": "Indicateurs et exports",
+        "RECOVERY_IMPORT": "Reprise des données"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -10198,7 +10199,9 @@
           "WIP_FACTOR": "Facteur WIP : entre 0 et {{factorMax}}.",
           "LOOKBACK": "Profondeur du WIP : un nombre entier de mois entre 1 et {{lookbackMax}}, ou vide."
         }
-      }
+      },
+      "IMPORT_HINT": "Reprise des créances ouvertes et de l'historique depuis l'ancien outil : modèle Excel, dry run (contrôle sans écriture), puis validation.",
+      "IMPORT_OPEN": "Ouvrir l'import de reprise"
     }
   },
   "ENUMS": {
@@ -11399,6 +11402,153 @@
         "WRITEOFFS": "Pertes (.xlsx)",
         "PROVISIONS": "Provisions (.xlsx)",
         "PROVISIONS_HINT": "Provisions : les propositions des mois couverts par la période."
+      }
+    },
+    "IMPORT": {
+      "LOADING": "Chargement…",
+      "TITLE": "Import de reprise",
+      "SUBTITLE": "Créances ouvertes à la bascule et historique mensuel, contrôlés par un dry run avant toute écriture.",
+      "TEMPLATE": "Télécharger le modèle",
+      "TEMPLATE_FILE": "Modele_reprise_recouvrement",
+      "INTRO": "Déposez le modèle rempli (.xlsx, ou un .csv par feuille). Le dry run contrôle chaque ligne contre DAF360 (facture, reste dû, échéance, statut, tranche) et n'écrit que son compte rendu.",
+      "INTRO_SAFE": "La validation n'est proposée qu'après un dry run sans rejet du même fichier ; elle s'applique en une seule fois, sans notification ni courriel. Les créances déjà traitées (plan actif, contentieux demandé…) sont ignorées.",
+      "NO_ENTITY": "Aucune entité ARX dans votre périmètre.",
+      "ENTITY": "Entité",
+      "TYPE_LABEL": "Type d'import",
+      "TYPE": {
+        "RECEIVABLES": "Créances ouvertes",
+        "HISTORY": "Historique mensuel"
+      },
+      "TYPE_HINT": {
+        "RECEIVABLES": "Une ligne par facture ouverte à la bascule : contrôle du reste dû, de l'échéance et de la tranche ; plan de paiement, litige ou contentieux selon les colonnes remplies.",
+        "HISTORY": "Une ligne par mois (et par client, ou total de l'entité) : encours par tranche, encaissé, facturé — pour l'analyse, sans effet sur les créances."
+      },
+      "CUTOVER": "Date de bascule",
+      "CUTOVER_HINT": "Jamais future ; les tranches sont contrôlées à cette date.",
+      "FILE": "Fichier",
+      "FILE_HINT": ".xlsx ou .csv (UTF-8, séparateur ; ou ,), {{max}} Mo au plus.",
+      "DRY_RUN": "Lancer le dry run",
+      "DRY_RUN_HINT": "Rien n'est appliqué au dry run : il enregistre le compte rendu du contrôle (lot) et ses anomalies.",
+      "DRY_RUN_ERROR": "Le dry run a échoué.",
+      "RESULT": "Dry run — lot n° {{id}}",
+      "RESULT_CONSULT": "Lot n° {{id}} (consultation)",
+      "BATCH_FACTS": "{{type}} · {{file}} · contrôlé le {{at}} · bascule au {{cutover}}",
+      "STATUS": {
+        "DRY_RUN_OK": "Dry run OK",
+        "DRY_RUN_FAILED": "Dry run en échec",
+        "COMMITTED": "Validé",
+        "COMMIT_FAILED": "Validation refusée"
+      },
+      "COUNT": {
+        "TOTAL": "Lignes",
+        "VALID": "Valables",
+        "REJECTS": "Rejets",
+        "DUP_IN_FILE": "Doublons du fichier",
+        "DUP_EXISTING": "Déjà présentes",
+        "APPLIED": "Appliquées",
+        "SKIPPED": "Ignorées"
+      },
+      "PLAN": "Ce que la validation fera",
+      "SUMMARY": {
+        "checkOnly": "Contrôle seul",
+        "plansToCreate": "Plans de paiement à créer",
+        "plansFromDueDateOverride": "dont échéance reportée",
+        "contentiousRequests": "Demandes de contentieux",
+        "disputesToOpen": "Litiges à ouvrir",
+        "alreadyPlanned": "Plan déjà actif",
+        "alreadyContentious": "Déjà au contentieux",
+        "contentiousAlreadyRequested": "Contentieux déjà demandé",
+        "alreadyDisputed": "Litige déjà ouvert",
+        "rowsToInsert": "Lignes d'historique à ajouter",
+        "alreadyImported": "Déjà importées à l'identique",
+        "unmatchedClientCodes": "Codes client inconnus (gardés en texte)"
+      },
+      "READY": "Dry run sans rejet pour ce fichier : la validation appliquera {{rows}} ligne(s) ; {{skipped}} déjà présente(s) seront ignorées.",
+      "COMMIT": "Valider l'import",
+      "COMMITTING": "Validation en cours…",
+      "CONFIRM_TITLE": "Valider l'import ?",
+      "CONFIRM_TEXT": "Le lot n° {{batch}} de {{entity}} sera appliqué en une seule fois : {{rows}} ligne(s), {{skipped}} déjà présente(s) ignorée(s). Aucune notification ni courriel. Le fichier est revérifié : s'il a changé depuis le dry run, rien n'est appliqué.",
+      "COMMIT_DONE": "Import validé : {{applied}} effet(s) appliqué(s), {{skipped}} ligne(s) ignorée(s).",
+      "COMMIT_ALREADY": "Ce lot était déjà validé : rien n'a été refait.",
+      "COMMIT_NOT_COMMITTABLE": "Ce lot n'est pas validable (pas de dry run réussi) : relancez un dry run.",
+      "COMMIT_FAILED": "Validation refusée, rien n'a été appliqué : les données ont changé depuis le dry run. Relancez un dry run.",
+      "COMMIT_ERROR": "La validation a échoué.",
+      "FIX_AND_RETRY": "Des lignes sont rejetées : corrigez le fichier puis relancez le dry run (la validation reste indisponible).",
+      "CONSULT_HINT": "Consultation : pour valider, relancez le dry run sur le fichier.",
+      "ISSUES": "Anomalies ({{n}})",
+      "NO_ISSUES": "Aucune anomalie.",
+      "FILE_LEVEL": "Fichier",
+      "KIND": {
+        "REJECT": "Rejet",
+        "DUPLICATE": "Doublon"
+      },
+      "COL": {
+        "KIND": "Type",
+        "ROW": "Ligne",
+        "COLUMN": "Colonne",
+        "REASON": "Motif",
+        "BATCH": "Lot",
+        "AT": "Date",
+        "TYPE": "Type",
+        "FILE": "Fichier",
+        "STATUS": "Statut",
+        "ROWS": "Valables / lignes",
+        "REJECTS": "Rejets",
+        "APPLIED": "Appliquées (+ ignorées)"
+      },
+      "BATCHES": "Lots de l'entité",
+      "BATCHES_HINT": "Les 50 derniers lots (dry runs et validations) ; un clic montre les anomalies du lot.",
+      "BATCHES_ERROR": "Impossible de charger les lots.",
+      "NO_BATCHES": "Aucun lot pour cette entité.",
+      "ERRORS": {
+        "FORMAT": "Format non pris en charge : déposez un fichier .xlsx ou .csv.",
+        "TOO_LARGE": "Fichier trop volumineux : {{max}} Mo au plus.",
+        "EMPTY": "Fichier vide.",
+        "CUTOVER_INVALID": "Date de bascule invalide.",
+        "CUTOVER_FUTURE": "La date de bascule ne peut pas être future."
+      },
+      "ISSUE": {
+        "FILE": "Fichier illisible ou feuille introuvable",
+        "EMPTY": "Aucune ligne de données",
+        "TOO_MANY_ROWS": "Trop de lignes (20 000 au plus)",
+        "REQUIRED": "Colonne obligatoire vide",
+        "DUPLICATE_IN_FILE": "Ligne en double dans le fichier",
+        "INVOICE_NOT_FOUND": "Facture introuvable dans l'entité",
+        "INVOICE_NOT_OPEN": "Facture non ouverte (soldée, annulée ou avoir)",
+        "RECEIVABLE_MISSING": "Créance absente dans DAF360",
+        "CURRENCY_MISMATCH": "Devise différente de celle de la facture",
+        "AMOUNT_DUE_MISMATCH": "Reste dû différent de celui de DAF360",
+        "DUE_DATE_MISMATCH": "Échéance différente de celle de la facture",
+        "AGING_BUCKET_MISMATCH": "Tranche différente de celle calculée à la bascule",
+        "STATUS_INVALID": "Statut invalide",
+        "STATUS_MISMATCH": "Statut incompatible avec la créance DAF360",
+        "DISPUTE_IMPORT_DISABLED": "Import des litiges désactivé",
+        "DISPUTE_NOT_ALLOWED": "Litige impossible sur cette facture",
+        "DISPUTE_REASON_REQUIRED": "Motif du litige obligatoire",
+        "TEXT_TOO_LONG": "Texte trop long",
+        "DISPUTE_AMOUNT": "Montant du litige invalide",
+        "DISPUTE_OPENED_ON": "Date d'ouverture du litige invalide",
+        "CONTENTIOUS_RATIONALE_REQUIRED": "Justification du contentieux obligatoire (20 caractères au moins)",
+        "DISPUTE_WITHOUT_STATUS": "Litige renseigné sans le statut DISPUTED",
+        "RATIONALE_WITHOUT_CONTENTIOUS": "Justification renseignée sans le statut CONTENTIOUS",
+        "PLAN_AND_OVERRIDE": "Plan et échéance reportée à la fois",
+        "DUE_DATE_OVERRIDE_EARLIER": "Échéance reportée invalide (avant l'échéance ou passée)",
+        "PLAN_FORMAT": "Échéancier illisible (AAAA-MM-JJ=montant|…)",
+        "PLAN_STATUS": "Plan impossible pour ce statut",
+        "PLAN_INVALID": "Échéancier invalide (total, dates)",
+        "PERIOD_INVALID": "Période invalide (AAAA-MM)",
+        "PERIOD_FUTURE": "Période après le mois de bascule",
+        "PERIOD_TOO_OLD": "Période trop ancienne (60 mois au plus)",
+        "CURRENCY_INVALID": "Devise invalide",
+        "CONFLICT_EXISTING": "Déjà importée avec d'autres valeurs (pas d'écrasement)",
+        "AMOUNT_INVALID": "Montant invalide",
+        "DATE_INVALID": "Date invalide",
+        "ALREADY_DISPUTED": "Litige déjà ouvert : rien à faire",
+        "ALREADY_CONTENTIOUS": "Déjà au contentieux : rien à faire",
+        "CONTENTIOUS_ALREADY_REQUESTED": "Contentieux déjà demandé : rien à faire",
+        "ALREADY_PLANNED": "Plan déjà actif : plan ignoré",
+        "ALREADY_IMPORTED": "Déjà importée à l'identique : ignorée",
+        "DATA_CHANGED": "Données changées depuis le dry run"
       }
     }
   }

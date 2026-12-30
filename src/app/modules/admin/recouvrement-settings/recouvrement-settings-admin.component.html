@@ -7,6 +7,14 @@
     <p>{{ 'ADMIN.RECOUVREMENT_SETTINGS.INTRO' | translate }}</p>
   </div>
 
+  <!-- Import de reprise (F.06 phase 2, WP2F.7) : un écran dédié, même permission. -->
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant/40 px-5 py-3">
+    <p class="text-body-sm text-on-surface-variant" style="flex:1 1 320px">{{ 'ADMIN.RECOUVREMENT_SETTINGS.IMPORT_HINT' | translate }}</p>
+    <daf-button
+      [options]="{ variant: 'secondary', size: 'sm', iconStart: 'upload_file', label: 'ADMIN.RECOUVREMENT_SETTINGS.IMPORT_OPEN' | translate }"
+      (onClick)="openImport()" />
+  </div>
+
   @if (error(); as err) {
     <daf-field-message [error]="err" />
   }
