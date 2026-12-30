@@ -199,6 +199,15 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         labelKey: 'FACTURATION.layout.NAV.RECOVERY_PLANS',
         permissions: ['FACT_VIEW_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE', 'FACT_MANAGE_PAYMENT_PLAN'],
       },
+      // F.06 phase 2, WP2F.6 — identiques à KPI_SCREEN_PERMISSIONS (kpi.logic.ts).
+      {
+        id: 'recouvrement-kpi',
+        route: 'recouvrement/kpi',
+        icon: 'monitoring',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_KPI',
+        permissions: ['FACT_VIEW_RECOUVREMENT_KPI', 'FACT_EXPORT_ACCOUNTING'],
+      },
     ],
   },
   {

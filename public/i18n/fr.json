@@ -86,7 +86,8 @@
         "RECOVERY_APPROVALS": "Approbations",
         "RECOVERY_RECEIPTS": "Encaissements à valider",
         "RECOVERY_PROVISIONS": "Provisions",
-        "RECOVERY_PLANS": "Plans de paiement"
+        "RECOVERY_PLANS": "Plans de paiement",
+        "RECOVERY_KPI": "Indicateurs et exports"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -11089,7 +11090,9 @@
         "RATE": "Taux",
         "PROVISION": "Provision",
         "COUNT": "Créances"
-      }
+      },
+      "EXPORT": "Exporter (.xlsx)",
+      "EXPORT_NONE": "Aucune proposition pour cette période."
     },
     "PROVISION_RATES": {
       "LOADING": "Chargement des taux…",
@@ -11336,6 +11339,66 @@
         "DATE_INVALID": "Dates invalides : format AAAA-MM-JJ.",
         "RANGE_ORDER": "La date de début doit précéder la date de fin.",
         "RANGE_MAX": "Période de {{max}} jours au plus."
+      }
+    },
+    "KPI": {
+      "TITLE": "Indicateurs du recouvrement",
+      "SUBTITLE": "Ancienneté, litiges, contentieux, pertes et provisions d'une entité ; exports Excel pour le cabinet comptable.",
+      "LOADING": "Chargement des indicateurs…",
+      "ENTITY": "Entité",
+      "ENTITY_PLACEHOLDER": "Choisir une entité",
+      "NO_ENTITY": "Aucune entité ARX dans votre périmètre.",
+      "PERIOD_FROM": "Pertes du",
+      "PERIOD_TO": "au",
+      "PERIOD_HINT": "Période du taux de perte (36 mois au plus).",
+      "PERIOD_RESET": "12 derniers mois",
+      "LOAD_ERROR": "Impossible de charger les indicateurs.",
+      "FORBIDDEN": "Les indicateurs de cette entité ne sont pas dans votre périmètre.",
+      "TILES_ARIA": "Indicateurs du recouvrement",
+      "OPEN": "Créances ouvertes",
+      "DISPUTE_RATE": "Taux de litige",
+      "CONTENTIOUS_RATE": "Taux de contentieux",
+      "WRITE_OFF_RATE": "Taux de perte",
+      "PROVISION": "Provision",
+      "RATE_DETAIL": "En nombre : {{byCount}} · {{n}} créance(s) · {{amount}}",
+      "WRITE_OFF_DETAIL": "{{amount}} sur {{invoiced}} facturés · {{n}} perte(s) dont {{partial}} partielle(s)",
+      "PROVISION_DETAIL": "Couverture {{coverage}} · {{period}}",
+      "PROVISION_NONE": "Aucune proposition de provision pour cette entité.",
+      "NO_BASE": "pas de base",
+      "NO_BASE_HINT": "« — » : pas de base (aucune créance ouverte, ou rien de facturé sur la période).",
+      "SCOPE": "Montants en {{currency}} · photo du {{asOf}}",
+      "WRITE_OFF_PERIOD": "Taux de perte : {{period}}",
+      "FX_APPROXIMATE": "Taux de change approché",
+      "PROVISION_TITLE": "Dernière provision",
+      "OPEN_PROVISIONS": "Ouvrir les provisions",
+      "COVERAGE": "Couverture",
+      "REVIEWED_BY_AT": "Revue par {{by}} le {{at}}",
+      "NOT_REVIEWED": "Pas encore revue par le Finance Manager.",
+      "DEFINITIONS": "Définitions des indicateurs",
+      "ERRORS": {
+        "DATE_INVALID": "Dates invalides : format AAAA-MM-JJ.",
+        "RANGE_ORDER": "La date de début doit précéder la date de fin.",
+        "RANGE_MAX": "Période de {{max}} mois au plus.",
+        "EXPORT_MAX_DAYS": "Encaissements et pertes : {{maxDays}} jours au plus.",
+        "EXPORT_MAX_PERIODS": "Provisions : {{maxPeriods}} mois au plus."
+      },
+      "EXPORTS": {
+        "TITLE": "Exports pour le cabinet comptable",
+        "INTRO": "Fichiers Excel de l'entité choisie, chacun avec une feuille de synthèse : encaissements validés (date d'encaissement), pertes approuvées (date de décision), propositions de provision (mois de la période).",
+        "FROM": "Du",
+        "TO": "Au",
+        "CURRENT_MONTH": "Mois en cours",
+        "PREVIOUS_MONTH": "Mois précédent",
+        "CHANNEL": "Canal (encaissements)",
+        "CHANNEL_HINT": "S'applique à l'export des encaissements.",
+        "CHANNEL_ALL": "Tous les canaux",
+        "LANG": "Langue du fichier",
+        "LANG_FR": "Français",
+        "LANG_EN": "Anglais",
+        "RECEIPTS": "Encaissements (.xlsx)",
+        "WRITEOFFS": "Pertes (.xlsx)",
+        "PROVISIONS": "Provisions (.xlsx)",
+        "PROVISIONS_HINT": "Provisions : les propositions des mois couverts par la période."
       }
     }
   }

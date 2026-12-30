@@ -86,7 +86,8 @@
         "RECOVERY_APPROVALS": "Approvals",
         "RECOVERY_RECEIPTS": "Receipts to validate",
         "RECOVERY_PROVISIONS": "Provisions",
-        "RECOVERY_PLANS": "Payment plans"
+        "RECOVERY_PLANS": "Payment plans",
+        "RECOVERY_KPI": "KPIs & exports"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -11107,7 +11108,9 @@
         "RATE": "Rate",
         "PROVISION": "Provision",
         "COUNT": "Receivables"
-      }
+      },
+      "EXPORT": "Export (.xlsx)",
+      "EXPORT_NONE": "No run for this period."
     },
     "PROVISION_RATES": {
       "LOADING": "Loading rates…",
@@ -11354,6 +11357,66 @@
         "DATE_INVALID": "Invalid dates: YYYY-MM-DD format.",
         "RANGE_ORDER": "The start date must be before the end date.",
         "RANGE_MAX": "Period of at most {{max}} days."
+      }
+    },
+    "KPI": {
+      "TITLE": "Collections KPIs",
+      "SUBTITLE": "Aging, disputes, contentious, write-offs and provisions of an entity; Excel exports for the accounting firm.",
+      "LOADING": "Loading KPIs…",
+      "ENTITY": "Entity",
+      "ENTITY_PLACEHOLDER": "Choose an entity",
+      "NO_ENTITY": "No ARX entity in your scope.",
+      "PERIOD_FROM": "Write-offs from",
+      "PERIOD_TO": "to",
+      "PERIOD_HINT": "Write-off rate period (36 months max).",
+      "PERIOD_RESET": "Last 12 months",
+      "LOAD_ERROR": "Could not load the KPIs.",
+      "FORBIDDEN": "This entity's KPIs are outside your scope.",
+      "TILES_ARIA": "Collections KPIs",
+      "OPEN": "Open receivables",
+      "DISPUTE_RATE": "Dispute rate",
+      "CONTENTIOUS_RATE": "Contentious rate",
+      "WRITE_OFF_RATE": "Write-off rate",
+      "PROVISION": "Provision",
+      "RATE_DETAIL": "By count: {{byCount}} · {{n}} receivable(s) · {{amount}}",
+      "WRITE_OFF_DETAIL": "{{amount}} of {{invoiced}} invoiced · {{n}} write-off(s) incl. {{partial}} partial",
+      "PROVISION_DETAIL": "Coverage {{coverage}} · {{period}}",
+      "PROVISION_NONE": "No provision run for this entity.",
+      "NO_BASE": "no base",
+      "NO_BASE_HINT": "“—”: no base (no open receivable, or nothing invoiced in the period).",
+      "SCOPE": "Amounts in {{currency}} · as of {{asOf}}",
+      "WRITE_OFF_PERIOD": "Write-off rate: {{period}}",
+      "FX_APPROXIMATE": "Approximate exchange rate",
+      "PROVISION_TITLE": "Latest provision",
+      "OPEN_PROVISIONS": "Open provisions",
+      "COVERAGE": "Coverage",
+      "REVIEWED_BY_AT": "Reviewed by {{by}} on {{at}}",
+      "NOT_REVIEWED": "Not reviewed by the Finance Manager yet.",
+      "DEFINITIONS": "KPI definitions",
+      "ERRORS": {
+        "DATE_INVALID": "Invalid dates: YYYY-MM-DD format.",
+        "RANGE_ORDER": "The start date must be before the end date.",
+        "RANGE_MAX": "Period of at most {{max}} months.",
+        "EXPORT_MAX_DAYS": "Receipts and write-offs: at most {{maxDays}} days.",
+        "EXPORT_MAX_PERIODS": "Provisions: at most {{maxPeriods}} months."
+      },
+      "EXPORTS": {
+        "TITLE": "Exports for the accounting firm",
+        "INTRO": "Excel files of the selected entity, each with a summary sheet: validated receipts (receipt date), approved write-offs (decision date), provision runs (months of the period).",
+        "FROM": "From",
+        "TO": "To",
+        "CURRENT_MONTH": "Current month",
+        "PREVIOUS_MONTH": "Previous month",
+        "CHANNEL": "Channel (receipts)",
+        "CHANNEL_HINT": "Applies to the receipts export.",
+        "CHANNEL_ALL": "All channels",
+        "LANG": "File language",
+        "LANG_FR": "French",
+        "LANG_EN": "English",
+        "RECEIPTS": "Receipts (.xlsx)",
+        "WRITEOFFS": "Write-offs (.xlsx)",
+        "PROVISIONS": "Provisions (.xlsx)",
+        "PROVISIONS_HINT": "Provisions: the runs of the months covered by the period."
       }
     }
   }

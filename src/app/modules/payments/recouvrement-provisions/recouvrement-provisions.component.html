@@ -6,8 +6,14 @@
     [title]="'RECOUVREMENT.PROVISIONS.TITLE' | translate"
     [subtitle]="'RECOUVREMENT.PROVISIONS.SUBTITLE' | translate">
     <ng-container pageActions>
-      <!-- TODO FB2 : bouton d'export des provisions quand le lot backend B4 exposera les exports
-           comptables (aucun endpoint d'export des provisions en B1). -->
+      <!-- Export comptable de la période choisie (F.06 WP2F.6) — FACT_EXPORT_ACCOUNTING. -->
+      @if (canExport()) {
+        <daf-button
+          [options]="{ variant: 'secondary', label: 'RECOUVREMENT.PROVISIONS.EXPORT' | translate, iconStart: 'download',
+                       loading: exporting(), disabled: exporting() || !snapshot(),
+                       title: (snapshot() ? '' : ('RECOUVREMENT.PROVISIONS.EXPORT_NONE' | translate)) }"
+          (onClick)="exportProvisions()" />
+      }
       <daf-button
         [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.REFRESH' | translate,
                      iconStart: 'refresh', loading: snapshotLoading() }"

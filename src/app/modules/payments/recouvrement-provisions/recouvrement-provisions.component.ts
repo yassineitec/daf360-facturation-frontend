@@ -29,7 +29,10 @@ import { HeaderPaysService } from '../../../core/header-pays.service';
 import { injectFlagEntity } from '../../../core/flag-entity';
 import { UserStore } from '../../../core/user.store';
 import { ToastService } from '../../../core/toast.service';
+import { ExportService } from '../../../core/export.service';
 import { tableTools } from '../../../shared/table-tools';
+import { RecouvrementReportsService } from '../recouvrement-kpi/recouvrement-reports.service';
+import { EXPORT_PERMISSION, exportFileName, exportParams } from '../recouvrement-kpi/kpi.logic';
 
 /** Ouvrir la fiche de recouvrement d'une facture (route `:id`, payments.routes.ts). */
 const DETAIL_PERMISSIONS = [
@@ -51,8 +54,8 @@ const PAGE_SIZES = [20, 50, 100, 200];
  * Onglet « Taux » : l'éditeur partagé {@link ProvisionRatesComponent}.
  *
  * Entité : une seule à la fois — celle du drapeau de la barre (règle `injectFlagEntity`), ou le
- * sélecteur pour qui en a plusieurs. Export : aucun endpoint de provisions côté backend B1 —
- * TODO FB2 (exports comptables du lot B4).
+ * sélecteur pour qui en a plusieurs. Export (FACT_EXPORT_ACCOUNTING) : l'export comptable des
+ * provisions de la période choisie (`GET /recouvrement/exports/provisions.xlsx`, F.06 WP2F.6).
  */
 @Component({
   selector: 'app-recouvrement-provisions',
@@ -151,6 +154,29 @@ export class RecouvrementProvisionsComponent implements OnInit {
     this.userStore.permissions();
     return DETAIL_PERMISSIONS.some(p => this.userStore.hasPermission(p));
   });
+
+  // ── Export comptable (F.06 phase 2, WP2F.6) ───────────────────────────────
+  private readonly reportsSvc = inject(RecouvrementReportsService);
+  private readonly exportSvc  = inject(ExportService);
+  readonly exporting = signal(false);
+  readonly canExport = computed(() => {
+    this.userStore.permissions();
+    return this.userStore.hasPermission(EXPORT_PERMISSION);
+  });
+
+  /** La période affichée, en .xlsx (feuilles Propositions, Totaux par tranche, Lignes), langue de l'écran. */
+  exportProvisions(): void {
+    const paysId = this.paysId();
+    const period = this.period();
+    if (paysId == null || !period) return;
+    const lang = this.translate.currentLang() === 'en' ? 'en' : 'fr';
+    const day = `${period}-01`;
+    const iso = this.arx().find(p => p.id === paysId)?.isoCode ?? null;
+    this.exportSvc.download(
+      this.reportsSvc.exportFile('provisions', exportParams('provisions', { paysId, from: day, to: day, lang })),
+      exportFileName('provisions', lang, iso, day, day),
+      this.exporting);
+  }
 
   ngOnInit(): void {
     forkJoin({ arx: this.affaireSvc.getArxEntities(), me: this.clientSvc.getMyPays() })

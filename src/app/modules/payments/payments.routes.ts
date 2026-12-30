@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { permissionGuard } from '@khalilrebhiitec/daf360';
 import { PROVISION_READ_PERMISSIONS } from './recouvrement-provisions/provision.logic';
 import { PLAN_READ_PERMISSIONS } from './recouvrement-plans/payment-plan.logic';
+import { KPI_SCREEN_PERMISSIONS } from './recouvrement-kpi/kpi.logic';
 
 /**
  * Le parent `recouvrement` (app.routes.ts) laisse entrer FACT_VIEW_PAYMENT, FACT_MANAGE_PAYMENT
@@ -78,7 +79,16 @@ export const PAYMENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./recouvrement-plans/recouvrement-plans.component').then(m => m.RecouvrementPlansComponent),
   },
-  // Après `reconciliation`, `queue`, `approvals`, `receipts`, `provisions` et `plans` : `:id` capterait le segment sinon.
+  // Indicateurs et exports comptables (F.06 phase 2, WP2F.6) : FACT_VIEW_RECOUVREMENT_KPI (indicateurs,
+  // carte MCR) OU FACT_EXPORT_ACCOUNTING (panneau d'exports) — chaque section revérifie la sienne.
+  {
+    path: 'kpi',
+    canActivate: [permissionGuard],
+    data: { permissions: KPI_SCREEN_PERMISSIONS },
+    loadComponent: () =>
+      import('./recouvrement-kpi/recouvrement-kpi.component').then(m => m.RecouvrementKpiComponent),
+  },
+  // Après `reconciliation`, `queue`, `approvals`, `receipts`, `provisions`, `plans`, `kpi` et `import` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
   // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {
