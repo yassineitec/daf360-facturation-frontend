@@ -3,6 +3,7 @@ import en from '../../../../../public/i18n/en.json';
 import {
   MT103_SOURCES, REFUSAL_TITLES, confidenceView, mt103SourceKey,
 } from './match.logic';
+import { agingRange } from './unmatched-aging.logic';
 
 /**
  * Textes de l'écran de rapprochement ajoutés par le lot P3-F1b (F.06 phase 3, WP3.5) : chaque clé existe en
@@ -40,7 +41,7 @@ function expectBoth(keys: readonly string[]): void {
 /** Espaces de noms ajoutés par le lot P3-F1b. */
 const P3F1B_NAMESPACES = [
   'PAYMENTS.RECON.MATCH', 'PAYMENTS.RECON.REFUSAL', 'PAYMENTS.RECON.MT103_SOURCE', 'PAYMENTS.RECON.TX',
-  'PAYMENTS.RECON.IMPORT_MATCH',
+  'PAYMENTS.RECON.IMPORT_MATCH', 'PAYMENTS.RECON.AGING',
 ];
 
 describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
@@ -93,5 +94,18 @@ describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
       'PAYMENTS.BANK_ACCOUNTS.PICKER.LINKED',
     ]);
     expect(params(at(fr, 'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_SHORT') as string)).toEqual(['value']);
+  });
+
+  it('every text of the unmatched aging card exists, with the parameters the rules pass', () => {
+    const bounded = agingRange(8, 30);
+    const open = agingRange(91, null);
+    expectBoth([
+      bounded.labelKey, open.labelKey,
+      ...['LINES', 'OLDEST', 'COL_AGE', 'COL_LINES', 'COL_AMOUNT', 'BAR_TITLE', 'CURRENCY_TITLE', 'HINT', 'AS_OF']
+        .map(k => `PAYMENTS.RECON.AGING.${k}`),
+      'PAYMENTS.RECON.UNMATCHED_TITLE',
+    ]);
+    expect(params(at(fr, bounded.labelKey) as string)).toEqual(Object.keys(bounded.labelParams).sort());
+    expect(params(at(en, open.labelKey) as string)).toEqual(Object.keys(open.labelParams).sort());
   });
 });

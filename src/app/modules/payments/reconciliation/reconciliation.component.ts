@@ -10,7 +10,6 @@ import { TransactionTableComponent } from './transaction-table.component';
 import { ManualTransactionModalComponent } from './manual-transaction-modal.component';
 import { newestFirst } from '../../../shared/table-tools';
 import { PermissionDirective } from '../../../shared/permission.directive';
-import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { ButtonComponent, DrawerComponent } from '@khalilrebhiitec/daf360';
@@ -20,6 +19,7 @@ import type { HistoryEntry } from '../../../shared/history/history-table.compone
 import { ExportService } from '../../../core/export.service';
 import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
 import { importMatchingView } from './match.logic';
+import { UnmatchedAgingComponent } from './unmatched-aging.component';
 import { formatPercent } from '../recouvrement-format';
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
@@ -43,7 +43,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-reconciliation',
-  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent, BankStrategyBadgeComponent],
+  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent, BankStrategyBadgeComponent, UnmatchedAgingComponent],
   // Conversion du P&L : chaque transaction (tableau et fenêtres de rapprochement, enfants de ce
   // composant) au taux moyen de son mois, les factures au mois d'émission ; la synthèse des
   // non-rapprochés est convertie par le serveur.

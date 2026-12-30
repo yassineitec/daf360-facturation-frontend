@@ -1782,7 +1782,7 @@
       "ACTIONS_TITLE": "Rapprocher",
       "ACTIONS_TEXT": "Sur une proposition : « Confirmer » enregistre un paiement du montant du virement sur la facture proposée, « Partiel » n'en affecte qu'une partie, « Rejeter » écarte la proposition. Sur une opération non rapprochée : « Rapprocher » (choisir la facture vous-même), « Partiel » ou « Acompte ». Une opération traitée ne se défait pas.",
       "UNMATCHED_TITLE": "Virements non rapprochés",
-      "UNMATCHED_TEXT": "Le total des opérations encore « Non rapproché », par ancienneté (0 – 30 j, 31 – 60 j, 61 – 90 j, > 90 j) depuis leur date de valeur.",
+      "UNMATCHED_TEXT": "Le total des opérations encore « Non rapproché », par ancienneté depuis la date de l'opération (0 – 7 j, 8 – 30 j, 31 – 60 j, 61 – 90 j, > 90 j) : nombre de lignes, total converti et, quand plusieurs devises se mêlent, les montants d'origine. L'âge de la plus ancienne ligne est rappelé en tête.",
       "END_TITLE": "Besoin d'aide ?",
       "END_TEXT": "Relancez ce guide à tout moment depuis « Aide & guides », en bas du menu, ou posez votre question à l'assistant."
     },
@@ -8041,6 +8041,19 @@
         "TOLERANCE_TITLE": "Écart de montant admis entre l'opération et le reste dû de la facture : celui du compte, sinon celui de l'entité (0,5 % par défaut).",
         "NO_ACCOUNT_SHORT": "Sans compte",
         "TOLERANCE_SHORT": "± {{value}}"
+      },
+      "AGING": {
+        "RANGE": "{{min}} – {{max}} j",
+        "OPEN": "> {{after}} j",
+        "LINES": "{{count}} ligne(s) non rapprochée(s)",
+        "OLDEST": "la plus ancienne : {{days}} j",
+        "COL_AGE": "Ancienneté",
+        "COL_LINES": "Lignes",
+        "COL_AMOUNT": "Montant",
+        "BAR_TITLE": "{{count}} ligne(s) — {{pct}} % des lignes non rapprochées",
+        "CURRENCY_TITLE": "{{count}} ligne(s) en {{currency}} — montant d'origine, sans conversion",
+        "HINT": "Lignes au statut « Non rapproché », âge compté depuis la date de l'opération ; totaux convertis au taux moyen du mois de chaque opération.",
+        "AS_OF": "Âges au {{date}}."
       }
     },
     "STATUT": {

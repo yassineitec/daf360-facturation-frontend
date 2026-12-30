@@ -97,47 +97,7 @@
 
 .summary-card {}
 
-.summary-total {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 0.875rem;
-}
-
-.aging-buckets {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
-}
-
-.bucket {
-  border-radius: 6px;
-  padding: 0.625rem 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  border: 1px solid rgba(0,0,0,0.06);
-}
-
-.bucket-label {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #64748b;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.bucket-count {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.bucket-amount {
-  font-size: 0.75rem;
-  color: #475569;
-  font-weight: 500;
-}
+/* Tranches d'ancienneté : voir app-unmatched-aging (F.06 phase 3, WP3.2). */
 
 // ── Import history ────────────────────────────────────────────────────────────
 

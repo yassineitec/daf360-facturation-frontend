@@ -1782,7 +1782,7 @@
       "ACTIONS_TITLE": "Matching",
       "ACTIONS_TEXT": "On a proposal: « Confirmer » records a payment of the transfer amount on the proposed invoice, « Partiel » assigns only part of it, « Rejeter » discards the proposal. On an unmatched operation: « Rapprocher » (pick the invoice yourself), « Partiel » or « Acompte ». A processed operation cannot be undone.",
       "UNMATCHED_TITLE": "Unmatched transfers",
-      "UNMATCHED_TEXT": "The total of operations still « Unmatched », by age (0 – 30 d, 31 – 60 d, 61 – 90 d, > 90 d) since their value date.",
+      "UNMATCHED_TEXT": "The total of operations still “Unmatched”, by age since the transaction date (0–7 d, 8–30 d, 31–60 d, 61–90 d, > 90 d): number of lines, converted total and, when several currencies mix, the original amounts. The age of the oldest line is shown at the top.",
       "END_TITLE": "Need help?",
       "END_TEXT": "Restart this guide at any time from « Help & guides » at the bottom of the menu, or ask the assistant."
     },
@@ -8041,6 +8041,19 @@
         "TOLERANCE_TITLE": "Amount gap allowed between the transaction and the invoice's remaining due: the account's, otherwise the entity's (0.5% by default).",
         "NO_ACCOUNT_SHORT": "No account",
         "TOLERANCE_SHORT": "± {{value}}"
+      },
+      "AGING": {
+        "RANGE": "{{min}}–{{max}} d",
+        "OPEN": "> {{after}} d",
+        "LINES": "{{count}} unmatched line(s)",
+        "OLDEST": "oldest: {{days}} d",
+        "COL_AGE": "Age",
+        "COL_LINES": "Lines",
+        "COL_AMOUNT": "Amount",
+        "BAR_TITLE": "{{count}} line(s) — {{pct}}% of the unmatched lines",
+        "CURRENCY_TITLE": "{{count}} line(s) in {{currency}} — original amount, not converted",
+        "HINT": "Lines with status “Unmatched”, age counted from the transaction date; totals converted at the average rate of each transaction's month.",
+        "AS_OF": "Ages as of {{date}}."
       }
     },
     "STATUT": {
