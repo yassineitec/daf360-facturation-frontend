@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { forkJoin } from 'rxjs';
+import { forkJoin, skip } from 'rxjs';
 import {
   ButtonComponent, DafCellDirective, DataTableComponent, FormFieldComponent, MetricCardComponent, ModalService,
   PageComponent, PageHeaderComponent, PaginationComponent, SectionCardComponent, SelectComponent, TabsComponent,
@@ -15,7 +15,7 @@ import { ProvisionService } from './provision.service';
 import type { ProvisionBucketTotal, ProvisionLine, ProvisionRunDto, ProvisionSnapshotDto } from './provision.model';
 import {
   PROVISION_LINE_BUCKETS, SPECIAL_PROVISION_BUCKETS, lineAgeBucket, periodLabel, periodOptions, periodToReview,
-  pickEntity, provisionBucketLabel, provisionReviewActions, provisionRunStatusView, scopedEntities,
+  pickEntity, provisionBucketLabel, provisionLinkFromParams, provisionReviewActions, provisionRunStatusView, scopedEntities,
 } from './provision.logic';
 import { ProvisionRatesComponent } from './provision-rates.component';
 import { TEXT_MAX, receivableLabelKey } from '../recouvrement-approvals/recouvrement-case.logic';
@@ -54,7 +54,8 @@ const PAGE_SIZES = [20, 50, 100, 200];
  * Onglet « Taux » : l'éditeur partagé {@link ProvisionRatesComponent}.
  *
  * Entité : une seule à la fois — celle du drapeau de la barre (règle `injectFlagEntity`), ou le
- * sélecteur pour qui en a plusieurs. Export (FACT_EXPORT_ACCOUNTING) : l'export comptable des
+ * sélecteur pour qui en a plusieurs. `?paysId=&period=` (lien d'une notification PROVISION_REVIEW_DUE,
+ * F.06 WP2F.8) ouvre cette entité et cette période. Export (FACT_EXPORT_ACCOUNTING) : l'export comptable des
  * provisions de la période choisie (`GET /recouvrement/exports/provisions.xlsx`, F.06 WP2F.6).
  */
 @Component({
@@ -178,21 +179,47 @@ export class RecouvrementProvisionsComponent implements OnInit {
       this.exporting);
   }
 
+  /** Période demandée par un lien, appliquée au prochain chargement des propositions. */
+  private pendingPeriod: string | null = null;
+
   ngOnInit(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const link = provisionLinkFromParams(q.get('paysId'), q.get('period'));
     forkJoin({ arx: this.affaireSvc.getArxEntities(), me: this.clientSvc.getMyPays() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(({ arx, me }) => {
         this.arx.set(arx ?? []);
         this.ownPaysId.set(me ?? 0);
-        const pick = pickEntity(this.entities().map(e => e.id), this.flagEntity() || me);
+        const ids = this.entities().map(e => e.id);
+        const linked = link?.paysId != null && ids.includes(link.paysId) ? link.paysId : null;
+        const pick = pickEntity(ids, linked ?? (this.flagEntity() || me));
         if (pick == null) {
           this.firstLoad.set(false);
           this.error.set(this.translate.instant('RECOUVREMENT.PROVISIONS.NO_ENTITY'));
           return;
         }
         this.paysId.set(pick);
+        this.pendingPeriod = link?.period && (link.paysId == null || link.paysId === pick) ? link.period : null;
         this.loadPeriods(true);
+        this.followLinks();
       });
+  }
+
+  /** Une notification ouverte alors que l'écran est déjà affiché : même composant, nouveaux paramètres. */
+  private followLinks(): void {
+    this.route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const link = provisionLinkFromParams(params.get('paysId'), params.get('period'));
+      if (!link) return;
+      const ids = this.entities().map(e => e.id);
+      const target = link.paysId != null && ids.includes(link.paysId) ? link.paysId : this.paysId();
+      if (target == null) return;
+      if (target !== this.paysId()) {
+        this.pendingPeriod = link.period;
+        this.selectEntity(target);
+      } else if (link.period && link.period !== this.period()) {
+        this.onPeriodChange([link.period]);
+      }
+    });
   }
 
   onEntityChange(values: string[]): void {
@@ -225,7 +252,8 @@ export class RecouvrementProvisionsComponent implements OnInit {
         if (paysId !== this.paysId()) return;
         this.periods.set(runs ?? []);
         if (choose || !this.period()) {
-          this.period.set(periodToReview(runs ?? [], new Date()));
+          this.period.set(this.pendingPeriod ?? periodToReview(runs ?? [], new Date()));
+          this.pendingPeriod = null;
           this.bucket.set('');
           this.page.set(0);
         }

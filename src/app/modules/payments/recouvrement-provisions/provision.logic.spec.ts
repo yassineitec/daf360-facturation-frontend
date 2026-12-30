@@ -1,6 +1,6 @@
 import {
   PROVISION_BUCKETS, PROVISION_LINE_BUCKETS, changedRateCodes, checkRateDraft, isPeriod, lineAgeBucket, parseRate,
-  periodLabel, periodOptions, periodToReview, pickEntity, provisionBucketLabel, provisionBucketRank,
+  periodLabel, periodOptions, periodToReview, pickEntity, provisionBucketLabel, provisionBucketRank, provisionLinkFromParams,
   provisionReviewActions, provisionRunStatusView, rateChangeError, rateError, rateRequestActions, ratesRecord,
   sameRates, scopedEntities, shiftPeriod, sortByProvisionBucket,
 } from './provision.logic';
@@ -126,6 +126,14 @@ describe('provision logic', () => {
       expect(periodLabel('2026-12', 'fr')).toBe('Décembre 2026');
       expect(periodLabel('2026-12', 'en')).toBe('December 2026');
       expect(periodLabel('nope', 'fr')).toBe('nope');
+    });
+
+    it('provisionLinkFromParams reads a PROVISION_REVIEW_DUE deep link (entity, period), ignoring garbage', () => {
+      expect(provisionLinkFromParams('53', '2026-11')).toEqual({ paysId: 53, period: '2026-11' });
+      expect(provisionLinkFromParams(null, '2026-11')).toEqual({ paysId: null, period: '2026-11' });
+      expect(provisionLinkFromParams('53', '2026-13')).toEqual({ paysId: 53, period: null });
+      expect(provisionLinkFromParams('x', null)).toBeNull();
+      expect(provisionLinkFromParams(null, null)).toBeNull();
     });
   });
 

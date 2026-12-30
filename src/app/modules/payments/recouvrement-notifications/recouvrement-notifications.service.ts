@@ -3,9 +3,22 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
-/** Occasions de notification (RecouvrementNotificationType côté serveur). */
+/**
+ * Occasions de notification (RecouvrementNotificationType côté serveur) — phase 1, puis phase 2
+ * (V194 provisions, V198 plans et sauts d'étape, V201 MCR, V202 contentieux et pertes).
+ */
 export type RecouvrementNotificationType =
-  'DUE_TOMORROW' | 'STEP_DUE' | 'DISPUTE_OPENED' | 'DISPUTE_RESOLVED' | 'RECEIPT_RECORDED';
+  | 'DUE_TOMORROW' | 'STEP_DUE' | 'DISPUTE_OPENED' | 'DISPUTE_RESOLVED' | 'RECEIPT_RECORDED'
+  | 'PROVISION_REVIEW_DUE' | 'PAYMENT_PLAN_INSTALMENT_MISSED' | 'OVERRIDE_REQUESTED' | 'OVERRIDE_DECIDED' | 'MCR_DRIFT'
+  | 'CONTENTIOUS_REQUESTED' | 'CONTENTIOUS_APPROVED' | 'CONTENTIOUS_REJECTED' | 'WRITE_OFF_REQUESTED' | 'WRITE_OFF_DECIDED';
+
+/**
+ * Cible d'un lien profond (NotificationTarget, V202) ; l'identifiant est un id, ou « pays:AAAA-MM »
+ * (PROVISION_PERIOD) / « pays:AAAA-MM-JJ » (MCR).
+ */
+export type RecouvrementNotificationTargetType =
+  | 'INVOICE' | 'DUNNING_EVENT' | 'DISPUTE_CASE' | 'PAYMENT' | 'PAYMENT_PLAN' | 'OVERRIDE_REQUEST'
+  | 'WRITE_OFF_REQUEST' | 'CONTENTIOUS_REQUEST' | 'PROVISION_PERIOD' | 'MCR';
 
 /** Une ligne de la boîte (RecouvrementNotificationDto). */
 export interface RecouvrementNotification {
@@ -16,8 +29,11 @@ export interface RecouvrementNotification {
   dunningEventId: number | null;
   title: string | null;
   message: string | null;
-  /** `/finance/recouvrement/{invoiceId}` ou `/finance/recouvrement/queue?event={id}`. */
+  /** Route enregistrée par le serveur (`/finance/recouvrement/…`) — repli des lignes sans cible. */
   link: string | null;
+  /** Phase 2 (V202) : quoi ouvrir — voir `notificationDeepLink` ; `null` sur une ligne ancienne. */
+  targetType?: RecouvrementNotificationTargetType | string | null;
+  targetId?: string | null;
   isRead: boolean;
   readAt: string | null;
   createdAt: string | null;

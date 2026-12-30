@@ -10719,7 +10719,18 @@
         "STEP_DUE": "Relance à traiter",
         "DISPUTE_OPENED": "Litige ouvert",
         "DISPUTE_RESOLVED": "Litige résolu",
-        "RECEIPT_RECORDED": "Encaissement validé"
+        "RECEIPT_RECORDED": "Encaissement validé",
+        "PROVISION_REVIEW_DUE": "Provisions à revoir",
+        "PAYMENT_PLAN_INSTALMENT_MISSED": "Échéance de plan manquée",
+        "OVERRIDE_REQUESTED": "Saut d'étape à approuver",
+        "OVERRIDE_DECIDED": "Saut d'étape décidé",
+        "MCR_DRIFT": "MCR au-dessus du seuil",
+        "CONTENTIOUS_REQUESTED": "Contentieux à approuver",
+        "CONTENTIOUS_APPROVED": "Contentieux approuvé",
+        "CONTENTIOUS_REJECTED": "Contentieux refusé",
+        "WRITE_OFF_REQUESTED": "Passage en perte à approuver",
+        "WRITE_OFF_DECIDED": "Passage en perte décidé",
+        "OTHER": "Notification"
       }
     },
     "RECEIVABLE": {

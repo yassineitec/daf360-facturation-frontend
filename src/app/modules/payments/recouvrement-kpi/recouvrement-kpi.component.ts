@@ -102,6 +102,15 @@ export class RecouvrementKpiComponent implements OnInit {
     return mcrFocusFromParams(q?.get('mcr'), q?.get('paysId'))?.date ?? null;
   });
 
+  /** Lien d'une alerte MCR ouvert alors que la vue est affichée : on passe à l'entité du lien. */
+  private readonly followLink = effect(() => {
+    const linked = Number(this.queryParams()?.get('paysId'));
+    untracked(() => {
+      if (this.firstLoad() || !Number.isInteger(linked) || linked <= 0 || linked === this.paysId()) return;
+      if (this.entities().some(e => e.id === linked)) this.selectEntity(linked);
+    });
+  });
+
   /** Drapeaux changés : on passe à la nouvelle entité si elle est proposée. */
   private readonly followFlags = effect(() => {
     const preferred = this.flagEntity();

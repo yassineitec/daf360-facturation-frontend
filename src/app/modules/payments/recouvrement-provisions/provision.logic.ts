@@ -163,6 +163,18 @@ export function isPeriod(p: string | null | undefined): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(p ?? '');
 }
 
+/**
+ * `?paysId=…&period=AAAA-MM` — lien d'une notification PROVISION_REVIEW_DUE (cible « pays:AAAA-MM ») ;
+ * `null` quand rien n'est exploitable.
+ */
+export function provisionLinkFromParams(paysId: string | null | undefined, period: string | null | undefined):
+  { paysId: number | null; period: string | null } | null {
+  const n = Number(paysId);
+  const p = paysId != null && Number.isInteger(n) && n > 0 ? n : null;
+  const per = isPeriod(period) ? period! : null;
+  return p || per ? { paysId: p, period: per } : null;
+}
+
 /** Période d'une date (jour local). */
 export function periodOf(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

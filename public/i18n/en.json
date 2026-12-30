@@ -10737,7 +10737,18 @@
         "STEP_DUE": "Reminder to handle",
         "DISPUTE_OPENED": "Dispute opened",
         "DISPUTE_RESOLVED": "Dispute resolved",
-        "RECEIPT_RECORDED": "Receipt validated"
+        "RECEIPT_RECORDED": "Receipt validated",
+        "PROVISION_REVIEW_DUE": "Provisions to review",
+        "PAYMENT_PLAN_INSTALMENT_MISSED": "Payment plan instalment missed",
+        "OVERRIDE_REQUESTED": "Step skip to approve",
+        "OVERRIDE_DECIDED": "Step skip decided",
+        "MCR_DRIFT": "MCR above threshold",
+        "CONTENTIOUS_REQUESTED": "Contentious to approve",
+        "CONTENTIOUS_APPROVED": "Contentious approved",
+        "CONTENTIOUS_REJECTED": "Contentious rejected",
+        "WRITE_OFF_REQUESTED": "Write-off to approve",
+        "WRITE_OFF_DECIDED": "Write-off decided",
+        "OTHER": "Notification"
       }
     },
     "RECEIVABLE": {

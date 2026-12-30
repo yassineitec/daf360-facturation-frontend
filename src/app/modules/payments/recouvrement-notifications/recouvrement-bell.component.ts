@@ -6,10 +6,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
 import { filter } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import {
-  RecouvrementNotification, RecouvrementNotificationsService, notificationTarget,
-} from './recouvrement-notifications.service';
+import { RecouvrementNotification, RecouvrementNotificationsService } from './recouvrement-notifications.service';
+import { notificationDeepLink, notificationTypeView } from './notification-links.logic';
 import { FinancePaths } from '../../../core/finance-paths';
+import { UserStore } from '../../../core/user.store';
 
 /** Rafraîchissement du compteur. */
 export const BELL_POLL_MS = 60_000;
@@ -80,17 +80,22 @@ export function badgeText(count: number): string {
           } @else if (!items().length) {
             <p class="px-3 py-4 text-[13px] text-on-surface-variant">{{ 'RECOUVREMENT.NOTIFICATIONS.EMPTY' | translate }}</p>
           } @else {
-            @for (n of items(); track n.id) {
-              <button type="button" (click)="openItem(n)"
+            @for (row of rows(); track row.n.id) {
+              <!-- Libellé du type traduit (FR / EN) ; le texte du serveur dessous ; lien profond par la cible. -->
+              <button type="button" (click)="openItem(row.n)" [attr.title]="row.n.title || null"
                       class="flex w-full items-start gap-2 px-3 py-2 text-start transition-colors hover:bg-surface-container/60 cursor-pointer">
-                <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" [class]="n.isRead ? 'bg-transparent' : 'bg-teal'"></span>
+                <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" [class]="row.n.isRead ? 'bg-transparent' : 'bg-teal'"></span>
+                <span class="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-on-surface-variant" aria-hidden="true">{{ row.icon }}</span>
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate text-[13px]" [class]="n.isRead ? 'text-on-surface-variant' : 'font-semibold text-on-surface'">{{ n.title || ('RECOUVREMENT.NOTIFICATIONS.TYPE.' + n.type | translate) }}</span>
-                  @if (n.message) {
-                    <span class="line-clamp-2 text-[12px] text-on-surface-variant">{{ n.message }}</span>
+                  <span class="truncate text-[13px]" [class]="row.n.isRead ? 'text-on-surface-variant' : 'font-semibold text-on-surface'">{{ row.labelKey | translate }}</span>
+                  @if (row.n.message || row.n.title) {
+                    <span class="line-clamp-2 text-[12px] text-on-surface-variant">{{ row.n.message || row.n.title }}</span>
                   }
-                  <span class="text-[11px] text-outline">{{ timeOf(n) }}</span>
+                  <span class="text-[11px] text-outline">{{ timeOf(row.n) }}</span>
                 </span>
+                @if (row.linked) {
+                  <span class="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-outline" aria-hidden="true">chevron_right</span>
+                }
               </button>
             }
           }
@@ -130,6 +135,7 @@ export class RecouvrementBellComponent implements OnInit {
   private readonly host       = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document   = inject(DOCUMENT);
+  private readonly userStore  = inject(UserStore);
 
   readonly variant = input<'row' | 'icon'>('row');
   /** Interroge le serveur périodiquement. Défaut : oui pour `row`, non pour `icon`. */
@@ -141,6 +147,15 @@ export class RecouvrementBellComponent implements OnInit {
   readonly error   = signal(false);
   readonly busy    = signal(false);
   readonly items   = signal<RecouvrementNotification[]>([]);
+
+  /** Chaque ligne avec son libellé traduit, son icône et l'existence d'un lien profond (F.06 WP2F.8). */
+  readonly rows = computed(() => {
+    this.userStore.permissions();
+    return this.items().map(n => {
+      const view = notificationTypeView(n.type);
+      return { n, labelKey: view.key, icon: view.icon, linked: this.linkOf(n) != null };
+    });
+  });
 
   readonly unread = this.svc.unreadCount;
   readonly badge  = computed(() => badgeText(this.unread()));
@@ -208,15 +223,21 @@ export class RecouvrementBellComponent implements OnInit {
     return relativeTime(n.createdAt, this.translate.currentLang());
   }
 
-  /** Marque lue (sans attendre la réponse pour naviguer) puis ouvre le lien. */
+  /** Le lien profond d'une notification (cible V202, sinon l'ancienne route) ; `null` = rien à ouvrir. */
+  private linkOf(n: RecouvrementNotification): string | null {
+    return notificationDeepLink(n, { root: this.paths.root(), has: c => this.userStore.hasPermission(c) });
+  }
+
+  /** Marque lue (sans attendre la réponse pour naviguer) puis ouvre le lien ; sans lien, la liste reste ouverte. */
   openItem(n: RecouvrementNotification): void {
     if (!n.isRead) {
       this.items.update(list => list.map(i => i.id === n.id ? { ...i, isRead: true } : i));
       this.svc.markRead(n.id).subscribe({ error: () => {} });
     }
-    const url = notificationTarget(n.link, this.paths.root());
+    const url = this.linkOf(n);
+    if (!url) return;
     this.open.set(false);
-    if (url) this.router.navigateByUrl(url);
+    this.router.navigateByUrl(url);
   }
 
   markAllRead(): void {
