@@ -21,7 +21,7 @@ import { ProvisionRatesComponent } from './provision-rates.component';
 import { TEXT_MAX, receivableLabelKey } from '../recouvrement-approvals/recouvrement-case.logic';
 import { pageCount } from '../recouvrement-approvals/recouvrement-approvals.logic';
 import { formatDate } from '../payments-display';
-import { formatNativeAmount, formatPercent } from '../recouvrement-format';
+import { formatNativeAmount, formatPercent, serverMessage } from '../recouvrement-format';
 import { AffaireService } from '../../affaires/affaire.service';
 import type { PaysRefDto } from '../../affaires/affaire.model';
 import { ClientService } from '../../clients/client.service';
@@ -267,7 +267,7 @@ export class RecouvrementProvisionsComponent implements OnInit {
         this.firstLoad.set(false);
         this.error.set(err instanceof HttpErrorResponse && err.status === 403
           ? this.translate.instant('RECOUVREMENT.PROVISIONS.FORBIDDEN_ENTITY')
-          : err?.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISIONS.LOAD_ERROR'));
+          : serverMessage(err, this.translate.instant('RECOUVREMENT.PROVISIONS.LOAD_ERROR')));
       },
     });
   }
@@ -291,7 +291,7 @@ export class RecouvrementProvisionsComponent implements OnInit {
         this.snapshot.set(null);
         this.snapshotMissing.set(status === 404);
         this.snapshotError.set(status === 404 ? null
-          : err?.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISIONS.LOAD_ERROR'));
+          : serverMessage(err, this.translate.instant('RECOUVREMENT.PROVISIONS.LOAD_ERROR')));
         this.snapshotLoading.set(false);
       },
     });
@@ -534,11 +534,11 @@ export class RecouvrementProvisionsComponent implements OnInit {
         this.busy.set(false);
         // 409 : la période a été revue entre-temps — figée, le message du serveur le dit.
         if (err instanceof HttpErrorResponse && err.status === 409) {
-          this.toast.warning(err.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISIONS.FROZEN'));
+          this.toast.warning(serverMessage(err, this.translate.instant('RECOUVREMENT.PROVISIONS.FROZEN')));
           this.loadPeriods(false);
           return;
         }
-        this.toast.error(err?.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISIONS.RUN_ERROR'));
+        this.toast.error(serverMessage(err, this.translate.instant('RECOUVREMENT.PROVISIONS.RUN_ERROR')));
       },
     });
   }
@@ -589,7 +589,7 @@ export class RecouvrementProvisionsComponent implements OnInit {
       },
       error: err => {
         this.busy.set(false);
-        this.reviewError.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISIONS.REVIEW_ERROR'));
+        this.reviewError.set(serverMessage(err, this.translate.instant('RECOUVREMENT.PROVISIONS.REVIEW_ERROR')));
       },
     });
   }

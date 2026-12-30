@@ -16,7 +16,7 @@ import { REQUEST_BADGE, RATIONALE_MIN, TEXT_MAX, rejectNoteError } from '../reco
 import { asSection } from '../recouvrement-approvals/recouvrement-case.service';
 import type { SectionResult } from '../recouvrement-approvals/recouvrement-case.model';
 import { formatDate } from '../payments-display';
-import { formatPercent } from '../recouvrement-format';
+import { formatPercent, serverMessage } from '../recouvrement-format';
 import { UserStore } from '../../../core/user.store';
 import { ToastService } from '../../../core/toast.service';
 
@@ -101,7 +101,7 @@ export class ProvisionRatesComponent {
       error: err => {
         if (paysId !== this.paysId()) return;
         this.rates.set(null);
-        this.error.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISION_RATES.ERRORS.LOAD'));
+        this.error.set(serverMessage(err, this.translate.instant('RECOUVREMENT.PROVISION_RATES.ERRORS.LOAD')));
         this.loading.set(false);
       },
     });
@@ -231,7 +231,7 @@ export class ProvisionRatesComponent {
       },
       error: e => {
         this.saving.set(false);
-        this.editorError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.PROVISION_RATES.ERRORS.SAVE'));
+        this.editorError.set(serverMessage(e, this.translate.instant('RECOUVREMENT.PROVISION_RATES.ERRORS.SAVE')));
       },
     });
   }
@@ -292,7 +292,7 @@ export class ProvisionRatesComponent {
       // Quatre yeux, demande déjà décidée… : le message du serveur s'affiche tel quel.
       error: e => {
         this.decisionBusy.set(false);
-        this.decisionError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.APPROVALS.ACTION_ERROR'));
+        this.decisionError.set(serverMessage(e, this.translate.instant('RECOUVREMENT.APPROVALS.ACTION_ERROR')));
       },
     });
   }
@@ -312,7 +312,7 @@ export class ProvisionRatesComponent {
             m.close();
             this.svc.cancelRequest(request.id).subscribe({
               next: () => { this.toast.success(t('RECOUVREMENT.CASE.SUCCESS.CANCELLED')); this.load(); },
-              error: e => this.toast.error(e?.error?.message ?? t('RECOUVREMENT.APPROVALS.ACTION_ERROR')),
+              error: e => this.toast.error(serverMessage(e, t('RECOUVREMENT.APPROVALS.ACTION_ERROR'))),
             });
           } },
       ],

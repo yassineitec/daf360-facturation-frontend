@@ -19,6 +19,7 @@ import { ToastService } from '../../../core/toast.service';
 import { formatDate } from '../payments-display';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 import { saveBlob } from '../../../shared/blob-download';
+import { serverMessage } from '../recouvrement-format';
 
 /** Ouvrir la fiche de recouvrement d'une facture (route `:id`, payments.routes.ts). */
 const DETAIL_PERMISSIONS = [
@@ -101,7 +102,7 @@ export class RecouvrementReceiptsComponent implements OnInit {
         this.firstLoad.set(false);
       },
       error: err => {
-        this.error.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.RECEIPTS.INBOX.LOAD_ERROR'));
+        this.error.set(serverMessage(err, this.translate.instant('RECOUVREMENT.RECEIPTS.INBOX.LOAD_ERROR')));
         this.loading.set(false);
         this.firstLoad.set(false);
       },
@@ -254,7 +255,7 @@ export class RecouvrementReceiptsComponent implements OnInit {
       },
       error: (e: { error?: { message?: string } }) => {
         this.decisionBusy.set(false);
-        this.decisionError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.RECEIPTS.INBOX.ACTION_ERROR'));
+        this.decisionError.set(serverMessage(e, this.translate.instant('RECOUVREMENT.RECEIPTS.INBOX.ACTION_ERROR')));
       },
     });
   }

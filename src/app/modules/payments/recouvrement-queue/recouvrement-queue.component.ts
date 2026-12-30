@@ -35,6 +35,7 @@ import {
   OVERRIDE_REF_MAX, overrideEligibilityView, overrideFormError, overrideRequestActions, tierView,
 } from '../recouvrement-escalation/escalation.logic';
 import { RATIONALE_MIN, TEXT_MAX } from '../recouvrement-approvals/recouvrement-case.logic';
+import { serverMessage } from '../recouvrement-format';
 
 /**
  * La file entière tient en une requête : le serveur la construit de toute façon en mémoire
@@ -144,7 +145,7 @@ export class RecouvrementQueueComponent implements OnInit {
       },
       error: err => {
         this.allRows.set([]);
-        this.error.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.QUEUE.ERROR_LOAD'));
+        this.error.set(serverMessage(err, this.translate.instant('RECOUVREMENT.QUEUE.ERROR_LOAD')));
         this.loading.set(false);
         this.firstLoad.set(false);
       },
@@ -464,7 +465,7 @@ export class RecouvrementQueueComponent implements OnInit {
       error: e => {
         this.overrideBusy.set(false);
         this.overrideField.set(null);
-        this.overrideError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.OVERRIDE.ERRORS.SAVE'));
+        this.overrideError.set(serverMessage(e, this.translate.instant('RECOUVREMENT.OVERRIDE.ERRORS.SAVE')));
       },
     });
   }
@@ -516,7 +517,7 @@ export class RecouvrementQueueComponent implements OnInit {
       },
       error: err => {
         if (this.openingId !== eventId) return;
-        this.detailError.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.QUEUE.PANEL.ERROR_LOAD'));
+        this.detailError.set(serverMessage(err, this.translate.instant('RECOUVREMENT.QUEUE.PANEL.ERROR_LOAD')));
         this.detailLoading.set(false);
         this.openingId = null;
       },
@@ -569,7 +570,7 @@ export class RecouvrementQueueComponent implements OnInit {
       error: err => {
         this.previewLoading.set(false);
         this.draftLang.set(previous);
-        this.toast.error(err?.error?.message ?? this.translate.instant('RECOUVREMENT.QUEUE.PANEL.ERROR_PREVIEW'));
+        this.toast.error(serverMessage(err, this.translate.instant('RECOUVREMENT.QUEUE.PANEL.ERROR_PREVIEW')));
       },
     });
   }
@@ -612,7 +613,7 @@ export class RecouvrementQueueComponent implements OnInit {
       next:  res => { this.busy.set(false); this.handleSendResult(d, res); },
       error: err => {
         this.busy.set(false);
-        this.toast.error(err?.error?.message ?? this.translate.instant('RECOUVREMENT.QUEUE.SEND.ERROR'));
+        this.toast.error(serverMessage(err, this.translate.instant('RECOUVREMENT.QUEUE.SEND.ERROR')));
       },
     });
   }
@@ -653,7 +654,7 @@ export class RecouvrementQueueComponent implements OnInit {
       },
       error: err => {
         this.busy.set(false);
-        this.logError.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.QUEUE.LOG.ERROR'));
+        this.logError.set(serverMessage(err, this.translate.instant('RECOUVREMENT.QUEUE.LOG.ERROR')));
       },
     });
   }

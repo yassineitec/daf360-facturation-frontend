@@ -120,7 +120,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       },
       error: e => {
         this.loading.set(false);
-        this.error.set(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.LOAD'));
+        this.error.set(serverMessage(e, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.LOAD')));
       },
     });
   }
@@ -202,7 +202,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       },
       error: e => {
         this.saving.set(false);
-        this.saveError.set(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.SAVE'));
+        this.saveError.set(serverMessage(e, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.SAVE')));
       },
     });
   }
@@ -260,7 +260,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       error: err => {
         if (paysId !== this.selectedPaysId()) return;
         this.escLoading.set(false);
-        this.escError.set(err?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.LOAD'));
+        this.escError.set(serverMessage(err, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.LOAD')));
       },
     });
   }
@@ -310,7 +310,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       },
       error: e => {
         this.escSaving.set(false);
-        this.escSaveError.set(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.SAVE'));
+        this.escSaveError.set(serverMessage(e, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.SAVE')));
       },
     });
   }
@@ -485,7 +485,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       },
       error: e => {
         this.resyncing.set(false);
-        this.toast.error(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.RESYNC'));
+        this.toast.error(serverMessage(e, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.RESYNC')));
       },
     });
   }

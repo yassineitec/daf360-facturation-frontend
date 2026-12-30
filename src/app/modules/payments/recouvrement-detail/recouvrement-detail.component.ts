@@ -65,7 +65,7 @@ import {
   instalmentStatusView, isoOfDate, nextInstalment, paidCount, planActions, planNotesError, planStatusView, splitEvenly,
 } from '../recouvrement-plans/payment-plan.logic';
 import type { InstalmentDraft } from '../recouvrement-plans/payment-plan.logic';
-import { formatNativeAmount } from '../recouvrement-format';
+import { formatNativeAmount, serverMessage } from '../recouvrement-format';
 import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
 import { communicationHref, overrideDecisionActions, overrideStepLabel } from '../recouvrement-escalation/escalation.logic';
 import { ReceiptService } from '../recouvrement-receipts/receipt.service';
@@ -959,7 +959,7 @@ export class RecouvrementDetailComponent implements OnInit {
       },
       error: e => {
         this.planBusy.set(false);
-        this.planError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.PLAN.ERRORS.SAVE'));
+        this.planError.set(serverMessage(e, this.translate.instant('RECOUVREMENT.PLAN.ERRORS.SAVE')));
       },
     });
   }
@@ -1006,7 +1006,7 @@ export class RecouvrementDetailComponent implements OnInit {
       },
       error: e => {
         this.planBusy.set(false);
-        this.planCancelError.set(e?.error?.message ?? this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR'));
+        this.planCancelError.set(serverMessage(e, this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR')));
       },
     });
   }
@@ -1422,7 +1422,7 @@ export class RecouvrementDetailComponent implements OnInit {
       },
       error: e => {
         this.formBusy.set(false);
-        this.formError.set(e?.error?.message ?? this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR'));
+        this.formError.set(serverMessage(e, this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR')));
       },
     });
   }
@@ -1450,7 +1450,7 @@ export class RecouvrementDetailComponent implements OnInit {
             r.close();
             call().subscribe({
               next: () => { this.toast.success(t('RECOUVREMENT.CASE.SUCCESS.CANCELLED')); this.refreshCase(); },
-              error: e => this.toast.error(e?.error?.message ?? t('PAYMENTS.DETAIL.ACTION_ERROR')),
+              error: e => this.toast.error(serverMessage(e, t('PAYMENTS.DETAIL.ACTION_ERROR'))),
             });
           } },
       ],
@@ -1472,8 +1472,7 @@ export class RecouvrementDetailComponent implements OnInit {
   confirmSuspend(): void {
     this.svc.suspendReminders(this.invoiceId, this.suspendReason().trim() || null).subscribe({
       next:  () => { this.showSuspendForm.set(false); this.refresh(); },
-      error: err => this.actionError.set(err?.error?.message
-        ?? this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR')),
+      error: err => this.actionError.set(serverMessage(err, this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR'))),
     });
   }
 
@@ -1481,8 +1480,7 @@ export class RecouvrementDetailComponent implements OnInit {
     this.actionError.set(null);
     this.svc.reactivateReminders(this.invoiceId).subscribe({
       next:  () => this.refresh(),
-      error: err => this.actionError.set(err?.error?.message
-        ?? this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR')),
+      error: err => this.actionError.set(serverMessage(err, this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR'))),
     });
   }
 
