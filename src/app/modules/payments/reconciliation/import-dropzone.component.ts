@@ -13,6 +13,7 @@ import {
 } from '../bank-accounts/bank-account.logic';
 import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
 import { serverMessage } from '../recouvrement-format';
+import { reconciliationAccess } from './match.logic';
 import { UserStore } from '../../../core/user.store';
 import { FinancePaths } from '../../../core/finance-paths';
 
@@ -61,9 +62,11 @@ const ALLOWED_EXTENSIONS  = ['.ofx', '.xml'];
                 <strong>{{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ONLY_TITLE' | translate }}</strong>
                 {{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ONLY_TEXT' | translate }}
               </p>
-              <button type="button" class="btn-link" (click)="manualEntryRequested.emit()">
-                {{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ENTRY' | translate }}
-              </button>
+              @if (canEnterManually()) {
+                <button type="button" class="btn-link" (click)="manualEntryRequested.emit(selectedAccountId())">
+                  {{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ENTRY' | translate }}
+                </button>
+              }
             </div>
           } @else if (v.currency) {
             <span class="account-hint">{{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.CURRENCY_HINT' | translate: { currency: v.currency } }}</span>
@@ -206,8 +209,8 @@ export class ImportDropzoneComponent {
   private readonly paths        = inject(FinancePaths);
 
   imported = output<ImportSummary>();
-  /** Compte MANUAL_ONLY choisi : l'écran parent ouvre la saisie manuelle. */
-  manualEntryRequested = output<void>();
+  /** Compte MANUAL_ONLY choisi : l'écran parent ouvre la saisie manuelle, ce compte présélectionné. */
+  manualEntryRequested = output<number | null>();
 
   isDragging      = signal(false);
   selectedFile    = signal<File | null>(null);
@@ -223,6 +226,11 @@ export class ImportDropzoneComponent {
     return bankAccountsAccess(code => this.userStore.hasPermission(code));
   });
   readonly canManageAccounts = computed(() => this.access().canManage);
+  /** Saisie manuelle : FACT_MANAGE_PAYMENT, comme le serveur (F.06 phase 3, P3-F1b). */
+  readonly canEnterManually = computed(() => {
+    this.userStore.permissions();
+    return reconciliationAccess(code => this.userStore.hasPermission(code)).canAct;
+  });
 
   /** `hidden` : pas le droit de lire les comptes (ou 403) — l'import reste celui d'avant. */
   readonly accountsState = signal<'hidden' | 'loading' | 'ready' | 'error'>('hidden');

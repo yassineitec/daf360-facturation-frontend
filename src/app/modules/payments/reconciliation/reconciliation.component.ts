@@ -99,6 +99,8 @@ export class ReconciliationComponent implements OnInit {
   errorImports       = signal<string | null>(null);
   errorTx            = signal<string | null>(null);
   showManualModal    = signal(false);
+  /** Compte présélectionné de la saisie manuelle (MANUAL_ONLY choisi à l'import), `null` sinon. */
+  manualPresetAccountId = signal<number | null>(null);
 
   readonly selectedImport = computed(() =>
     this.imports().find(i => i.id === this.selectedImportId()) ?? null
@@ -204,6 +206,12 @@ export class ReconciliationComponent implements OnInit {
       next:  s  => { if (currency === this.summaryCurrencyAsked) this.unmatchedSummary.set(s); },
       error: () => {},
     });
+  }
+
+  /** Saisie manuelle — `accountId` : le compte MANUAL_ONLY choisi à l'import (présélectionné), sinon aucun. */
+  openManualEntry(accountId: number | null): void {
+    this.manualPresetAccountId.set(accountId);
+    this.showManualModal.set(true);
   }
 
   onManualCreated(tx: BankTransaction): void {

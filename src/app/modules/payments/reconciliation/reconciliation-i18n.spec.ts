@@ -4,6 +4,9 @@ import {
   MT103_SOURCES, REFUSAL_TITLES, confidenceView, mt103SourceKey,
 } from './match.logic';
 import { agingRange } from './unmatched-aging.logic';
+import { checkManualTransaction, emptyManualTxForm } from './manual-transaction.logic';
+import type { ManualTxForm } from './manual-transaction.logic';
+import type { BankAccountDto } from '../bank-accounts/bank-account.model';
 
 /**
  * Textes de l'écran de rapprochement ajoutés par le lot P3-F1b (F.06 phase 3, WP3.5) : chaque clé existe en
@@ -41,7 +44,7 @@ function expectBoth(keys: readonly string[]): void {
 /** Espaces de noms ajoutés par le lot P3-F1b. */
 const P3F1B_NAMESPACES = [
   'PAYMENTS.RECON.MATCH', 'PAYMENTS.RECON.REFUSAL', 'PAYMENTS.RECON.MT103_SOURCE', 'PAYMENTS.RECON.TX',
-  'PAYMENTS.RECON.IMPORT_MATCH', 'PAYMENTS.RECON.AGING',
+  'PAYMENTS.RECON.IMPORT_MATCH', 'PAYMENTS.RECON.AGING', 'PAYMENTS.MANUAL_TX',
 ];
 
 describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
@@ -107,5 +110,34 @@ describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
     ]);
     expect(params(at(fr, bounded.labelKey) as string)).toEqual(Object.keys(bounded.labelParams).sort());
     expect(params(at(en, open.labelKey) as string)).toEqual(Object.keys(open.labelParams).sort());
+  });
+
+  it('every text of the manual entry exists, and every error its rules can produce', () => {
+    expectBoth([
+      ...['TITLE', 'INFO', 'DATE', 'AMOUNT', 'CURRENCY', 'REFERENCE', 'REF_PH', 'DESCRIPTION', 'DESC_PH', 'CREATE_BTN', 'ERROR',
+          'ACCOUNT', 'ACCOUNT_NONE', 'ACCOUNT_HINT', 'NO_ACCOUNT', 'ACCOUNTS_ERROR', 'MANUAL_ONLY_INFO', 'CURRENCY_LOCKED',
+          'SOURCE_DOC', 'SOURCE_DOC_PH', 'SOURCE_DOC_HINT', 'PAYER', 'PAYER_PH', 'MT103', 'MT103_HINT', 'ENTERED_BY', 'FOUR_EYES']
+        .map(k => `PAYMENTS.MANUAL_TX.${k}`),
+      'PAYMENTS.BANK_ACCOUNTS.PICKER.LOADING', 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ENTRY',
+      ...['MANUAL_TEXT', 'TRANSACTIONS_TEXT', 'ACTIONS_TEXT', 'UNMATCHED_TEXT'].map(k => `GUIDE.RECONCILIATION.${k}`),
+    ]);
+    const manualOnly = { id: 4, strategy: 'MANUAL_ONLY', currency: 'EGP' } as Pick<BankAccountDto, 'id' | 'strategy' | 'currency'>;
+    const swift = { id: 5, strategy: 'SWIFT_AUTO_MATCH', currency: 'USD' } as Pick<BankAccountDto, 'id' | 'strategy' | 'currency'>;
+    const ok: ManualTxForm = { ...emptyManualTxForm(), transactionDate: '2026-12-15', amount: 10 };
+    const cases: [Partial<ManualTxForm>, Pick<BankAccountDto, 'id' | 'strategy' | 'currency'> | null][] = [
+      [{ transactionDate: '' }, null],
+      [{ amount: 0 }, null],
+      [{ amount: '1.2345' }, null],
+      [{ currency: 'EURO' }, null],
+      [{}, manualOnly],
+      [{ sourceDocumentRef: 'stored:x' }, null],
+      [{ reference: 'r'.repeat(256) }, null],
+      [{ mt103Reference: 'm'.repeat(101) }, swift],
+    ];
+    const keys = new Set(cases.map(([over, acc]) => checkManualTransaction({ ...ok, ...over }, acc).errorKey));
+    expect(keys.has(null)).toBe(false);
+    expect(keys.size).toBe(7);
+    expectBoth([...keys] as string[]);
+    expect(params(at(fr, 'PAYMENTS.MANUAL_TX.ERRORS.TOO_LONG') as string)).toEqual(['max']);
   });
 });
