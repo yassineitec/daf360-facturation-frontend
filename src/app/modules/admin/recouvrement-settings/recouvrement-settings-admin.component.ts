@@ -2,9 +2,10 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, CheckboxComponent, FieldMessageComponent, FormFieldComponent, ModalService, SectionCardComponent,
-  SelectComponent, SelectOption,
+  ButtonComponent, CheckboxComponent, FieldMessageComponent, FormFieldComponent, ModalService, RadioGroupComponent,
+  SectionCardComponent, SelectComponent, SelectOption,
 } from '@khalilrebhiitec/daf360';
+import type { RadioOption } from '@khalilrebhiitec/daf360';
 import { HeaderPaysService } from '../../../core/header-pays.service';
 import { FinancePaths } from '../../../core/finance-paths';
 import { ToastService } from '../../../core/toast.service';
@@ -21,7 +22,11 @@ import {
 import type { EscalationField, EscalationForm, EscalationSettingsDto } from './escalation-settings.logic';
 import { ProvisionRatesComponent } from '../../payments/recouvrement-provisions/provision-rates.component';
 import { McrService } from '../../payments/recouvrement-mcr/mcr.service';
-import type { McrSettingsDto } from '../../payments/recouvrement-mcr/mcr.model';
+import type { McrSettingsDto, McrWipComparisonDto } from '../../payments/recouvrement-mcr/mcr.model';
+import { McrWipComparisonComponent } from '../../payments/recouvrement-mcr/mcr-wip-comparison.component';
+import {
+  MCR_WIP_SOURCES, normalizeWipSource, wipFallbackWarning, wipSourceView,
+} from '../../payments/recouvrement-mcr/mcr-wip.logic';
 import { serverMessage } from '../../payments/recouvrement-format';
 import {
   MCR_GR1_MAX, MCR_LOOKBACK_MAX, MCR_THRESHOLD_MAX, MCR_WIP_FACTOR_MAX, checkMcrSettings, mcrSettingsFormOf,
@@ -42,7 +47,7 @@ import type { McrSettingsField, McrSettingsForm } from './mcr-settings.logic';
   selector: 'app-recouvrement-settings-admin',
   imports: [
     TranslatePipe, ButtonComponent, CheckboxComponent, FieldMessageComponent, FormFieldComponent,
-    SectionCardComponent, SelectComponent, ProvisionRatesComponent,
+    SectionCardComponent, SelectComponent, ProvisionRatesComponent, RadioGroupComponent, McrWipComparisonComponent,
   ],
   host: { class: 'block' },
   templateUrl: './recouvrement-settings-admin.component.html',
@@ -355,6 +360,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
     this.mcrDirty.set(false);
     this.mcrSaveError.set(null);
     this.mcrError.set(null);
+    this.mcrComparison.set(null);
     if (paysId == null) return;
     this.mcrLoading.set(true);
     this.mcrSvc.settings(paysId).subscribe({
@@ -380,6 +386,41 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
 
   setMcrDrift(enabled: boolean): void {
     this.mcrForm.update(f => (f ? { ...f, driftEnabled: enabled, driftThreshold: enabled ? (f.driftThreshold ?? 3) : f.driftThreshold } : f));
+    this.mcrDirty.set(true);
+    this.mcrSaveError.set(null);
+  }
+
+  // ── Source du WIP (F.06 phase 3, WP3.5 — V212) ────────────────────────────
+  // PL_INTERIM (défaut) ou PM_TOOL ; l'outil PM étant indisponible, le MCR retombe alors sur le WIP du P&L
+  // (approché). La comparaison (`GET /mcr/wip-comparison`) suit les paramètres ENREGISTRÉS.
+
+  /** La dernière comparaison chargée pour l'entité (`null` : pas encore, refusée ou en erreur). */
+  readonly mcrComparison = signal<McrWipComparisonDto | null>(null);
+
+  readonly wipSourceOptions = computed<RadioOption[]>(() => {
+    this.translate.currentLang();
+    return MCR_WIP_SOURCES.map(s => {
+      const v = wipSourceView(s);
+      return { value: s, label: this.translate.instant(v.key), hint: this.translate.instant(v.hintKey) };
+    });
+  });
+
+  /** La source montrée : celle du formulaire, sinon celle enregistrée, sinon le défaut (PL_INTERIM). */
+  readonly mcrWipSelected = computed(() => normalizeWipSource(this.mcrForm()?.wipSource ?? this.mcr()?.wipSource));
+
+  /** PM_TOOL choisi et outil PM pas déclaré disponible par le serveur : repli sur le WIP du P&L (approché). */
+  readonly mcrWipWarning = computed(() => wipFallbackWarning(this.mcrWipSelected(), this.mcrComparison()));
+
+  /** La source du formulaire diffère de celle enregistrée : la comparaison ne la reflète qu'après enregistrement. */
+  readonly mcrWipUnsaved = computed(() => {
+    const f = this.mcrForm()?.wipSource;
+    return f != null && normalizeWipSource(f) !== normalizeWipSource(this.mcr()?.wipSource);
+  });
+
+  setMcrWipSource(value: string): void {
+    const source = normalizeWipSource(value);
+    if (source === this.mcrWipSelected() && this.mcrForm()?.wipSource != null) return;
+    this.mcrForm.update(f => (f ? { ...f, wipSource: source } : f));
     this.mcrDirty.set(true);
     this.mcrSaveError.set(null);
   }

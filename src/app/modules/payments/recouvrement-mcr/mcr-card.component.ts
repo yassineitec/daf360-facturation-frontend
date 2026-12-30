@@ -12,6 +12,7 @@ import type { BarChartLegendItem, BarChartOptions, ChipOption, SelectOption } fr
 
 import { McrService } from './mcr.service';
 import type { McrGranularity, McrOverviewDto, McrSnapshotDto } from './mcr.model';
+import { McrWipComparisonComponent } from './mcr-wip-comparison.component';
 import {
   deltaIcon, deltaToneClass, defaultTrendRange, formatRatio, formatRatioDelta, formatRatioTick, mcrCardActions,
   mcrChartVariant, mcrDelta, mcrDriftBadge, mcrDriftState, mcrEntityIds, mcrTrendBars, thresholdChanged, trendRangeError,
@@ -46,7 +47,7 @@ import { ToastService } from '../../../core/toast.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe, SectionCardComponent, SkeletonComponent, ButtonComponent, SelectComponent, FormFieldComponent,
-    ChipGroupComponent, BarChartComponent,
+    ChipGroupComponent, BarChartComponent, McrWipComparisonComponent,
   ],
   host: { class: 'block scroll-mt-4', id: 'mcr' },
   templateUrl: './mcr-card.component.html',
@@ -225,6 +226,17 @@ export class McrCardComponent {
     const month = c.plReferenceMonth ? periodLabel(c.plReferenceMonth, this.translate.currentLang()) : '—';
     return this.t('RECOUVREMENT.MCR.APPROXIMATE_HINT', { month });
   });
+
+  /**
+   * Détail « Source du WIP » (F.06 phase 3) ouvert : la comparaison ne se charge qu'à l'ouverture. Le DTO de
+   * l'instantané ne dit pas quelle source il a utilisée (ni s'il est retombé sur le P&L) : la mention
+   * « approché » n'en parle donc pas.
+   */
+  readonly wipOpen = signal(false);
+
+  onWipToggle(e: Event): void {
+    this.wipOpen.set(!!(e.target as HTMLDetailsElement | null)?.open);
+  }
 
   /** La formule de la spécification, gardée pour comparaison (discrète : infobulle et détail). */
   readonly specText = computed(() => {

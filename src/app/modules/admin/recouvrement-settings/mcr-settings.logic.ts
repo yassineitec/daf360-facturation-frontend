@@ -1,4 +1,5 @@
-import type { McrSettingsDto, UpdateMcrSettingsRequest } from '../../payments/recouvrement-mcr/mcr.model';
+import type { McrSettingsDto, McrWipSource, UpdateMcrSettingsRequest } from '../../payments/recouvrement-mcr/mcr.model';
+import { normalizeWipSource } from '../../payments/recouvrement-mcr/mcr-wip.logic';
 import { parseInteger } from './escalation-settings.logic';
 
 /**
@@ -8,7 +9,9 @@ import { parseInteger } from './escalation-settings.logic';
  * - seuil d'alerte : un ratio strictement positif, 99 999 au plus — ou aucun (alerte désactivée) ;
  * - fenêtre du GR1 moyen : 1 à 12 mois (classeur P&L : 3) ;
  * - facteur WIP : 0 à 10 (classeur : 1), 4 décimales ;
- * - profondeur du WIP : 1 à 36 mois clôturés glissants — ou vide = depuis janvier (classeur).
+ * - profondeur du WIP : 1 à 36 mois clôturés glissants — ou vide = depuis janvier (classeur) ;
+ * - source du WIP (F.06 phase 3, WP3.5 — V212) : PL_INTERIM (défaut) ou PM_TOOL ; envoyée seulement quand elle
+ *   est connue (`null` = inchangée côté serveur : un formulaire sans la source ne la remet jamais à zéro).
  *
  * Les tranches de provision sont fixes (seuls leurs taux se paramètrent, section « Taux de provision »).
  */
@@ -29,9 +32,11 @@ export interface McrSettingsForm {
   wipFactor:         string | number | null;
   /** Vide = WIP depuis janvier. */
   wipLookbackMonths: string | number | null;
+  /** Source du WIP ; `null` / absente = inconnue (serveur de la phase 2) : non envoyée, donc inchangée. */
+  wipSource?:        McrWipSource | null;
 }
 
-export type McrSettingsField = Exclude<keyof McrSettingsForm, 'driftEnabled'>;
+export type McrSettingsField = Exclude<keyof McrSettingsForm, 'driftEnabled' | 'wipSource'>;
 
 /** Le formulaire pré-rempli avec les paramètres de l'entité. */
 export function mcrSettingsFormOf(d: McrSettingsDto): McrSettingsForm {
@@ -41,6 +46,7 @@ export function mcrSettingsFormOf(d: McrSettingsDto): McrSettingsForm {
     gr1WindowMonths: d.gr1WindowMonths,
     wipFactor: d.wipFactor,
     wipLookbackMonths: d.wipLookbackMonths,
+    wipSource: d.wipSource == null ? null : normalizeWipSource(d.wipSource),
   };
 }
 
@@ -92,6 +98,9 @@ export function checkMcrSettings(f: McrSettingsForm): McrSettingsCheck {
   }
   return {
     errorKey: null, field: null,
-    request: { driftThreshold: threshold, gr1WindowMonths: gr1, wipFactor: round4(factor), wipLookbackMonths: lookback },
+    request: {
+      driftThreshold: threshold, gr1WindowMonths: gr1, wipFactor: round4(factor), wipLookbackMonths: lookback,
+      ...(f.wipSource ? { wipSource: normalizeWipSource(f.wipSource) } : {}),
+    },
   };
 }

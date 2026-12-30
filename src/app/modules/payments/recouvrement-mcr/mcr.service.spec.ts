@@ -59,4 +59,24 @@ describe('McrService', () => {
     expect(put.request.body).toEqual(body);
     put.flush({});
   });
+
+  it('PUT carries the WIP source when chosen (phase 3)', () => {
+    const body = { driftThreshold: 3, gr1WindowMonths: 3, wipFactor: 1, wipLookbackMonths: null, wipSource: 'PM_TOOL' as const };
+    service.updateSettings(53, body).subscribe();
+    const put = http.expectOne(r => r.url.endsWith(`${base}/settings/53/mcr`));
+    expect(put.request.body).toEqual(body);
+    put.flush({});
+  });
+
+  it('wipComparison GETs /mcr/wip-comparison with paysId (none when absent)', () => {
+    service.wipComparison(53).subscribe();
+    const req = http.expectOne(r => r.url.endsWith(`${base}/mcr/wip-comparison`));
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('paysId')).toBe('53');
+    req.flush({});
+    service.wipComparison(null).subscribe();
+    const req2 = http.expectOne(r => r.url.endsWith(`${base}/mcr/wip-comparison`));
+    expect(req2.request.params.has('paysId')).toBe(false);
+    req2.flush({});
+  });
 });

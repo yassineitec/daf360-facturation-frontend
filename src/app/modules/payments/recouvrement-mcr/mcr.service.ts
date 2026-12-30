@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type {
-  McrGranularity, McrOverviewDto, McrSettingsDto, McrSnapshotDto, UpdateMcrSettingsRequest,
+  McrGranularity, McrOverviewDto, McrSettingsDto, McrSnapshotDto, McrWipComparisonDto, UpdateMcrSettingsRequest,
 } from './mcr.model';
 
 /**
@@ -43,6 +43,15 @@ export class McrService {
   /** Remplacement complet, validé (et audité) par le serveur. */
   updateSettings(paysId: number, req: UpdateMcrSettingsRequest): Observable<McrSettingsDto> {
     return this.http.put<McrSettingsDto>(`${this.rec}/settings/${paysId}/mcr`, req);
+  }
+
+  /**
+   * Comparaison des sources du WIP (F.06 phase 3, WP3.4) selon les paramètres enregistrés de l'entité :
+   * WIP du P&L (intérimaire) vs outil PM (statut + données manquantes). Lecture seule ; l'historique MCR
+   * n'est jamais recalculé.
+   */
+  wipComparison(paysId: number | null): Observable<McrWipComparisonDto> {
+    return this.http.get<McrWipComparisonDto>(`${this.rec}/mcr/wip-comparison`, { params: paysParams(paysId) });
   }
 }
 

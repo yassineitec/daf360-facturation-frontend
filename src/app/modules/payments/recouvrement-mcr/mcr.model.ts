@@ -6,6 +6,7 @@
  * - `McrSnapshotDto[]`← GET  /api/fact/recouvrement/mcr/trend?paysId&from&to&granularity
  * - `McrSnapshotDto`  ← POST /api/fact/recouvrement/mcr/run?paysId             (FACT_MANAGE_RECOUVREMENT_SETTINGS)
  * - `McrSettingsDto`  ← GET|PUT /api/fact/recouvrement/settings/{paysId}/mcr   (PUT : FACT_MANAGE_RECOUVREMENT_SETTINGS)
+ * - `McrWipComparisonDto` ← GET /api/fact/recouvrement/mcr/wip-comparison?paysId (FACT_VIEW_RECOUVREMENT_KPI, phase 3)
  *
  * Les `BigDecimal` arrivent en nombres JSON, les `LocalDate` en `AAAA-MM-JJ`, les `OffsetDateTime`
  * en chaînes ISO. Montants dans la devise de l'entité.
@@ -53,6 +54,12 @@ export interface McrOverviewDto {
 
 export type McrGranularity = 'DAILY' | 'WEEKLY';
 
+/**
+ * Source du WIP du MCR (V212, F.06 phase 3 WP3.4) : `PL_INTERIM` (WIP des mois P&L clôturés, défaut) ou
+ * `PM_TOOL` (outil de gestion de projet — indisponible aujourd'hui : le MCR retombe sur PL_INTERIM, approché).
+ */
+export type McrWipSource = 'PL_INTERIM' | 'PM_TOOL';
+
 /** Paramètres MCR d'une entité (V199) ; `defaults` = l'entité n'a pas de ligne (valeurs du classeur). */
 export interface McrSettingsDto {
   paysId:            number;
@@ -68,12 +75,65 @@ export interface McrSettingsDto {
   defaults:          boolean;
   updatedAt:         string | null;
   updatedBy:         number | null;
+  /**
+   * Source PARAMÉTRÉE du WIP (phase 3) ; disponibilité et repli : `GET /mcr/wip-comparison`. Absente d'un
+   * serveur de la phase 2.
+   */
+  wipSource?:        McrWipSource | string | null;
 }
 
-/** `PUT …/settings/{paysId}/mcr` — remplacement complet. */
+/**
+ * `PUT …/settings/{paysId}/mcr` — remplacement complet. `wipSource` absent ou `null` = source inchangée
+ * (le serveur garde la sienne) ; on ne l'envoie que lorsqu'elle est connue.
+ */
 export interface UpdateMcrSettingsRequest {
   driftThreshold:    number | null;
   gr1WindowMonths:   number;
   wipFactor:         number;
   wipLookbackMonths: number | null;
+  wipSource?:        McrWipSource | null;
+}
+
+/** Une donnée nécessaire absente de la source (code stable + libellés FR / EN du serveur). */
+export interface McrWipMissingData {
+  code:    string;
+  labelFr: string | null;
+  labelEn: string | null;
+}
+
+/**
+ * Une source de WIP dans la comparaison : disponible ou non, WIP brut et après facteur (`null` si
+ * indisponible), données manquantes (vide si disponible).
+ */
+export interface McrWipSourceComparison {
+  source:                     McrWipSource | string;
+  available:                  boolean;
+  /** `AVAILABLE` | `UNAVAILABLE`. */
+  status:                     string | null;
+  wip:                        number | null;
+  intercompanyWip:            number | null;
+  wipAfterFactor:             number | null;
+  intercompanyWipAfterFactor: number | null;
+  missingData:                McrWipMissingData[];
+}
+
+/**
+ * `GET /api/fact/recouvrement/mcr/wip-comparison?paysId` (FACT_VIEW_RECOUVREMENT_KPI, lecture seule) — selon
+ * les paramètres ENREGISTRÉS de l'entité, aujourd'hui. Montants dans la devise de l'entité (`currency`).
+ */
+export interface McrWipComparisonDto {
+  paysId:           number;
+  asOf:             string | null;
+  currency:         string | null;
+  /** Mois P&L clôturé de référence (`AAAA-MM`) ; `null` : aucun — WIP du P&L = 0. */
+  plReferenceMonth: string | null;
+  wipFactor:        number | null;
+  /** Source paramétrée (`recouvrement_settings.mcr_wip_source`). */
+  selectedSource:   McrWipSource | string | null;
+  /** Source réellement utilisée par le MCR (PL_INTERIM quand la source paramétrée est indisponible). */
+  effectiveSource:  McrWipSource | string | null;
+  /** La source paramétrée est indisponible : le MCR retombe sur PL_INTERIM. */
+  fallback:         boolean;
+  plInterim:        McrWipSourceComparison | null;
+  pmTool:           McrWipSourceComparison | null;
 }

@@ -10374,6 +10374,8 @@
         "WIP_FACTOR_HINT": "Multiplies WIP and intercompany WIP, 0 to 10 (workbook: 1).",
         "LOOKBACK": "WIP look-back",
         "LOOKBACK_HINT": "Rolling closed months, 1 to 36. Empty = WIP accumulated since January (workbook).",
+        "WIP_SOURCE": "WIP source",
+        "WIP_SOURCE_HINT": "The MCR takes its WIP from this source. The change applies from the next computation; history is never recomputed.",
         "BUCKETS_FIXED": "Provision buckets are fixed (0-30, 31-60, 61-90, 91-180, 181-365, 366-730 and over 730 days): only their rates are configurable, in the \"Provision rates\" section below.",
         "SAVED": "MCR settings saved — applied at the next computation.",
         "RUN_SAVE_FIRST": "Save your changes first.",
@@ -11637,6 +11639,41 @@
         "DATE_INVALID": "Invalid dates: YYYY-MM-DD format.",
         "RANGE_ORDER": "The start date must be before the end date.",
         "RANGE_MAX": "Period of at most {{max}} days."
+      },
+      "WIP": {
+        "CARD_TITLE": "WIP source (current setting)",
+        "COMPARISON": "WIP source comparison",
+        "SOURCE": {
+          "PL_INTERIM": "P&L WIP (interim)",
+          "PM_TOOL": "PM-tool WIP"
+        },
+        "SOURCE_HINT": {
+          "PL_INTERIM": "WIP of the closed P&L months (workbook rows 52-53) — default value.",
+          "PM_TOOL": "Cumulative WIP from the project management tool — unavailable today."
+        },
+        "STATUS": {
+          "AVAILABLE": "Available",
+          "UNAVAILABLE": "Unavailable"
+        },
+        "FALLBACK_WARNING": "The PM tool is currently unavailable: the MCR falls back to the P&L WIP (interim) and every computation is flagged approximate.",
+        "COMPARISON_AS_OF": "As of {{date}}, amounts in {{currency}}, from the saved settings.",
+        "SELECTED": "Configured source",
+        "EFFECTIVE": "Source used by the MCR",
+        "FALLBACK": "Fallback: the configured source is unavailable, the MCR uses the P&L WIP (approximate value).",
+        "PL_REFERENCE": "Reference P&L month: {{month}}",
+        "PL_NO_REFERENCE": "No closed P&L month: P&L WIP = 0",
+        "FACTOR": "WIP factor {{factor}}",
+        "WIP_AFTER": "WIP used (after factor)",
+        "IC_WIP_AFTER": "of which intercompany",
+        "WIP_RAW": "WIP before factor",
+        "IC_WIP_RAW": "of which intercompany, before factor",
+        "NO_VALUE": "No value: source unavailable.",
+        "MISSING_DATA": "Missing data",
+        "HISTORY_NOTE": "Changing the source never recomputes the MCR values already stored.",
+        "LOADING": "Loading the comparison…",
+        "FORBIDDEN": "The source comparison requires the collections KPI read right.",
+        "ERROR": "Could not load the WIP source comparison.",
+        "SAVED_ONLY": "The comparison follows the saved settings: save to apply the new source."
       }
     },
     "KPI": {

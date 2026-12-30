@@ -10356,6 +10356,8 @@
         "WIP_FACTOR_HINT": "Multiplie le WIP et le WIP intercompany, de 0 à 10 (classeur : 1).",
         "LOOKBACK": "Profondeur du WIP",
         "LOOKBACK_HINT": "Mois clôturés glissants, 1 à 36. Vide = WIP cumulé depuis janvier (classeur).",
+        "WIP_SOURCE": "Source du WIP",
+        "WIP_SOURCE_HINT": "Le MCR prend son WIP dans cette source. Le changement s'applique au prochain calcul ; l'historique n'est jamais recalculé.",
         "BUCKETS_FIXED": "Les tranches de provision sont fixes (0-30, 31-60, 61-90, 91-180, 181-365, 366-730 et plus de 730 jours) : seuls leurs taux se paramètrent, dans la section « Taux de provision » ci-dessous.",
         "SAVED": "Paramètres MCR enregistrés — appliqués au prochain calcul.",
         "RUN_SAVE_FIRST": "Enregistrez d'abord vos modifications.",
@@ -11619,6 +11621,41 @@
         "DATE_INVALID": "Dates invalides : format AAAA-MM-JJ.",
         "RANGE_ORDER": "La date de début doit précéder la date de fin.",
         "RANGE_MAX": "Période de {{max}} jours au plus."
+      },
+      "WIP": {
+        "CARD_TITLE": "Source du WIP (paramètre actuel)",
+        "COMPARISON": "Comparaison des sources du WIP",
+        "SOURCE": {
+          "PL_INTERIM": "WIP du P&L (intérimaire)",
+          "PM_TOOL": "WIP de l'outil PM"
+        },
+        "SOURCE_HINT": {
+          "PL_INTERIM": "WIP des mois P&L clôturés (lignes 52-53 du classeur) — valeur par défaut.",
+          "PM_TOOL": "WIP cumulé de l'outil de gestion de projet — indisponible aujourd'hui."
+        },
+        "STATUS": {
+          "AVAILABLE": "Disponible",
+          "UNAVAILABLE": "Indisponible"
+        },
+        "FALLBACK_WARNING": "L'outil PM est indisponible pour l'instant : le MCR retombe sur le WIP du P&L (intérimaire) et chaque calcul est marqué approché.",
+        "COMPARISON_AS_OF": "Au {{date}}, montants en {{currency}}, selon les paramètres enregistrés.",
+        "SELECTED": "Source paramétrée",
+        "EFFECTIVE": "Source utilisée par le MCR",
+        "FALLBACK": "Repli : la source paramétrée est indisponible, le MCR utilise le WIP du P&L (valeur approchée).",
+        "PL_REFERENCE": "Mois P&L de référence : {{month}}",
+        "PL_NO_REFERENCE": "Aucun mois P&L clôturé : WIP du P&L = 0",
+        "FACTOR": "facteur WIP {{factor}}",
+        "WIP_AFTER": "WIP retenu (après facteur)",
+        "IC_WIP_AFTER": "dont intercompany",
+        "WIP_RAW": "WIP avant facteur",
+        "IC_WIP_RAW": "dont intercompany, avant facteur",
+        "NO_VALUE": "Aucune valeur : source indisponible.",
+        "MISSING_DATA": "Données manquantes",
+        "HISTORY_NOTE": "Changer de source ne recalcule jamais les MCR déjà enregistrés.",
+        "LOADING": "Chargement de la comparaison…",
+        "FORBIDDEN": "La comparaison des sources demande le droit de lecture des indicateurs du recouvrement.",
+        "ERROR": "Impossible de charger la comparaison des sources du WIP.",
+        "SAVED_ONLY": "La comparaison suit les paramètres enregistrés : enregistrez pour appliquer la nouvelle source."
       }
     },
     "KPI": {

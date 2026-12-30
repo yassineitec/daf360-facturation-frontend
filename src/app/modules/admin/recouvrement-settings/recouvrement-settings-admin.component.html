@@ -387,6 +387,36 @@
             </p>
           </section>
 
+          <!-- Source du WIP (F.06 phase 3, WP3.5 — V212) : WIP du P&L (intérimaire, défaut) ou de l'outil PM
+               (indisponible : repli sur le WIP du P&L, approché) ; comparaison selon les paramètres enregistrés. -->
+          <section class="flex flex-col gap-3 border-t border-outline-variant/30 pt-5">
+            <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+              {{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.WIP_SOURCE' | translate }}
+            </p>
+            <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.WIP_SOURCE_HINT' | translate }}</p>
+            <daf-radio-group
+              [options]="wipSourceOptions()"
+              [selected]="mcrWipSelected()"
+              (selectedChange)="setMcrWipSource($event)"
+              [config]="{ layout: 'vertical' }" />
+            @if (mcrWipWarning()) {
+              <p class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-2 text-body-sm text-on-surface" role="note">
+                <span class="material-symbols-outlined text-base text-warning" aria-hidden="true">warning</span>
+                <span>{{ 'RECOUVREMENT.MCR.WIP.FALLBACK_WARNING' | translate }}</span>
+              </p>
+            }
+            <div class="flex flex-col gap-2 rounded-xl border border-outline-variant/40 px-4 py-3">
+              <p class="text-[12px] font-semibold text-on-surface">{{ 'RECOUVREMENT.MCR.WIP.COMPARISON' | translate }}</p>
+              @if (mcrWipUnsaved()) {
+                <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.MCR.WIP.SAVED_ONLY' | translate }}</p>
+              }
+              <app-mcr-wip-comparison
+                [paysId]="selectedPaysId()"
+                [refreshKey]="mcr()?.updatedAt ?? null"
+                (loaded)="mcrComparison.set($event)" />
+            </div>
+          </section>
+
           @if (mcrSaveError(); as err) {
             <daf-field-message [error]="err" />
           } @else if (mcrDirty() && mcrCheck()?.errorKey; as key) {
