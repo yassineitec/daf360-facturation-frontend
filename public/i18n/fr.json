@@ -11236,6 +11236,76 @@
         "REF_MAX": "{{max}} caractères au plus.",
         "SAVE": "La demande n'a pas pu être envoyée."
       }
+    },
+    "MCR": {
+      "TITLE": "Missing Cash Ratio (MCR)",
+      "SUBTITLE": "Trésorerie immobilisée (créances et WIP, hors intercompany) exprimée en mois de GR1 moyen — formule du classeur P&L, calculée chaque matin.",
+      "ENTITY": "Entité",
+      "RUN": "Recalculer aujourd'hui",
+      "RUN_FIRST": "Calculer maintenant",
+      "RUN_TEXT": "Le MCR du jour de {{entity}} sera calculé (il remplace le calcul du jour s'il existe). S'il dépasse le seuil, une alerte de dérive part au Country Director et au Regional Head.",
+      "RUN_DONE": "MCR calculé.",
+      "RUN_ERROR": "Le calcul du MCR a échoué.",
+      "LOAD_ERROR": "Impossible de charger le MCR.",
+      "FORBIDDEN": "Le MCR de cette entité n'est pas dans votre périmètre.",
+      "EMPTY": "Aucun MCR calculé pour cette entité pour l'instant : le calcul quotidien tourne chaque matin (07:50).",
+      "EMPTY_NO_PERMISSION": "La première valeur sera disponible après le prochain calcul quotidien.",
+      "AS_OF": "Au {{date}} · alerte de dérive désactivée",
+      "AS_OF_THRESHOLD": "Au {{date}} · seuil d'alerte {{threshold}}",
+      "THRESHOLD_CHANGED": "Seuil modifié depuis ce calcul (actuel : {{threshold}}) : le badge sera mis à jour au prochain calcul.",
+      "THRESHOLD_NONE": "aucun",
+      "APPROXIMATE": "Approché",
+      "APPROXIMATE_SHORT": "Approché (dernier mois clôturé)",
+      "APPROXIMATE_HINT": "Approché : le WIP et le GR1 moyen viennent du dernier mois P&L clôturé ({{month}}) ; les créances sont celles du jour.",
+      "SPEC_TOOLTIP": "Formule spec (comparaison) : {{value}}",
+      "SPEC_HINT": "Formule spec : créances totales ÷ (GR1 moyen + WIP total) — conservée pour comparaison ; le classeur P&L fait foi.",
+      "FORMULA": "Classeur P&L : ((créances − créances intercompany) + (WIP − WIP intercompany)) ÷ GR1 moyen.",
+      "PREVIOUS_WEEK": "Semaine précédente",
+      "PREVIOUS_MONTH": "Mois précédent",
+      "ON_DATE": "au {{date}}",
+      "NO_PREVIOUS": "Pas de calcul antérieur",
+      "DETAILS": "Détail du calcul",
+      "DETAIL": {
+        "RECEIVABLES": "Créances",
+        "IC_RECEIVABLES": "dont intercompany",
+        "WIP": "WIP",
+        "IC_WIP": "dont WIP intercompany",
+        "MISSING_CASH": "Missing cash",
+        "AVG_GR1": "GR1 moyen",
+        "RATIO": "Ratio (classeur P&L)",
+        "RATIO_SPEC": "Formule spec (comparaison)",
+        "PL_MONTH": "Mois P&L de référence"
+      },
+      "DRIFT": {
+        "ABOVE": "Au-dessus du seuil",
+        "BELOW": "Sous le seuil",
+        "OFF": "Alerte désactivée",
+        "NO_GR1": "GR1 moyen nul : pas d'alerte"
+      },
+      "LEGEND": {
+        "RATIO": "MCR",
+        "ABOVE": "Au-dessus du seuil",
+        "BELOW": "Sous le seuil",
+        "THRESHOLD": "Seuil : {{value}}"
+      },
+      "TREND": {
+        "FROM": "Du",
+        "TO": "Au",
+        "DAILY": "Quotidien",
+        "WEEKLY": "Hebdomadaire",
+        "GRANULARITY": "Granularité de la tendance",
+        "RESET": "90 derniers jours",
+        "EMPTY": "Aucun calcul sur la période.",
+        "LOAD_ERROR": "Impossible de charger la tendance.",
+        "ARIA": "Tendance du MCR du {{from}} au {{to}} ({{n}} points)",
+        "WEEK_OF": "Semaine {{week}} · {{date}}",
+        "RATIO": "MCR : {{value}}"
+      },
+      "ERRORS": {
+        "DATE_INVALID": "Dates invalides : format AAAA-MM-JJ.",
+        "RANGE_ORDER": "La date de début doit précéder la date de fin.",
+        "RANGE_MAX": "Période de {{max}} jours au plus."
+      }
     }
   }
 }

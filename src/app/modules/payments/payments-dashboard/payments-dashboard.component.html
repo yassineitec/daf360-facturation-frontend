@@ -62,6 +62,12 @@
     [data]="agingDistribution()"
     [loading]="agingLoading()" />
 
+  <!-- Missing Cash Ratio (F.06 phase 2, WP2F.1) — FACT_VIEW_RECOUVREMENT_KPI : valeur, écarts, dérive,
+       tendance ; l'entité des tuiles, ou celle d'un lien d'alerte MCR_DRIFT. -->
+  <app-mcr-card *appHasPermission="'FACT_VIEW_RECOUVREMENT_KPI'" data-guide="collections-mcr"
+    [paysId]="mcrPaysId()"
+    [focusDate]="mcrFocus()?.date ?? null" />
+
   <!-- Affaire, client, période and the overdue toggle live inside the filter panel.
        La recherche est servie par le serveur (`search` sur GET /payments/aging) et porte
        donc sur tout l'encours de l'entité, numéro de facture ou nom de client. Elle ne

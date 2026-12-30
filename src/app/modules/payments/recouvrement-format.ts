@@ -37,3 +37,18 @@ export function formatPercent(rate: number | null | undefined, lang: string | nu
   const n = new Intl.NumberFormat(locale(lang), { maximumFractionDigits: 4 }).format(rate);
   return locale(lang) === 'fr-FR' ? `${n} %` : `${n}%`;
 }
+
+/**
+ * Message d'une erreur HTTP du service facturation : `ProblemDetail.detail` (GlobalExceptionHandler —
+ * 422 règle métier, 409, 404, 403…), sinon un `message` (anciens formats), sinon `fallback`. Le
+ * serveur ne renvoie jamais `message` seul : lire `detail` d'abord.
+ */
+export function serverMessage(err: unknown, fallback: string): string {
+  const body = (err as { error?: unknown } | null)?.error;
+  if (body && typeof body === 'object') {
+    const b = body as { detail?: unknown; message?: unknown };
+    if (typeof b.detail === 'string' && b.detail.trim()) return b.detail;
+    if (typeof b.message === 'string' && b.message.trim()) return b.message;
+  }
+  return fallback;
+}

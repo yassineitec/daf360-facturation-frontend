@@ -11254,6 +11254,76 @@
         "REF_MAX": "At most {{max}} characters.",
         "SAVE": "The request could not be sent."
       }
+    },
+    "MCR": {
+      "TITLE": "Missing Cash Ratio (MCR)",
+      "SUBTITLE": "Cash tied up (receivables and WIP, excluding intercompany) expressed in months of average GR1 — P&L workbook formula, computed every morning.",
+      "ENTITY": "Entity",
+      "RUN": "Recompute today",
+      "RUN_FIRST": "Compute now",
+      "RUN_TEXT": "Today's MCR of {{entity}} will be computed (it replaces today's computation if any). If it exceeds the threshold, a drift alert is sent to the Country Director and the Regional Head.",
+      "RUN_DONE": "MCR computed.",
+      "RUN_ERROR": "The MCR computation failed.",
+      "LOAD_ERROR": "Could not load the MCR.",
+      "FORBIDDEN": "This entity's MCR is outside your scope.",
+      "EMPTY": "No MCR computed for this entity yet: the daily computation runs every morning (07:50).",
+      "EMPTY_NO_PERMISSION": "The first value will be available after the next daily computation.",
+      "AS_OF": "As of {{date}} · drift alert off",
+      "AS_OF_THRESHOLD": "As of {{date}} · alert threshold {{threshold}}",
+      "THRESHOLD_CHANGED": "Threshold changed since this computation (now: {{threshold}}): the badge will update at the next computation.",
+      "THRESHOLD_NONE": "none",
+      "APPROXIMATE": "Approximate",
+      "APPROXIMATE_SHORT": "Approximate (latest closed month)",
+      "APPROXIMATE_HINT": "Approximate: WIP and average GR1 come from the latest closed P&L month ({{month}}); receivables are as of the day.",
+      "SPEC_TOOLTIP": "Spec formula (comparison): {{value}}",
+      "SPEC_HINT": "Spec formula: total receivables ÷ (average GR1 + total WIP) — kept for comparison; the P&L workbook is the reference.",
+      "FORMULA": "P&L workbook: ((receivables − intercompany receivables) + (WIP − intercompany WIP)) ÷ average GR1.",
+      "PREVIOUS_WEEK": "Previous week",
+      "PREVIOUS_MONTH": "Previous month",
+      "ON_DATE": "on {{date}}",
+      "NO_PREVIOUS": "No earlier computation",
+      "DETAILS": "Calculation details",
+      "DETAIL": {
+        "RECEIVABLES": "Receivables",
+        "IC_RECEIVABLES": "of which intercompany",
+        "WIP": "WIP",
+        "IC_WIP": "of which intercompany WIP",
+        "MISSING_CASH": "Missing cash",
+        "AVG_GR1": "Average GR1",
+        "RATIO": "Ratio (P&L workbook)",
+        "RATIO_SPEC": "Spec formula (comparison)",
+        "PL_MONTH": "P&L reference month"
+      },
+      "DRIFT": {
+        "ABOVE": "Above threshold",
+        "BELOW": "Below threshold",
+        "OFF": "Alert off",
+        "NO_GR1": "Zero average GR1: no alert"
+      },
+      "LEGEND": {
+        "RATIO": "MCR",
+        "ABOVE": "Above threshold",
+        "BELOW": "Below threshold",
+        "THRESHOLD": "Threshold: {{value}}"
+      },
+      "TREND": {
+        "FROM": "From",
+        "TO": "To",
+        "DAILY": "Daily",
+        "WEEKLY": "Weekly",
+        "GRANULARITY": "Trend granularity",
+        "RESET": "Last 90 days",
+        "EMPTY": "No computation in this period.",
+        "LOAD_ERROR": "Could not load the trend.",
+        "ARIA": "MCR trend from {{from}} to {{to}} ({{n}} points)",
+        "WEEK_OF": "Week {{week}} · {{date}}",
+        "RATIO": "MCR: {{value}}"
+      },
+      "ERRORS": {
+        "DATE_INVALID": "Invalid dates: YYYY-MM-DD format.",
+        "RANGE_ORDER": "The start date must be before the end date.",
+        "RANGE_MAX": "Period of at most {{max}} days."
+      }
     }
   }
 }

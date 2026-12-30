@@ -1,0 +1,163 @@
+<!-- Missing Cash Ratio (F.06 phase 2, WP2F.1) — même habillage que la distribution par ancienneté :
+     daf-section-card, en-tête maison, puces de statut de la lib. -->
+<daf-section-card>
+  <section class="flex flex-col gap-4 p-4 sm:p-5" [attr.aria-label]="'RECOUVREMENT.MCR.TITLE' | translate">
+
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex min-w-0 flex-col gap-1">
+        <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.MCR.TITLE' | translate }}</h2>
+        <p class="flex items-start gap-1 text-[12px] text-on-surface-variant">
+          <span class="material-symbols-outlined text-[14px] leading-[18px]" aria-hidden="true">info</span>
+          <span>{{ 'RECOUVREMENT.MCR.SUBTITLE' | translate }}</span>
+        </p>
+      </div>
+      <div class="flex flex-wrap items-end gap-2">
+        @if (entityOptions().length > 1) {
+          <div style="flex:0 1 240px; min-width:200px">
+            <daf-select
+              [options]="entityOptions()"
+              [selected]="shownPaysId() != null ? [shownPaysId() + ''] : []"
+              (selectedChange)="onEntityChange($event)"
+              [config]="{ label: ('RECOUVREMENT.MCR.ENTITY' | translate), searchable: true, fullWidth: true }" />
+          </div>
+        } @else if (entityLabel()) {
+          <span class="rounded-full bg-surface-container px-3 py-1 text-[12px] font-semibold text-on-surface-variant">{{ entityLabel() }}</span>
+        }
+        @if (canRun() && current()) {
+          <daf-button
+            [options]="{ variant: 'ghost', size: 'sm', iconStart: 'calculate', loading: running(), disabled: running(),
+                         label: 'RECOUVREMENT.MCR.RUN' | translate }"
+            (onClick)="confirmRun()" />
+        }
+      </div>
+    </div>
+
+    @if (loading() && !overview()) {
+      <daf-skeleton variant="block" radius="xl" width="100%" height="140px" />
+    } @else if (forbidden()) {
+      <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+        {{ 'RECOUVREMENT.MCR.FORBIDDEN' | translate }}
+      </p>
+    } @else if (error()) {
+      <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger" role="alert">{{ error() }}</p>
+    } @else if (!current()) {
+      <!-- Aucun instantané : le calcul quotidien n'a pas encore tourné pour cette entité. -->
+      <div class="flex flex-col items-start gap-3 rounded-xl bg-surface-container/60 px-4 py-4">
+        <p class="text-body-md text-on-surface">{{ 'RECOUVREMENT.MCR.EMPTY' | translate }}</p>
+        @if (canRun()) {
+          <daf-button
+            [options]="{ variant: 'primary', size: 'sm', iconStart: 'calculate', loading: running(), disabled: running(),
+                         label: 'RECOUVREMENT.MCR.RUN_FIRST' | translate }"
+            (onClick)="confirmRun()" />
+        } @else {
+          <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.MCR.EMPTY_NO_PERMISSION' | translate }}</p>
+        }
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+
+        <!-- ── Valeur courante, écarts, détail ─────────────────────────────── -->
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-headline-md font-extrabold text-on-surface" [attr.title]="specText()">{{ ratioText() }}</span>
+            @if (badge(); as b) {
+              <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="b.chip" role="status">
+                <span class="material-symbols-outlined text-[14px]">{{ b.icon }}</span>
+                {{ b.key | translate }}
+              </span>
+            }
+            @if (current()!.approximate) {
+              <span class="inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-bold text-on-surface-variant"
+                    [attr.title]="approximateHint()">
+                <span class="material-symbols-outlined text-[14px]">history_toggle_off</span>
+                {{ 'RECOUVREMENT.MCR.APPROXIMATE' | translate }}
+              </span>
+            }
+          </div>
+          <p class="text-body-sm text-on-surface-variant">{{ asOf() }}</p>
+          @if (thresholdHint()) {
+            <p class="text-[12px] text-on-surface-variant">{{ thresholdHint() }}</p>
+          }
+
+          <div class="grid grid-cols-2 gap-2">
+            @for (d of [{ key: 'RECOUVREMENT.MCR.PREVIOUS_WEEK', v: weekDelta() }, { key: 'RECOUVREMENT.MCR.PREVIOUS_MONTH', v: monthDelta() }]; track d.key) {
+              <div class="flex flex-col gap-1 rounded-xl bg-surface-container px-3 py-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">{{ d.key | translate }}</span>
+                @if (d.v.has) {
+                  <span class="flex flex-wrap items-baseline gap-2">
+                    <span class="text-body-md font-extrabold text-on-surface">{{ d.v.ratio }}</span>
+                    <span class="inline-flex items-center gap-0.5 text-[12px] font-bold" [class]="d.v.tone">
+                      @if (d.v.icon) { <span class="material-symbols-outlined text-[14px]" aria-hidden="true">{{ d.v.icon }}</span> }
+                      {{ d.v.delta }}
+                    </span>
+                  </span>
+                  <span class="text-[11px] text-on-surface-variant">{{ 'RECOUVREMENT.MCR.ON_DATE' | translate: { date: d.v.date } }}</span>
+                } @else {
+                  <span class="text-body-sm text-on-surface-variant">—</span>
+                  <span class="text-[11px] text-on-surface-variant">{{ 'RECOUVREMENT.MCR.NO_PREVIOUS' | translate }}</span>
+                }
+              </div>
+            }
+          </div>
+
+          @if (approximateHint()) {
+            <p class="flex items-start gap-1 rounded-xl bg-info/10 px-3 py-2 text-[12px] text-on-surface">
+              <span class="material-symbols-outlined text-[14px] leading-[18px] text-info" aria-hidden="true">history_toggle_off</span>
+              <span>{{ approximateHint() }}</span>
+            </p>
+          }
+
+          <!-- Détail du calcul : lignes du classeur, et la formule de la spécification (comparaison). -->
+          <details class="rounded-xl border border-outline-variant/40 px-3 py-2 text-body-sm">
+            <summary class="cursor-pointer text-[12px] font-semibold text-on-surface-variant">{{ 'RECOUVREMENT.MCR.DETAILS' | translate }}</summary>
+            <dl class="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+              @for (row of details(); track row.key) {
+                <dt class="text-[12px] text-on-surface-variant" [class.italic]="row.key === 'RATIO_SPEC'">
+                  {{ ('RECOUVREMENT.MCR.DETAIL.' + row.key) | translate }}
+                </dt>
+                <dd class="text-end text-[12px] font-semibold text-on-surface" [class.italic]="row.key === 'RATIO_SPEC'">{{ row.value }}</dd>
+              }
+            </dl>
+            <p class="mt-2 text-[11px] text-on-surface-variant">{{ 'RECOUVREMENT.MCR.FORMULA' | translate }}</p>
+            <p class="mt-1 text-[11px] italic text-on-surface-variant">{{ 'RECOUVREMENT.MCR.SPEC_HINT' | translate }}</p>
+          </details>
+        </div>
+
+        <!-- ── Tendance ───────────────────────────────────────────────────── -->
+        <div class="flex min-w-0 flex-col gap-3">
+          <div class="flex flex-wrap items-end gap-2">
+            <div style="flex:0 1 160px; min-width:140px">
+              <daf-form-field
+                [options]="{ type: 'date', fullWidth: true, label: ('RECOUVREMENT.MCR.TREND.FROM' | translate) }"
+                [value]="range().from"
+                (valueChange)="onRange('from', $event)" />
+            </div>
+            <div style="flex:0 1 160px; min-width:140px">
+              <daf-form-field
+                [options]="{ type: 'date', fullWidth: true, label: ('RECOUVREMENT.MCR.TREND.TO' | translate) }"
+                [value]="range().to"
+                (valueChange)="onRange('to', $event)" />
+            </div>
+            <daf-chip-group [options]="granularityOptions()" [config]="{ multiple: false }"
+                            [selected]="[granularity()]" (selectedChange)="onGranularity($event)"
+                            [attr.aria-label]="'RECOUVREMENT.MCR.TREND.GRANULARITY' | translate" />
+            <daf-button
+              [options]="{ variant: 'ghost', size: 'sm', iconStart: 'restart_alt', label: 'RECOUVREMENT.MCR.TREND.RESET' | translate }"
+              (onClick)="resetRange()" />
+          </div>
+          @if (rangeError(); as key) {
+            <p class="text-body-sm text-warning" role="alert">{{ key | translate: { max: 800 } }}</p>
+          }
+          @if (trendError()) {
+            <p class="rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">{{ trendError() }}</p>
+          }
+          @if (trendLoading() && !points().length) {
+            <daf-skeleton variant="block" radius="xl" width="100%" height="160px" />
+          } @else {
+            <daf-bar-chart [bars]="bars()" [options]="chartOptions()" />
+          }
+        </div>
+      </div>
+    }
+  </section>
+</daf-section-card>

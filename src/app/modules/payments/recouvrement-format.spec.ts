@@ -1,4 +1,4 @@
-import { formatNativeAmount, formatPercent } from './recouvrement-format';
+import { formatNativeAmount, formatPercent, serverMessage } from './recouvrement-format';
 
 /** Les espaces insécables d'Intl (U+00A0, U+202F) ramenés à une espace simple pour comparer. */
 const plain = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
@@ -20,5 +20,13 @@ describe('recouvrement format', () => {
     expect(plain(formatPercent(12.5, 'fr'))).toBe('12,5 %');
     expect(formatPercent(25, 'en')).toBe('25%');
     expect(formatPercent(null, 'fr')).toBe('—');
+  });
+
+  it('serverMessage reads the ProblemDetail detail first, then message, else the fallback', () => {
+    expect(serverMessage({ error: { detail: 'Règle fictive', message: 'autre' } }, 'repli')).toBe('Règle fictive');
+    expect(serverMessage({ error: { message: 'Ancien format' } }, 'repli')).toBe('Ancien format');
+    expect(serverMessage({ error: { detail: '  ' } }, 'repli')).toBe('repli');
+    expect(serverMessage({ error: 'texte brut' }, 'repli')).toBe('repli');
+    expect(serverMessage(null, 'repli')).toBe('repli');
   });
 });

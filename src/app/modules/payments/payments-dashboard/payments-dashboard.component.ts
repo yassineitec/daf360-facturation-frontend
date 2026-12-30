@@ -26,6 +26,8 @@ import { AffaireListItem, ClientDto, PaysRefDto, paysLabel } from '../../affaire
 import { INVOICE_STATUT_CONFIG } from '../../invoicing/invoice.model';
 import { ReminderRuleService } from '../reminder-rule.service';
 import { ReminderRule } from '../reminder-rule.model';
+import { McrCardComponent } from '../recouvrement-mcr/mcr-card.component';
+import { mcrFocusFromParams } from '../recouvrement-mcr/mcr.logic';
 
 /** Statuts listés par la balance âgée (factures ouvertes). */
 const AGING_STATUTS = ['EMITTED', 'SENT', 'PARTIALLY_PAID'] as const;
@@ -59,7 +61,7 @@ const GUIDE_STEPS: GuideStep[] = [
     TranslatePipe, PermissionDirective, PageComponent, PageHeaderComponent, ButtonComponent,
     MetricCardComponent, SearchToolbarComponent, PaginationComponent, DisplayCurrencyPipe,
     AgingCardsSectionComponent, AgingTableSectionComponent, PageGuideComponent,
-    AgingDistributionSectionComponent,
+    AgingDistributionSectionComponent, McrCardComponent,
   ],
   host: { class: 'block' },
   // Conversion du P&L : TTC au taux moyen du mois d'émission, reste dû au taux de fin du mois en
@@ -119,6 +121,17 @@ export class PaymentsDashboardComponent implements OnInit {
   /** Drapeaux + pays des KPI : recharger dès que l'un des deux change. */
   private readonly paysKey = computed(() => `${this.rowsPays() ?? ''}|${this.paysId() ?? ''}`);
   private readonly paysList = signal<PaysRefDto[]>([]);
+
+  /**
+   * Carte MCR (F.06 phase 2, WP2F.1) : l'entité des tuiles, sauf lien d'une alerte MCR_DRIFT
+   * (`?mcr=AAAA-MM-JJ&mcrPaysId=…`) qui désigne l'entité et le jour à montrer.
+   */
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+  readonly mcrFocus = computed(() => {
+    const q = this.queryParams();
+    return mcrFocusFromParams(q?.get('mcr'), q?.get('mcrPaysId'));
+  });
+  readonly mcrPaysId = computed<number | null>(() => this.mcrFocus()?.paysId ?? this.paysId());
 
   /** « Montants : Tunisie (EUR) » sous les KPI — dit de quel pays sont les chiffres. */
   readonly kpiScopeLabel = computed<string | null>(() => {
