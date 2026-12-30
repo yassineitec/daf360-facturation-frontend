@@ -88,7 +88,8 @@
         "RECOVERY_PROVISIONS": "Provisions",
         "RECOVERY_PLANS": "Plans de paiement",
         "RECOVERY_KPI": "Indicateurs et exports",
-        "RECOVERY_IMPORT": "Reprise des données"
+        "RECOVERY_IMPORT": "Reprise des données",
+        "RECOVERY_FX": "Réévaluation de change"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -11825,6 +11826,132 @@
         "ALREADY_PLANNED": "Plan déjà actif : plan ignoré",
         "ALREADY_IMPORTED": "Déjà importée à l'identique : ignorée",
         "DATA_CHANGED": "Données changées depuis le dry run"
+      }
+    },
+    "FX": {
+      "TITLE": "Réévaluation de change des créances",
+      "SUBTITLE": "Instantanés mensuels des créances ouvertes en devise étrangère, réévaluées dans les devises de reporting de l'entité au taux de fin de mois.",
+      "LOADING": "Chargement des instantanés…",
+      "REFRESH": "Actualiser",
+      "ORIGINALS_NOTE": "Les montants d'origine des factures et des créances ne sont jamais modifiés : chaque instantané en garde une copie à part, valorisée au taux de fin de mois du mois exact (taux mensuels P&L). Un taux absent n'est jamais inventé : la ligne est signalée « taux manquant », sans valeur.",
+      "ENTITY": "Entité",
+      "ENTITY_PLACEHOLDER": "Choisir une entité",
+      "NO_ENTITY": "Aucune entité accessible.",
+      "FORBIDDEN_ENTITY": "Les instantanés de cette entité ne sont pas dans votre périmètre.",
+      "LOAD_ERROR": "Impossible de charger les instantanés de réévaluation.",
+      "READ_ONLY": "Lecture seule : le calcul et la clôture du mois sont réservés au paramétrage du recouvrement.",
+      "MONTHS": "Mois",
+      "MONTHS_HINT": "Un instantané par mois terminé, calculé le 1er du mois suivant (06:15). Cliquez sur un mois pour afficher ses totaux et ses lignes.",
+      "MONTHS_EMPTY": "Aucun instantané pour cette entité.",
+      "SHOWN": "Affiché",
+      "STATUS": {
+        "OPEN": "Ouvert",
+        "LOCKED": "Verrouillé",
+        "NONE": "Non calculé"
+      },
+      "STATUS_HINT": {
+        "OPEN": "Recalculable : un nouveau calcul remplace les lignes du mois.",
+        "LOCKED": "Figé : plus aucun recalcul."
+      },
+      "COL": {
+        "MONTH": "Mois",
+        "STATUS": "Statut",
+        "RECEIVABLES": "Créances",
+        "LINES": "Lignes",
+        "MISSING": "Taux manquants",
+        "COMPUTED": "Calcul",
+        "LOCKED": "Verrou",
+        "PAIR": "Paire de devises",
+        "ORIGINAL_TOTAL": "Montant d'origine",
+        "ORIGINAL_VALUED": "dont lignes valorisées",
+        "REVALUED_TOTAL": "Montant réévalué",
+        "RATE": "Taux du mois",
+        "INVOICE": "Facture",
+        "RECEIVABLE_STATUS": "Statut de la créance",
+        "ORIGINAL": "Montant d'origine",
+        "REPORTING": "Devise de reporting",
+        "RATE_USED": "Taux appliqué",
+        "REVALUED": "Montant réévalué"
+      },
+      "NOT_COMPUTED_HINT": "Pas encore calculé : le passage mensuel le calcule le 1er du mois suivant.",
+      "MISSING_STATE": "Aucun instantané pour {{month}}.",
+      "MISSING_CAN_RUN": "C'est le mois qui vient de se terminer : il peut être calculé maintenant.",
+      "MISSING_NO_PERMISSION": "Le passage mensuel le calculera ; le calcul à la demande est réservé au paramétrage du recouvrement.",
+      "AS_OF": "Taux de fin de mois au {{date}}",
+      "COMPUTED_AT": "Calculé le {{at}} par {{by}}",
+      "COMPUTED_AT_MONTHLY": "Calculé le {{at}} par le passage mensuel automatique",
+      "COMPUTED_AT_NOBODY": "Calculé le {{at}}",
+      "LOCKED_MANUAL": "Verrouillé le {{at}} par {{by}}",
+      "LOCKED_AT": "Verrouillé le {{at}}",
+      "LOCKED_PL": "Verrouillé le {{at}} à la clôture de la période P&L du mois",
+      "CURRENCIES": "Devise de l'entité : {{entity}} · devises de reporting : {{reporting}}",
+      "PL_CLOSED_OPEN_HINT": "La période P&L de ce mois est clôturée : un nouveau calcul verrouillera l'instantané tel quel, sans recalcul.",
+      "MISSING_CHIP": "{{n}} taux manquant(s)",
+      "UNCONFIRMED_CHIP": "{{n}} taux non confirmé(s)",
+      "UNCONFIRMED_HINT": "Lignes valorisées avec un taux mensuel pas encore confirmé (à confirmer, dérivé, provisoire ou à revoir).",
+      "TOTALS": "Totaux par paire de devises",
+      "TOTALS_HINT": "Sur tout l'instantané. Le montant d'origine des lignes valorisées se compare au montant réévalué ; les lignes sans taux n'ont pas de montant réévalué.",
+      "TOTALS_EMPTY": "Aucune créance ouverte en devise étrangère ce mois-là.",
+      "PAIR": "{{from}} → {{to}}",
+      "PAIR_LINES": "{{n}} ligne(s)",
+      "PAIR_LINES_MISSING": "{{n}} ligne(s), dont {{missing}} sans taux",
+      "PARTLY_MISSING": "Sans les {{n}} ligne(s) sans taux",
+      "RATE_TITLE": "1 {{from}} = {{rate}} {{to}} (fin de mois, {{month}})",
+      "MISSING_RATE": "Taux manquant",
+      "MISSING_RATE_TITLE": "Aucun taux de fin de mois {{month}} pour {{pairs}} : pas de montant réévalué (aucun taux inventé).",
+      "MISSING_RATE_TITLE_UNKNOWN": "Aucun taux de fin de mois {{month}} : pas de montant réévalué (aucun taux inventé).",
+      "RATE_STATUS": {
+        "CONFIRMED": "Confirmé",
+        "SOURCED": "À confirmer",
+        "DERIVED": "Dérivé",
+        "SEED": "Provisoire",
+        "REVIEW": "À revoir"
+      },
+      "LINES_TITLE": "Lignes",
+      "LINES_EMPTY": "Aucune ligne.",
+      "REPORTING_FILTER": "Devise de reporting",
+      "ALL_CURRENCIES": "Toutes",
+      "OPEN_INVOICE": "Ouvrir la fiche de recouvrement",
+      "RUN": "Recalculer",
+      "RUN_FIRST": "Calculer",
+      "RUN_TITLE": "Recalculer {{month}}",
+      "RUN_FIRST_TITLE": "Calculer {{month}}",
+      "RUN_TEXT": "Les lignes de l'instantané de {{month}} seront remplacées par un nouveau calcul (restes dus du jour, taux de fin de mois). Les factures et les créances ne sont pas modifiées.",
+      "RUN_FIRST_TEXT": "L'instantané de {{month}} sera calculé (restes dus du jour, taux de fin de mois). Les factures et les créances ne sont pas modifiées.",
+      "RUN_PL_CLOSED_TEXT": "La période P&L de {{month}} est clôturée : l'instantané existant sera verrouillé tel quel, sans recalcul.",
+      "RUN_FIRST_PL_CLOSED_TEXT": "La période P&L de {{month}} est clôturée : l'instantané sera calculé puis verrouillé aussitôt.",
+      "RUN_BLOCKED": {
+        "LOCKED": "Instantané verrouillé : plus aucun recalcul.",
+        "ONLY_JUST_ENDED": "Seul le mois qui vient de se terminer ({{month}}) peut être calculé : les restes dus des créances n'ont pas d'historique."
+      },
+      "RUN_ERROR": "Le calcul de l'instantané a échoué.",
+      "OUTCOME": {
+        "COMPUTED": "Instantané calculé : {{lines}} ligne(s), dont {{missing}} sans taux.",
+        "COMPUTED_AND_LOCKED": "Calculé puis verrouillé : la période P&L de ce mois est clôturée.",
+        "LOCKED_WITHOUT_RECOMPUTE": "Verrouillé sans recalcul (période P&L clôturée)",
+        "ALREADY_LOCKED": "Instantané déjà verrouillé",
+        "OTHER": "Calcul terminé."
+      },
+      "REFUSAL": {
+        "LOCKED": "Instantané verrouillé",
+        "FORBIDDEN": "Action non autorisée",
+        "NOT_FOUND": "Instantané introuvable",
+        "RULE": "Action refusée",
+        "ERROR": "Erreur"
+      },
+      "CLOSE": {
+        "ACTION": "Clôturer le mois",
+        "TITLE": "Clôturer {{month}}",
+        "TEXT": "L'instantané de {{month}} sera verrouillé : il ne pourra plus être recalculé. Les factures et les créances ne sont pas modifiées.",
+        "MISSING_WARNING": "{{n}} ligne(s) sans taux du mois. Complétez les taux mensuels puis recalculez, ou expliquez dans la note pourquoi vous verrouillez quand même.",
+        "NOTE_REQUIRED": "Note (obligatoire : des taux manquent)",
+        "NOTE_OPTIONAL": "Note (facultative)",
+        "DONE": "Mois clôturé : l'instantané de {{month}} est verrouillé.",
+        "ERROR": "La clôture du mois a échoué.",
+        "ERRORS": {
+          "NOTE_REQUIRED": "Une note est obligatoire pour verrouiller un instantané qui a des taux manquants.",
+          "NOTE_MAX": "Note de {{max}} caractères au plus."
+        }
       }
     }
   }

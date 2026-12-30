@@ -217,6 +217,15 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         labelKey: 'FACTURATION.layout.NAV.RECOVERY_IMPORT',
         permissions: ['FACT_MANAGE_RECOUVREMENT_SETTINGS'],
       },
+      // F.06 phase 3, WP3.5 — instantanés de réévaluation de change (FX_READ_PERMISSION, fx-revaluation.logic.ts).
+      {
+        id: 'recouvrement-fx',
+        route: 'recouvrement/fx-revaluation',
+        icon: 'currency_exchange',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_FX',
+        permissions: ['FACT_VIEW_FX_SNAPSHOT'],
+      },
     ],
   },
   {

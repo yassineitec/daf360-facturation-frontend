@@ -88,7 +88,8 @@
         "RECOVERY_PROVISIONS": "Provisions",
         "RECOVERY_PLANS": "Payment plans",
         "RECOVERY_KPI": "KPIs & exports",
-        "RECOVERY_IMPORT": "Data migration"
+        "RECOVERY_IMPORT": "Data migration",
+        "RECOVERY_FX": "FX revaluation"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -11843,6 +11844,132 @@
         "ALREADY_PLANNED": "Plan already active: plan skipped",
         "ALREADY_IMPORTED": "Already imported identically: skipped",
         "DATA_CHANGED": "Data changed since the dry run"
+      }
+    },
+    "FX": {
+      "TITLE": "Receivables FX revaluation",
+      "SUBTITLE": "Monthly snapshots of the open foreign-currency receivables, revalued into the entity's reporting currencies at the month-end rate.",
+      "LOADING": "Loading snapshots…",
+      "REFRESH": "Refresh",
+      "ORIGINALS_NOTE": "Original invoice and receivable amounts are never changed: each snapshot keeps a separate copy, valued at the month-end rate of that exact month (P&L monthly rates). A missing rate is never invented: the line is flagged \"missing rate\", with no value.",
+      "ENTITY": "Entity",
+      "ENTITY_PLACEHOLDER": "Choose an entity",
+      "NO_ENTITY": "No accessible entity.",
+      "FORBIDDEN_ENTITY": "This entity's snapshots are outside your scope.",
+      "LOAD_ERROR": "Could not load the revaluation snapshots.",
+      "READ_ONLY": "Read only: computing and closing a month are reserved to the collections settings.",
+      "MONTHS": "Months",
+      "MONTHS_HINT": "One snapshot per ended month, computed on the 1st of the next month (06:15). Click a month to show its totals and lines.",
+      "MONTHS_EMPTY": "No snapshot for this entity.",
+      "SHOWN": "Shown",
+      "STATUS": {
+        "OPEN": "Open",
+        "LOCKED": "Locked",
+        "NONE": "Not computed"
+      },
+      "STATUS_HINT": {
+        "OPEN": "Can be recomputed: a new computation replaces the month's lines.",
+        "LOCKED": "Frozen: no more recomputation."
+      },
+      "COL": {
+        "MONTH": "Month",
+        "STATUS": "Status",
+        "RECEIVABLES": "Receivables",
+        "LINES": "Lines",
+        "MISSING": "Missing rates",
+        "COMPUTED": "Computation",
+        "LOCKED": "Lock",
+        "PAIR": "Currency pair",
+        "ORIGINAL_TOTAL": "Original amount",
+        "ORIGINAL_VALUED": "of which valued lines",
+        "REVALUED_TOTAL": "Revalued amount",
+        "RATE": "Month's rate",
+        "INVOICE": "Invoice",
+        "RECEIVABLE_STATUS": "Receivable status",
+        "ORIGINAL": "Original amount",
+        "REPORTING": "Reporting currency",
+        "RATE_USED": "Rate applied",
+        "REVALUED": "Revalued amount"
+      },
+      "NOT_COMPUTED_HINT": "Not computed yet: the monthly run computes it on the 1st of the next month.",
+      "MISSING_STATE": "No snapshot for {{month}}.",
+      "MISSING_CAN_RUN": "This is the month that just ended: it can be computed now.",
+      "MISSING_NO_PERMISSION": "The monthly run will compute it; on-demand computation is reserved to the collections settings.",
+      "AS_OF": "Month-end rates as of {{date}}",
+      "COMPUTED_AT": "Computed on {{at}} by {{by}}",
+      "COMPUTED_AT_MONTHLY": "Computed on {{at}} by the automatic monthly run",
+      "COMPUTED_AT_NOBODY": "Computed on {{at}}",
+      "LOCKED_MANUAL": "Locked on {{at}} by {{by}}",
+      "LOCKED_AT": "Locked on {{at}}",
+      "LOCKED_PL": "Locked on {{at}} when the month's P&L period was closed",
+      "CURRENCIES": "Entity currency: {{entity}} · reporting currencies: {{reporting}}",
+      "PL_CLOSED_OPEN_HINT": "This month's P&L period is closed: a new computation will lock the snapshot as it is, without recomputing.",
+      "MISSING_CHIP": "{{n}} missing rate(s)",
+      "UNCONFIRMED_CHIP": "{{n}} unconfirmed rate(s)",
+      "UNCONFIRMED_HINT": "Lines valued with a monthly rate not confirmed yet (to confirm, derived, provisional or to review).",
+      "TOTALS": "Totals per currency pair",
+      "TOTALS_HINT": "Over the whole snapshot. The original amount of the valued lines compares with the revalued amount; lines without a rate have no revalued amount.",
+      "TOTALS_EMPTY": "No open foreign-currency receivable that month.",
+      "PAIR": "{{from}} → {{to}}",
+      "PAIR_LINES": "{{n}} line(s)",
+      "PAIR_LINES_MISSING": "{{n}} line(s), {{missing}} without a rate",
+      "PARTLY_MISSING": "Excluding the {{n}} line(s) without a rate",
+      "RATE_TITLE": "1 {{from}} = {{rate}} {{to}} (month end, {{month}})",
+      "MISSING_RATE": "Missing rate",
+      "MISSING_RATE_TITLE": "No {{month}} month-end rate for {{pairs}}: no revalued amount (no rate is invented).",
+      "MISSING_RATE_TITLE_UNKNOWN": "No {{month}} month-end rate: no revalued amount (no rate is invented).",
+      "RATE_STATUS": {
+        "CONFIRMED": "Confirmed",
+        "SOURCED": "To confirm",
+        "DERIVED": "Derived",
+        "SEED": "Provisional",
+        "REVIEW": "To review"
+      },
+      "LINES_TITLE": "Lines",
+      "LINES_EMPTY": "No line.",
+      "REPORTING_FILTER": "Reporting currency",
+      "ALL_CURRENCIES": "All",
+      "OPEN_INVOICE": "Open the collections record",
+      "RUN": "Recompute",
+      "RUN_FIRST": "Compute",
+      "RUN_TITLE": "Recompute {{month}}",
+      "RUN_FIRST_TITLE": "Compute {{month}}",
+      "RUN_TEXT": "The lines of the {{month}} snapshot will be replaced by a new computation (today's amounts due, month-end rates). Invoices and receivables are not changed.",
+      "RUN_FIRST_TEXT": "The {{month}} snapshot will be computed (today's amounts due, month-end rates). Invoices and receivables are not changed.",
+      "RUN_PL_CLOSED_TEXT": "The {{month}} P&L period is closed: the existing snapshot will be locked as it is, without recomputing.",
+      "RUN_FIRST_PL_CLOSED_TEXT": "The {{month}} P&L period is closed: the snapshot will be computed and locked right away.",
+      "RUN_BLOCKED": {
+        "LOCKED": "Snapshot locked: no more recomputation.",
+        "ONLY_JUST_ENDED": "Only the month that just ended ({{month}}) can be computed: receivable amounts due have no history."
+      },
+      "RUN_ERROR": "The snapshot computation failed.",
+      "OUTCOME": {
+        "COMPUTED": "Snapshot computed: {{lines}} line(s), {{missing}} without a rate.",
+        "COMPUTED_AND_LOCKED": "Computed then locked: this month's P&L period is closed.",
+        "LOCKED_WITHOUT_RECOMPUTE": "Locked without recomputing (P&L period closed)",
+        "ALREADY_LOCKED": "Snapshot already locked",
+        "OTHER": "Computation finished."
+      },
+      "REFUSAL": {
+        "LOCKED": "Snapshot locked",
+        "FORBIDDEN": "Action not allowed",
+        "NOT_FOUND": "Snapshot not found",
+        "RULE": "Action refused",
+        "ERROR": "Error"
+      },
+      "CLOSE": {
+        "ACTION": "Close the month",
+        "TITLE": "Close {{month}}",
+        "TEXT": "The {{month}} snapshot will be locked: it can no longer be recomputed. Invoices and receivables are not changed.",
+        "MISSING_WARNING": "{{n}} line(s) without the month's rate. Complete the monthly rates and recompute, or explain in the note why you lock anyway.",
+        "NOTE_REQUIRED": "Note (required: rates are missing)",
+        "NOTE_OPTIONAL": "Note (optional)",
+        "DONE": "Month closed: the {{month}} snapshot is locked.",
+        "ERROR": "Closing the month failed.",
+        "ERRORS": {
+          "NOTE_REQUIRED": "A note is required to lock a snapshot with missing rates.",
+          "NOTE_MAX": "Note of {{max}} characters at most."
+        }
       }
     }
   }

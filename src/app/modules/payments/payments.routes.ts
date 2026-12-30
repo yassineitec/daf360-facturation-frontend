@@ -4,6 +4,7 @@ import { PROVISION_READ_PERMISSIONS } from './recouvrement-provisions/provision.
 import { PLAN_READ_PERMISSIONS } from './recouvrement-plans/payment-plan.logic';
 import { KPI_SCREEN_PERMISSIONS } from './recouvrement-kpi/kpi.logic';
 import { IMPORT_PERMISSION } from './recouvrement-import/import.logic';
+import { FX_READ_PERMISSION } from './recouvrement-fx/fx-revaluation.logic';
 
 /**
  * Le parent `recouvrement` (app.routes.ts) laisse entrer FACT_VIEW_PAYMENT, FACT_MANAGE_PAYMENT
@@ -98,7 +99,18 @@ export const PAYMENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./recouvrement-import/recouvrement-import.component').then(m => m.RecouvrementImportComponent),
   },
-  // Après `reconciliation`, `queue`, `approvals`, `receipts`, `provisions`, `plans`, `kpi` et `import` : `:id` capterait le segment sinon.
+  // Réévaluation de change des créances (F.06 phase 3, WP3.5 — instantanés WP3.3) : lecture FACT_VIEW_FX_SNAPSHOT
+  // seulement (le serveur n'en accepte pas d'autre) ; « Calculer / Recalculer » et « Clôturer le mois » sont
+  // gardés bouton par bouton (FACT_MANAGE_RECOUVREMENT_SETTINGS).
+  {
+    path: 'fx-revaluation',
+    canActivate: [permissionGuard],
+    data: { permissions: [FX_READ_PERMISSION] },
+    loadComponent: () =>
+      import('./recouvrement-fx/recouvrement-fx.component').then(m => m.RecouvrementFxComponent),
+  },
+  // Après `reconciliation`, `queue`, `approvals`, `receipts`, `provisions`, `plans`, `kpi`, `import` et
+  // `fx-revaluation` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
   // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {
