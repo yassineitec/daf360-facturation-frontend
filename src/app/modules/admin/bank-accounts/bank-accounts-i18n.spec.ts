@@ -54,6 +54,18 @@ describe('bank accounts i18n (FR + EN)', () => {
     }
   });
 
+  it('every text of the import account picker (reconciliation screen) exists', () => {
+    const keys = [
+      'LABEL', 'NONE', 'HINT', 'LOADING', 'CURRENCY_HINT', 'MANUAL_ONLY_TITLE', 'MANUAL_ONLY_TEXT', 'MANUAL_ENTRY',
+      'NO_ACCOUNT', 'MANAGE', 'LOAD_ERROR', 'LINKED',
+    ].map(k => `PAYMENTS.BANK_ACCOUNTS.PICKER.${k}`);
+    for (const key of keys) {
+      expect(typeof at(fr, key), key).toBe('string');
+      expect(typeof at(en, key), key).toBe('string');
+    }
+    expect(params(at(fr, 'PAYMENTS.BANK_ACCOUNTS.PICKER.CURRENCY_HINT') as string)).toEqual(['currency']);
+  });
+
   it('every form error the rules can produce has a text', () => {
     const ok: BankAccountForm = {
       label: 'Compte principal', bankName: '', currency: 'EUR', strategy: 'MANUAL_ONLY', tolerance: '', identifierType: 'IBAN',

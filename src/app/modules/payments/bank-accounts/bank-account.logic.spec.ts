@@ -1,7 +1,8 @@
 import {
-  BANK_STRATEGIES, MASK_FALLBACK, RULE_KEY_MISSING, accountOptionLabel, accountsLoadOutcome, bankAccountsAccess,
-  canImportWith, displayMask, encryptionAfterError, encryptionStateOf, importAccountChoices, importAccountView,
-  isManualOnly, keepSelectedAccount, normalizeStrategy, serverRule, strategyView,
+  BANK_STRATEGIES, MASK_FALLBACK, NO_ACCOUNT, RULE_KEY_MISSING, accountOptionLabel, accountSelectionValue,
+  accountsLoadOutcome, bankAccountsAccess, canImportWith, displayMask, encryptionAfterError, encryptionStateOf,
+  importAccountChoices, importAccountView, importLinkedAccount, isManualOnly, keepSelectedAccount, normalizeStrategy,
+  parseAccountSelection, serverRule, strategyView,
 } from './bank-account.logic';
 import type { BankAccountDto } from './bank-account.model';
 
@@ -109,6 +110,26 @@ describe('bank account logic', () => {
       expect(keepSelectedAccount(7, choices)).toBe(7);
       expect(keepSelectedAccount(8, choices)).toBeNull();
       expect(keepSelectedAccount(null, choices)).toBeNull();
+    });
+
+    it('selector values: "no account" by default, an id otherwise', () => {
+      expect(accountSelectionValue(null)).toBe(NO_ACCOUNT);
+      expect(accountSelectionValue(12)).toBe('12');
+      expect(parseAccountSelection('12')).toBe(12);
+      expect(parseAccountSelection(NO_ACCOUNT)).toBeNull();
+      expect(parseAccountSelection('')).toBeNull();
+      expect(parseAccountSelection('abc')).toBeNull();
+      expect(parseAccountSelection('-3')).toBeNull();
+      expect(parseAccountSelection(undefined)).toBeNull();
+    });
+
+    it('a listed statement shows its linked account label and strategy (no mask in that DTO)', () => {
+      expect(importLinkedAccount({ bankAccountId: 3, bankAccountLabel: ' Compte devises ', bankAccountStrategy: 'SWIFT_AUTO_MATCH' }))
+        .toEqual({ label: 'Compte devises', strategy: 'SWIFT_AUTO_MATCH' });
+      expect(importLinkedAccount({ bankAccountId: 3, bankAccountLabel: null })).toEqual({ label: '#3', strategy: null });
+      expect(importLinkedAccount({ bankAccountId: null })).toBeNull();
+      expect(importLinkedAccount({})).toBeNull();
+      expect(importLinkedAccount(null)).toBeNull();
     });
 
     it('403 hides the picker silently, other errors show a message', () => {

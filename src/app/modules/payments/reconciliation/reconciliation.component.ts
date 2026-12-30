@@ -18,6 +18,8 @@ import type { DrawerConfig } from '@khalilrebhiitec/daf360';
 import { ReconciliationHistoryComponent } from './reconciliation-history.component';
 import type { HistoryEntry } from '../../../shared/history/history-table.component';
 import { ExportService } from '../../../core/export.service';
+import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
+import { importLinkedAccount } from '../bank-accounts/bank-account.logic';
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -40,7 +42,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-reconciliation',
-  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent],
+  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent, BankStrategyBadgeComponent],
   // Conversion du P&L : chaque transaction (tableau et fenêtres de rapprochement, enfants de ce
   // composant) au taux moyen de son mois, les factures au mois d'émission ; la synthèse des
   // non-rapprochés est convertie par le serveur.
@@ -100,6 +102,9 @@ export class ReconciliationComponent implements OnInit {
   readonly selectedImport = computed(() =>
     this.imports().find(i => i.id === this.selectedImportId()) ?? null
   );
+
+  /** Compte bancaire rattaché à un relevé listé (F.06 phase 3) : libellé + stratégie, `null` sans compte. */
+  readonly linkedAccount = importLinkedAccount;
 
   /**
    * Le drapeau de la navbar : les relevés et les non-rapprochés sont ceux de son pays

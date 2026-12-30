@@ -62,10 +62,16 @@ export class ReconciliationService {
     return pays ? new HttpParams().set('paysId', pays) : new HttpParams();
   }
 
-  importFile(file: File, format: 'OFX' | 'CAMT053'): Observable<ImportSummary> {
+  /**
+   * Import d'un relevé de l'entité de l'action ; `bankAccountId` (F.06 phase 3) rattache le relevé à
+   * un compte actif de cette entité — le serveur refuse un autre compte, un compte inactif ou un
+   * fichier dans une autre devise que celle du compte (422, message affiché).
+   */
+  importFile(file: File, format: 'OFX' | 'CAMT053', bankAccountId?: number | null): Observable<ImportSummary> {
     const fd = new FormData();
     fd.append('file', file, file.name);
     fd.append('format', format);
+    if (bankAccountId != null) fd.append('bankAccountId', String(bankAccountId));
     // Content-Type intentionally not set — browser sets multipart boundary automatically
     return this.http.post<ImportSummary>(`${this.base}/import`, fd, { params: this.paysParams() });
   }

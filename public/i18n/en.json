@@ -8070,6 +8070,20 @@
         "IBAN": "IBAN",
         "RIB": "RIB (domestic)",
         "OTHER": "Other account number"
+      },
+      "PICKER": {
+        "LABEL": "Statement bank account",
+        "NONE": "No account (statement not linked)",
+        "HINT": "Optional: the chosen account decides the statement's reconciliation strategy.",
+        "LOADING": "Loading accounts…",
+        "CURRENCY_HINT": "Statement expected in {{currency}}: a file in another currency will be refused.",
+        "MANUAL_ONLY_TITLE": "Manual-entry-only account.",
+        "MANUAL_ONLY_TEXT": "Statement imports are refused for this account: record each operation through manual entry.",
+        "MANUAL_ENTRY": "Open manual entry",
+        "NO_ACCOUNT": "No active bank account for this entity: the statement will be imported without an account.",
+        "MANAGE": "Manage bank accounts",
+        "LOAD_ERROR": "Bank accounts unavailable: the statement can be imported without an account.",
+        "LINKED": "Statement bank account: {{label}}"
       }
     }
   },

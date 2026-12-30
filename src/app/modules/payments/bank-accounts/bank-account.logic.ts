@@ -161,6 +161,32 @@ export function keepSelectedAccount(selectedId: number | null, choices: readonly
   return selectedId != null && choices.some(a => a.id === selectedId) ? selectedId : null;
 }
 
+/** Valeur du sélecteur pour « aucun compte » (relevé non rattaché, le choix par défaut). */
+export const NO_ACCOUNT = 'NONE';
+
+/** Valeur choisie dans le sélecteur → id du compte ; `null` = aucun compte (ou valeur illisible). */
+export function parseAccountSelection(value: string | null | undefined): number | null {
+  const id = Number(value);
+  return value && value !== NO_ACCOUNT && Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** Valeur du sélecteur pour un id de compte (`NO_ACCOUNT` sans compte). */
+export function accountSelectionValue(id: number | null | undefined): string {
+  return id != null ? String(id) : NO_ACCOUNT;
+}
+
+/**
+ * Le compte rattaché à un relevé listé (`ImportSummary`), tel que le DTO le porte : libellé (à défaut
+ * « #id ») et stratégie ; `null` pour un relevé sans compte. Le DTO des relevés ne porte pas le masque
+ * de l'identifiant : rien d'autre ne s'affiche.
+ */
+export function importLinkedAccount(imp: { bankAccountId?: number | null; bankAccountLabel?: string | null;
+                                           bankAccountStrategy?: string | null } | null | undefined):
+  { label: string; strategy: string | null } | null {
+  if (imp?.bankAccountId == null) return null;
+  return { label: (imp.bankAccountLabel ?? '').trim() || `#${imp.bankAccountId}`, strategy: imp.bankAccountStrategy ?? null };
+}
+
 // ── Erreurs du serveur ──────────────────────────────────────────────────────
 
 /** Clé de chiffrement des identifiants absente du serveur (`BankIdentifierCipher.RULE_KEY_MISSING`). */

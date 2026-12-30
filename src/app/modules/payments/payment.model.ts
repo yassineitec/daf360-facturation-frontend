@@ -120,6 +120,11 @@ export interface ImportSummary {
   transactionCount: number;
   matchedCount:     number;
   unmatchedCount:   number;
+  /** Compte bancaire du relevé (F.06 phase 3, WP3.1) ; `null` = relevé non rattaché. Pas de masque d'identifiant ici. */
+  bankAccountId?:       number | null;
+  bankAccountLabel?:    string | null;
+  /** SWIFT_AUTO_MATCH | DOMESTIC_PROBABILISTIC | MANUAL_ONLY. */
+  bankAccountStrategy?: string | null;
 }
 
 export interface AgingBucket {

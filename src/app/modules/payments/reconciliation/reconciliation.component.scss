@@ -190,6 +190,26 @@
 
 .imp-date { font-size: 0.75rem; color: #64748b; }
 
+/* Compte bancaire du relevé (F.06 phase 3) : libellé tronqué + pastille de stratégie. */
+.imp-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.imp-account-icon { font-size: 14px; color: #64748b; }
+
+.imp-account-label {
+  font-size: 0.75rem;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
 .format-badge {
   padding: 0.125rem 0.5rem;
   border-radius: 20px;

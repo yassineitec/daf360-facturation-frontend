@@ -8070,6 +8070,20 @@
         "IBAN": "IBAN",
         "RIB": "RIB",
         "OTHER": "Autre numéro de compte"
+      },
+      "PICKER": {
+        "LABEL": "Compte bancaire du relevé",
+        "NONE": "Aucun compte (relevé non rattaché)",
+        "HINT": "Facultatif : le compte choisi décide de la stratégie de rapprochement du relevé.",
+        "LOADING": "Chargement des comptes…",
+        "CURRENCY_HINT": "Relevé attendu en {{currency}} : un fichier dans une autre devise sera refusé.",
+        "MANUAL_ONLY_TITLE": "Compte en saisie manuelle uniquement.",
+        "MANUAL_ONLY_TEXT": "Les imports de relevé sont refusés pour ce compte : enregistrez chaque opération par la saisie manuelle.",
+        "MANUAL_ENTRY": "Ouvrir la saisie manuelle",
+        "NO_ACCOUNT": "Aucun compte bancaire actif pour cette entité : le relevé sera importé sans compte.",
+        "MANAGE": "Gérer les comptes bancaires",
+        "LOAD_ERROR": "Comptes bancaires indisponibles : le relevé peut être importé sans compte.",
+        "LINKED": "Compte bancaire du relevé : {{label}}"
       }
     }
   },

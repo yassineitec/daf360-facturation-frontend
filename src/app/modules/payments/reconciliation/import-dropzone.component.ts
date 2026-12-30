@@ -1,16 +1,83 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
+import { SelectComponent } from '@khalilrebhiitec/daf360';
+import type { SelectOption } from '@khalilrebhiitec/daf360';
 import { ReconciliationService } from '../reconciliation.service';
 import { ImportSummary } from '../payment.model';
+import { BankAccountService } from '../bank-accounts/bank-account.service';
+import type { BankAccountDto } from '../bank-accounts/bank-account.model';
+import {
+  NO_ACCOUNT, accountOptionLabel, accountSelectionValue, accountsLoadOutcome, bankAccountsAccess, canImportWith,
+  importAccountChoices, importAccountView, keepSelectedAccount, parseAccountSelection,
+} from '../bank-accounts/bank-account.logic';
+import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
+import { serverMessage } from '../recouvrement-format';
+import { UserStore } from '../../../core/user.store';
+import { FinancePaths } from '../../../core/finance-paths';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_EXTENSIONS  = ['.ofx', '.xml'];
 
+/**
+ * Import d'un relevé bancaire (OFX / CAMT.053) de l'entité de l'action.
+ *
+ * Compte bancaire (F.06 phase 3, WP3.5) — facultatif, jamais présélectionné : les comptes ACTIFS de
+ * l'entité de l'import (lecture FACT_VIEW_PAYMENT ou FACT_MANAGE_BANK_ACCOUNTS ; sans ce droit le
+ * sélecteur n'apparaît pas et l'import reste celui d'avant). Le compte choisi montre sa stratégie, la
+ * devise attendue du relevé (le serveur refuse une autre devise) et, en MANUAL_ONLY, que l'import de
+ * fichier est refusé — renvoi vers la saisie manuelle. Les refus du serveur (`detail`) s'affichent.
+ */
 @Component({
   selector: 'app-import-dropzone',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, SelectComponent, BankStrategyBadgeComponent],
   template: `
 <div class="dropzone-section">
+
+  <!-- Compte bancaire du relevé (facultatif). -->
+  @if (accountsState() !== 'hidden') {
+    <div class="account-picker">
+      @if (accountsState() === 'error') {
+        <span class="account-hint account-error" role="alert">{{ accountsError() }}</span>
+      } @else if (accountsState() === 'ready' && !choices().length) {
+        <span class="account-hint">{{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.NO_ACCOUNT' | translate }}</span>
+      } @else {
+        <daf-select
+          [options]="accountOptions()"
+          [selected]="[selectionValue()]"
+          (selectedChange)="onAccountChange($event)"
+          [config]="{ label: ('PAYMENTS.BANK_ACCOUNTS.PICKER.LABEL' | translate), fullWidth: true,
+                      disabled: uploading() || accountsState() === 'loading',
+                      hint: (accountsState() === 'loading' ? ('PAYMENTS.BANK_ACCOUNTS.PICKER.LOADING' | translate)
+                             : accountView() ? '' : ('PAYMENTS.BANK_ACCOUNTS.PICKER.HINT' | translate)) }" />
+      }
+
+      @if (accountView(); as v) {
+        <div class="account-info">
+          <app-bank-strategy-badge [strategy]="v.strategy?.code" [showHint]="true" />
+          @if (v.manualOnly) {
+            <div class="manual-only" role="status">
+              <p>
+                <strong>{{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ONLY_TITLE' | translate }}</strong>
+                {{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ONLY_TEXT' | translate }}
+              </p>
+              <button type="button" class="btn-link" (click)="manualEntryRequested.emit()">
+                {{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ENTRY' | translate }}
+              </button>
+            </div>
+          } @else if (v.currency) {
+            <span class="account-hint">{{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.CURRENCY_HINT' | translate: { currency: v.currency } }}</span>
+          }
+        </div>
+      }
+
+      @if (canManageAccounts()) {
+        <button type="button" class="btn-link btn-manage" (click)="openAccountsAdmin()">
+          {{ 'PAYMENTS.BANK_ACCOUNTS.PICKER.MANAGE' | translate }}
+        </button>
+      }
+    </div>
+  }
 
   <div class="dropzone" [class.dragging]="isDragging()" [class.has-file]="selectedFile()"
     (dragover)="onDragOver($event)"
@@ -58,7 +125,8 @@ const ALLOWED_EXTENSIONS  = ['.ofx', '.xml'];
 
   <div class="dz-actions">
     <button class="btn-import"
-      [disabled]="!selectedFile() || !detectedFormat() || uploading()"
+      [disabled]="!selectedFile() || !detectedFormat() || uploading() || !canImport()"
+      [title]="canImport() ? '' : ('PAYMENTS.BANK_ACCOUNTS.PICKER.MANUAL_ONLY_TEXT' | translate)"
       (click)="upload()">
       {{ (uploading() ? 'PAYMENTS.IMPORT.UPLOADING_SHORT' : 'PAYMENTS.IMPORT.UPLOAD_BTN') | translate }}
     </button>
@@ -103,6 +171,22 @@ const ALLOWED_EXTENSIONS  = ['.ofx', '.xml'];
       color: #991b1b; padding: 0.5rem 0.75rem; font-size: 0.875rem;
     }
     .upload-progress { font-size: 0.875rem; color: #1e40af; font-style: italic; }
+    .account-picker { display: flex; flex-direction: column; gap: 0.5rem; }
+    .account-info { display: flex; flex-direction: column; gap: 0.5rem; }
+    .account-hint { font-size: 0.8125rem; color: #64748b; }
+    .account-error { color: #991b1b; }
+    .manual-only {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem;
+      background: #fffbeb; border: 1px solid #fcd34d; border-radius: 6px;
+      color: #92400e; padding: 0.5rem 0.75rem; font-size: 0.8125rem;
+      p { margin: 0; }
+    }
+    .btn-link {
+      background: none; border: none; padding: 0; cursor: pointer;
+      color: #1e40af; font-size: 0.8125rem; font-weight: 600; text-decoration: underline;
+      &:hover { color: #1e3a8a; }
+    }
+    .btn-manage { align-self: flex-start; }
     .dz-actions { display: flex; justify-content: flex-end; }
     .btn-import {
       padding: 0.5rem 1.5rem; background: #1e40af; color: #fff; border: none;
@@ -114,10 +198,16 @@ const ALLOWED_EXTENSIONS  = ['.ofx', '.xml'];
   `],
 })
 export class ImportDropzoneComponent {
-  private readonly svc       = inject(ReconciliationService);
-  private readonly translate = inject(TranslateService);
+  private readonly svc          = inject(ReconciliationService);
+  private readonly translate    = inject(TranslateService);
+  private readonly bankAccounts = inject(BankAccountService);
+  private readonly userStore    = inject(UserStore);
+  private readonly router       = inject(Router);
+  private readonly paths        = inject(FinancePaths);
 
   imported = output<ImportSummary>();
+  /** Compte MANUAL_ONLY choisi : l'écran parent ouvre la saisie manuelle. */
+  manualEntryRequested = output<void>();
 
   isDragging      = signal(false);
   selectedFile    = signal<File | null>(null);
@@ -125,6 +215,90 @@ export class ImportDropzoneComponent {
   validationError = signal<string | null>(null);
   uploading       = signal(false);
   uploadError     = signal<string | null>(null);
+
+  // ── Compte bancaire du relevé (F.06 phase 3, WP3.5) ─────────────────────────
+
+  private readonly access = computed(() => {
+    this.userStore.permissions();
+    return bankAccountsAccess(code => this.userStore.hasPermission(code));
+  });
+  readonly canManageAccounts = computed(() => this.access().canManage);
+
+  /** `hidden` : pas le droit de lire les comptes (ou 403) — l'import reste celui d'avant. */
+  readonly accountsState = signal<'hidden' | 'loading' | 'ready' | 'error'>('hidden');
+  readonly accountsError = signal<string | null>(null);
+  /** Comptes proposés : actifs, de l'entité de l'import, par libellé. */
+  readonly choices = signal<BankAccountDto[]>([]);
+  readonly selectedAccountId = signal<number | null>(null);
+
+  readonly selectedAccount = computed(() => this.choices().find(a => a.id === this.selectedAccountId()) ?? null);
+  readonly accountView     = computed(() => importAccountView(this.selectedAccount()));
+  /** MANUAL_ONLY : pas d'import de fichier sur ce compte (le serveur le refusera aussi). */
+  readonly canImport       = computed(() => canImportWith(this.selectedAccount()));
+  readonly selectionValue  = computed(() => accountSelectionValue(this.selectedAccountId()));
+
+  readonly accountOptions = computed<SelectOption[]>(() => {
+    this.translate.currentLang();
+    return [
+      { value: NO_ACCOUNT, label: this.translate.instant('PAYMENTS.BANK_ACCOUNTS.PICKER.NONE') },
+      ...this.choices().map(a => ({ value: String(a.id), label: accountOptionLabel(a) })),
+    ];
+  });
+
+  private accountsSeq = 0;
+  private accountsEntity: number | null | undefined = undefined;
+
+  /** L'entité de l'import (drapeaux de la barre) ou le droit de lecture changent : comptes rechargés. */
+  private readonly followEntity = effect(() => {
+    const canRead = this.access().canRead;
+    const entityId = this.svc.paysId();
+    untracked(() => this.loadAccounts(canRead, entityId));
+  });
+
+  private loadAccounts(canRead: boolean, entityId: number | null): void {
+    const seq = ++this.accountsSeq;
+    // Autre entité : la sélection précédente ne vaut plus (compte d'une autre entité = 422).
+    if (entityId !== this.accountsEntity) this.selectedAccountId.set(null);
+    this.accountsEntity = entityId;
+    this.accountsError.set(null);
+    if (!canRead) {
+      this.choices.set([]);
+      this.selectedAccountId.set(null);
+      this.accountsState.set('hidden');
+      return;
+    }
+    this.accountsState.set('loading');
+    this.bankAccounts.list(entityId, true).subscribe({
+      next: list => {
+        if (seq !== this.accountsSeq) return;
+        const choices = importAccountChoices(list, entityId);
+        this.choices.set(choices);
+        this.selectedAccountId.update(id => keepSelectedAccount(id, choices));
+        this.accountsState.set('ready');
+      },
+      error: err => {
+        if (seq !== this.accountsSeq) return;
+        this.choices.set([]);
+        this.selectedAccountId.set(null);
+        if (accountsLoadOutcome(err) === 'hidden') {
+          this.accountsState.set('hidden');
+          return;
+        }
+        this.accountsState.set('error');
+        this.accountsError.set(serverMessage(err, this.translate.instant('PAYMENTS.BANK_ACCOUNTS.PICKER.LOAD_ERROR')));
+      },
+    });
+  }
+
+  onAccountChange(values: string[]): void {
+    this.selectedAccountId.set(parseAccountSelection(values[values.length - 1]));
+    this.uploadError.set(null);
+  }
+
+  /** Administration › Comptes bancaires (FACT_MANAGE_BANK_ACCOUNTS). */
+  openAccountsAdmin(): void {
+    this.router.navigate([`${this.paths.root()}/admin`], { queryParams: { tab: 'bank-accounts' } });
+  }
 
   onDragOver(e: DragEvent): void {
     e.preventDefault();
@@ -191,10 +365,10 @@ export class ImportDropzoneComponent {
 
   upload(): void {
     const file = this.selectedFile(), fmt = this.detectedFormat();
-    if (!file || !fmt) return;
+    if (!file || !fmt || !this.canImport()) return;
     this.uploading.set(true);
     this.uploadError.set(null);
-    this.svc.importFile(file, fmt).subscribe({
+    this.svc.importFile(file, fmt, this.selectedAccount()?.id ?? null).subscribe({
       next: summary => {
         this.uploading.set(false);
         this.selectedFile.set(null);
@@ -203,7 +377,9 @@ export class ImportDropzoneComponent {
       },
       error: err => {
         this.uploading.set(false);
-        this.uploadError.set(err?.error?.message ?? this.translate.instant('PAYMENTS.IMPORT.ERR_UPLOAD'));
+        // ProblemDetail.detail (compte d'une autre entité, inactif, devise du fichier ≠ devise du
+        // compte, compte MANUAL_ONLY, fichier illisible…), sinon le texte générique.
+        this.uploadError.set(serverMessage(err, this.translate.instant('PAYMENTS.IMPORT.ERR_UPLOAD')));
       },
     });
   }

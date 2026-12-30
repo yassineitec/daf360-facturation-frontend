@@ -24,7 +24,8 @@
           <h2 class="panel-title">{{ 'PAYMENTS.RECON.NEW_IMPORT' | translate }}</h2>
           <button class="btn-manual-entry" (click)="showManualModal.set(true)">{{ 'PAYMENTS.RECON.MANUAL_ENTRY_BTN' | translate }}</button>
         </div>
-        <app-import-dropzone (imported)="onImported($event)" />
+        <!-- Compte MANUAL_ONLY choisi : renvoi vers la saisie manuelle (F.06 phase 3). -->
+        <app-import-dropzone (imported)="onImported($event)" (manualEntryRequested)="showManualModal.set(true)" />
       </div>
 
       <!-- Unmatched summary card -->
@@ -85,6 +86,14 @@
                     </span>
                     <span class="imp-date">{{ formatDate(imp.importDate) }}</span>
                   </div>
+                  <!-- Compte bancaire du relevé (F.06 phase 3) : libellé + stratégie, tels que le DTO les porte. -->
+                  @if (linkedAccount(imp); as acc) {
+                    <div class="imp-account" [title]="'PAYMENTS.BANK_ACCOUNTS.PICKER.LINKED' | translate: { label: acc.label }">
+                      <span class="material-symbols-outlined imp-account-icon" aria-hidden="true">account_balance</span>
+                      <span class="imp-account-label">{{ acc.label }}</span>
+                      <app-bank-strategy-badge [strategy]="acc.strategy" />
+                    </div>
+                  }
                 </div>
                 <div class="imp-counts">
                   <span class="count-matched">{{ imp.matchedCount }} ✓</span>
