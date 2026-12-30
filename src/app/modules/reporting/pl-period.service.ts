@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ClosePeriodRequest, CreatePlPeriodRequest, PlPeriodCategoryAmountsDto, PlPeriodDto, WorkbookVersion } from './pl-reporting.model';
+import { ClosePeriodRequest, CreatePlPeriodRequest, ExportMonthDto, PlPeriodCategoryAmountsDto, PlPeriodDto, WorkbookVersion } from './pl-reporting.model';
 
 /**
  * Thin wrapper over `GET/POST /api/fact/pl-periods` — period GETs need `FACT_VIEW_COST`,
@@ -90,10 +90,19 @@ export class PlPeriodService {
    */
   /** « Exporter Excel » of the P&L page (2026-12-29): one file, the Template of every month from
    *  `fromMonth` to `toMonth` (one sheet each), then « Infos générales ». `FACT_VIEW_PL_REPORT`. */
-  exportYear(paysId: number, year: number, fromMonth: number, toMonth: number, version: WorkbookVersion): Observable<Blob> {
+  /** `customMonths`: the months exported with their custom values, the others in system values. */
+  exportYear(paysId: number, year: number, fromMonth: number, toMonth: number, customMonths: number[]): Observable<Blob> {
     const params = new HttpParams().set('paysId', String(paysId)).set('year', String(year))
-      .set('fromMonth', String(fromMonth)).set('toMonth', String(toMonth)).set('version', version);
+      .set('fromMonth', String(fromMonth)).set('toMonth', String(toMonth))
+      .set('version', 'mixed').set('customMonths', customMonths.join(','));
     return this.http.get(`${this.base}/pl-periods/export-year`, { responseType: 'blob', withCredentials: true, params });
+  }
+
+  /** The months `exportYear` will carry, with their number of custom values. */
+  exportYearMonths(paysId: number, year: number, fromMonth: number, toMonth: number): Observable<ExportMonthDto[]> {
+    const params = new HttpParams().set('paysId', String(paysId)).set('year', String(year))
+      .set('fromMonth', String(fromMonth)).set('toMonth', String(toMonth));
+    return this.http.get<ExportMonthDto[]>(`${this.base}/pl-periods/export-year/months`, { params });
   }
 
   exportWorkbook(periodId: number, version: WorkbookVersion = 'system'): Observable<Blob> {

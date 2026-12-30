@@ -6813,7 +6813,7 @@
       "TO_AMEND": "{{n}} to amend",
       "NOTHING_PENDING": "Nothing pending",
       "REVENUE": "Revenue",
-      "REVENUE_HELP": "Revenue = Gross Revenue 1 + Gross Revenue 2, {{period}} year to date (closed months and open months whose report has provisional figures, custom values included). Compared with the same months of the previous year.",
+      "REVENUE_HELP": "Revenue = Gross Revenue 1 + Gross Revenue 2, {{period}} year to date (closed months only, custom values included). Compared with the same months of the previous year.",
       "GR1": "Gross Revenue 1",
       "GR2": "Gross Revenue 2",
       "EBITDA_TILE": "EBITDA",
@@ -7658,6 +7658,7 @@
         "EXPORT_WORKBOOK": "Export the full workbook (P&L, receivables, budget, general information)",
         "EXPORT_WORKBOOK_SHORT": "Full workbook",
         "QUICK_TITLE": "Quick actions",
+        "OTHER_PERSON": "You have already done a step of this report: someone else must approve it.",
         "NOTHING_TO_DO": "No workflow action is yours at this stage.",
         "NEW_VERSION": "New version",
         "CLOSE_PERIOD": "Close the period",
@@ -7895,6 +7896,8 @@
         "RG_REPORT_SUBMIT": "This report cannot be submitted now: only a draft (or a report sent back for changes) whose period is closed can be submitted.",
         "RG_REPORT_ENDORSE": "Only a submitted report can be endorsed by the CD.",
         "RG_REPORT_ACCEPT": "Only a report endorsed by the CD can be accepted by the Group.",
+        "RG_REPORT_SELF_APPROVAL": "You have already done a step of this report: someone else must approve it.",
+        "RG_BUDGET_SELF_APPROVAL": "You have already done a step of this budget: someone else must approve it.",
         "RG_REPORT_REQUEST_AMENDMENT": "Changes can only be requested on a submitted or CD-endorsed report.",
         "RG_REPORT_REOPEN": "Only a report accepted by the Group can be reopened.",
         "RG_REPORT_NEW_VERSION": "A new version cannot be created: check the report status and give a reason.",
@@ -7915,7 +7918,6 @@
         "RG_PERIOD_CLOSE_TOO_EARLY": "{{month}} cannot be closed yet: a month is closed from the 1st day of the next month ({{availableFrom}}).",
         "RG_PERIOD_CLOSE_ORDER": "Close {{previous}} first: months are closed in order, and {{previous}} is not closed yet (or does not exist — create it with « New period »).",
         "RG_EXPORT_MONTH_FAILED": "The Template of {{month}} could not be generated. The other months are fine: export without this month, or open its report.",
-        "RG_BUDGET_MISSING": "Export blocked: the {{year}} budget ({{pays}}) has not been entered. Enter it in P&L → Budget reference, then export again.",
         "RG_EXPORT_EMPTY": "No report to export in this period: create the months’ reports first.",
         "RG_EXPORT_MONTH": "Invalid export period."
       }
@@ -7928,10 +7930,18 @@
     "EXPORT_EXCEL_HINT": "One file: the full workbook with one sheet per month of the period, the budget and the general information",
     "EXPORT_EXCEL_NONE": "No report in this period",
     "EXPORT_EXCEL_TITLE": "Export {{period}}",
-    "EXPORT_EXCEL_MODAL_HINT": "One file: the full workbook, with one sheet per month (named in French: Janvier, Février…) for the month’s report (its latest version), then receivables, the budget and an « Infos générales » sheet. In the custom version, entered values are bold amber with the system value as a comment.",
+    "EXPORT_EXCEL_MODAL_HINT": "One file: the full workbook, with one sheet per month (named in French: Janvier, Février…) for the month’s report (its latest version), then receivables, the budget and an « Infos générales » sheet. The version picked for a month applies wherever it appears, year to date included. Custom values are bold amber with the system value as a comment.",
+    "EXPORT_MONTHS": {
+      "TITLE": "Version of each month",
+      "SYSTEM": "System",
+      "CUSTOM": "Customized",
+      "SYSTEM_ONLY": "System (no custom value)",
+      "ALL_SYSTEM": "All system",
+      "ALL_CUSTOM": "All customized"
+    },
     "EXPORT_BUDGET": {
-      "MISSING": "Export blocked: the {{year}} budget has not been entered",
-      "MISSING_DETAIL": "Every Excel export includes the budget. Enter it first in « Budget reference ».",
+      "MISSING": "The {{year}} budget has not been entered",
+      "MISSING_DETAIL": "The file will be generated without a budget: its budget columns and sheets stay empty, and « Infos générales » says so.",
       "APPROVED": "{{year}} budget approved",
       "APPROVED_DETAIL": "Final Group approval: {{name}}, on {{date}}.",
       "NOT_APPROVED": "{{year}} budget not approved",
@@ -7940,7 +7950,9 @@
         "SUBMITTED": "Submitted: waiting for the Country Director. The file will say it is not approved.",
         "CD_APPROVED": "Approved by the Country Director: waiting for the Group. The file will say it is not approved."
       },
-      "OPEN": "Open the budget"
+      "OPEN": "Open the budget",
+      "WITHOUT": "Export without a budget",
+      "WORKBOOK_TITLE": "Export the full workbook"
     },
     "EXPORT_EXCEL_ERROR": "The Excel export failed.",
     "MORE_ACTIONS": "More actions",

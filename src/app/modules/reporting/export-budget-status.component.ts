@@ -2,15 +2,15 @@ import { Component, computed, inject, input } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BudgetReferenceDto } from './pl-reporting.model';
 
-/** No budget entered for the year (absent, empty or all zero): the server refuses the Excel exports. */
+/** No budget entered for the year (absent, empty or all zero): the Excel exports leave it empty (rule 2026-12-30). */
 export function isBudgetMissing(budget: BudgetReferenceDto | null): boolean {
   return !budget || !budget.rows.some(r => Number(r.amount) !== 0);
 }
 
 /**
  * The reference budget an Excel export will carry, in the export windows of the P&L pages: its
- * approval status and who gave it, or that it is missing (export blocked).
- * `budget` undefined = could not be read: nothing is shown, the server decides.
+ * approval status and who gave it, or that it is missing (a warning: the export still works).
+ * `budget` undefined = could not be read: nothing is shown.
  */
 @Component({
   selector: 'app-export-budget-status',
@@ -40,7 +40,7 @@ export class ExportBudgetStatusComponent {
     const K = 'REPORTING.EXPORT_BUDGET.';
     if (b === undefined) return null;
     if (b === null || isBudgetMissing(b)) {
-      return { box: 'bg-danger/10 text-danger', icon: 'block', title: K + 'MISSING',
+      return { box: 'bg-warning/10 text-on-surface', icon: 'warning', title: K + 'MISSING',
                detail: this.translate.instant(K + 'MISSING_DETAIL') as string };
     }
     if (b.status === 'APPROVED') {

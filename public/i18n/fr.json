@@ -6813,7 +6813,7 @@
       "TO_AMEND": "{{n}} à amender",
       "NOTHING_PENDING": "Rien en attente",
       "REVENUE": "Chiffre d'affaires",
-      "REVENUE_HELP": "CA = Gross Revenue 1 + Gross Revenue 2, cumulé de {{period}} (mois clôturés et mois ouverts dont le rapport a des chiffres provisoires, valeurs personnalisées comprises). Comparé aux mêmes mois de l’année précédente.",
+      "REVENUE_HELP": "CA = Gross Revenue 1 + Gross Revenue 2, cumulé de {{period}} (mois clôturés uniquement, valeurs personnalisées comprises). Comparé aux mêmes mois de l’année précédente.",
       "GR1": "Gross Revenue 1",
       "GR2": "Gross Revenue 2",
       "EBITDA_TILE": "EBITDA",
@@ -7658,6 +7658,7 @@
         "EXPORT_WORKBOOK": "Exporter le classeur complet (P&L, créances, budget, infos générales)",
         "EXPORT_WORKBOOK_SHORT": "Classeur complet",
         "QUICK_TITLE": "Actions rapides",
+        "OTHER_PERSON": "Vous avez déjà fait une étape de ce rapport : une autre personne doit le valider.",
         "NOTHING_TO_DO": "Aucune action du workflow ne vous revient à ce stade.",
         "NEW_VERSION": "Nouvelle version",
         "CLOSE_PERIOD": "Clôturer la période",
@@ -7900,10 +7901,18 @@
     "EXPORT_EXCEL_HINT": "Un fichier : le classeur complet avec un onglet par mois de la période, le budget et les infos générales",
     "EXPORT_EXCEL_NONE": "Aucun rapport sur cette période",
     "EXPORT_EXCEL_TITLE": "Exporter {{period}}",
-    "EXPORT_EXCEL_MODAL_HINT": "Un seul fichier : le classeur complet, avec un onglet par mois (Janvier, Février…) pour le rapport du mois (sa dernière version), puis les créances, le budget et un onglet « Infos générales ». En version personnalisée, les valeurs saisies sont en ambre gras avec la valeur système en commentaire.",
+    "EXPORT_EXCEL_MODAL_HINT": "Un seul fichier : le classeur complet, avec un onglet par mois (Janvier, Février…) pour le rapport du mois (sa dernière version), puis les créances, le budget et un onglet « Infos générales ». La version choisie pour un mois vaut partout où il apparaît, cumul compris. Les valeurs personnalisées sont en ambre gras, avec la valeur système en commentaire.",
+    "EXPORT_MONTHS": {
+      "TITLE": "Version de chaque mois",
+      "SYSTEM": "Système",
+      "CUSTOM": "Personnalisée",
+      "SYSTEM_ONLY": "Système (aucune valeur personnalisée)",
+      "ALL_SYSTEM": "Tout système",
+      "ALL_CUSTOM": "Tout personnalisé"
+    },
     "EXPORT_BUDGET": {
-      "MISSING": "Export bloqué : le budget {{year}} n'est pas saisi",
-      "MISSING_DETAIL": "Tous les exports Excel contiennent le budget. Saisissez-le d'abord dans « Budget de référence ».",
+      "MISSING": "Le budget {{year}} n'est pas saisi",
+      "MISSING_DETAIL": "Le fichier sera généré sans budget : ses colonnes et ses onglets resteront vides, et « Infos générales » l'indiquera.",
       "APPROVED": "Budget {{year}} approuvé",
       "APPROVED_DETAIL": "Approbation finale du Groupe : {{name}}, le {{date}}.",
       "NOT_APPROVED": "Budget {{year}} non approuvé",
@@ -7912,7 +7921,9 @@
         "SUBMITTED": "Soumis : en attente du Directeur de pays. Le fichier indiquera qu'il n'est pas approuvé.",
         "CD_APPROVED": "Approuvé par le Directeur de pays : en attente du Groupe. Le fichier indiquera qu'il n'est pas approuvé."
       },
-      "OPEN": "Ouvrir le budget"
+      "OPEN": "Ouvrir le budget",
+      "WITHOUT": "Exporter sans budget",
+      "WORKBOOK_TITLE": "Exporter le classeur complet"
     },
     "EXPORT_EXCEL_ERROR": "L'export Excel a échoué.",
     "MORE_ACTIONS": "Plus d'actions",

@@ -1,6 +1,7 @@
 import { Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { injectFlagEntity } from '../../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable, forkJoin } from 'rxjs';
 import {
@@ -146,11 +147,17 @@ export class BudgetEntryComponent implements OnInit {
   /** L'entité tirée des drapeaux (une seule) — remplace le sélecteur de pays de la page. */
   private readonly flagEntity = injectFlagEntity(this.ownPaysId);
   private flagsReady = false;
+  /** Dernière entité suivie : seul un vrai changement de drapeau remplace le pays affiché. */
+  private lastFlag = 0;
+  private readonly route  = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   /** Changement de drapeaux : l'écran passe à la nouvelle entité. */
   private readonly followFlags = effect(() => {
     const id = this.flagEntity();
     untracked(() => {
-      if (!this.flagsReady || id <= 0 || id === this.paysId()) return;
+      if (!this.flagsReady || id <= 0 || id === this.lastFlag) return;
+      this.lastFlag = id;
+      if (id === this.paysId()) return;
       this.paysId.set(id);
       this.loadBudget();
     });
@@ -165,7 +172,7 @@ export class BudgetEntryComponent implements OnInit {
   year = signal<number>(this.currentYear);
 
   readonly yearOptions = computed<SelectOption[]>(() =>
-    [this.currentYear - 1, this.currentYear, this.currentYear + 1]
+    [...new Set([this.currentYear - 1, this.currentYear, this.currentYear + 1, this.year()])].sort((a, b) => a - b)
       .map(y => ({ value: String(y), label: String(y) })));
 
   onYearSelected(values: string[]): void {
@@ -393,9 +400,21 @@ export class BudgetEntryComponent implements OnInit {
         this.paysList.set(pays);
         this.ownPaysId.set(myPays ?? (pays.length > 0 ? pays[0].id : 0));
         const resolved = this.flagEntity();
+        this.lastFlag = resolved;
         this.flagsReady = true;
+        if (resolved > 0) this.paysId.set(resolved);
+        // Lien d'une notification (?paysId=…&year=…) : ce pays et cette année, une seule fois.
+        this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(q => {
+          const pays = Number(q.get('paysId')), year = Number(q.get('year'));
+          if (!this.paysList().some(p => p.id === pays) || !Number.isInteger(year) || year < 2000) return;
+          this.paysId.set(pays);
+          this.year.set(year);
+          this.loadBudget();
+          this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+        });
+        // Déjà chargé (ou en cours) quand on arrive par ce lien.
+        if (this.loading()) return;
         if (resolved > 0) {
-          this.paysId.set(resolved);
           this.loadBudget();
         } else {
           this.firstLoad.set(false);

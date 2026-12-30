@@ -2,7 +2,7 @@ import { Component, DestroyRef, OnInit, TemplateRef, computed, effect, inject, s
 import { injectFlagEntity } from '../../core/flag-entity';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   BadgeCell, BadgeOptions, DafCellDirective, DataTableComponent,
@@ -45,7 +45,7 @@ import { ClosePeriodModel, PlClosePeriodFormComponent } from './pl-close-period-
 import { PlReportService } from './pl-report.service';
 import {
   BudgetReferenceDto, GroupCatalogueLineDto, PlPeriodCategoryAmountsDto, PlPeriodDto, PlPeriodStatus,
-  PlReportDto, PlReportStatus, WorkbookVersion,
+  ExportMonthDto, PlReportDto, PlReportStatus, WorkbookVersion,
 } from './pl-reporting.model';
 
 /** `daf-badge` variant per `PlPeriod.status`. */
@@ -372,15 +372,8 @@ export class ReportingListComponent implements OnInit {
   /** First month of the picked range (calendar « C », 2026-12-29: T1 … T4, last month alone). */
   readonly selectedFrom = signal(1);
 
-  /** Before any pick: the latest month that has a report, else the latest month, else today. */
-  private readonly defaultYm = computed<string>(() => {
-    const ps = this.periods();
-    const withReport = ps.filter(p => this.currentReportFor(p.id) != null);
-    const pool = withReport.length ? withReport : ps;
-    if (!pool.length) return this.currentYm;
-    const last = pool.reduce((a, b) => (this.periodAt(b) > this.periodAt(a) ? b : a));
-    return this.periodAt(last);
-  });
+  /** Before any pick: the latest closed month (the last one with figures), else today. */
+  private readonly defaultYm = computed<string>(() => this.latestYm() ?? this.currentYm);
 
   /** The month the KPIs run to (year to date) and the header export uses. */
   readonly kpiYm    = computed(() => this.selectedYm() ?? this.defaultYm());
@@ -415,10 +408,10 @@ export class ReportingListComponent implements OnInit {
               variant: 'success', dot: true }];
   });
 
-  /** A month counts once it has figures: closed (snapshot), or open with a computed report
-   *  (provisional figures, rule 2026-12-28). */
+  /** A month counts in the KPIs and charts once it is closed (2026-12-30). An open month's
+   *  provisional figures only show in its table row and on its report page. */
   private hasFigures(p: PlPeriodDto): boolean {
-    return p.status !== 'OPEN' || this.currentReportFor(p.id)?.ebitda != null;
+    return p.status !== 'OPEN';
   }
 
   /** Months of `year` from January up to the picked month, with figures, in order. A month
@@ -795,8 +788,8 @@ export class ReportingListComponent implements OnInit {
         // EBITDA % of each month = EBITDA / Gross Revenue 2 (row 42): both read from hidden series.
         ratio: {
           numerator: 'EBITDA', denominator: 'GR2', mode: 'period',
-          // Orange curve and legend; a month without figures shows 0 % instead of breaking the line.
-          color: EBITDA_ORANGE, empty: 'zero',
+          // Orange dashed curve and legend; a month without figures shows 0 % instead of breaking the line.
+          color: EBITDA_ORANGE, lineStyle: 'dashed', empty: 'zero',
           label: t('REPORTING.CHARTS.EBITDA_PCT'), kpiLabel: t('REPORTING.CHARTS.EBITDA_PCT'),
           numeratorTotalLabel: 'EBITDA', denominatorTotalLabel: 'Gross Revenue 2',
         },
@@ -905,19 +898,45 @@ export class ReportingListComponent implements OnInit {
 
   // ── Header « Exporter Excel » ────────────────────────────────────────────
   private readonly exportWorkbookTpl = viewChild.required<TemplateRef<unknown>>('exportWorkbookTpl');
-  readonly exportValues      = signal<WorkbookVersion>('custom');
+  /** Months of the export with their custom values, and the version picked for each one. */
+  readonly exportChoices     = signal<ExportMonthDto[]>([]);
+  readonly exportVersions    = signal<Record<number, WorkbookVersion>>({});
   readonly exportingWorkbook = signal(false);
-  /** Budget the export will carry; undefined = could not be read (the server decides). */
+  /** The export window is being prepared (budget and months read). */
+  readonly exportOpening     = signal(false);
+  /** Budget the export will carry; undefined = could not be read. */
   readonly exportBudget      = signal<BudgetReferenceDto | null | undefined>(undefined);
 
   readonly exportValueOptions = computed<RadioOption[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { value: 'system', label: t('REPORTING.DETAIL.VERSIONS.EXPORT_SYSTEM'), hint: t('REPORTING.DETAIL.VERSIONS.EXPORT_SYSTEM_HINT') },
-      { value: 'custom', label: t('REPORTING.DETAIL.VERSIONS.EXPORT_CUSTOM'), hint: t('REPORTING.DETAIL.VERSIONS.EXPORT_CUSTOM_HINT') },
+      { value: 'system', label: t('REPORTING.EXPORT_MONTHS.SYSTEM') },
+      { value: 'custom', label: t('REPORTING.EXPORT_MONTHS.CUSTOM') },
     ];
   });
+
+  /** One line per month of the file: name, custom values, version picked. */
+  readonly exportRows = computed(() => {
+    const locale = this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR';
+    const versions = this.exportVersions();
+    return this.exportChoices().map(c => {
+      const name = new Date(this.kpiYear(), c.month - 1, 1).toLocaleDateString(locale, { month: 'long' });
+      const label = name.charAt(0).toUpperCase() + name.slice(1);
+      return { ...c, label, version: versions[c.month] ?? 'system', config: { label, layout: 'horizontal' as const } };
+    });
+  });
+  readonly exportHasCustom = computed(() => this.exportChoices().some(c => c.customCount > 0));
+
+  setExportVersion(month: number, value: string): void {
+    this.exportVersions.update(v => ({ ...v, [month]: value === 'custom' ? 'custom' : 'system' }));
+  }
+
+  /** « Tout système » / « Tout personnalisé »: a month without custom values stays in system. */
+  setAllExportVersions(version: WorkbookVersion): void {
+    this.exportVersions.set(Object.fromEntries(
+      this.exportChoices().map(c => [c.month, c.customCount > 0 ? version : 'system'])));
+  }
 
   /** The months the export carries: those of the picked period that have a report (one sheet each). */
   readonly exportMonths = computed<PlPeriodDto[]>(() =>
@@ -928,29 +947,41 @@ export class ReportingListComponent implements OnInit {
   /** « Exporter Excel » (2026-12-29): ONE file, the Template of every month the charts show. */
   openExportWorkbook(): void {
     if (!this.exportMonths().length) return;
-    this.budgetSvc.getByPaysAndYear(this.paysId(), this.kpiYear()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next:  budget => this.openExportWindow(budget),
-      error: () => this.openExportWindow(undefined),
+    this.exportOpening.set(true);
+    forkJoin({
+      budget: this.budgetSvc.getByPaysAndYear(this.paysId(), this.kpiYear()).pipe(catchError(() => of(undefined))),
+      months: this.periodSvc.exportYearMonths(this.paysId(), this.kpiYear(), this.kpiFromMonth(), this.kpiMonth()),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ budget, months }) => {
+        this.exportOpening.set(false);
+        this.exportChoices.set(months);
+        this.setAllExportVersions('custom');
+        this.openExportWindow(budget);
+      },
+      error: (err: unknown) => {
+        this.exportOpening.set(false);
+        this.toast.error(plErrorMessage(err, this.translate, 'REPORTING.EXPORT_EXCEL_ERROR'));
+      },
     });
   }
 
   private openExportWindow(budget: BudgetReferenceDto | null | undefined): void {
     this.exportBudget.set(budget);
-    const blocked = budget !== undefined && isBudgetMissing(budget);
+    const missing = budget !== undefined && isBudgetMissing(budget);
     const t = (k: string, p?: object) => this.translate.instant(k, p);
-    this.exportValues.set('custom');
     this.modal.open({
       title: t('REPORTING.EXPORT_EXCEL_TITLE', { period: this.ytdLabelYear() }),
       icon:  'download',
       body:  this.exportWorkbookTpl(),
-      size:  'sm',
+      size:  'md',
       buttons: [
-        { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
-        blocked
-          ? { label: t('REPORTING.EXPORT_BUDGET.OPEN'), variant: 'primary', icon: 'request_quote',
+        missing
+          ? { label: t('REPORTING.EXPORT_BUDGET.OPEN'), variant: 'secondary', icon: 'request_quote',
               action: ref => { ref.close(); this.goToBudget(); } }
-          : { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download',
-              action: ref => { ref.close(); this.exportYear(this.exportValues()); } },
+          : { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
+        { label: t(missing ? 'REPORTING.EXPORT_BUDGET.WITHOUT' : 'REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'),
+          variant: 'primary', icon: 'download',
+          action: ref => { ref.close(); this.exportYear(); } },
       ],
     });
   }
@@ -966,19 +997,20 @@ export class ReportingListComponent implements OnInit {
     return m === f ? `${name(m)} ${this.kpiYear()}` : `${name(f)} – ${name(m)} ${this.kpiYear()}`;
   }
 
-  private exportYear(version: WorkbookVersion): void {
+  private exportYear(): void {
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     const year = this.kpiYear(), fromMonth = this.kpiFromMonth(), toMonth = this.kpiMonth(), n = this.exportMonths().length;
     this.exportingWorkbook.set(true);
     this.openProgress(t('REPORTING.PROGRESS.EXPORT_TITLE'), t('REPORTING.PROGRESS.EXPORTING', { n }),
       t('REPORTING.PROGRESS.EXPORTING_HINT'));
-    this.periodSvc.exportYear(this.paysId(), year, fromMonth, toMonth, version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const customMonths = this.exportRows().filter(r => r.version === 'custom').map(r => r.month);
+    this.periodSvc.exportYear(this.paysId(), year, fromMonth, toMonth, customMonths).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: blob => {
         this.exportingWorkbook.set(false);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `P_L_${year}_${String(fromMonth).padStart(2, '0')}-${String(toMonth).padStart(2, '0')}_${version === 'custom' ? 'personnalise' : 'systeme'}.xlsx`;
+        a.download = `P_L_${year}_${String(fromMonth).padStart(2, '0')}-${String(toMonth).padStart(2, '0')}.xlsx`;
         a.click();
         URL.revokeObjectURL(url);
         this.closeProgress();
@@ -1044,7 +1076,6 @@ export class ReportingListComponent implements OnInit {
         options: [all, ...years.map(y => ({ value: String(y), label: String(y) }))] },
       { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'select',
         options: [all, ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
-          .filter(s => s !== 'OPEN')
           .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) }))] },
       { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'select',
         options: [all, { value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
@@ -1102,8 +1133,9 @@ export class ReportingListComponent implements OnInit {
     this.translate.currentLang();
     return this.periods().filter(p => {
       if (year > 0 && p.periodYear !== year) return false;
-      // The table shows the CLOSED months only (rule, not a filter: the filters start empty).
-      if (p.status === 'OPEN') return false;
+      // Closed months, plus the open ones that have a report (2026-12-30: otherwise that report could
+      // be neither opened nor deleted). Open months never count in the KPIs and charts (hasFigures).
+      if (p.status === 'OPEN' && !this.currentReportFor(p.id)) return false;
       if (status && p.status !== status) return false;
       if (archive !== ARCHIVE_ALL) {
         const archived = !!this.currentReportFor(p.id)?.archivedAt;

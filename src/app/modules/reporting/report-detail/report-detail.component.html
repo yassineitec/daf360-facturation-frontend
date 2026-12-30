@@ -148,7 +148,11 @@
                   <daf-skeleton variant="block" radius="md" width="100%" height="32px" />
                 </div>
               } @else {
-              @if (!workflowPrimary() && !workflowSecondary().length) {
+              @if (otherPersonNeeded()) {
+                <p class="m-0 text-body-sm text-on-surface-variant">
+                  {{ 'REPORTING.DETAIL.ACTIONS.OTHER_PERSON' | translate }}
+                </p>
+              } @else if (!workflowPrimary() && !workflowSecondary().length) {
                 <p class="m-0 text-body-sm text-on-surface-variant">
                   {{ 'REPORTING.DETAIL.ACTIONS.NOTHING_TO_DO' | translate }}
                 </p>
@@ -184,7 +188,7 @@
               <!-- Outils : le classeur complet 7 onglets (libellé complet en infobulle) et le
                    tiroir « Activité » (commentaires + historique). -->
               <div class="grid grid-cols-2 gap-2">
-                <daf-button [options]="workbookButtonOptions()" (onClick)="downloadWorkbook()" />
+                <daf-button [options]="workbookButtonOptions()" (onClick)="openWorkbook()" />
                 <daf-button [options]="activityButtonOptions()" (onClick)="activityOpen.set(true)" />
               </div>
 
@@ -405,12 +409,12 @@
                   [options]="{ variant: 'secondary', iconStart: 'table_chart',
                                label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DOWNLOAD_SYSTEM' | translate),
                                loading: isExportingWorkbook(), disabled: !period() }"
-                  (onClick)="downloadWorkbook('system')" />
+                  (onClick)="openWorkbook('system')" />
                 <daf-button
                   [options]="{ variant: 'secondary', iconStart: 'edit_document',
                                label: ('REPORTING.DETAIL.TEMPLATE_CUSTOM.DOWNLOAD_CUSTOM' | translate),
                                loading: isExportingCustomWorkbook(), disabled: !period() }"
-                  (onClick)="downloadWorkbook('custom')" />
+                  (onClick)="openWorkbook('custom')" />
               </div>
             </div>
 
@@ -903,6 +907,11 @@
       [value]="reasonText()"
       (valueChange)="onReasonChange($event)" />
   </div>
+</ng-template>
+
+<!-- Classeur complet : budget absent ou non approuvé, dit avant le téléchargement (2026-12-30). -->
+<ng-template #workbookBudgetTpl>
+  <app-export-budget-status [budget]="exportBudget()" [year]="report()!.periodYear" />
 </ng-template>
 
 <!-- « Exporter » une version : valeurs système ou personnalisées (2026-12-29). -->

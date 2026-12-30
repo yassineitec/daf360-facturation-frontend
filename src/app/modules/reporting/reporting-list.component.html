@@ -30,7 +30,7 @@
         <!-- Full workbook of the chosen month (system or custom values). -->
         <daf-button
           [options]="{ variant: 'secondary', label: ('REPORTING.EXPORT_EXCEL' | translate), iconStart: 'download',
-                       loading: exportingWorkbook(), disabled: !exportMonths().length,
+                       loading: exportingWorkbook() || exportOpening(), disabled: !exportMonths().length,
                        title: (exportMonths().length ? ('REPORTING.EXPORT_EXCEL_HINT' | translate) : ('REPORTING.EXPORT_EXCEL_NONE' | translate)) }"
           (onClick)="openExportWorkbook()" />
         <!-- « ⋮ »: the settings screens. « Nouvelle période » is the sidebar's create
@@ -45,14 +45,15 @@
   </daf-page-header>
 
   <!-- KPIs (rule 2026-12-29) — year to date up to the picked month, summed client-side over
-       the months that have figures (closed, or provisional on an open month's report):
+       the closed months only (an open month's report shows in the table but is not added up):
        CA = GR1 + GR2 · EBITDA + EBITDA % · Total coûts (row 38) · Résultat net = CA − Total coûts. -->
   <section data-guide="reporting-kpis" class="grid grid-cols-4 gap-2 sm:gap-4">
     <!-- CA on the left, the Gross Revenue 1 / 2 it adds up stacked on the right (lib daf-split-value-card).
-         No title line: the CA amount itself is the card's title (choice 2026-12-30). -->
+         The classes line it up with the other KPI cards (the lib centres title and value): title at the top,
+         value at the bottom, 15px up = their info line (19px) less this card's thicker padding (20 vs 16px). -->
     <daf-split-value-card
-      [primaryLabel]="''"
-      role="group" [attr.aria-label]="'REPORTING.KPI.REVENUE' | translate"
+      class="[&_div:has(>p.font-black)]:justify-between [&_div:has(>p.font-black)]:pb-[15px] [&_p:has(+p.font-black)]:-mt-1"
+      [primaryLabel]="'REPORTING.KPI.REVENUE' | translate"
       [primaryValue]="kpiRevenueDisplay()"
       [secondaryValues]="kpiRevenueGrossItems()"
       [options]="kpiRevenueOptions()" />
@@ -79,10 +80,12 @@
 
   <!-- Charts (template 2026-12-29, lib 5.34.0) — both filter the page: a month bar = that month
        only (KPIs + donut), a donut slice = « Total coûts » and the « Coûts » bars on that cost
-       category. Clicking again (or the chip) clears. -->
+       category. Clicking again (or the chip) clears.
+       The class darkens the grey pills of the EBITDA % values (fixed, very light, in the lib). -->
   <section data-guide="reporting-charts" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
     <div class="lg:col-span-8 min-w-0">
       <daf-combo-chart
+        class="[&_span[style*='border-radius:_4px']]:brightness-85"
         [periods]="firstLoad() ? null : chartPeriods()"
         [series]="chartSeries()"
         [combined]="chartCombined()"
@@ -115,7 +118,6 @@
     </div>
   </section>
 
-  <!-- Body of `openExportWorkbook()`: system or custom values. -->
   <!-- Waiting window of the long actions (« Créer le rapport », « Exporter Excel »): what is
        happening while it runs, then the error if it fails. -->
   <ng-template #progressTpl>
@@ -134,14 +136,37 @@
     }
   </ng-template>
 
+  <!-- Body of `openExportWorkbook()`: the budget, then system or custom values month by month. -->
   <ng-template #exportWorkbookTpl>
     <div class="flex flex-col gap-3">
       <app-export-budget-status [budget]="exportBudget()" [year]="kpiYear()" />
-      <daf-radio-group
-        [options]="exportValueOptions()"
-        [config]="{ label: ('REPORTING.DETAIL.VERSIONS.EXPORT_VALUES' | translate), layout: 'vertical' }"
-        [selected]="exportValues()"
-        (selectedChange)="exportValues.set($event === 'custom' ? 'custom' : 'system')" />
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-body-md font-semibold text-on-surface">{{ 'REPORTING.EXPORT_MONTHS.TITLE' | translate }}</p>
+        @if (exportHasCustom()) {
+          <div class="flex gap-2">
+            <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('REPORTING.EXPORT_MONTHS.ALL_SYSTEM' | translate) }"
+              (onClick)="setAllExportVersions('system')" />
+            <daf-button [options]="{ variant: 'ghost', size: 'sm', label: ('REPORTING.EXPORT_MONTHS.ALL_CUSTOM' | translate) }"
+              (onClick)="setAllExportVersions('custom')" />
+          </div>
+        }
+      </div>
+      <ul class="flex flex-col divide-y divide-outline/10 rounded-xl border border-outline/10">
+        @for (row of exportRows(); track row.month) {
+          <li class="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+            @if (row.customCount > 0) {
+              <daf-radio-group class="w-full"
+                [options]="exportValueOptions()"
+                [config]="row.config"
+                [selected]="row.version"
+                (selectedChange)="setExportVersion(row.month, $event)" />
+            } @else {
+              <span class="text-body-md text-on-surface">{{ row.label }}</span>
+              <span class="text-body-sm text-on-surface-variant">{{ 'REPORTING.EXPORT_MONTHS.SYSTEM_ONLY' | translate }}</span>
+            }
+          </li>
+        }
+      </ul>
       <p class="text-body-sm text-on-surface-variant">{{ 'REPORTING.EXPORT_EXCEL_MODAL_HINT' | translate }}</p>
     </div>
   </ng-template>

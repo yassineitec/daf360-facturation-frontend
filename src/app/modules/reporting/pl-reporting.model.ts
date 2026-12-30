@@ -486,3 +486,10 @@ export interface TemplateOverrideChange {
 }
 
 export type WorkbookVersion = 'system' | 'custom';
+
+/** A month of the P&L page's export (`GET /pl-periods/export-year/months`). */
+export interface ExportMonthDto {
+  month: number;
+  /** Custom values of the month: 0 = nothing to choose, it is exported in system values. */
+  customCount: number;
+}

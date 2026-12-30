@@ -16,7 +16,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type {
   AccordionCardOptions, BarChartBar, BarChartOptions, BreadcrumbItem, ButtonOptions, DrawerConfig, FilterField, FilterResult,
-  MetricCardOptions, MetricDelta, PageHeaderBadge, ProgressBarOptions, SearchToolbarFilterConfig, TabItem, ToggleOptions,
+  MetricCardOptions, MetricDelta, ModalButton, PageHeaderBadge, ProgressBarOptions, SearchToolbarFilterConfig, TabItem, ToggleOptions,
 } from '@khalilrebhiitec/daf360';
 
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
@@ -2174,7 +2174,7 @@ export class ReportDetailComponent implements OnInit {
   /** Version being exported (its button shows the spinner, the others wait). */
   readonly exportingVersionId = signal<number | null>(null);
   private readonly budgetSvc = inject(BudgetReferenceService);
-  /** Budget the export will carry; undefined = could not be read (the server decides). */
+  /** Budget the export will carry; undefined = could not be read. */
   readonly exportBudget = signal<BudgetReferenceDto | null | undefined>(undefined);
 
   readonly exportValueOptions = computed<RadioOption[]>(() => {
@@ -2197,7 +2197,7 @@ export class ReportDetailComponent implements OnInit {
 
   private openExportWindow(v: VersionVm, budget: BudgetReferenceDto | null | undefined): void {
     this.exportBudget.set(budget);
-    const blocked = budget !== undefined && isBudgetMissing(budget);
+    const missing = budget !== undefined && isBudgetMissing(budget);
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     this.exportValues.set('custom');
     this.modals.open({
@@ -2206,17 +2206,56 @@ export class ReportDetailComponent implements OnInit {
       body:  this.exportVersionTpl(),
       size:  'sm',
       buttons: [
-        { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
-        blocked
-          ? { label: t('REPORTING.EXPORT_BUDGET.OPEN'), variant: 'primary', icon: 'request_quote', action: ref => {
-              ref.close();
-              this.router.navigate(['../budget'], { relativeTo: this.route });
-            } }
-          : { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download', action: ref => {
-              ref.close();
-              this.exportVersion(v, this.exportValues());
-            } },
+        this.budgetWindowLeftButton(missing),
+        { label: t(missing ? 'REPORTING.EXPORT_BUDGET.WITHOUT' : 'REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'),
+          variant: 'primary', icon: 'download', action: ref => {
+            ref.close();
+            this.exportVersion(v, this.exportValues());
+          } },
       ],
+    });
+  }
+
+  /** « Annuler », or « Ouvrir le budget » when there is none. */
+  private budgetWindowLeftButton(missing: boolean): ModalButton {
+    return missing
+      ? { label: this.translate.instant('REPORTING.EXPORT_BUDGET.OPEN'), variant: 'secondary', icon: 'request_quote',
+          action: ref => { ref.close(); this.router.navigate(['../budget'], { relativeTo: this.route }); } }
+      : { label: this.translate.instant('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() };
+  }
+
+  private readonly workbookBudgetTpl = viewChild.required<TemplateRef<unknown>>('workbookBudgetTpl');
+
+  /** The full workbook's buttons: a budget missing or not approved is said before the download. */
+  openWorkbook(version: WorkbookVersion = 'system'): void {
+    const p = this.period();
+    if (!p) return;
+    const busy = version === 'custom' ? this.isExportingCustomWorkbook : this.isExportingWorkbook;
+    busy.set(true);
+    this.budgetSvc.getByPaysAndYear(p.paysId, p.periodYear).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: budget => {
+        busy.set(false);
+        const missing = isBudgetMissing(budget);
+        if (!missing && budget?.status === 'APPROVED') {
+          this.downloadWorkbook(version);
+          return;
+        }
+        this.exportBudget.set(budget);
+        const t = (k: string) => this.translate.instant(k);
+        this.modals.open({
+          title: t('REPORTING.EXPORT_BUDGET.WORKBOOK_TITLE'),
+          icon:  'download',
+          body:  this.workbookBudgetTpl(),
+          size:  'sm',
+          buttons: [
+            this.budgetWindowLeftButton(missing),
+            { label: t(missing ? 'REPORTING.EXPORT_BUDGET.WITHOUT' : 'REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'),
+              variant: 'primary', icon: 'download',
+              action: ref => { ref.close(); this.downloadWorkbook(version); } },
+          ],
+        });
+      },
+      error: () => { busy.set(false); this.downloadWorkbook(version); },
     });
   }
 
@@ -2718,11 +2757,24 @@ export class ReportDetailComponent implements OnInit {
     this.userStore.hasPermission('FACT_MANAGE_PL_REPORT') && this.periodOpen()
     && ['DRAFT', 'AMENDMENT_REQUESTED'].includes(this.status() ?? ''));
 
+  /** Rule 2026-12-30: submitting, endorsing and accepting take three different people (the server
+   *  refuses it too). True when this step is the viewer's by right, but they did an earlier one. */
+  readonly otherPersonNeeded = computed(() => {
+    const me = this.userStore.user()?.userId;
+    const r = this.report();
+    if (me == null || !r) return false;
+    if (r.status === 'SUBMITTED') {
+      return this.userStore.hasPermission('FACT_ENDORSE_PL_REPORT') && r.submittedBy === me;
+    }
+    return r.status === 'CD_ENDORSED' && this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT')
+      && (r.submittedBy === me || r.cdEndorsedBy === me);
+  });
+
   readonly canEndorse = computed(() =>
-    this.userStore.hasPermission('FACT_ENDORSE_PL_REPORT') && this.status() === 'SUBMITTED');
+    this.userStore.hasPermission('FACT_ENDORSE_PL_REPORT') && this.status() === 'SUBMITTED' && !this.otherPersonNeeded());
 
   readonly canAccept = computed(() =>
-    this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT') && this.status() === 'CD_ENDORSED');
+    this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT') && this.status() === 'CD_ENDORSED' && !this.otherPersonNeeded());
 
   readonly canRequestAmendment = computed(() =>
     (this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT') || this.userStore.hasPermission('FACT_ENDORSE_PL_REPORT'))
@@ -3010,7 +3062,7 @@ export class ReportDetailComponent implements OnInit {
   /** Full 7-tab workbook export -- keyed by `PlPeriod.id` (via the joined `period()`), not
    *  `report.id`: backend `PlPeriodService.exportWorkbook`. The only export of the page
    *  (the 1-sheet Excel, PDF and "rates used" actions were removed on 2026-12-24). */
-  downloadWorkbook(version: WorkbookVersion = 'system'): void {
+  private downloadWorkbook(version: WorkbookVersion): void {
     const period = this.period();
     if (!period) return;
     const busy = version === 'custom' ? this.isExportingCustomWorkbook : this.isExportingWorkbook;
