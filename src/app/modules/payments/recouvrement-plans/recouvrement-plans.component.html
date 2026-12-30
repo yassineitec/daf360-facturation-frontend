@@ -13,6 +13,18 @@
     </ng-container>
   </daf-page-header>
 
+  <!-- Entité (une seule à la fois) : mêmes entités proposées que les indicateurs et les provisions -->
+  <div class="flex flex-wrap items-end gap-3">
+    <div style="flex:0 1 320px; min-width:220px">
+      <daf-select
+        [options]="entityOptions()"
+        [selected]="paysId() != null ? [paysId() + ''] : []"
+        (selectedChange)="onEntityChange($event)"
+        [config]="{ label: ('RECOUVREMENT.PLANS_LIST.ENTITY' | translate), searchable: true, fullWidth: true,
+                    placeholder: ('RECOUVREMENT.PLANS_LIST.ENTITY_PLACEHOLDER' | translate) }" />
+    </div>
+  </div>
+
   <section class="flex flex-wrap items-center gap-2" [attr.aria-label]="'RECOUVREMENT.PLANS_LIST.FILTER' | translate">
     <button type="button"
             class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-label-md transition-colors cursor-pointer"

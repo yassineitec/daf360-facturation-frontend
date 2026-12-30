@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   MAX_INSTALMENTS, activePlan, addMonthsIso, cancelReasonError, checkPlanDraft, dunningSuspendedByPlan,
   instalmentErrorField, instalmentStatusView, isIsoDate, mergePlans, nextDueInstalment, nextInstalment, paidCount,
-  planActions, planListPaysIds, planNotesError, planStatusCounts, planStatusView, roundToCurrency,
+  planActions, planListEntity, planListOutcome, planNotesError, planStatusCounts, planStatusView, roundToCurrency,
   sameAmountInCurrency, splitEvenly, toMinor,
 } from './payment-plan.logic';
+import { scopedEntities } from '../recouvrement-provisions/provision.logic';
 
 /** Règles des plans de paiement (WP2F.3) — données fictives uniquement. */
 describe('payment plan logic', () => {
@@ -186,10 +188,63 @@ describe('payment plan logic', () => {
   });
 
   describe('entity plan list', () => {
-    it('planListPaysIds: flags, else the ARX scope, else the user entity', () => {
-      expect(planListPaysIds('178,53', [179])).toEqual([178, 53]);
-      expect(planListPaysIds(null, [53, 178])).toEqual([53, 178]);
-      expect(planListPaysIds('', [])).toEqual([null]);
+    /** Six entités ARX fictives ; l'utilisateur n'a accès qu'à la 179. */
+    const ARX = [62, 152, 53, 169, 185, 179].map(id => ({ id }));
+    const offered = (scope: number[] | null) => scopedEntities(ARX, scope).map(e => e.id);
+
+    it('planListEntity: a single-entity user gets that entity only, never the other ARX entities', () => {
+      // Same source as the KPI / provisions / import screens: the ARX entities of the user's scope.
+      expect(planListEntity(offered([179]), [0, 179])).toBe(179);
+      // A checked flag outside the offered entities is never queried.
+      expect(planListEntity(offered([179]), [53, 179])).toBe(179);
+      expect(planListEntity(offered([179]), [53, null])).toBe(179);
+    });
+
+    it('planListEntity: current choice, then flag entity, then own entity, else the first offered', () => {
+      expect(planListEntity([53, 179, 185], [185, 53, 179])).toBe(185);
+      expect(planListEntity([53, 179, 185], [null, 53, 179])).toBe(53);
+      expect(planListEntity([53, 179, 185], [null, 0, 179])).toBe(179);
+      expect(planListEntity([53, 179], [999, -1, null])).toBe(53);
+      expect(planListEntity([], [179])).toBeNull();
+    });
+
+    it('planListEntity: a choice made before the scope was known is replaced once it is out of scope', () => {
+      // Scope not resolved yet → every ARX entity is offered; the user entity is the default.
+      expect(planListEntity(offered(null), [0, 179])).toBe(179);
+      // Picked while unresolved, then the scope arrives without it → back to an accessible entity.
+      expect(planListEntity(offered([179]), [62, 0, 179])).toBe(179);
+      // Still offered → kept.
+      expect(planListEntity(offered([53, 179]), [53, 0, 179])).toBe(53);
+    });
+
+    it('planListOutcome: a 403 entity is skipped silently, the other entities are kept', () => {
+      const a = { id: 1, createdAt: '2026-11-01T10:00:00Z' };
+      const out = planListOutcome([
+        { paysId: 179, plans: [a] },
+        { paysId: 53, error: new HttpErrorResponse({ status: 403, statusText: 'Forbidden' }) },
+      ]);
+      expect(out.plans.map(p => p.id)).toEqual([1]);
+      expect(out.forbidden).toEqual([53]);
+      expect(out.errors).toEqual([]);
+    });
+
+    it('planListOutcome: only refusals → empty list, still no error (the list does not fail)', () => {
+      const out = planListOutcome([{ paysId: 53, error: new HttpErrorResponse({ status: 403 }) }]);
+      expect(out).toEqual({ plans: [], forbidden: [53], errors: [] });
+    });
+
+    it('planListOutcome: any other error is surfaced (5xx, network, 404, error without status)', () => {
+      const boom = new HttpErrorResponse({ status: 500 });
+      const network = new HttpErrorResponse({ status: 0 });
+      const notFound = new HttpErrorResponse({ status: 404 });
+      const plain = new Error('fake failure');
+      const out = planListOutcome([
+        { paysId: 179, error: boom }, { paysId: 185, error: network }, { paysId: 62, error: notFound },
+        { paysId: 152, error: plain }, { paysId: 53, plans: null },
+      ]);
+      expect(out.errors).toEqual([boom, network, notFound, plain]);
+      expect(out.forbidden).toEqual([]);
+      expect(out.plans).toEqual([]);
     });
 
     it('mergePlans dedupes and sorts newest first; counts by status', () => {

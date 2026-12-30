@@ -2,22 +2,27 @@ import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untrac
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 import {
   ButtonComponent, DafCellDirective, DataTableComponent, PageComponent, PageHeaderComponent, SearchToolbarComponent,
+  SelectComponent,
 } from '@khalilrebhiitec/daf360';
-import type { TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
+import type { SelectOption, TableColumn, TableConfig, TableRow } from '@khalilrebhiitec/daf360';
 
 import { PaymentPlanService } from './payment-plan.service';
 import type { PaymentPlanDto } from './payment-plan.model';
 import {
-  instalmentStatusView, mergePlans, nextDueInstalment, paidCount, planListPaysIds, planStatusCounts, planStatusView,
+  instalmentStatusView, nextDueInstalment, paidCount, planListEntity, planListOutcome, planStatusCounts, planStatusView,
 } from './payment-plan.logic';
+import type { PlanListResult } from './payment-plan.logic';
 import { scopedEntities } from '../recouvrement-provisions/provision.logic';
 import { formatDate } from '../payments-display';
-import { formatNativeAmount } from '../recouvrement-format';
+import { formatNativeAmount, serverMessage } from '../recouvrement-format';
 import { AffaireService } from '../../affaires/affaire.service';
+import type { PaysRefDto } from '../../affaires/affaire.model';
+import { ClientService } from '../../clients/client.service';
 import { HeaderPaysService } from '../../../core/header-pays.service';
+import { injectFlagEntity } from '../../../core/flag-entity';
 import { UserStore } from '../../../core/user.store';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
 
@@ -33,15 +38,20 @@ const STATUSES = ['ACTIVE', 'BROKEN', 'COMPLETED', 'CANCELLED'] as const;
  * Plans de paiement des entités — `/finance/recouvrement/plans` (F.06 phase 2, WP2F.3).
  *
  * Lecture seule : les plans se consignent et s'annulent sur la fiche de la facture (onglet « Plan
- * de paiement »). `GET /recouvrement/payment-plans?paysId=` n'accepte qu'UNE entité : l'écran
- * interroge chaque entité des drapeaux cochés (sinon les entités ARX du périmètre de la barre) et
- * fusionne ; une entité refusée (403) est simplement ignorée. Puces de statut filtrées ici.
+ * de paiement »). `GET /recouvrement/payment-plans?paysId=` n'accepte qu'UNE entité.
+ *
+ * Entité : UNE à la fois, comme les indicateurs, les provisions et l'import — mêmes entités proposées
+ * (`scopedEntities` : les entités ARX du périmètre de l'utilisateur), même entité par défaut (drapeaux
+ * de la barre, sinon celle de l'utilisateur), même sélecteur pour qui en a plusieurs. Seule l'entité
+ * retenue est interrogée (`planListEntity`) ; si le serveur la refuse quand même (403), elle est
+ * ignorée sans message d'erreur (`planListOutcome`) ; toute autre erreur s'affiche. Puces de statut
+ * filtrées ici.
  */
 @Component({
   selector: 'app-recouvrement-plans',
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent, DataTableComponent, DafCellDirective,
-    SearchToolbarComponent,
+    SearchToolbarComponent, SelectComponent,
   ],
   host: { class: 'block' },
   templateUrl: './recouvrement-plans.component.html',
@@ -49,6 +59,7 @@ const STATUSES = ['ACTIVE', 'BROKEN', 'COMPLETED', 'CANCELLED'] as const;
 export class RecouvrementPlansComponent implements OnInit {
   private readonly svc        = inject(PaymentPlanService);
   private readonly affaireSvc = inject(AffaireService);
+  private readonly clientSvc  = inject(ClientService);
   private readonly header     = inject(HeaderPaysService);
   private readonly translate  = inject(TranslateService);
   private readonly userStore  = inject(UserStore);
@@ -56,11 +67,11 @@ export class RecouvrementPlansComponent implements OnInit {
   private readonly route      = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  private loadedPaysKey: string | undefined;
-
   readonly firstLoad = signal(true);
   readonly loading   = signal(false);
   readonly error     = signal<string | null>(null);
+  /** L'entité affichée a été refusée par le serveur (403) : liste vide, sans message d'erreur. */
+  readonly forbidden = signal(false);
   readonly plans     = signal<PaymentPlanDto[]>([]);
   readonly search    = signal('');
   /** Statut filtré ; '' = tous. */
@@ -72,35 +83,95 @@ export class RecouvrementPlansComponent implements OnInit {
     return DETAIL_PERMISSIONS.some(p => this.userStore.hasPermission(p));
   });
 
-  /** Changement de drapeau : recharger. */
-  private readonly followHeaderCountry = effect(() => {
-    const key = this.header.paysList() ?? '';
+  // ── Entité ────────────────────────────────────────────────────────────────
+  private readonly arx        = signal<PaysRefDto[]>([]);
+  private readonly ownPaysId  = signal(0);
+  /** L'entité des drapeaux (un coché → lui ; aucun → celle de l'utilisateur ; plusieurs → la sienne ou la 1re). */
+  private readonly flagEntity = injectFlagEntity(this.ownPaysId);
+  readonly paysId = signal<number | null>(null);
+  /** Entités et entité de l'utilisateur connues (fin de `ngOnInit`). */
+  private ready = false;
+  /** Rang du dernier chargement : la réponse tardive d'une entité quittée est ignorée. */
+  private loadSeq = 0;
+
+  /** Entités proposées : les mêmes que les indicateurs, les provisions et l'import. */
+  readonly entities = computed(() => scopedEntities(this.arx(), this.header.headerPaysIds()));
+  readonly entityOptions = computed<SelectOption[]>(() => {
+    const en = this.translate.currentLang() === 'en';
+    return this.entities().map(p => ({ value: String(p.id), label: `${(en && p.englishLabel) || p.frenchLabel} (${p.isoCode})` }));
+  });
+
+  /** Drapeaux changés : on passe à la nouvelle entité si elle est proposée. */
+  private readonly followFlags = effect(() => {
+    const preferred = this.flagEntity();
     untracked(() => {
-      if (key === this.loadedPaysKey) return;
-      this.loadedPaysKey = key;
-      this.load();
+      if (!this.ready || preferred <= 0) return;
+      const next = planListEntity(this.entities().map(e => e.id), [preferred]);
+      if (next === preferred && next !== this.paysId()) this.selectEntity(next);
+    });
+  });
+
+  /**
+   * Périmètre connu après le premier choix (le sélecteur de la barre répond après les entités) :
+   * l'entité est gardée si elle reste proposée, sinon la règle en reprend une qui l'est.
+   */
+  private readonly followScope = effect(() => {
+    const ids = this.entities().map(e => e.id);
+    untracked(() => {
+      if (!this.ready) return;
+      const current = this.paysId();
+      const next = planListEntity(ids, [current, this.flagEntity(), this.ownPaysId()]);
+      if (next !== current) this.selectEntity(next);
     });
   });
 
   ngOnInit(): void {
-    this.loadedPaysKey = this.header.paysList() ?? '';
+    forkJoin({ arx: this.affaireSvc.getArxEntities(), me: this.clientSvc.getMyPays() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ arx, me }) => {
+        this.arx.set(arx ?? []);
+        this.ownPaysId.set(me ?? 0);
+        this.ready = true;
+        this.selectEntity(planListEntity(this.entities().map(e => e.id), [this.flagEntity(), me]));
+      });
+  }
+
+  onEntityChange(values: string[]): void {
+    const id = Number(values[values.length - 1]);
+    if (Number.isInteger(id) && id > 0 && id !== this.paysId()) this.selectEntity(id);
+  }
+
+  private selectEntity(id: number | null): void {
+    this.paysId.set(id);
+    this.plans.set([]);
     this.load();
   }
 
   load(): void {
-    this.loading.set(true);
+    if (!this.ready) return;
+    const paysId = this.paysId();
+    const seq = ++this.loadSeq;
     this.error.set(null);
-    this.affaireSvc.getArxEntities().pipe(
-      switchMap(arx => {
-        const scope = scopedEntities(arx ?? [], this.header.headerPaysIds()).map(e => e.id);
-        const ids = planListPaysIds(this.header.paysList() ?? null, scope);
-        return forkJoin(ids.map(id => this.svc.list(id).pipe(catchError(() => of(null)))));
-      }),
+    this.forbidden.set(false);
+    if (paysId == null) {
+      this.loading.set(false);
+      this.firstLoad.set(false);
+      this.error.set(this.translate.instant('RECOUVREMENT.PLANS_LIST.NO_ENTITY'));
+      return;
+    }
+    this.loading.set(true);
+    this.svc.list(paysId).pipe(
+      map((plans): PlanListResult<PaymentPlanDto> => ({ paysId, plans })),
+      catchError((error: unknown) => of<PlanListResult<PaymentPlanDto>>({ paysId, error })),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(lists => {
-      const ok = lists.filter((l): l is PaymentPlanDto[] => l != null);
-      this.plans.set(mergePlans(ok));
-      this.error.set(ok.length ? null : this.translate.instant('RECOUVREMENT.PLANS_LIST.LOAD_ERROR'));
+    ).subscribe(result => {
+      if (seq !== this.loadSeq) return;
+      const out = planListOutcome([result]);
+      this.plans.set(out.plans);
+      this.forbidden.set(out.forbidden.length > 0);
+      this.error.set(out.errors.length
+        ? serverMessage(out.errors[0], this.translate.instant('RECOUVREMENT.PLANS_LIST.LOAD_ERROR'))
+        : null);
       this.loading.set(false);
       this.firstLoad.set(false);
     });
@@ -182,7 +253,8 @@ export class RecouvrementPlansComponent implements OnInit {
       showHeader: false,
       hoverable: false,
       loading: this.loading(),
-      emptyMessage: this.translate.instant('RECOUVREMENT.PLANS_LIST.EMPTY'),
+      // 403 : pas d'erreur, mais un vide honnête (« hors de votre périmètre », pas « aucun plan »).
+      emptyMessage: this.translate.instant(this.forbidden() ? 'RECOUVREMENT.PLANS_LIST.EMPTY_FORBIDDEN' : 'RECOUVREMENT.PLANS_LIST.EMPTY'),
       ...tableTools(this.translate),
     };
   });

@@ -1,7 +1,6 @@
 import type { PaymentPlanDto, PaymentPlanInstalmentDto } from './payment-plan.model';
 import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
 import { TEXT_MAX, parseAmount } from '../recouvrement-approvals/recouvrement-case.logic';
-import { parsePaysList } from '../recouvrement-approvals/recouvrement-approvals.logic';
 
 /**
  * Règles pures des plans de paiement (F.06 phase 2, WP2F.3), alignées sur
@@ -257,14 +256,54 @@ export function planActions(input: {
 // ── Liste des plans d'entité ─────────────────────────────────────────────────
 
 /**
- * Entités à interroger (l'endpoint n'accepte qu'UN `paysId`) : les drapeaux cochés, sinon les pays
- * du sélecteur de la barre (périmètre du rôle), sinon `null` = l'entité de l'utilisateur.
+ * Entité montrée par la liste des plans — même source et même règle que les indicateurs, les
+ * provisions et l'import : on ne choisit QUE parmi les entités proposées (`optionIds` =
+ * `scopedEntities`, les entités ARX du périmètre de l'utilisateur) ; la première des préférences qui
+ * en fait partie (choix courant, entité des drapeaux, entité de l'utilisateur), sinon la première
+ * proposée ; `null` quand aucune ne l'est. Un id hors de la liste (pays coché non proposé, choix fait
+ * avant que le périmètre soit connu) n'est jamais interrogé : pas d'appel voué au 403.
  */
-export function planListPaysIds(flags: string | null | undefined, headerIds: readonly number[] | null | undefined): (number | null)[] {
-  const ids = parsePaysList(flags);
-  if (ids.length) return ids;
-  if (headerIds?.length) return [...headerIds];
-  return [null];
+export function planListEntity(optionIds: readonly number[],
+                               preferences: readonly (number | null | undefined)[]): number | null {
+  for (const p of preferences) if (p != null && p > 0 && optionIds.includes(p)) return p;
+  return optionIds[0] ?? null;
+}
+
+/** Réponse d'UN appel `GET /recouvrement/payment-plans?paysId=` : les plans de l'entité, ou son erreur. */
+export type PlanListResult<T> =
+  | { paysId: number; plans: readonly T[] | null }
+  | { paysId: number; error: unknown };
+
+export interface PlanListOutcome<T> {
+  /** Plans des entités lues, fusionnés (sans doublon, le plus récent d'abord). */
+  plans:     T[];
+  /** Entités refusées (403 : hors du périmètre du jeton) — ignorées, sans message d'erreur. */
+  forbidden: number[];
+  /** Les autres erreurs (5xx, réseau, 404…), à montrer. */
+  errors:    unknown[];
+}
+
+/** Statut HTTP d'une erreur (`HttpErrorResponse.status`), `null` sans statut. */
+function httpStatus(err: unknown): number | null {
+  const status = (err as { status?: unknown } | null | undefined)?.status;
+  return typeof status === 'number' ? status : null;
+}
+
+/**
+ * Issue d'un chargement, entité par entité : un 403 est ignoré (l'entité n'apporte aucun plan, la
+ * liste ne tombe pas en erreur, rien n'est journalisé) ; toute autre erreur est remontée.
+ */
+export function planListOutcome<T extends Pick<PaymentPlanDto, 'id' | 'createdAt'>>(
+  results: readonly PlanListResult<T>[]): PlanListOutcome<T> {
+  const lists: (readonly T[])[] = [];
+  const forbidden: number[] = [];
+  const errors: unknown[] = [];
+  for (const r of results) {
+    if (!('error' in r)) lists.push(r.plans ?? []);
+    else if (httpStatus(r.error) === 403) forbidden.push(r.paysId);
+    else errors.push(r.error);
+  }
+  return { plans: mergePlans(lists), forbidden, errors };
 }
 
 /** Plusieurs listes fusionnées : sans doublon, le plus récent d'abord. */
