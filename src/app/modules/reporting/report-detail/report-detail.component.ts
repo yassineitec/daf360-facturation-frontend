@@ -2318,8 +2318,13 @@ export class ReportDetailComponent implements OnInit {
     const base = { variant: 'primary' as const, size: 'lg' as const, fullWidth: true,
                    loading: this.actionSaving(), disabled: this.actionSaving() };
     if (this.canClosePeriod()) {
-      return { id: 'close-period', run: () => this.openClosePeriod(),
-               options: { ...base, iconStart: 'lock', label: t('REPORTING.DETAIL.ACTIONS.CLOSE_PERIOD') } };
+      // Rule 2026-12-29: a month is closed from the 1st of the next month on — shown, greyed, with
+      // the date; the order rule (previous month first) is the server's, its message is shown.
+      const from = this.closeAvailableFrom();
+      return { id: 'close-period', run: () => { if (!from) this.openClosePeriod(); },
+               options: { ...base, iconStart: 'lock', label: t('REPORTING.DETAIL.ACTIONS.CLOSE_PERIOD'),
+                          disabled: base.disabled || !!from,
+                          ...(from ? { title: this.translate.instant('REPORTING.DETAIL.CLOSE_AVAILABLE_FROM', { date: from }) } : {}) } };
     }
     if (this.canSubmit()) {
       const again = this.status() === 'AMENDMENT_REQUESTED';
@@ -2676,6 +2681,16 @@ export class ReportDetailComponent implements OnInit {
   readonly canClosePeriod = computed(() =>
     this.userStore.hasPermission('FACT_MANAGE_COST') && this.periodOpen()
     && this.status() != null && this.status() !== 'SUPERSEDED');
+
+  /** Date from which the month can be closed (« 01/01/2027 »), or null when it already can:
+   *  the 1st of the next month (rule 2026-12-29, enforced by the server). */
+  readonly closeAvailableFrom = computed<string | null>(() => {
+    const p = this.period();
+    if (!p) return null;
+    const from = new Date(p.periodYear, p.periodMonth, 1);   // month index = next month
+    if (new Date() >= from) return null;
+    return from.toLocaleDateString(this.translate.currentLang() === 'en' ? 'en-GB' : 'fr-FR');
+  });
 
   /** « Actualiser les chiffres »: a draft whose month is OPEN, rebuilt from today's data. */
   readonly canRefreshProvisional = computed(() =>

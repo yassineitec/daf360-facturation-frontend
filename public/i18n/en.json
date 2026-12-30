@@ -7759,7 +7759,8 @@
       "SWITCHING": "Loading the version…",
       "PROVISIONAL": "Provisional figures",
       "PERIOD_CLOSED_TOAST": "Period closed: the report now uses the frozen figures",
-      "PROVISIONAL_REFRESHED": "Provisional figures refreshed"
+      "PROVISIONAL_REFRESHED": "Provisional figures refreshed",
+      "CLOSE_AVAILABLE_FROM": "The month can be closed from {{date}} (1st day of the next month)."
     },
     "ARCHIVED": "Archived",
     "EDIT_REPORT": "Edit values",
@@ -7831,7 +7832,12 @@
         "RG_PL_CATALOGUE_UNKNOWN_CATEGORY": "Unknown cost category for this country: reload the page.",
         "RG_PL_CATALOGUE_UNKNOWN_LINE": "The chosen line is not a P&L cost line.",
         "RG_PL_REVENUE_MAPPING_INVALID": "Every revenue source must be linked to exactly one line.",
-        "RG_PL_AMOUNT_BASIS_INVALID": "Unknown amount basis (HT or TTC expected)."
+        "RG_PL_AMOUNT_BASIS_INVALID": "Unknown amount basis (HT or TTC expected).",
+        "RG_PERIOD_CLOSE_TOO_EARLY": "{{month}} cannot be closed yet: a month is closed from the 1st day of the next month ({{availableFrom}}).",
+        "RG_PERIOD_CLOSE_ORDER": "Close {{previous}} first: months are closed in order, and {{previous}} is not closed yet (or does not exist — create it with « New period »).",
+        "RG_EXPORT_MONTH_FAILED": "The Template of {{month}} could not be generated. The other months are fine: export without this month, or open its report.",
+        "RG_EXPORT_EMPTY": "No month to export in this period.",
+        "RG_EXPORT_MONTH": "Invalid export period."
       }
     },
     "NEW_PERIOD_INPUTS": "Manual inputs of the month (optional)",

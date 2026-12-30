@@ -7759,7 +7759,8 @@
       "SWITCHING": "Chargement de la version…",
       "PROVISIONAL": "Chiffres provisoires",
       "PERIOD_CLOSED_TOAST": "Période clôturée : le rapport repart des chiffres figés",
-      "PROVISIONAL_REFRESHED": "Chiffres provisoires actualisés"
+      "PROVISIONAL_REFRESHED": "Chiffres provisoires actualisés",
+      "CLOSE_AVAILABLE_FROM": "Le mois se clôture à partir du {{date}} (1er jour du mois suivant)."
     },
     "ARCHIVED": "Archivé",
     "EDIT_REPORT": "Modifier les valeurs",
