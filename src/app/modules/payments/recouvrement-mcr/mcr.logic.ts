@@ -16,6 +16,17 @@ export const MCR_READ_PERMISSION = 'FACT_VIEW_RECOUVREMENT_KPI';
 /** « Calculer maintenant » / « Recalculer » (`POST /mcr/run`) et paramètres MCR. */
 export const MCR_RUN_PERMISSION = 'FACT_MANAGE_RECOUVREMENT_SETTINGS';
 
+/**
+ * Gestes de la carte selon les permissions (le serveur revérifie) : « Calculer maintenant » sans
+ * instantané, « Recalculer aujourd'hui » avec — FACT_MANAGE_RECOUVREMENT_SETTINGS dans les deux cas ;
+ * sans elle et sans instantané, une note dit que la valeur arrivera au prochain calcul quotidien.
+ */
+export function mcrCardActions(has: (code: string) => boolean, hasSnapshot: boolean):
+  { computeNow: boolean; recompute: boolean; waitHint: boolean } {
+  const canRun = has(MCR_RUN_PERMISSION);
+  return { computeNow: canRun && !hasSnapshot, recompute: canRun && hasSnapshot, waitHint: !canRun && !hasSnapshot };
+}
+
 /** Tendance par défaut : 90 jours jusqu'à aujourd'hui (défaut du serveur). */
 export const MCR_TREND_DEFAULT_DAYS = 90;
 /** Garde-fou du serveur (`McrController.MAX_TREND_DAYS`). */

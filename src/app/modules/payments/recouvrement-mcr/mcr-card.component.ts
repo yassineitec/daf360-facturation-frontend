@@ -13,7 +13,7 @@ import type { BarChartLegendItem, BarChartOptions, ChipOption, SelectOption } fr
 import { McrService } from './mcr.service';
 import type { McrGranularity, McrOverviewDto, McrSnapshotDto } from './mcr.model';
 import {
-  MCR_RUN_PERMISSION, deltaIcon, deltaToneClass, defaultTrendRange, formatRatio, formatRatioDelta, formatRatioTick,
+  deltaIcon, deltaToneClass, defaultTrendRange, formatRatio, formatRatioDelta, formatRatioTick, mcrCardActions,
   mcrChartVariant, mcrDelta, mcrDriftBadge, mcrDriftState, mcrEntityIds, mcrTrendBars, thresholdChanged, trendRangeError,
   trendRangeIncluding,
 } from './mcr.logic';
@@ -191,9 +191,9 @@ export class McrCardComponent {
   // ── Valeur courante ───────────────────────────────────────────────────────
 
   readonly current = computed(() => this.overview()?.current ?? null);
-  readonly canRun  = computed(() => {
+  readonly actions = computed(() => {
     this.userStore.permissions();
-    return this.userStore.hasPermission(MCR_RUN_PERMISSION);
+    return mcrCardActions(c => this.userStore.hasPermission(c), !!this.current());
   });
 
   readonly ratioText = computed(() => formatRatio(this.current()?.ratio, this.translate.currentLang()));
@@ -327,7 +327,8 @@ export class McrCardComponent {
 
   /** `POST /mcr/run` après confirmation : il peut déclencher une alerte de dérive. */
   confirmRun(): void {
-    if (this.running() || !this.canRun()) return;
+    const a = this.actions();
+    if (this.running() || !(a.computeNow || a.recompute)) return;
     const first = !this.current();
     this.modals.open({
       title: this.t(first ? 'RECOUVREMENT.MCR.RUN_FIRST' : 'RECOUVREMENT.MCR.RUN'),

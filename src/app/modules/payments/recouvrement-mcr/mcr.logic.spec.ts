@@ -1,7 +1,7 @@
 import type { McrSnapshotDto } from './mcr.model';
 import { isoOfDate } from '../recouvrement-plans/payment-plan.logic';
 import {
-  MCR_AXIS_LABELS, MCR_TREND_MAX_DAYS, daysBetween, defaultTrendRange, deltaIcon, deltaToneClass, formatRatio,
+  MCR_AXIS_LABELS, MCR_TREND_MAX_DAYS, daysBetween, mcrCardActions, defaultTrendRange, deltaIcon, deltaToneClass, formatRatio,
   formatRatioDelta, isAboveLine, isoWeek, mcrChartVariant, mcrDelta, mcrDriftBadge, mcrDriftState, mcrEntityIds,
   mcrFocusFromParams, mcrTrendBars, thresholdChanged, trendRangeError, trendRangeIncluding,
 } from './mcr.logic';
@@ -150,5 +150,14 @@ describe('mcr logic', () => {
     expect(mcrFocusFromParams('2026-12-30', '178')).toEqual({ date: '2026-12-30', paysId: 178 });
     expect(mcrFocusFromParams('2026-13-01', '178')).toEqual({ date: null, paysId: 178 });
     expect(mcrFocusFromParams(null, 'x')).toBeNull();
+  });
+
+  it('mcrCardActions: compute / recompute only with FACT_MANAGE_RECOUVREMENT_SETTINGS, a waiting note otherwise', () => {
+    const admin = (c: string) => c === 'FACT_MANAGE_RECOUVREMENT_SETTINGS';
+    const reader = (c: string) => c === 'FACT_VIEW_RECOUVREMENT_KPI';
+    expect(mcrCardActions(admin, false)).toEqual({ computeNow: true, recompute: false, waitHint: false });
+    expect(mcrCardActions(admin, true)).toEqual({ computeNow: false, recompute: true, waitHint: false });
+    expect(mcrCardActions(reader, false)).toEqual({ computeNow: false, recompute: false, waitHint: true });
+    expect(mcrCardActions(reader, true)).toEqual({ computeNow: false, recompute: false, waitHint: false });
   });
 });

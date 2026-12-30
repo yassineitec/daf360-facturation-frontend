@@ -23,7 +23,7 @@
         } @else if (entityLabel()) {
           <span class="rounded-full bg-surface-container px-3 py-1 text-[12px] font-semibold text-on-surface-variant">{{ entityLabel() }}</span>
         }
-        @if (canRun() && current()) {
+        @if (actions().recompute) {
           <daf-button
             [options]="{ variant: 'ghost', size: 'sm', iconStart: 'calculate', loading: running(), disabled: running(),
                          label: 'RECOUVREMENT.MCR.RUN' | translate }"
@@ -44,12 +44,12 @@
       <!-- Aucun instantané : le calcul quotidien n'a pas encore tourné pour cette entité. -->
       <div class="flex flex-col items-start gap-3 rounded-xl bg-surface-container/60 px-4 py-4">
         <p class="text-body-md text-on-surface">{{ 'RECOUVREMENT.MCR.EMPTY' | translate }}</p>
-        @if (canRun()) {
+        @if (actions().computeNow) {
           <daf-button
             [options]="{ variant: 'primary', size: 'sm', iconStart: 'calculate', loading: running(), disabled: running(),
                          label: 'RECOUVREMENT.MCR.RUN_FIRST' | translate }"
             (onClick)="confirmRun()" />
-        } @else {
+        } @else if (actions().waitHint) {
           <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.MCR.EMPTY_NO_PERMISSION' | translate }}</p>
         }
       </div>
