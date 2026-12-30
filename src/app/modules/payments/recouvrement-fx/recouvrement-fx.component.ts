@@ -203,6 +203,10 @@ export class RecouvrementFxComponent implements OnInit {
         if (key !== this.runsSeq || paysId !== this.paysId()) return;
         this.runs.set(runs ?? []);
         this.runsLoading.set(false);
+        // L'en-tête affiché suit tout de suite la liste fraîche (verrou posé entre-temps), sans attendre les lignes.
+        const shown = this.detail()?.run?.period;
+        const fresh = shown ? (runs ?? []).find(r => r.period === shown) : undefined;
+        if (fresh) this.detail.update(d => (d ? { ...d, run: fresh } : d));
         if (choose || !this.period()) {
           this.period.set(defaultFxPeriod(runs ?? [], this.today(), this.pendingPeriod));
           this.pendingPeriod = null;
