@@ -10458,6 +10458,25 @@
         "IDENTIFIER_IBAN": "This is not an IBAN's shape (2 letters, 2 digits, then 11 to 30 letters or digits): check the entry, or choose the RIB or Other type.",
         "IDENTIFIER_TYPE_CHANGE": "To change the identifier type, re-enter the account identifier.",
         "IDENTIFIER_KEY_MISSING": "Encryption key missing on the server: the identifier cannot be stored. Clear the field to save the rest of the account."
+      },
+      "TOLERANCE_DEFAULT_VALUE": "Entity default ({{value}})",
+      "MATCHING": {
+        "TITLE": "Entity matching tolerance",
+        "INTRO": "Amount gap allowed between a bank transaction and an invoice's remaining due to propose a match. It applies to statements without account and to accounts without their own tolerance; no proposal is ever confirmed without a Finance Officer.",
+        "LOADING": "Loading the tolerance…",
+        "FIELD": "Default tolerance",
+        "FIELD_HINT": "In % of the remaining due, from {{min}} to {{max}}, at most {{decimals}} decimals.",
+        "CURRENT": "Entity default tolerance: {{value}} of the remaining due.",
+        "OVERRIDE_HINT": "A tolerance set on a bank account replaces this one for that account's statements (“Tolerance” column above).",
+        "SYSTEM_DEFAULT": "No value stored for the entity: the default ({{value}}) applies.",
+        "UPDATED": "Updated on {{date}}",
+        "SAVED": "Matching tolerance saved: {{value}} ({{entity}}).",
+        "ERRORS": {
+          "REQUIRED": "Enter the entity tolerance, in %.",
+          "RANGE": "A percentage from {{min}} to {{max}}, at most {{decimals}} decimals.",
+          "LOAD": "Unable to load the matching tolerance.",
+          "SAVE": "Unable to save the matching tolerance."
+        }
       }
     }
   },

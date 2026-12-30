@@ -10440,6 +10440,25 @@
         "IDENTIFIER_IBAN": "Ce n'est pas la forme d'un IBAN (2 lettres, 2 chiffres, puis 11 à 30 lettres ou chiffres) : vérifiez la saisie, ou choisissez le type RIB ou Autre.",
         "IDENTIFIER_TYPE_CHANGE": "Pour changer le type d'identifiant, ressaisissez l'identifiant du compte.",
         "IDENTIFIER_KEY_MISSING": "Clé de chiffrement absente sur le serveur : l'identifiant ne peut pas être enregistré. Videz le champ pour enregistrer le reste du compte."
+      },
+      "TOLERANCE_DEFAULT_VALUE": "Défaut de l'entité ({{value}})",
+      "MATCHING": {
+        "TITLE": "Tolérance de rapprochement de l'entité",
+        "INTRO": "Écart de montant admis entre une opération bancaire et le reste dû d'une facture pour proposer un rapprochement. Elle s'applique aux relevés sans compte et aux comptes sans tolérance propre ; aucune proposition n'est jamais confirmée sans un Finance Officer.",
+        "LOADING": "Chargement de la tolérance…",
+        "FIELD": "Tolérance par défaut",
+        "FIELD_HINT": "En % du reste dû, de {{min}} à {{max}}, {{decimals}} décimales au plus.",
+        "CURRENT": "Tolérance par défaut de l'entité : {{value}} du reste dû.",
+        "OVERRIDE_HINT": "La tolérance saisie sur un compte bancaire remplace celle-ci pour les relevés de ce compte (colonne « Tolérance » ci-dessus).",
+        "SYSTEM_DEFAULT": "Aucune valeur enregistrée pour l'entité : la valeur par défaut ({{value}}) s'applique.",
+        "UPDATED": "Modifiée le {{date}}",
+        "SAVED": "Tolérance de rapprochement enregistrée : {{value}} ({{entity}}).",
+        "ERRORS": {
+          "REQUIRED": "Indiquez la tolérance de l'entité, en %.",
+          "RANGE": "Un pourcentage de {{min}} à {{max}}, {{decimals}} décimales au plus.",
+          "LOAD": "Impossible de charger la tolérance de rapprochement.",
+          "SAVE": "Impossible d'enregistrer la tolérance de rapprochement."
+        }
       }
     }
   },

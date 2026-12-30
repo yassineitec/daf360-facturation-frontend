@@ -53,3 +53,19 @@ export interface BankAccountRequest {
 export interface BankAccountEncryptionDto {
   available: boolean;
 }
+
+/**
+ * `GET|PUT /bank-reconciliation/admin/matching-settings?paysId=` (`BankMatchSettingsDto`, F.06 phase 3 WP3.2) :
+ * tolérance de rapprochement de l'ENTITÉ, en % du reste dû — celle des relevés sans compte et des comptes
+ * sans tolérance propre (un compte qui en a une la remplace).
+ */
+export interface BankMatchSettingsDto {
+  paysId:              number;
+  defaultTolerancePct: number;
+  /** Valeur par défaut (0,5) quand l'entité n'a rien fixé. */
+  systemDefaultPct:    number;
+  /** L'entité a une ligne de paramètres (`false` = valeur par défaut). */
+  stored:              boolean;
+  updatedAt:           string | null;
+  updatedBy:           number | null;
+}

@@ -96,6 +96,13 @@
 
   </daf-data-table>
 
+  <!-- Tolérance de rapprochement de l'entité (F.06 phase 3, WP3.2 — P3-F1b) : celle des relevés sans compte et
+       des comptes sans tolérance propre ; lecture FACT_VIEW_PAYMENT / FACT_MANAGE_BANK_ACCOUNTS, écriture la seconde. -->
+  <app-bank-match-settings
+    [paysId]="paysId()"
+    [entityName]="entityName()"
+    (loaded)="entityTolerance.set($event?.defaultTolerancePct ?? null)" />
+
   <!-- Les stratégies, dites une fois sous le tableau (aide courte, FR/EN). -->
   <div class="flex flex-col gap-2 rounded-xl border border-outline-variant/40 px-5 py-4">
     <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">

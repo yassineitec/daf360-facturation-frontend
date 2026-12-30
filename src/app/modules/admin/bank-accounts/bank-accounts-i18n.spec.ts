@@ -3,6 +3,7 @@ import en from '../../../../../public/i18n/en.json';
 import { BANK_STRATEGIES, strategyView } from '../../payments/bank-accounts/bank-account.logic';
 import { IDENTIFIER_TYPES, checkBankAccountForm } from './bank-account-form.logic';
 import type { BankAccountForm, BankAccountFormContext } from './bank-account-form.logic';
+import { ENTITY_TOLERANCE_BOUNDS, checkEntityTolerance } from './bank-match-settings.logic';
 
 /** Chaque texte des comptes bancaires existe en FR et en EN, avec les mêmes paramètres {{…}}. */
 type Tree = { [k: string]: string | Tree };
@@ -93,5 +94,23 @@ describe('bank accounts i18n (FR + EN)', () => {
       expect(typeof at(fr, key!), key!).toBe('string');
       expect(typeof at(en, key!), key!).toBe('string');
     }
+  });
+
+  it('every text of the entity matching tolerance card exists (P3-F1b), errors with the bounds they receive', () => {
+    const errors = new Set(['', 'abc', '101', '0.5'].map(v => checkEntityTolerance(v).errorKey).filter((k): k is string => !!k));
+    expect(errors.size).toBe(2);
+    const keys = [
+      ...errors,
+      ...['TITLE', 'INTRO', 'LOADING', 'FIELD', 'FIELD_HINT', 'CURRENT', 'OVERRIDE_HINT', 'SYSTEM_DEFAULT', 'UPDATED', 'SAVED',
+          'ERRORS.LOAD', 'ERRORS.SAVE'].map(k => `ADMIN.BANK_ACCOUNTS.MATCHING.${k}`),
+      'ADMIN.BANK_ACCOUNTS.TOLERANCE_DEFAULT', 'ADMIN.BANK_ACCOUNTS.TOLERANCE_DEFAULT_VALUE',
+    ];
+    for (const key of keys) {
+      expect(typeof at(fr, key), key).toBe('string');
+      expect(typeof at(en, key), key).toBe('string');
+    }
+    const bounds = Object.keys(ENTITY_TOLERANCE_BOUNDS).sort();
+    expect(params(at(fr, 'ADMIN.BANK_ACCOUNTS.MATCHING.ERRORS.RANGE') as string)).toEqual(bounds);
+    expect(params(at(en, 'ADMIN.BANK_ACCOUNTS.MATCHING.FIELD_HINT') as string)).toEqual(bounds);
   });
 });

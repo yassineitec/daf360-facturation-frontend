@@ -21,6 +21,8 @@ import {
   bankAccountFormOf, checkBankAccountForm, currencyChoices, emptyBankAccountForm,
 } from './bank-account-form.logic';
 import type { BankAccountField, BankAccountForm } from './bank-account-form.logic';
+import { BankMatchSettingsCardComponent } from './bank-match-settings-card.component';
+import { accountToleranceLabel } from './bank-match-settings.logic';
 import { pickEntity, scopedEntities } from '../../payments/recouvrement-provisions/provision.logic';
 import { formatPercent, serverMessage } from '../../payments/recouvrement-format';
 import { AffaireService } from '../../affaires/affaire.service';
@@ -76,6 +78,7 @@ const LIMITS = { labelMax: LABEL_MAX, bankNameMax: BANK_NAME_MAX, min: IDENTIFIE
   imports: [
     TranslatePipe, ButtonComponent, DataTableComponent, DafCellDirective, FieldMessageComponent, FormFieldComponent,
     SelectComponent, RowActionsMenuComponent, BankStrategyBadgeComponent, OnDestroyHookDirective,
+    BankMatchSettingsCardComponent,
   ],
   host: { class: 'block' },
   templateUrl: './bank-accounts-admin.component.html',
@@ -120,6 +123,11 @@ export class BankAccountsAdminComponent implements OnInit {
   readonly loading    = signal(false);
   readonly error      = signal<string | null>(null);
   readonly encryption = signal<EncryptionState>('unknown');
+  /**
+   * Tolérance de rapprochement de l'entité (carte « Tolérance de rapprochement », P3-F1b) : la colonne
+   * « Tolérance » d'un compte sans tolérance propre affiche cette valeur ; `null` = inconnue (pas de droit, échec).
+   */
+  readonly entityTolerance = signal<number | null>(null);
   /** Compte dont la désactivation / réactivation est en cours (double clic ignoré). */
   readonly acting     = signal<number | null>(null);
   private readonly listCurrencies = signal<string[]>([]);
@@ -214,7 +222,8 @@ export class BankAccountsAdminComponent implements OnInit {
     return this.accounts().map(a => ({
       id:        a.id,
       currency:  a.currency,
-      tolerance: a.matchTolerancePct == null ? t('ADMIN.BANK_ACCOUNTS.TOLERANCE_DEFAULT') : formatPercent(a.matchTolerancePct, lang),
+      tolerance: accountToleranceLabel(a.matchTolerancePct, this.entityTolerance(), v => formatPercent(v, lang),
+                                       (k, p) => this.translate.instant(k, p)),
       state: {
         label:   t(a.active ? 'ADMIN.BANK_ACCOUNTS.ACTIVE' : 'ADMIN.BANK_ACCOUNTS.INACTIVE'),
         options: { variant: a.active ? 'success' : 'neutral', dot: true, size: 'sm' },
