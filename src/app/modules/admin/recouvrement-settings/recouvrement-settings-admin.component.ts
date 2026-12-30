@@ -18,6 +18,13 @@ import {
 } from './escalation-settings.logic';
 import type { EscalationField, EscalationForm, EscalationSettingsDto } from './escalation-settings.logic';
 import { ProvisionRatesComponent } from '../../payments/recouvrement-provisions/provision-rates.component';
+import { McrService } from '../../payments/recouvrement-mcr/mcr.service';
+import type { McrSettingsDto } from '../../payments/recouvrement-mcr/mcr.model';
+import { serverMessage } from '../../payments/recouvrement-format';
+import {
+  MCR_GR1_MAX, MCR_LOOKBACK_MAX, MCR_THRESHOLD_MAX, MCR_WIP_FACTOR_MAX, checkMcrSettings, mcrSettingsFormOf,
+} from './mcr-settings.logic';
+import type { McrSettingsField, McrSettingsForm } from './mcr-settings.logic';
 
 /**
  * Paramètres de recouvrement par entité — onglet « Recouvrement » de l'administration finance
@@ -119,6 +126,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
   /** Charge l'entité dans le formulaire (abandonne les modifications non enregistrées). */
   select(paysId: number | null): void {
     if (paysId !== this.selectedPaysId() || this.escalation()?.paysId !== paysId) this.loadEscalation(paysId);
+    if (paysId !== this.selectedPaysId() || this.mcr()?.paysId !== paysId) this.loadMcr(paysId);
     this.selectedPaysId.set(paysId);
     const c = this.current();
     this.bounds.set(c ? [...(c.agingBounds ?? [])] : []);
@@ -198,7 +206,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
   }
 
   // ═══ Escalade, calendrier et plans de paiement (F.06 phase 2, WP2F.5 — V195) ═══
-  // Facteurs MCR, période d'observation et seuil de dérive : FB2, quand le backend B3 les expose.
+  // Facteurs MCR, période d'observation et seuil de dérive : carte « Missing Cash Ratio » plus bas.
 
   readonly escalation  = signal<EscalationSettingsDto | null>(null);
   readonly escLoading  = signal(false);
@@ -301,6 +309,140 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       error: e => {
         this.escSaving.set(false);
         this.escSaveError.set(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.SAVE'));
+      },
+    });
+  }
+
+  // ═══ Missing Cash Ratio (F.06 phase 2, WP2F.5 — V199) ═══
+  // Seuil de dérive (vide = pas d'alerte), fenêtre du GR1 moyen, facteur WIP, profondeur du WIP.
+
+  private readonly mcrSvc = inject(McrService);
+  readonly mcr          = signal<McrSettingsDto | null>(null);
+  readonly mcrLoading   = signal(false);
+  readonly mcrError     = signal<string | null>(null);
+  readonly mcrForm      = signal<McrSettingsForm | null>(null);
+  readonly mcrDirty     = signal(false);
+  readonly mcrSaving    = signal(false);
+  readonly mcrSaveError = signal<string | null>(null);
+  readonly mcrRunning   = signal(false);
+  readonly mcrBounds    = { thresholdMax: MCR_THRESHOLD_MAX, gr1Max: MCR_GR1_MAX, factorMax: MCR_WIP_FACTOR_MAX, lookbackMax: MCR_LOOKBACK_MAX };
+
+  /** Le formulaire revérifié à chaque frappe (mêmes règles que le serveur). */
+  readonly mcrCheck = computed(() => {
+    const f = this.mcrForm();
+    return f ? checkMcrSettings(f) : null;
+  });
+
+  readonly mcrUpdatedLabel = computed(() => {
+    const m = this.mcr();
+    if (!m) return '';
+    if (m.defaults) return this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.MCR.DEFAULTS');
+    return m.updatedAt
+      ? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.UPDATED_AT', { at: formatDate(m.updatedAt, this.translate.currentLang()) })
+      : '';
+  });
+
+  /** L'erreur d'un champ (texte vide = état d'erreur sans message, celui-ci s'affiche sous le formulaire). */
+  mcrFieldError(field: McrSettingsField): string | undefined {
+    return this.mcrCheck()?.field === field ? ' ' : undefined;
+  }
+
+  private loadMcr(paysId: number | null): void {
+    this.mcr.set(null);
+    this.mcrForm.set(null);
+    this.mcrDirty.set(false);
+    this.mcrSaveError.set(null);
+    this.mcrError.set(null);
+    if (paysId == null) return;
+    this.mcrLoading.set(true);
+    this.mcrSvc.settings(paysId).subscribe({
+      next: m => {
+        if (paysId !== this.selectedPaysId()) return;
+        this.mcr.set(m);
+        this.mcrForm.set(mcrSettingsFormOf(m));
+        this.mcrLoading.set(false);
+      },
+      error: err => {
+        if (paysId !== this.selectedPaysId()) return;
+        this.mcrLoading.set(false);
+        this.mcrError.set(serverMessage(err, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.MCR.ERRORS.LOAD')));
+      },
+    });
+  }
+
+  setMcr(field: McrSettingsField, value: unknown): void {
+    this.mcrForm.update(f => (f ? { ...f, [field]: value as string | number | null } : f));
+    this.mcrDirty.set(true);
+    this.mcrSaveError.set(null);
+  }
+
+  setMcrDrift(enabled: boolean): void {
+    this.mcrForm.update(f => (f ? { ...f, driftEnabled: enabled, driftThreshold: enabled ? (f.driftThreshold ?? 3) : f.driftThreshold } : f));
+    this.mcrDirty.set(true);
+    this.mcrSaveError.set(null);
+  }
+
+  resetMcr(): void {
+    const m = this.mcr();
+    if (m) this.mcrForm.set(mcrSettingsFormOf(m));
+    this.mcrDirty.set(false);
+    this.mcrSaveError.set(null);
+  }
+
+  saveMcr(): void {
+    const paysId = this.selectedPaysId();
+    const check = this.mcrCheck();
+    if (paysId == null || !check || this.mcrSaving()) return;
+    if (check.errorKey || !check.request) {
+      this.mcrSaveError.set(this.translate.instant(check.errorKey ?? 'ADMIN.RECOUVREMENT_SETTINGS.MCR.ERRORS.SAVE', this.mcrBounds));
+      return;
+    }
+    this.mcrSaving.set(true);
+    this.mcrSaveError.set(null);
+    this.mcrSvc.updateSettings(paysId, check.request).subscribe({
+      next: saved => {
+        this.mcrSaving.set(false);
+        if (paysId !== this.selectedPaysId()) return;
+        this.mcr.set(saved);
+        this.mcrForm.set(mcrSettingsFormOf(saved));
+        this.mcrDirty.set(false);
+        this.toast.success(this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.MCR.SAVED'));
+      },
+      error: e => {
+        this.mcrSaving.set(false);
+        this.mcrSaveError.set(serverMessage(e, this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.MCR.ERRORS.SAVE')));
+      },
+    });
+  }
+
+  /** Recalcul du MCR du jour avec les paramètres enregistrés — après confirmation (il peut alerter). */
+  confirmMcrRun(): void {
+    const paysId = this.selectedPaysId();
+    if (paysId == null || this.mcrRunning()) return;
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
+    this.modals.open({
+      title: t('RECOUVREMENT.MCR.RUN'),
+      icon: 'calculate',
+      body: t('RECOUVREMENT.MCR.RUN_TEXT', { entity: this.paysScope.name(paysId) }),
+      size: 'sm',
+      closeOnBackdrop: false,
+      buttons: [
+        { label: t('ADMIN.COMMON.CANCEL'), variant: 'secondary', action: r => r.close() },
+        { label: t('RECOUVREMENT.MCR.RUN'), variant: 'primary', icon: 'calculate', action: r => { r.close(); this.runMcr(paysId); } },
+      ],
+    });
+  }
+
+  private runMcr(paysId: number): void {
+    this.mcrRunning.set(true);
+    this.mcrSvc.run(paysId).subscribe({
+      next: () => {
+        this.mcrRunning.set(false);
+        this.toast.success(this.translate.instant('RECOUVREMENT.MCR.RUN_DONE'));
+      },
+      error: e => {
+        this.mcrRunning.set(false);
+        this.toast.error(serverMessage(e, this.translate.instant('RECOUVREMENT.MCR.RUN_ERROR')));
       },
     });
   }

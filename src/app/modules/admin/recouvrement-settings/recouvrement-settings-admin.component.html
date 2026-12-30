@@ -133,8 +133,8 @@
     </daf-section-card>
 
     <!-- ══ Escalade, calendrier et plans de paiement (F.06 phase 2, WP2F.5 — V195) ══
-         Les facteurs MCR, la période d'observation et le seuil de dérive viendront avec FB2
-         (backend B3) : aucun champ tant que le serveur ne les expose pas. -->
+         Les facteurs MCR, la période d'observation et le seuil de dérive sont dans la carte
+         « Missing Cash Ratio » qui suit (V199). -->
     <daf-section-card>
       <div class="flex flex-col gap-6 p-6">
         <div class="flex flex-wrap items-start justify-between gap-2">
@@ -291,6 +291,123 @@
       </div>
     </daf-section-card>
 
+    <!-- ══ Missing Cash Ratio (F.06 phase 2, WP2F.5 — V199) : seuil de dérive (vide = pas d'alerte),
+         fenêtre du GR1 moyen, facteur WIP, profondeur du WIP. Valeurs par défaut = classeur P&L. ══ -->
+    <daf-section-card>
+      <div class="flex flex-col gap-6 p-6">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="flex flex-col gap-1">
+            <h3 class="text-title-sm font-semibold text-on-surface">{{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.TITLE' | translate }}</h3>
+            <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.INTRO' | translate }}</p>
+          </div>
+          @if (mcrUpdatedLabel()) {
+            <span class="text-[12px] text-on-surface-variant">{{ mcrUpdatedLabel() }}</span>
+          }
+        </div>
+
+        @if (mcrLoading()) {
+          <div class="flex items-center gap-2 text-on-surface-variant">
+            <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+            {{ 'ADMIN.RECOUVREMENT_SETTINGS.LOADING' | translate }}
+          </div>
+        } @else if (mcrError(); as err) {
+          <daf-field-message [error]="err" />
+        } @else if (mcrForm(); as m) {
+          <!-- Alerte de dérive -->
+          <section class="flex flex-col gap-3">
+            <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+              {{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.DRIFT' | translate }}
+            </p>
+            <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.DRIFT_HINT' | translate }}</p>
+            <div class="flex flex-wrap items-end gap-4">
+              <daf-checkbox
+                [checked]="m.driftEnabled"
+                (checkedChange)="setMcrDrift($event)"
+                [options]="{ label: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.DRIFT_ENABLED' | translate) }" />
+              <div style="flex:1 1 220px; max-width:300px">
+                <daf-form-field
+                  [options]="{ type: 'number', fullWidth: true, align: 'end', required: m.driftEnabled, disabled: !m.driftEnabled,
+                               label: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.THRESHOLD' | translate),
+                               hint: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.THRESHOLD_HINT' | translate),
+                               error: mcrFieldError('driftThreshold') }"
+                  [value]="m.driftThreshold"
+                  (valueChange)="setMcr('driftThreshold', $event)" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Calcul -->
+          <section class="flex flex-col gap-3 border-t border-outline-variant/30 pt-5">
+            <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+              {{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.COMPUTATION' | translate }}
+            </p>
+            <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.COMPUTATION_HINT' | translate }}</p>
+            <div class="flex flex-wrap gap-4">
+              <div style="flex:1 1 200px; max-width:260px">
+                <daf-form-field
+                  [options]="{ type: 'number', fullWidth: true, align: 'end', required: true,
+                               suffixText: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.MONTHS_SUFFIX' | translate),
+                               label: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.GR1_WINDOW' | translate),
+                               hint: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.GR1_WINDOW_HINT' | translate),
+                               error: mcrFieldError('gr1WindowMonths') }"
+                  [value]="m.gr1WindowMonths"
+                  (valueChange)="setMcr('gr1WindowMonths', $event)" />
+              </div>
+              <div style="flex:1 1 200px; max-width:260px">
+                <daf-form-field
+                  [options]="{ type: 'number', fullWidth: true, align: 'end', required: true,
+                               label: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.WIP_FACTOR' | translate),
+                               hint: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.WIP_FACTOR_HINT' | translate),
+                               error: mcrFieldError('wipFactor') }"
+                  [value]="m.wipFactor"
+                  (valueChange)="setMcr('wipFactor', $event)" />
+              </div>
+              <div style="flex:1 1 220px; max-width:300px">
+                <daf-form-field
+                  [options]="{ type: 'number', fullWidth: true, align: 'end',
+                               suffixText: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.MONTHS_SUFFIX' | translate),
+                               label: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.LOOKBACK' | translate),
+                               hint: ('ADMIN.RECOUVREMENT_SETTINGS.MCR.LOOKBACK_HINT' | translate),
+                               error: mcrFieldError('wipLookbackMonths') }"
+                  [value]="m.wipLookbackMonths"
+                  (valueChange)="setMcr('wipLookbackMonths', $event)" />
+              </div>
+            </div>
+            <p class="flex items-start gap-2 rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">
+              <span class="material-symbols-outlined text-base text-info">lock</span>
+              <span>{{ 'ADMIN.RECOUVREMENT_SETTINGS.MCR.BUCKETS_FIXED' | translate }}</span>
+            </p>
+          </section>
+
+          @if (mcrSaveError(); as err) {
+            <daf-field-message [error]="err" />
+          } @else if (mcrDirty() && mcrCheck()?.errorKey; as key) {
+            <p class="text-body-sm text-danger" role="alert">{{ key | translate: mcrBounds }}</p>
+          }
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 pt-5">
+            <daf-button
+              [options]="{ variant: 'secondary', size: 'sm', iconStart: 'calculate', loading: mcrRunning(),
+                           disabled: mcrRunning() || mcrDirty(),
+                           title: (mcrDirty() ? ('ADMIN.RECOUVREMENT_SETTINGS.MCR.RUN_SAVE_FIRST' | translate) : ''),
+                           label: 'RECOUVREMENT.MCR.RUN' | translate }"
+              (onClick)="confirmMcrRun()" />
+            <div class="flex flex-wrap items-center gap-2">
+              <daf-button
+                [options]="{ variant: 'ghost', size: 'sm', disabled: !mcrDirty() || mcrSaving(),
+                             label: 'ADMIN.COMMON.CANCEL' | translate }"
+                (onClick)="resetMcr()" />
+              <daf-button
+                [options]="{ variant: 'primary', iconStart: 'save', loading: mcrSaving(),
+                             disabled: mcrSaving() || !mcrDirty() || !!mcrCheck()?.errorKey,
+                             label: 'ADMIN.COMMON.SAVE' | translate }"
+                (onClick)="saveMcr()" />
+            </div>
+          </div>
+        }
+      </div>
+    </daf-section-card>
+
     <!-- ══ Taux de provision de l'entité (F.06 phase 2, WP2F.2 / WP2F.5) : même éditeur que l'écran
          Recouvrement › Provisions, onglet Taux. Un changement est une DEMANDE, appliquée seulement
          après l'approbation du Country Director. ══ -->
@@ -298,6 +415,7 @@
       <div class="flex flex-col gap-1">
         <h3 class="text-title-sm font-semibold text-on-surface">{{ 'ADMIN.RECOUVREMENT_SETTINGS.PROVISION_RATES' | translate }}</h3>
         <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.PROVISION_RATES_HINT' | translate }}</p>
+        <p class="text-[12px] text-on-surface-variant">{{ 'ADMIN.RECOUVREMENT_SETTINGS.PROVISION_BUCKETS_FIXED' | translate }}</p>
       </div>
       <app-provision-rates [paysId]="selectedPaysId()" />
     </section>

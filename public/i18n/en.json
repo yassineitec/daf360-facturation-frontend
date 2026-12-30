@@ -10184,6 +10184,37 @@
           "OVERRIDE_DAYS": "Working days without response: a whole number from 1 to {{maxOverride}}.",
           "GRACE_DAYS": "Grace period: a whole number from 0 to {{maxGrace}}."
         }
+      },
+      "PROVISION_BUCKETS_FIXED": "Fixed buckets (0-30, 31-60, 61-90, 91-180, 181-365, 366-730 and over 730 days): only their rates are configurable.",
+      "MCR": {
+        "TITLE": "Missing Cash Ratio (MCR)",
+        "INTRO": "Settings of the entity's daily MCR. Defaults are the P&L workbook's (3-month window, WIP factor 1, WIP since January); the daily computation (07:50) applies them from its next run.",
+        "DEFAULTS": "Default values (P&L workbook)",
+        "DRIFT": "Drift alert",
+        "DRIFT_HINT": "When today's MCR exceeds this threshold (strictly greater ratio), an alert is sent to the Country Director and the Regional Head — once when it is crossed, re-armed after a day below the threshold.",
+        "DRIFT_ENABLED": "Alert enabled",
+        "THRESHOLD": "Alert threshold (ratio)",
+        "THRESHOLD_HINT": "E.g. 3 = missing cash above 3 months of average GR1. Untick the alert to send nothing.",
+        "COMPUTATION": "Computation",
+        "COMPUTATION_HINT": "The ratio follows the P&L workbook formula: ((receivables − intercompany receivables) + (WIP − intercompany WIP)) ÷ average GR1.",
+        "MONTHS_SUFFIX": "months",
+        "GR1_WINDOW": "Average GR1 window",
+        "GR1_WINDOW_HINT": "1 to 12 closed months, never before January (workbook: 3).",
+        "WIP_FACTOR": "WIP factor",
+        "WIP_FACTOR_HINT": "Multiplies WIP and intercompany WIP, 0 to 10 (workbook: 1).",
+        "LOOKBACK": "WIP look-back",
+        "LOOKBACK_HINT": "Rolling closed months, 1 to 36. Empty = WIP accumulated since January (workbook).",
+        "BUCKETS_FIXED": "Provision buckets are fixed (0-30, 31-60, 61-90, 91-180, 181-365, 366-730 and over 730 days): only their rates are configurable, in the \"Provision rates\" section below.",
+        "SAVED": "MCR settings saved — applied at the next computation.",
+        "RUN_SAVE_FIRST": "Save your changes first.",
+        "ERRORS": {
+          "LOAD": "Could not load the MCR settings.",
+          "SAVE": "Could not save the MCR settings.",
+          "THRESHOLD": "Alert threshold: a strictly positive ratio, at most {{thresholdMax}} (or untick the alert).",
+          "GR1_WINDOW": "Average GR1 window: a whole number of months between 1 and {{gr1Max}}.",
+          "WIP_FACTOR": "WIP factor: between 0 and {{factorMax}}.",
+          "LOOKBACK": "WIP look-back: a whole number of months between 1 and {{lookbackMax}}, or empty."
+        }
       }
     }
   },

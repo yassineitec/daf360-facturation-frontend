@@ -10166,6 +10166,37 @@
           "OVERRIDE_DAYS": "Jours ouvrés sans réponse : un entier de 1 à {{maxOverride}}.",
           "GRACE_DAYS": "Délai de grâce : un entier de 0 à {{maxGrace}}."
         }
+      },
+      "PROVISION_BUCKETS_FIXED": "Tranches fixes (0-30, 31-60, 61-90, 91-180, 181-365, 366-730 et plus de 730 jours) : seuls leurs taux se paramètrent.",
+      "MCR": {
+        "TITLE": "Missing Cash Ratio (MCR)",
+        "INTRO": "Paramètres du MCR quotidien de l'entité. Les valeurs par défaut sont celles du classeur P&L (fenêtre de 3 mois, facteur WIP 1, WIP depuis janvier) ; le calcul quotidien (07:50) les applique dès le prochain passage.",
+        "DEFAULTS": "Valeurs par défaut (classeur P&L)",
+        "DRIFT": "Alerte de dérive",
+        "DRIFT_HINT": "Quand le MCR du jour dépasse ce seuil (ratio strictement supérieur), une alerte part au Country Director et au Regional Head — une seule fois au franchissement, réarmée après un jour sous le seuil.",
+        "DRIFT_ENABLED": "Alerte activée",
+        "THRESHOLD": "Seuil d'alerte (ratio)",
+        "THRESHOLD_HINT": "Ex. 3 = missing cash supérieur à 3 mois de GR1 moyen. Décochez l'alerte pour ne rien envoyer.",
+        "COMPUTATION": "Calcul",
+        "COMPUTATION_HINT": "Le ratio suit la formule du classeur P&L : ((créances − créances intercompany) + (WIP − WIP intercompany)) ÷ GR1 moyen.",
+        "MONTHS_SUFFIX": "mois",
+        "GR1_WINDOW": "Fenêtre du GR1 moyen",
+        "GR1_WINDOW_HINT": "1 à 12 mois clôturés, sans remonter avant janvier (classeur : 3).",
+        "WIP_FACTOR": "Facteur WIP",
+        "WIP_FACTOR_HINT": "Multiplie le WIP et le WIP intercompany, de 0 à 10 (classeur : 1).",
+        "LOOKBACK": "Profondeur du WIP",
+        "LOOKBACK_HINT": "Mois clôturés glissants, 1 à 36. Vide = WIP cumulé depuis janvier (classeur).",
+        "BUCKETS_FIXED": "Les tranches de provision sont fixes (0-30, 31-60, 61-90, 91-180, 181-365, 366-730 et plus de 730 jours) : seuls leurs taux se paramètrent, dans la section « Taux de provision » ci-dessous.",
+        "SAVED": "Paramètres MCR enregistrés — appliqués au prochain calcul.",
+        "RUN_SAVE_FIRST": "Enregistrez d'abord vos modifications.",
+        "ERRORS": {
+          "LOAD": "Impossible de charger les paramètres MCR.",
+          "SAVE": "Enregistrement des paramètres MCR impossible.",
+          "THRESHOLD": "Seuil d'alerte : un ratio strictement positif, {{thresholdMax}} au plus (ou décochez l'alerte).",
+          "GR1_WINDOW": "Fenêtre du GR1 moyen : un nombre entier de mois entre 1 et {{gr1Max}}.",
+          "WIP_FACTOR": "Facteur WIP : entre 0 et {{factorMax}}.",
+          "LOOKBACK": "Profondeur du WIP : un nombre entier de mois entre 1 et {{lookbackMax}}, ou vide."
+        }
       }
     }
   },
