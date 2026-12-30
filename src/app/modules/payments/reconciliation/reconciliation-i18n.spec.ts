@@ -76,6 +76,7 @@ describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
   it('every text of the transaction table, its detail and the confirmation exists', () => {
     expectBoth([
       'PAYMENTS.TX_TABLE.EMPTY', 'PAYMENTS.TX_TABLE.ERROR_REJECT',
+      'PAYMENTS.RECON.TX.FOUR_EYES_SHORT', 'PAYMENTS.RECON.TX.FOUR_EYES_HINT', 'PAYMENTS.RECON.TX.READ_ONLY',
       ...['DATE', 'REF', 'PAYER', 'AMOUNT', 'STATUS', 'PROPOSED_INVOICE', 'ACTIONS'].map(k => `PAYMENTS.TX_TABLE.COL.${k}`),
       ...['CONFIRM', 'CHOOSE', 'PARTIAL', 'REJECT', 'MATCH', 'ACOMPTE', 'DOCUMENT'].map(k => `PAYMENTS.TX_TABLE.BTN.${k}`),
       ...['UNMATCHED', 'PROPOSED', 'CONFIRMED', 'REJECTED', 'PARTIALLY_MATCHED', 'ACOMPTE'].map(k => `PAYMENTS.STATUT.${k}`),

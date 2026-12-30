@@ -290,25 +290,38 @@ export interface TxActions {
   acompte: boolean;
   /** Joindre la pièce justificative à l'encaissement créé. */
   attach:  boolean;
+  /**
+   * Quatre yeux : saisie manuelle de l'utilisateur lui-même — ses validations (confirmer, partiel,
+   * rapprocher, acompte) sont retirées, « à valider par un autre utilisateur » (le rejet reste permis).
+   */
+  fourEyes: boolean;
 }
 
-const NO_ACTION: TxActions = { confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false };
+const NO_ACTION: TxActions = {
+  confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false, fourEyes: false,
+};
 
 /**
  * Boutons d'une ligne : rien sans `FACT_MANAGE_PAYMENT` (sauf la pièce, droit propre) ; une proposition
  * se confirme, se rapproche partiellement ou se rejette ; une ligne non rapprochée se rapproche (facture
  * cherchée), partiellement, ou devient un acompte ; un DÉBIT ne se rapproche jamais. Une ligne déjà
  * traitée n'a plus que « Joindre la pièce » quand la confirmation a créé un encaissement.
+ *
+ * Quatre yeux (serveur : 422 RG_BANK_MANUAL_FOUR_EYES) : l'auteur d'une saisie manuelle (`enteredBy` =
+ * `me`) ne la valide pas — confirmer, partiel, rapprocher et acompte lui sont retirés ; il peut la rejeter.
  */
-export function txActions(tx: Pick<BankTransaction, 'statut' | 'montant' | 'paymentId'> | null | undefined,
-                          access: ReconciliationAccess): TxActions {
+export function txActions(tx: Pick<BankTransaction, 'statut' | 'montant' | 'paymentId' | 'enteredBy'> | null | undefined,
+                          access: ReconciliationAccess, me: number | null | undefined = null): TxActions {
   if (!tx) return NO_ACTION;
   const status = code(tx.statut);
   const credit = !isDebit(tx);
   const attach = access.canAttachDocument && tx.paymentId != null && (status === 'CONFIRMED' || status === 'PARTIALLY_MATCHED');
   if (!access.canAct) return { ...NO_ACTION, attach };
-  if (status === 'PROPOSED') return { ...NO_ACTION, confirm: credit, partial: credit, reject: true, attach };
-  if (status === 'UNMATCHED') return { ...NO_ACTION, match: credit, partial: credit, acompte: credit, attach };
+  const own = isManualLine(tx) && me != null && Number(tx.enteredBy) === Number(me);
+  const validate = credit && !own;
+  const fourEyes = own && credit && (status === 'PROPOSED' || status === 'UNMATCHED');
+  if (status === 'PROPOSED') return { ...NO_ACTION, confirm: validate, partial: validate, reject: true, attach, fourEyes };
+  if (status === 'UNMATCHED') return { ...NO_ACTION, match: validate, partial: validate, acompte: validate, attach, fourEyes };
   return { ...NO_ACTION, attach };
 }
 

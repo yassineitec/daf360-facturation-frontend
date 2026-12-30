@@ -8033,7 +8033,8 @@
         "SOURCE_DOC_REMINDER": "Document referenced at entry: {{ref}}",
         "EXPAND": "Show details",
         "COLLAPSE": "Hide details",
-        "READ_ONLY": "Read only: matching, rejecting or booking an advance requires the FACT_MANAGE_PAYMENT permission."
+        "READ_ONLY": "Read only: matching, rejecting or booking an advance requires the FACT_MANAGE_PAYMENT permission.",
+        "FOUR_EYES_SHORT": "To be validated by another user"
       },
       "IMPORT_MATCH": {
         "NO_ACCOUNT": "Statement without bank account",

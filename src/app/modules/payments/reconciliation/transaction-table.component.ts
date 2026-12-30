@@ -172,6 +172,12 @@ import type { RefusalView } from './match.logic';
                 @if (r.debit && r.open) {
                   <span class="debit-hint" [title]="'PAYMENTS.RECON.MATCH.SELECT.DEBIT' | translate">{{ 'PAYMENTS.RECON.MATCH.DEBIT_HINT' | translate }}</span>
                 }
+                @if (r.actions.fourEyes) {
+                  <!-- Quatre yeux : l'auteur d'une saisie manuelle ne la valide pas (serveur : RG_BANK_MANUAL_FOUR_EYES). -->
+                  <span class="four-eyes-hint" [title]="'PAYMENTS.RECON.TX.FOUR_EYES_HINT' | translate">
+                    <span class="material-symbols-outlined" aria-hidden="true">group</span>{{ 'PAYMENTS.RECON.TX.FOUR_EYES_SHORT' | translate }}
+                  </span>
+                }
               </div>
             </td>
           }
@@ -367,6 +373,11 @@ import type { RefusalView } from './match.logic';
       .material-symbols-outlined { font-size: 14px; }
     }
     .debit-hint { font-size: 0.75rem; color: #991b1b; font-weight: 600; cursor: help; }
+    .four-eyes-hint {
+      display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.72rem; color: #92400e; font-weight: 600;
+      cursor: help; white-space: nowrap;
+      .material-symbols-outlined { font-size: 14px; }
+    }
     .empty-cell {
       text-align: center; color: #94a3b8; padding: 3rem 1rem; font-style: italic;
     }
@@ -438,7 +449,7 @@ export class TransactionTableComponent {
               { source: this.translate.instant(refs.source.key, { code: refs.source.code }) })
           : this.translate.instant('PAYMENTS.RECON.TX.MT103'),
         payer: payerView(tx),
-        actions: txActions(tx, access),
+        actions: txActions(tx, access, me),
         open: isOpenTx(tx),
         debit: isDebit(tx),
         ambiguous: isAmbiguous(tx),

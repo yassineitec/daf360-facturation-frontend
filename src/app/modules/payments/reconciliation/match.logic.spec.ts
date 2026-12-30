@@ -205,7 +205,7 @@ describe('match.logic — row actions (permission-driven)', () => {
   const readOnly = { canAct: false, canAttachDocument: false };
 
   it('offers nothing to act without FACT_MANAGE_PAYMENT', () => {
-    expect(txActions(tx(), readOnly)).toEqual({ confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false });
+    expect(txActions(tx(), readOnly)).toEqual({ confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false, fourEyes: false });
     expect(txActions(tx({ statut: 'CONFIRMED', paymentId: 77 }), { canAct: false, canAttachDocument: true }).attach).toBe(true);
   });
 
@@ -217,19 +217,31 @@ describe('match.logic — row actions (permission-driven)', () => {
   it('matches, splits or books an advance on an unmatched credit line, never on a debit', () => {
     expect(txActions(tx({ statut: 'UNMATCHED' }), act)).toMatchObject({ match: true, partial: true, acompte: true, confirm: false });
     expect(txActions(tx({ statut: 'UNMATCHED', montant: -50 }), act))
-      .toEqual({ confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false });
+      .toEqual({ confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false, fourEyes: false });
     expect(isDebit(tx({ montant: 0 }))).toBe(true);
     expect(isDebit(tx({ montant: 0.01 }))).toBe(false);
   });
 
   it('only attaches a document on a processed line that created a receipt', () => {
     expect(txActions(tx({ statut: 'CONFIRMED', paymentId: 77 }), act)).toEqual(
-      { confirm: false, partial: false, reject: false, match: false, acompte: false, attach: true });
+      { confirm: false, partial: false, reject: false, match: false, acompte: false, attach: true, fourEyes: false });
     expect(txActions(tx({ statut: 'PARTIALLY_MATCHED', paymentId: 78 }), act).attach).toBe(true);
     expect(txActions(tx({ statut: 'CONFIRMED', paymentId: null }), act).attach).toBe(false);
     expect(txActions(tx({ statut: 'REJECTED' }), act).reject).toBe(false);
     expect(isOpenTx(tx({ statut: 'proposed' }))).toBe(true);
     expect(isOpenTx(tx({ statut: 'ACOMPTE' }))).toBe(false);
+  });
+
+  it('withholds the validations of a manual entry from its author (four eyes), keeps reject', () => {
+    const ownUnmatched = tx({ statut: 'UNMATCHED', enteredBy: 42 });
+    expect(txActions(ownUnmatched, act, 42))
+      .toEqual({ confirm: false, partial: false, reject: false, match: false, acompte: false, attach: false, fourEyes: true });
+    expect(txActions(tx({ statut: 'PROPOSED', enteredBy: 42 }), act, 42))
+      .toMatchObject({ confirm: false, partial: false, reject: true, fourEyes: true });
+    expect(txActions(ownUnmatched, act, 7)).toMatchObject({ match: true, partial: true, acompte: true, fourEyes: false });
+    expect(txActions(tx({ statut: 'UNMATCHED', enteredBy: null }), act, 42)).toMatchObject({ match: true, fourEyes: false });
+    expect(txActions(ownUnmatched, act, null)).toMatchObject({ match: true, fourEyes: false });
+    expect(txActions(tx({ statut: 'CONFIRMED', enteredBy: 42, paymentId: 77 }), act, 42)).toMatchObject({ attach: true, fourEyes: false });
   });
 });
 

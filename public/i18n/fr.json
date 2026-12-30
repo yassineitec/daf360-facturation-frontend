@@ -8033,7 +8033,8 @@
         "SOURCE_DOC_REMINDER": "Pièce référencée à la saisie : {{ref}}",
         "EXPAND": "Afficher le détail",
         "COLLAPSE": "Masquer le détail",
-        "READ_ONLY": "Consultation seule : rapprocher, rejeter ou enregistrer un acompte demande la permission FACT_MANAGE_PAYMENT."
+        "READ_ONLY": "Consultation seule : rapprocher, rejeter ou enregistrer un acompte demande la permission FACT_MANAGE_PAYMENT.",
+        "FOUR_EYES_SHORT": "À valider par un autre utilisateur"
       },
       "IMPORT_MATCH": {
         "NO_ACCOUNT": "Relevé sans compte bancaire",
