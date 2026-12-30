@@ -1781,7 +1781,7 @@
       "TRANSACTIONS_TITLE": "The operations",
       "TRANSACTIONS_TEXT": "The chosen import's operations: date, reference (MT103 and UETR when the statement carries them), payer and remittance, amount, status with the confidence score (green ≥ 90, orange 70–89, red < 70) and proposed invoice; “Ambiguous” flags several possible invoices. ▸ opens the details: reasons, candidates, manual entry. ↻ refreshes the list.",
       "ACTIONS_TITLE": "Matching",
-      "ACTIONS_TEXT": "On a proposal: “Confirm” (“Choose…” when ambiguous) opens the confirmation — tick the invoice among the candidates, then confirm: nothing is matched without that click; “Partial” assigns only part of it, “Reject” discards the proposal. On an unmatched operation: “Match” (pick the invoice yourself), “Partial” or “Advance”. A debit is never matched. A processed operation cannot be undone; “Document” attaches the supporting file to the receipt created.",
+      "ACTIONS_TEXT": "On a proposal: “Confirm” (“Choose…” when ambiguous) opens the confirmation — tick the invoice among the candidates, then confirm: nothing is matched without that click; “Partial” assigns only part of it, “Reject” discards the line, after a confirmation: it will never be proposed again (final). On an unmatched operation: “Match” (pick the invoice yourself), “Partial” or “Advance”. A debit is never matched. A processed operation cannot be undone; “Document” attaches the supporting file to the receipt created.",
       "UNMATCHED_TITLE": "Unmatched transfers",
       "UNMATCHED_TEXT": "The total of operations still “Unmatched”, by age since the transaction date (0–7 d, 8–30 d, 31–60 d, 61–90 d, > 90 d): number of lines, converted total and, when several currencies mix, the original amounts. The age of the oldest line is shown at the top.",
       "END_TITLE": "Need help?",
@@ -8035,7 +8035,11 @@
         "EXPAND": "Show details",
         "COLLAPSE": "Hide details",
         "READ_ONLY": "Read only: matching, rejecting or booking an advance requires the FACT_MANAGE_PAYMENT permission.",
-        "FOUR_EYES_SHORT": "To be validated by another user"
+        "FOUR_EYES_SHORT": "To be validated by another user",
+        "REJECT_TITLE": "Reject this line?",
+        "REJECT_TEXT": "The {{date}} line ({{amount}}, ref. {{reference}}) will be rejected.",
+        "REJECT_PROPOSED": "The proposed invoice {{invoice}} will not be matched.",
+        "REJECT_FINAL": "A rejected line is never proposed or matched again: this rejection is final."
       },
       "IMPORT_MATCH": {
         "NO_ACCOUNT": "Statement without bank account",

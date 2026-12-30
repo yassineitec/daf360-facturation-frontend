@@ -93,6 +93,15 @@ describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
     expect(at(fr, 'PAYMENTS.CONFIRM.TEXT_PLAIN') as string).not.toMatch(/<[a-z]/i);
   });
 
+  it('every text of the reject confirmation exists, with the parameters the rule passes (P3-F1c)', () => {
+    expectBoth([
+      ...['REJECT_TITLE', 'REJECT_TEXT', 'REJECT_PROPOSED', 'REJECT_FINAL'].map(k => `PAYMENTS.RECON.TX.${k}`),
+      'PAYMENTS.TX_TABLE.BTN.REJECT', 'PAYMENTS.COMMON.CANCEL',
+    ]);
+    expect(params(at(fr, 'PAYMENTS.RECON.TX.REJECT_TEXT') as string)).toEqual(['amount', 'date', 'reference']);
+    expect(params(at(en, 'PAYMENTS.RECON.TX.REJECT_PROPOSED') as string)).toEqual(['invoice']);
+  });
+
   it('every text of the statements list and the selected statement header exists (strategy, tolerance)', () => {
     expectBoth([
       ...['NO_ACCOUNT', 'NO_ACCOUNT_SHORT', 'TOLERANCE', 'TOLERANCE_SHORT', 'TOLERANCE_TITLE']

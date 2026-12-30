@@ -1781,7 +1781,7 @@
       "TRANSACTIONS_TITLE": "Les opérations",
       "TRANSACTIONS_TEXT": "Les opérations de l'import choisi : date, référence (MT103 et UETR quand le relevé les porte), donneur d'ordre et motif, montant, statut avec l'indice de confiance (vert ≥ 90, orange 70 – 89, rouge < 70) et facture proposée ; « Ambigu » signale plusieurs factures possibles. ▸ déplie le détail : raisons, candidates, saisie manuelle. ↻ actualise la liste.",
       "ACTIONS_TITLE": "Rapprocher",
-      "ACTIONS_TEXT": "Sur une proposition : « Confirmer » (« Choisir… » si elle est ambiguë) ouvre la confirmation — cochez la facture parmi les candidates puis confirmez : rien n'est rapproché sans ce clic ; « Partiel » n'en affecte qu'une partie, « Rejeter » écarte la proposition. Sur une opération non rapprochée : « Rapprocher » (choisir la facture vous-même), « Partiel » ou « Acompte ». Un débit ne se rapproche jamais. Une opération traitée ne se défait pas ; « Pièce » joint le justificatif à l'encaissement créé.",
+      "ACTIONS_TEXT": "Sur une proposition : « Confirmer » (« Choisir… » si elle est ambiguë) ouvre la confirmation — cochez la facture parmi les candidates puis confirmez : rien n'est rapproché sans ce clic ; « Partiel » n'en affecte qu'une partie, « Rejeter » écarte la ligne, après confirmation : elle ne sera plus jamais proposée (définitif). Sur une opération non rapprochée : « Rapprocher » (choisir la facture vous-même), « Partiel » ou « Acompte ». Un débit ne se rapproche jamais. Une opération traitée ne se défait pas ; « Pièce » joint le justificatif à l'encaissement créé.",
       "UNMATCHED_TITLE": "Virements non rapprochés",
       "UNMATCHED_TEXT": "Le total des opérations encore « Non rapproché », par ancienneté depuis la date de l'opération (0 – 7 j, 8 – 30 j, 31 – 60 j, 61 – 90 j, > 90 j) : nombre de lignes, total converti et, quand plusieurs devises se mêlent, les montants d'origine. L'âge de la plus ancienne ligne est rappelé en tête.",
       "END_TITLE": "Besoin d'aide ?",
@@ -8035,7 +8035,11 @@
         "EXPAND": "Afficher le détail",
         "COLLAPSE": "Masquer le détail",
         "READ_ONLY": "Consultation seule : rapprocher, rejeter ou enregistrer un acompte demande la permission FACT_MANAGE_PAYMENT.",
-        "FOUR_EYES_SHORT": "À valider par un autre utilisateur"
+        "FOUR_EYES_SHORT": "À valider par un autre utilisateur",
+        "REJECT_TITLE": "Rejeter cette ligne ?",
+        "REJECT_TEXT": "La ligne du {{date}} ({{amount}}, réf. {{reference}}) sera rejetée.",
+        "REJECT_PROPOSED": "La facture proposée {{invoice}} ne sera pas rapprochée.",
+        "REJECT_FINAL": "Une ligne rejetée n'est plus jamais proposée ni rapprochée : ce rejet est définitif."
       },
       "IMPORT_MATCH": {
         "NO_ACCOUNT": "Relevé sans compte bancaire",

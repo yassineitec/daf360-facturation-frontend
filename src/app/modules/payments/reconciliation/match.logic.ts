@@ -378,6 +378,63 @@ export function refusalMessage(err: unknown, fallback: string, t: (key: string) 
   return v.titleKey ? `${t(v.titleKey)} — ${v.detail}` : v.detail;
 }
 
+// ── Rejet d'une ligne (irréversible) ────────────────────────────────────────
+
+/** Une fenêtre de confirmation, de la forme qu'attend `ModalService.open` de la lib. */
+export interface ConfirmDialogSpec {
+  title:           string;
+  icon:            string;
+  body:            string;
+  size:            'sm';
+  closeOnBackdrop: false;
+  buttons: { label: string; variant: 'primary' | 'secondary'; icon?: string; action: (ref: { close(): void }) => void }[];
+}
+
+/**
+ * Confirmation de « Rejeter » (F.06 phase 3, P3-F1c) : un rejet est définitif — la ligne passe REJECTED, n'est
+ * plus jamais proposée ni rapprochée, et le serveur refuse ensuite toute action sur elle. Rien ne part avant le
+ * clic sur « Rejeter » : « Annuler » (et la fermeture) ne fait que refermer ; le clic de confirmation referme
+ * puis appelle `onConfirm` une seule fois. Le texte rappelle la ligne (date, montant dans sa devise, référence)
+ * et la facture proposée.
+ */
+export function rejectConfirmDialog(
+  tx: Pick<BankTransaction, 'transactionDate' | 'montant' | 'devise' | 'reference' | 'mt103Reference' | 'proposedInvoiceNumber'>,
+  ctx: { lang: string | null | undefined; t: (key: string, params?: Record<string, unknown>) => string;
+         formatDate: (iso: string | null, lang: string | null | undefined) => string;
+         formatAmount: (amount: number | null, currency: string | null, lang: string | null | undefined) => string },
+  onConfirm: () => void,
+): ConfirmDialogSpec {
+  const reference = (tx.mt103Reference ?? '').trim() || (tx.reference ?? '').trim() || '—';
+  const invoice = (tx.proposedInvoiceNumber ?? '').trim();
+  const body = [
+    ctx.t('PAYMENTS.RECON.TX.REJECT_TEXT', {
+      date: ctx.formatDate(tx.transactionDate ?? null, ctx.lang),
+      amount: ctx.formatAmount(tx.montant ?? null, tx.devise ?? null, ctx.lang),
+      reference,
+    }),
+    invoice ? ctx.t('PAYMENTS.RECON.TX.REJECT_PROPOSED', { invoice }) : '',
+    ctx.t('PAYMENTS.RECON.TX.REJECT_FINAL'),
+  ].filter(Boolean).join(' ');
+  let done = false;
+  return {
+    title: ctx.t('PAYMENTS.RECON.TX.REJECT_TITLE'),
+    icon: 'block',
+    body,
+    size: 'sm',
+    closeOnBackdrop: false,
+    buttons: [
+      { label: ctx.t('PAYMENTS.COMMON.CANCEL'), variant: 'secondary', action: ref => ref.close() },
+      { label: ctx.t('PAYMENTS.TX_TABLE.BTN.REJECT'), variant: 'primary', icon: 'block',
+        action: ref => {
+          ref.close();
+          if (done) return;
+          done = true;
+          onConfirm();
+        } },
+    ],
+  };
+}
+
 // ── Références du virement, donneur d'ordre, motif ──────────────────────────
 
 /** Champs d'origine de la référence MT103 (`ParsedTransaction.Mt103Source`). */

@@ -12,13 +12,16 @@ import { MatchConfidenceComponent } from './match-confidence.component';
 import { TransactionDetailComponent } from './transaction-detail.component';
 import { ReceiptDocumentUploadComponent } from './receipt-document-upload.component';
 import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
+import { ModalService } from '@khalilrebhiitec/daf360';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { UserStore } from '../../../core/user.store';
 import { AffaireService } from '../../affaires/affaire.service';
 import { formatDate } from '../payments-display';
+import { formatNativeAmount } from '../recouvrement-format';
 import {
   candidateViews, enteredByLabel, isAmbiguous, isDebit, isManualLine, isOpenTx, noProposalReason, payerView,
-  reasonCatalogue, reconciliationAccess, refusalView, rowStrategyBadge, selfConfirmWarning, transferRefsView, txActions,
+  reasonCatalogue, reconciliationAccess, refusalView, rejectConfirmDialog, rowStrategyBadge, selfConfirmWarning,
+  transferRefsView, txActions,
 } from './match.logic';
 import type { RefusalView } from './match.logic';
 
@@ -162,7 +165,8 @@ import type { RefusalView } from './match.logic';
                   <button class="btn-acompte" (click)="openAcompte(r.tx)">{{ 'PAYMENTS.TX_TABLE.BTN.ACOMPTE' | translate }}</button>
                 }
                 @if (r.actions.reject) {
-                  <button class="btn-reject" (click)="rejectTx(r.tx)">{{ 'PAYMENTS.TX_TABLE.BTN.REJECT' | translate }}</button>
+                  <!-- Irréversible : confirmation d'abord (rejectConfirmDialog). -->
+                  <button class="btn-reject" [disabled]="rejectingId() === r.tx.id" (click)="rejectTx(r.tx)">{{ 'PAYMENTS.TX_TABLE.BTN.REJECT' | translate }}</button>
                 }
                 @if (r.actions.attach) {
                   <button class="btn-attach" (click)="openAttach(r.tx)" [title]="'PAYMENTS.RECON.TX.ATTACH' | translate">
@@ -353,6 +357,7 @@ import type { RefusalView } from './match.logic';
     .btn-reject {
       background: #fee2e2; color: #991b1b; border-color: #fca5a5;
       &:hover { background: #fecaca; }
+      &:disabled { opacity: 0.5; cursor: default; }
     }
     .btn-manual {
       background: #eff6ff; color: #1e40af; border-color: #93c5fd;
@@ -408,6 +413,7 @@ export class TransactionTableComponent {
   private readonly translate = inject(TranslateService);
   private readonly userStore = inject(UserStore);
   private readonly users     = inject(AffaireService);
+  private readonly modals    = inject(ModalService);
 
   transactions = input.required<BankTransaction[]>();
   /** Stratégie appliquée au relevé (pastille de l'en-tête) : la pastille d'une ligne n'apparaît que si elle diffère. */
@@ -548,11 +554,34 @@ export class TransactionTableComponent {
     this.manualTarget.set(tx);
   }
 
+  /** Ligne en cours de rejet (bouton désactivé le temps de l'appel). */
+  readonly rejectingId = signal<number | null>(null);
+
+  /**
+   * « Rejeter » est irréversible (la ligne n'est plus jamais proposée ni rapprochée) : une confirmation d'abord,
+   * l'appel seulement après le clic sur « Rejeter » dans la fenêtre (F.06 phase 3, P3-F1c).
+   */
   rejectTx(tx: BankTransaction): void {
+    if (this.rejectingId() != null) return;
     this.actionError.set(null);
+    const lang = (this.translate.currentLang() ?? '').startsWith('en') ? 'en' : 'fr';
+    this.modals.open(rejectConfirmDialog(tx, {
+      lang,
+      t: (key, params) => this.translate.instant(key, params),
+      formatDate: (iso, l) => formatDate(iso, l),
+      formatAmount: (amount, currency, l) => formatNativeAmount(amount, currency, l),
+    }, () => this.doReject(tx)));
+  }
+
+  private doReject(tx: BankTransaction): void {
+    this.rejectingId.set(tx.id);
     this.svc.rejectMatch(tx.id).subscribe({
-      next:  () => this.refreshNeeded.emit(),
+      next:  () => {
+        this.rejectingId.set(null);
+        this.refreshNeeded.emit();
+      },
       error: err => {
+        this.rejectingId.set(null);
         const refusal = refusalView(err, this.translate.instant('PAYMENTS.TX_TABLE.ERROR_REJECT'));
         this.actionError.set(refusal);
         if (refusal.refresh) this.refreshNeeded.emit();

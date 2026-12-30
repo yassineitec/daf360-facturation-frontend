@@ -3,8 +3,8 @@ import {
   CONFIDENCE_HIGH_MIN, CONFIDENCE_MEDIUM_MIN, REFUSAL_TITLES, TOP_CANDIDATES, candidateViews, checkCandidateSelection,
   clipText, confidenceBand, confidenceView, enteredByLabel, importMatchingView, initialCandidateSelection, isAmbiguous,
   isDebit, isManualLine, isOpenTx, mt103SourceKey, noProposalReason, normalizeScore, offerDocumentAfterConfirm, payerView,
-  reasonCatalogue, reasonLabel, reasonTone, reasonViews, reconciliationAccess, refusalMessage, refusalView, rowStrategyBadge,
-  selfConfirmWarning, transferRefsView, txActions,
+  reasonCatalogue, reasonLabel, reasonTone, reasonViews, reconciliationAccess, refusalMessage, refusalView, rejectConfirmDialog,
+  rowStrategyBadge, selfConfirmWarning, transferRefsView, txActions,
 } from './match.logic';
 
 /** Données fictives uniquement (aucun client, compte ou référence réels). */
@@ -370,6 +370,54 @@ describe('match.logic — manual entry: author, four eyes, document', () => {
     expect(offerDocumentAfterConfirm(tx({ enteredBy: null, sourceDocumentRef: null }), 77, true)).toBe(false);
     expect(offerDocumentAfterConfirm(tx({ enteredBy: 42 }), null, true)).toBe(false);
     expect(offerDocumentAfterConfirm(tx({ enteredBy: 42 }), 77, false)).toBe(false);
+  });
+});
+
+describe('match.logic — « Rejeter » needs a confirmation (irreversible, P3-F1c)', () => {
+  const ctx = {
+    lang: 'fr',
+    t: (key: string, p?: Record<string, unknown>) => (p ? `${key} ${JSON.stringify(p)}` : key),
+    formatDate: (iso: string | null) => `date(${iso})`,
+    formatAmount: (amount: number | null, currency: string | null) => `${amount} ${currency}`,
+  };
+  const ref = () => ({ closed: 0, close() { this.closed++; } });
+
+  it('opening the dialog sends nothing; « Annuler » only closes', () => {
+    const onConfirm = vi.fn();
+    const d = rejectConfirmDialog(tx(), ctx, onConfirm);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(d.closeOnBackdrop).toBe(false);
+    expect(d.buttons.map(b => b.label)).toEqual(['PAYMENTS.COMMON.CANCEL', 'PAYMENTS.TX_TABLE.BTN.REJECT']);
+    const r = ref();
+    d.buttons[0].action(r);
+    expect(r.closed).toBe(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('« Rejeter » in the dialog closes it and rejects once (a second click does nothing)', () => {
+    const onConfirm = vi.fn();
+    const d = rejectConfirmDialog(tx(), ctx, onConfirm);
+    const r = ref();
+    d.buttons[1].action(r);
+    d.buttons[1].action(r);
+    expect(r.closed).toBe(2);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(d.buttons[1].variant).toBe('primary');
+  });
+
+  it('the text names the line (date, amount in its currency, reference), the proposed invoice and says it is final', () => {
+    const d = rejectConfirmDialog(tx({ mt103Reference: 'MT-TEST-9' }), ctx, () => {});
+    expect(d.title).toBe('PAYMENTS.RECON.TX.REJECT_TITLE');
+    expect(d.body).toContain('PAYMENTS.RECON.TX.REJECT_TEXT');
+    expect(d.body).toContain('"date":"date(2026-12-01)"');
+    expect(d.body).toContain('"amount":"1200 EUR"');
+    expect(d.body).toContain('"reference":"MT-TEST-9"');
+    expect(d.body).toContain('PAYMENTS.RECON.TX.REJECT_PROPOSED {"invoice":"FAC-TEST-0501"}');
+    expect(d.body).toContain('PAYMENTS.RECON.TX.REJECT_FINAL');
+    const plain = rejectConfirmDialog(tx({ proposedInvoiceNumber: null }), ctx, () => {});
+    expect(plain.body).toContain('"reference":"REF-TEST-1"');
+    expect(plain.body).not.toContain('REJECT_PROPOSED');
+    expect(rejectConfirmDialog(tx({ reference: null, mt103Reference: ' ' }), ctx, () => {}).body).toContain('"reference":"—"');
   });
 });
 
