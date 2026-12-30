@@ -60,11 +60,15 @@ export class CostApprovalActivityComponent implements OnInit {
 
   ngOnInit(): void {
     const pays = this.paysList();
-    const params = pays ? new HttpParams().set('paysId', pays) : new HttpParams();
+    // Le domaine est filtré PAR LE SERVEUR, avant sa borne d'événements : filtré ici après
+    // coup, les approbations anciennes disparaissaient derrière les autres domaines.
+    let params = new HttpParams().set('category', 'APPROBATIONS');
+    if (pays) params = params.set('paysId', pays);
     this.loading.set(true);
     this.error.set(false);
     this.http.get<HistoryEntry[]>(`${environment.factApiUrl}/api/fact/cost-invoices/activity`, { params })
       .subscribe({
+        // Garde-fou : un serveur pas encore à jour ignore `category`.
         next:  list => { this.entries.set(list.filter(e => e.category === 'APPROBATIONS')); this.loading.set(false); },
         error: () => { this.loading.set(false); this.error.set(true); },
       });

@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   PayStSituationRequest, SaveStAvenantRequest, SaveStSituationRequest, SaveStTarifLigneRequest, StAvenantDto,
-  StBudgetDto, StPendingSituationDto, StSituationDto, StSyntheseDetailDto, StSyntheseDto, StTarifLigneDto,
+  StBudgetDto, StFactureDto, StPendingSituationDto, StSituationDto, StSyntheseDetailDto, StSyntheseDto, StTarifLigneDto,
   ValidateStSituationRequest,
 } from './subcontracting.model';
 
@@ -100,6 +100,11 @@ export class StExecutionService {
     let params = new HttpParams().set('currency', currency);
     if (paysList) params = params.set('paysId', paysList);
     return this.http.get<StSyntheseDto>(`${this.base}/sous-traitants/synthese`, { params });
+  }
+  /** Onglet « Factures » de la fiche : factures déposées sur les situations du sous-traitant. */
+  factures(sousTraitantId: number, currency: string): Observable<StFactureDto[]> {
+    return this.http.get<StFactureDto[]>(`${this.base}/sous-traitants/${sousTraitantId}/factures`,
+      { params: new HttpParams().set('currency', currency) });
   }
   syntheseDetail(sousTraitantId: number, currency: string): Observable<StSyntheseDetailDto> {
     return this.http.get<StSyntheseDetailDto>(`${this.base}/sous-traitants/${sousTraitantId}/synthese`,

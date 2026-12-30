@@ -157,10 +157,37 @@ export class SubcontractingComponent {
     });
   });
 
+  /** Ids de la liste filtrée de l'onglet Sous-traitants (`null` = aucune recherche ni filtre). */
+  readonly visibleStIds = signal<number[] | null>(null);
+
+  /**
+   * Synthèse affichée par les tuiles : celle du serveur sans recherche ni filtre ; sinon ses
+   * seules lignes des sous-traitants de la liste filtrée, totaux refaits — les tuiles suivent
+   * la liste au lieu de rester sur tout le périmètre.
+   */
+  private readonly shownSynthese = computed<StSyntheseDto | null>(() => {
+    const d = this.kpiData();
+    const ids = this.visibleStIds();
+    if (!d || ids === null) return d;
+    const keep = new Set(ids);
+    const rows = d.sousTraitants.filter(r => keep.has(r.sousTraitantId));
+    const sum = (k: 'budget' | 'valide' | 'paye' | 'resteAFacturer' | 'resteAPayer') =>
+      rows.reduce((s, r) => s + (Number(r.montants?.[k]) || 0), 0);
+    return {
+      ...d,
+      sousTraitants: rows,
+      total: {
+        budget: sum('budget'), valide: sum('valide'), paye: sum('paye'),
+        resteAFacturer: sum('resteAFacturer'), resteAPayer: sum('resteAPayer'),
+        pctAvancement: d.total.pctAvancement,
+      },
+    };
+  });
+
   readonly kpis = computed<StKpi[]>(() => {
     this.translate.currentLang();
     const t = (key: string, p?: object) => this.translate.instant(`SUBCONTRACTING.KPI.${key}`, p);
-    const d = this.kpiData();
+    const d = this.shownSynthese();
     const cur = d?.currency ?? this.displayCurrency.selectedCurrency() ?? 'EUR';
     const tot = d?.total;
     const amt = (v: number | undefined) => (d ? (d.fxApproximate ? '≈ ' : '') + fmtAmt(v ?? 0, cur) : '—');

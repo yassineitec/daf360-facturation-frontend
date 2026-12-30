@@ -4,10 +4,16 @@ import { Observable, catchError, map, of } from 'rxjs';
 import { environment }               from '../../../environments/environment';
 import {
   ClientListItemDto, ClientDetailDto, ClientDropdownItemDto,
-  ClientStatsDto, CreateClientRequest, ClientFilter, PageResponse,
+  ClientStatsDto, CreateClientRequest, ClientFilter, PageResponse, ClientListSummaryDto,
 } from './client.model';
 import { PaysRefDto } from '../affaires/affaire.model';
 import type { HistoryEntry } from '../../shared/history/history-table.component';
+
+/** Valeur simple ou liste → valeurs non vides, en chaînes (paramètres répétés). */
+function asList(v: string | number | readonly (string | number)[] | null | undefined): string[] {
+  const arr = Array.isArray(v) ? v : v == null ? [] : [v];
+  return arr.map(x => String(x)).filter(x => x !== '');
+}
 
 @Injectable({ providedIn: 'root' })
 export class ClientService {
@@ -15,26 +21,38 @@ export class ClientService {
   private readonly http = inject(HttpClient);
 
   getClients(filter: ClientFilter): Observable<PageResponse<ClientListItemDto>> {
-    // `paysId` = l'ENTITÉ qui facture (drapeaux de la barre, `178,63`) ; le serveur la borne
-    // au périmètre du rôle. Absent = tout le périmètre.
-    let params = new HttpParams()
+    let params = this.clientFilterParams(filter)
       .set('page', String(filter.page ?? 0))
       .set('size', String(filter.size ?? 20));
-    if (filter.paysId)            params = params.set('paysId',    String(filter.paysId));
+    if (filter.sort)              params = params.set('sort',      filter.sort);
+    return this.http.get<PageResponse<ClientListItemDto>>(`${this.base}/clients`, { params });
+  }
+
+  /** Cartes KPI de la liste : mêmes filtres que {@link getClients}, sur tous les clients filtrés (pas la page). */
+  getClientsSummary(filter: ClientFilter): Observable<ClientListSummaryDto> {
+    return this.http.get<ClientListSummaryDto>(`${this.base}/clients/summary`,
+      { params: this.clientFilterParams(filter) });
+  }
+
+  private clientFilterParams(filter: ClientFilter): HttpParams {
+    // `paysId` = l'ENTITÉ qui facture (drapeaux de la barre, `178,63`) ; le serveur la borne
+    // au périmètre du rôle. Absent = tout le périmètre.
+    let params = new HttpParams();
+    if (filter.paysId)           params = params.set('paysId',    String(filter.paysId));
     if (filter.search)            params = params.set('search',    filter.search);
     if (filter.isActive != null)  params = params.set('isActive',  String(filter.isActive));
     if (filter.isKycDone != null) params = params.set('isKycDone', String(filter.isKycDone));
-    if (filter.sectorCode)        params = params.set('sectorCode', filter.sectorCode);
+    // Filtres à choix multiple : paramètres RÉPÉTÉS (jamais joints par une virgule).
+    for (const v of asList(filter.sectorCode)) params = params.append('sectorCode', v);
     // `countryId` is the CLIENT's own country (an address field), not the entity pays.
-    if (filter.countryId != null) params = params.set('countryId', String(filter.countryId));
-    if (filter.currency)          params = params.set('currency',  filter.currency);
+    for (const v of asList(filter.countryId))  params = params.append('countryId', v);
+    for (const v of asList(filter.currency))   params = params.append('currency', v);
     if (filter.hasActiveAffaires != null) {
       params = params.set('hasActiveAffaires', String(filter.hasActiveAffaires));
     }
-    if (filter.clientType)        params = params.set('clientType', filter.clientType);
+    for (const v of asList(filter.clientType)) params = params.append('clientType', v);
     if (filter.displayCurrency)   params = params.set('displayCurrency', filter.displayCurrency);
-    if (filter.sort)              params = params.set('sort',      filter.sort);
-    return this.http.get<PageResponse<ClientListItemDto>>(`${this.base}/clients`, { params });
+    return params;
   }
 
   /** Ids `pays_ref` des pays d'ADRESSE présents chez les clients des entités `paysId`

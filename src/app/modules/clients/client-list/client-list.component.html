@@ -30,13 +30,13 @@
     <daf-metric-card
       [label]="'CLIENTS.LIST.KPI.TOTAL_CA' | translate"
       [value]="statsTotalCA() | displayCurrency : caCurrency() : undefined : caApprox()"
-      [delta]="deltaCurrentPage()"
+      [delta]="deltaAllCountries()"
       [options]="kpiCa" />
 
     <daf-metric-card
       [label]="'CLIENTS.LIST.KPI.ACTIVE' | translate"
       [value]="statsActive()"
-      [delta]="deltaCurrentPage()"
+      [delta]="deltaAllCountries()"
       [options]="kpiActive" />
   </section>
 

@@ -419,9 +419,9 @@ export class CostFormComponent implements OnInit {
 
   // ── Validation ──────────────────────────────────────────────────────────────
 
-  /** An "autre taxe" needs a non-zero amount and a type or a label (as the server checks). */
+  /** An "autre taxe" needs a non-zero amount and a label — the label is required with or without a type. */
   otherTaxComplete(t: OtherTaxForm): boolean {
-    return !!t.amountLocal && (t.taxTypeId !== null || t.label.trim().length > 0);
+    return !!t.amountLocal && t.label.trim().length > 0;
   }
 
   private lineComplete(l: LineForm): boolean {

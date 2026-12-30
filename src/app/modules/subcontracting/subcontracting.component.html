@@ -44,7 +44,7 @@
       @default         { <app-couts-analyse-tab /> }
     }
     -->
-    <app-sous-traitants-tab [listPays]="listPays()" />
+    <app-sous-traitants-tab [listPays]="listPays()" (visibleIdsChange)="visibleStIds.set($event)" />
 
 </daf-page>
 

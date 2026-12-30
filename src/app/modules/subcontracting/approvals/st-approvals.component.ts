@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FinancePaths } from '../../../core/finance-paths';
@@ -6,14 +6,14 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuItem, ButtonComponent, DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent,
   MetricCardComponent, MetricCardOptions, PageComponent, PageHeaderComponent, PaginationComponent,
-  SearchToolbarComponent, SearchToolbarFilterConfig, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
+  SearchToolbarComponent, SearchToolbarFilterConfig, SortDirection, TabItem, TableColumn, TableConfig, TableRow, TabsComponent,
 } from '@khalilrebhiitec/daf360';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyDisplayService } from '../../../core/currency-display.service';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
-import { newestFirst, tableTools } from '../../../shared/table-tools';
+import { TableSort, delegatedSort, newestFirst, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { StWorkflowService } from '../st-workflow.service';
 import { fmtAmt, StCircuitPhase, StPendingApprovalDto } from '../subcontracting.model';
 import { stCircuitLabel } from '../subcontracting-display';
@@ -25,6 +25,12 @@ const PHASES: StCircuitPhase[] = ['INITIALE', 'NEGOCIATION', 'FINALE', 'AVENANT'
 /** Jour local 'YYYY-MM-DD' — jamais `toISOString()`, qui décale d'un jour en UTC. */
 function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 /**
@@ -72,13 +78,14 @@ export class StApprovalsComponent {
   readonly rejectingRow = computed(() => this.rows().find(r => r.stepId === this.rejecting()) ?? null);
 
   // ── KPI ─────────────────────────────────────────────────────────────────
-  private count(p: StCircuitPhase): number { return this.rows().filter(r => r.phase === p).length; }
+  /** Compteurs sur la file APRÈS recherche et filtres (toutes phases) : ils suivent la liste. */
+  private count(p: StCircuitPhase): number { return this.filteredAllPhases().filter(r => r.phase === p).length; }
 
   readonly kpis = computed<{ label: string; value: number; options: MetricCardOptions }[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { label: t('SUBCONTRACTING.APPROVALS.KPI_TOTAL'), value: this.rows().length,
+      { label: t('SUBCONTRACTING.APPROVALS.KPI_TOTAL'), value: this.filteredAllPhases().length,
         options: { icon: 'pending_actions', iconColor: 'text-primary', iconBg: 'bg-primary/10' } },
       { label: t('SUBCONTRACTING.WF.PHASE.INITIALE'), value: this.count('INITIALE'),
         options: { icon: 'fact_check', iconColor: 'text-teal', iconBg: 'bg-teal/10' } },
@@ -116,8 +123,8 @@ export class StApprovalsComponent {
 
   // ── Recherche + filtres ─────────────────────────────────────────────────
   readonly search = signal('');
-  readonly filterSt = signal('');
-  readonly filterAffaire = signal('');
+  readonly filterSt = signal<string[]>([]);
+  readonly filterAffaire = signal<string[]>([]);
   readonly filterSubmitted = signal<Date[] | null>(null);
 
   onSearch(v: string): void { this.search.set(v); this.page.set(0); }
@@ -131,9 +138,9 @@ export class StApprovalsComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { name: 'st', label: t('SUBCONTRACTING.APPROVALS.COL.ST'), type: 'select', searchable: true,
+      { name: 'st', label: t('SUBCONTRACTING.APPROVALS.COL.ST'), type: 'multiselect', searchable: true,
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'), options: this.uniqueOptions(this.rows().map(r => r.sousTraitantName)) },
-      { name: 'affaire', label: t('SUBCONTRACTING.APPROVALS.COL.AFFAIRE'), type: 'select', searchable: true,
+      { name: 'affaire', label: t('SUBCONTRACTING.APPROVALS.COL.AFFAIRE'), type: 'multiselect', searchable: true,
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'), options: this.uniqueOptions(this.rows().map(r => r.affaireReference)) },
       { name: 'submitted', label: t('SUBCONTRACTING.APPROVALS.COL.SUBMITTED'), type: 'daterange' },
     ];
@@ -149,16 +156,16 @@ export class StApprovalsComponent {
       resetLabel:   t('SUBCONTRACTING.ST.FILTER_RESET'),
       triggerLabel: t('SUBCONTRACTING.ST.FILTERS'),
       initialValues: {
-        st:        this.filterSt() ? [this.filterSt()] : [],
-        affaire:   this.filterAffaire() ? [this.filterAffaire()] : [],
+        st:        this.filterSt(),
+        affaire:   this.filterAffaire(),
         submitted: this.filterSubmitted(),
       },
     };
   });
 
   onFilterApply(r: FilterResult): void {
-    this.filterSt.set((r['st'] as string | null) ?? '');
-    this.filterAffaire.set((r['affaire'] as string | null) ?? '');
+    this.filterSt.set(many(r['st']));
+    this.filterAffaire.set(many(r['affaire']));
     const d = r['submitted'];
     this.filterSubmitted.set(Array.isArray(d) && d.length ? d as Date[] : null);
     this.page.set(0);
@@ -167,6 +174,11 @@ export class StApprovalsComponent {
   /** Lignes de l'onglet actif, après recherche et filtres. */
   readonly filtered = computed<StPendingApprovalDto[]>(() => {
     const tab = this.activeTab();
+    return this.filteredAllPhases().filter(r => tab === 'all' || r.phase === tab);
+  });
+
+  /** Recherche et filtres appliqués, toutes phases : base des KPI et compteurs d'onglets. */
+  readonly filteredAllPhases = computed<StPendingApprovalDto[]>(() => {
     const q = this.search().trim().toLowerCase();
     const st = this.filterSt();
     const aff = this.filterAffaire();
@@ -174,9 +186,8 @@ export class StApprovalsComponent {
     const from = range?.length ? isoDay(range[0]) : null;
     const to = range?.length ? isoDay(range[1] ?? range[0]) : null;
     return this.rows().filter(r => {
-      if (tab !== 'all' && r.phase !== tab) return false;
-      if (st && (r.sousTraitantName ?? '').trim() !== st) return false;
-      if (aff && r.affaireReference !== aff) return false;
+      if (st.length && !st.includes((r.sousTraitantName ?? '').trim())) return false;
+      if (aff.length && !aff.includes(r.affaireReference ?? '')) return false;
       if (from && to) {
         const day = (r.submittedAt ?? '').slice(0, 10);
         if (!day || day < from || day > to) return false;
@@ -191,10 +202,6 @@ export class StApprovalsComponent {
   readonly page = signal(0);
   readonly pageSize = signal(10);
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.pageSize())));
-  readonly paged = computed(() => {
-    const start = Math.min(this.page(), this.totalPages() - 1) * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
-  });
 
   // ── Tableau ─────────────────────────────────────────────────────────────
   protected readonly columns = computed<TableColumn[]>(() => {
@@ -238,9 +245,27 @@ export class StApprovalsComponent {
     }
   }
 
+  /** Tri d'en-tête : appliqué à TOUTE la file filtrée avant la découpe en pages. */
+  readonly sort = signal<TableSort | null>(null);
+
+  onSortChange(key: string, dir: SortDirection): void {
+    this.sort.set(toTableSort({ key, dir }));
+    this.page.set(0);
+  }
+
+  /**
+   * Page affichée : toutes les lignes filtrées, triées, PUIS découpées — la lib ne trie
+   * plus elle-même (`manualSort`), sinon elle ne réordonnait que les lignes de la page.
+   */
   protected readonly tableRows = computed<TableRow[]>(() => {
+    const sorted = sortTableRows(this.allTableRows(), this.columns(), this.sort());
+    const start = Math.min(this.page(), this.totalPages() - 1) * this.pageSize();
+    return sorted.slice(start, start + this.pageSize());
+  });
+
+  private readonly allTableRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
-    return this.paged().map(r => ({
+    return this.filtered().map(r => ({
       id:        r.stepId,
       st:        r.sousTraitantName ?? '—',
       phase:     this.phaseLabel(r),
@@ -260,6 +285,7 @@ export class StApprovalsComponent {
     emptyMessage: this.translate.instant(this.rows().length
       ? 'SUBCONTRACTING.APPROVALS.EMPTY_FILTERED' : 'SUBCONTRACTING.APPROVALS.EMPTY'),
     ...tableTools(this.translate),
+    ...delegatedSort(untracked(this.sort)),
   }));
 
   constructor() { this.load(); }

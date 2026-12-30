@@ -27,6 +27,15 @@ export interface SousTraitantDto {
 
 export type StType = 'THIRD_PARTY' | 'INTER_COMPANY';
 
+/** GET /sous-traitants/filtres : affaires et dates de facture d'un sous-traitant, pour les
+ *  filtres « Affaire » et « Période (date de facture) » de l'onglet Sous-traitants. */
+export interface StFiltreIndexDto {
+  sousTraitantId: number;
+  affaires: { affaireId: number; reference: string | null; intitule: string | null }[];
+  /** `YYYY-MM-DD`, triées. */
+  factureDates: string[];
+}
+
 /** Contact d'un sous-traitant (V151), calque sur les contacts client. */
 export interface StContactDto {
   id: number;
@@ -272,6 +281,8 @@ export interface OstDetailDto {
 }
 export interface AffaireStKpiDto {
   count: number; totalRetenu: number; totalRealise: number; partBudgetPct: number | null; currency: string;
+  /** Budget de l'affaire, base de `partBudgetPct` — la part est recalculée sur les ordres filtrés. */
+  budgetAffaire?: number | null;
 }
 export interface OstListDto { ordres: OSTDto[]; kpi: AffaireStKpiDto; }
 export interface StPendingApprovalDto {
@@ -353,6 +364,24 @@ export interface StSituationDto {
   datePaiement: string | null; referencePaiement: string | null;
   validatedByName: string | null; validatedAt: string | null; createdByName: string | null; createdAt: string;
   version: number; lignes: StSituationLigneDto[]; versions: StSituationVersionDto[];
+}
+/** Onglet « Factures » de la fiche sous-traitant : facture déposée sur une situation
+ *  (GET /sous-traitants/{id}/factures). Montants dans la devise de la sous-traitance. */
+export interface StFactureDto {
+  situationId: number;
+  ordreId: number; referenceOst: string; ordreTitre: string | null;
+  affaireId: number; affaireReference: string | null; affaireIntitule: string | null;
+  factureNumero: string; factureDate: string | null; factureMontant: number | null; factureFileName: string | null;
+  devise: string;
+  dateDebut: string | null; dateFin: string | null;
+  situationStatut: StSituationStatut; montantValide: number | null;
+  datePaiement: string | null; referencePaiement: string | null;
+  /** Devise d'affichage : montants convertis au taux moyen du mois de la situation. */
+  currency: string;
+  factureMontantConverti: number | null; montantValideConverti: number | null;
+  fxApproximate: boolean;
+  /** Taux du mois manquant : montants convertis null. */
+  missingFx: boolean;
 }
 export interface SaveStSituationRequest {
   /** Période couverte (`YYYY-MM-DD`, bornes incluses) ; le serveur rattache la ligne au mois de dateFin. */

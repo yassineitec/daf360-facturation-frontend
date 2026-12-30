@@ -543,15 +543,16 @@ export interface AffairesSummary {
 export interface AffaireFilter {
   /** Un id finance, ou plusieurs séparés par des virgules (`178,63`, drapeaux de la barre). */
   paysId?:   number | string | null;
-  statut?:   string | null;
-  clientId?: number | null;
+  /** Choix multiple (2026-12-30) : une valeur ou une liste, envoyée en paramètres répétés. */
+  statut?:   string | string[] | null;
+  clientId?: number | number[] | null;
   search?:   string | null;
   /** Manager — `affaire_responsables` ou, en repli, `responsable_user_id`. */
-  responsableId?: number | null;
+  responsableId?: number | number[] | null;
   /** Mode de facturation (`FORFAIT` | `REGIE` | `LIVRABLE`). */
-  billingMode?:   string | null;
+  billingMode?:   string | string[] | null;
   /** Type du client de l'affaire (`THIRD_PARTY` = 3rd | `INTER_COMPANY` = Interco). */
-  clientType?:    string | null;
+  clientType?:    string | string[] | null;
   /** Date de début de l'affaire, bornes incluses, jours ISO `yyyy-MM-dd`. */
   dateDebutFrom?: string | null;
   dateDebutTo?:   string | null;

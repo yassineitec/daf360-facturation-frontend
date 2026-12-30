@@ -313,11 +313,12 @@ export interface InvoiceAffaireGroup {
 export interface InvoiceFilter {
   /** Pays (pays_id) du drapeau de la navbar ; absent = tous les pays de la portée. */
   paysId?:    number | string | null;   // ou plusieurs ids séparés par des virgules (`178,63`)
-  statut?:    string | null;
-  affaireId?: number | null;
-  clientId?:  number | null;
-  /** Type du client : THIRD_PARTY (3rd) | INTER_COMPANY (Interco) ; absent = tous. */
-  clientType?: ClientType | string | null;
+  /** Un statut, ou plusieurs (choix multiple de la liste — paramètres répétés). */
+  statut?:    string | string[] | null;
+  affaireId?: number | number[] | null;
+  clientId?:  number | number[] | null;
+  /** Type(s) du client : THIRD_PARTY (3rd) | INTER_COMPANY (Interco) ; absent = tous. */
+  clientType?: ClientType | string | string[] | null;
   /** Issue-date bounds (`emittedAt`), `YYYY-MM-DD`, inclusive. */
   from?:      string | null;
   to?:        string | null;

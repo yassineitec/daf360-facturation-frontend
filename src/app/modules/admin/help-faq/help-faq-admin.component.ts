@@ -16,6 +16,12 @@ const PAGE_SIZE = 8;
 
 type Lang = 'fr' | 'en' | 'ar';
 
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
+}
+
 /**
  * Administration › Assistant & FAQ — the questions and answers Finance administrators add
  * themselves, on top of the FAQ shipped with the app, for a given page (the same pages as
@@ -245,14 +251,18 @@ export class HelpFaqAdminComponent {
   readonly currentPage = signal(0);
   readonly sort        = signal<TableSort | null>(null);
   readonly searchQuery = signal('');
-  /** '' = every page. */
-  readonly pageFilter  = signal('');
+  /** Pages cochées — vide = toutes. */
+  readonly pageFilter  = signal<string[]>([]);
   /** Page, tri, recherche et filtre gardés en changeant de page Finance (avant le chargement). */
   private readonly memory = rememberPageState('admin.help-faq', {
     currentPage: this.currentPage, sort: this.sort, searchQuery: this.searchQuery, pageFilter: this.pageFilter,
   });
 
-  constructor() { this.load(); }
+  constructor() {
+    // Mémoire d'avant le passage en multi-sélection : une valeur seule redevient une liste.
+    this.pageFilter.set(many(this.pageFilter()));
+    this.load();
+  }
 
   /** Page label by guide key — the same pages as « Aide & guides ». */
   private readonly pageLabels = computed(() => {
@@ -292,7 +302,7 @@ export class HelpFaqAdminComponent {
     return [{
       name: 'page',
       label: t('ADMIN.HELP_FAQ.page'),
-      type: 'select',
+      type: 'multiselect',
       searchable: true,
       placeholder: t('ADMIN.HELP_FAQ.allPages'),
       options: this.pageOptions().map(o => ({ value: String(o.value), label: o.label })),
@@ -310,19 +320,18 @@ export class HelpFaqAdminComponent {
       resetLabel:   t('ADMIN.HELP_FAQ.filters.reset'),
       triggerLabel: t('ADMIN.HELP_FAQ.filters.trigger'),
       align:        'right',
-      initialValues: { page: untracked(this.pageFilter) ? [untracked(this.pageFilter)] : [] },
+      initialValues: { page: untracked(this.pageFilter) },
     };
   });
 
   applyFilters(result: FilterResult): void {
-    const v = result['page'];
-    this.pageFilter.set(typeof v === 'string' ? v : Array.isArray(v) && typeof v[0] === 'string' ? v[0] : '');
+    this.pageFilter.set(many(result['page']));
     this.currentPage.set(0);
   }
 
   readonly filtered = computed(() => {
-    const page = this.pageFilter();
-    const list = page ? this.entries().filter(e => e.pageKey === page) : this.entries();
+    const pages = this.pageFilter();
+    const list = pages.length ? this.entries().filter(e => pages.includes(e.pageKey)) : this.entries();
     return searchRows(list, this.searchQuery(), e => [
       this.pageLabel(e.pageKey), e.questionFr, e.answerFr, e.questionEn, e.answerEn, e.questionAr, e.answerAr,
     ]);
@@ -428,7 +437,9 @@ export class HelpFaqAdminComponent {
   }
 
   openAdd(): void {
-    const page = this.pageFilter();
+    // Une seule page cochée : la nouvelle entrée y est pré-rangée ; sinon page à choisir.
+    const pages = this.pageFilter();
+    const page = pages.length === 1 ? pages[0] : '';
     const max = this.entries().filter(e => !page || e.pageKey === page).reduce((m, e) => Math.max(m, e.orderIndex), 0);
     this.editTarget.set(null);
     this.form = { ...emptyForm(), pageKey: page, orderIndex: max + 1 };

@@ -7,7 +7,8 @@ import { SupplierStatusFilter } from '../supplier.model';
 export interface SupplierListState {
   searchText:   string;
   statusFilter: SupplierStatusFilter;
-  typeFilter:   string;
+  /** Choix multiple depuis 2026-12-30 ; un état mono-valeur d'avant est normalisé à la restauration. */
+  typeFilter:   string | string[];
   ibanFilter:   '' | 'with' | 'without';
   tvaFilter:    '' | 'with' | 'without';
   sort:         TableSort | null;

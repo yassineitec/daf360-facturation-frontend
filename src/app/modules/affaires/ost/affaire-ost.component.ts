@@ -131,17 +131,17 @@ export class AffaireOstComponent {
   // ── Filtres (panneau « Filtres » de la barre, comme les onglets Factures / Paiements) ──
   readonly fStatuts = signal<string[]>([]);
   readonly fSts     = signal<string[]>([]);
-  readonly fType    = signal('');
+  readonly fTypes   = signal<string[]>([]);
   readonly fPeriod  = signal<Date[] | null>(null);
   readonly exporting = signal(false);
 
   /** Recherche ou filtre actif : sert au message de tableau vide. */
   readonly anyFilter = computed(() => !!this.filter().trim() || !!this.fStatuts().length || !!this.fSts().length
-    || !!this.fType() || !!this.fPeriod());
+    || !!this.fTypes().length || !!this.fPeriod());
 
   readonly visibleOrdres = computed(() => {
     const q = this.filter().trim().toLowerCase();
-    const statuts = this.fStatuts(), sts = this.fSts(), type = this.fType(), period = this.fPeriod();
+    const statuts = this.fStatuts(), sts = this.fSts(), types = this.fTypes(), period = this.fPeriod();
     // Période : on garde les sous-traitances dont les dates chevauchent l'intervalle choisi.
     const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const from = period?.[0] ? day(period[0]) : null;
@@ -150,8 +150,31 @@ export class AffaireOstComponent {
       (!q || [o.referenceOst, o.titre, o.sousTraitantName, o.contactName].some(v => (v ?? '').toLowerCase().includes(q)))
       && (!statuts.length || statuts.includes(o.statut))
       && (!sts.length || sts.includes(String(o.sousTraitantId)))
-      && (!type || o.typeContrat === type)
+      && (!types.length || (!!o.typeContrat && types.includes(o.typeContrat)))
       && (!from || ((o.dateFin ?? o.dateDebut ?? '') >= from && (o.dateDebut ?? o.dateFin ?? '') <= (to ?? from))));
+  });
+
+  /**
+   * Tuiles affichées : celles du serveur sans recherche ni filtre ; sinon le même calcul que
+   * le serveur (OstDetailMapper.listForAffaire) sur les seuls ordres filtrés — nombre, retenu
+   * (statuts engagés), réalisé, part du budget de l'affaire — pour qu'elles suivent la liste.
+   */
+  readonly shownKpi = computed<AffaireStKpiDto | null>(() => {
+    const k = this.kpi();
+    if (!k || !this.anyFilter()) return k;
+    const rows = this.visibleOrdres();
+    const committed = new Set<string>(['ACTIVE', 'SUSPENDUE', 'CLOTUREE']);
+    const retenu = rows.filter(o => committed.has(o.statut))
+      .reduce((s, o) => s + (Number(o.montantBudgetAffaireCcy) || 0), 0);
+    const realise = rows.reduce((s, o) => s + (Number(o.montantRealiseAffaireCcy) || 0), 0);
+    const budget = Number(k.budgetAffaire) || 0;
+    return {
+      ...k,
+      count: rows.length,
+      totalRetenu: retenu,
+      totalRealise: realise,
+      partBudgetPct: budget > 0 ? Math.round(retenu * 1000 / budget) / 10 : null,
+    };
   });
 
   readonly filterFields = computed<FilterField[]>(() => {
@@ -167,7 +190,7 @@ export class AffaireOstComponent {
       options: [...stNames].map(([value, label]) => ({ value, label }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     }, {
-      name: 'type', label: t('SUBCONTRACTING.WF.COL.TYPE'), type: 'select',
+      name: 'type', label: t('SUBCONTRACTING.WF.COL.TYPE'), type: 'multiselect',
       options: uniq(this.ordres().map(o => o.typeContrat).filter((v): v is StTypeContrat => !!v))
         .map(v => ({ value: v, label: t('SUBCONTRACTING.WF.TYPE.' + v) })),
     }, {
@@ -189,7 +212,7 @@ export class AffaireOstComponent {
       initialValues: {
         statut: this.fStatuts(),
         st:     this.fSts(),
-        type:   this.fType() ? [this.fType()] : [],
+        type:   this.fTypes(),
         period: this.fPeriod(),
       },
     };
@@ -199,13 +222,13 @@ export class AffaireOstComponent {
     const list = (k: string) => { const v = r[k]; return Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []; };
     this.fStatuts.set(list('statut'));
     this.fSts.set(list('st'));
-    this.fType.set(list('type')[0] ?? '');
+    this.fTypes.set(list('type'));
     const p = r['period'];
     this.fPeriod.set(Array.isArray(p) && p.length ? p as Date[] : null);
   }
 
   onFilterReset(): void {
-    this.fStatuts.set([]); this.fSts.set([]); this.fType.set(''); this.fPeriod.set(null);
+    this.fStatuts.set([]); this.fSts.set([]); this.fTypes.set([]); this.fPeriod.set(null);
   }
 
   /** Excel généré par le serveur (AffaireExportController) : lignes affichées, dans l'ordre. */

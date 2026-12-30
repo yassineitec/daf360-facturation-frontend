@@ -188,18 +188,19 @@ export class CostApprovalQueueComponent implements OnInit {
   firstLoad     = signal(true);
 
   searchTerm     = signal('');
-  filterKind     = signal<'' | ApprovalKind>('');
-  filterPriority = signal('');
-  /** Approval level (`L1`–`L4`) — cost invoices only, hiring requests carry none. */
-  filterLevel     = signal('');
-  /** COST_CATEGORY id (as a string) — cost invoices only; matches when ANY line has it. */
-  filterCategory  = signal('');
+  /** Kinds kept ([] = all). Every select of this panel is a multi-select: [] = no filter. */
+  filterKind     = signal<ApprovalKind[]>([]);
+  filterPriority = signal<string[]>([]);
+  /** Approval levels (`L1`–`L4`) — cost invoices only, hiring requests carry none. */
+  filterLevel     = signal<string[]>([]);
+  /** COST_CATEGORY ids (as strings) — cost invoices only; matches when ANY line has one. */
+  filterCategory  = signal<string[]>([]);
   /** Date shown on the card (invoice date for a cost, submission date for a hiring request). */
   filterDateRange = signal<Date[] | null>(null);
-  /** COST_SUB_CATEGORY id (as a string) — cost invoices only; matches when ANY line has it. */
-  filterSubCategory = signal('');
-  /** Original currency code (invoice `currency`, hiring snapshot `localCurrency`), '' = all. */
-  filterCurrency  = signal('');
+  /** COST_SUB_CATEGORY ids (as strings) — cost invoices only; matches when ANY line has one. */
+  filterSubCategory = signal<string[]>([]);
+  /** Original currency codes (invoice `currency`, hiring snapshot `localCurrency`), [] = all. */
+  filterCurrency  = signal<string[]>([]);
   /** Minimum of the amount shown on the card, typed as text ('1 500,50' accepted, '' = no bound). */
   filterAmountMin = signal('');
   /** Maximum of the amount shown on the card, typed as text ('' = no bound). */
@@ -238,13 +239,13 @@ export class CostApprovalQueueComponent implements OnInit {
     const s = this.queueState.restore();
     if (!s) return;
     this.searchTerm.set(s.searchTerm);
-    this.filterKind.set(s.kind);
-    this.filterPriority.set(s.priority);
-    this.filterLevel.set(s.level);
-    this.filterCategory.set(s.category);
+    this.filterKind.set(many(s.kind) as ApprovalKind[]);
+    this.filterPriority.set(many(s.priority));
+    this.filterLevel.set(many(s.level));
+    this.filterCategory.set(many(s.category));
     this.filterDateRange.set(s.dateRange);
-    this.filterSubCategory.set(s.subCategory);
-    this.filterCurrency.set(s.currency);
+    this.filterSubCategory.set(many(s.subCategory));
+    this.filterCurrency.set(many(s.currency));
     this.filterAmountMin.set(s.amountMin);
     this.filterAmountMax.set(s.amountMax);
     this.viewMode.set(s.viewMode);
@@ -440,13 +441,16 @@ export class CostApprovalQueueComponent implements OnInit {
     const min   = parseAmount(this.filterAmountMin());
     const max   = parseAmount(this.filterAmountMax());
     return this.items().filter(item => {
-      if (kind && item.kind !== kind)     return false;
-      if (prio && item.urgency !== prio)  return false;
-      if (level && item.level !== level)  return false;
-      // An invoice matches a category / sub-category when ANY of its lines carries it.
-      if (cat && !(item.cost && invoiceHasCategory(item.cost, +cat))) return false;
-      if (sub && !(item.cost && invoiceHasSubCategory(item.cost, +sub))) return false;
-      if (cur && this.itemCurrency(item) !== cur) return false;
+      if (kind.length && !kind.includes(item.kind))      return false;
+      if (prio.length && !prio.includes(item.urgency))   return false;
+      if (level.length && !(item.level && level.includes(item.level))) return false;
+      // An invoice matches a category / sub-category when ANY of its lines carries one of them.
+      if (cat.length && !(item.cost && cat.some(c => invoiceHasCategory(item.cost!, +c)))) return false;
+      if (sub.length && !(item.cost && sub.some(s => invoiceHasSubCategory(item.cost!, +s)))) return false;
+      if (cur.length) {
+        const c = this.itemCurrency(item);
+        if (!c || !cur.includes(c)) return false;
+      }
       if (min != null || max != null) {
         const amount = this.itemAmount(item);
         if (amount == null) return false;
@@ -595,7 +599,7 @@ export class CostApprovalQueueComponent implements OnInit {
       {
         name: 'kind',
         label: t('COST.APPROVAL_QUEUE.KIND'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.APPROVAL_QUEUE.FILTER_ALL'),
         // Le filtre « Embauches » disparaît pour qui ne peut pas les décider — sinon il
         // filtre sur une file que l'API ne lui rend pas.
@@ -614,7 +618,7 @@ export class CostApprovalQueueComponent implements OnInit {
       {
         name: 'priority',
         label: t('COST.APPROVAL_QUEUE.PRIORITY'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.APPROVAL_QUEUE.FILTER_ALL'),
         options: [
           { value: 'urgent', label: t('COST.URGENCY.URGENT') },
@@ -625,14 +629,14 @@ export class CostApprovalQueueComponent implements OnInit {
       {
         name: 'level',
         label: t('COST.DETAIL.INFO.APPROVAL_LEVEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.APPROVAL_QUEUE.FILTER_ALL'),
         options: this.costLevels().map(l => ({ value: l, label: t(approvalLevelKey(l)!) })),
       },
       {
         name: 'category',
         label: t('COST.LINES.CATEGORY_FILTER_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.LINES.CATEGORY_FILTER_PLACEHOLDER'),
         searchable: true,
         options: this.costCategories(),
@@ -645,7 +649,7 @@ export class CostApprovalQueueComponent implements OnInit {
       {
         name: 'subCategory',
         label: t('COST.FORM.SUB_CATEGORY_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.APPROVAL_QUEUE.FILTER_ALL'),
         searchable: true,
         options: this.costSubCategories(),
@@ -653,7 +657,7 @@ export class CostApprovalQueueComponent implements OnInit {
       {
         name: 'currency',
         label: t('COST.FORM.CURRENCY_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('COST.APPROVAL_QUEUE.FILTER_ALL'),
         options: this.itemCurrencies().map(c => ({ value: c, label: c })),
       },
@@ -683,13 +687,13 @@ export class CostApprovalQueueComponent implements OnInit {
       triggerLabel: t('COST.APPROVAL_QUEUE.FILTERS'),
       // Seeded once, in the panel's internal shape — a select is a string[] (§10b).
       initialValues: {
-        kind:      this.filterKind()     ? [this.filterKind()]     : [],
-        priority:  this.filterPriority() ? [this.filterPriority()] : [],
-        level:     this.filterLevel()    ? [this.filterLevel()]    : [],
-        category:  this.filterCategory() ? [this.filterCategory()] : [],
+        kind:      [...this.filterKind()],
+        priority:  [...this.filterPriority()],
+        level:     [...this.filterLevel()],
+        category:  [...this.filterCategory()],
         dateRange: this.filterDateRange(),
-        subCategory: this.filterSubCategory() ? [this.filterSubCategory()] : [],
-        currency:    this.filterCurrency()    ? [this.filterCurrency()]    : [],
+        subCategory: [...this.filterSubCategory()],
+        currency:    [...this.filterCurrency()],
         amountMin:   this.filterAmountMin(),
         amountMax:   this.filterAmountMax(),
       },
@@ -817,14 +821,14 @@ export class CostApprovalQueueComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    this.filterKind.set(((result['kind'] as string | null) ?? '') as '' | ApprovalKind);
-    this.filterPriority.set((result['priority'] as string | null) ?? '');
-    this.filterLevel.set((result['level'] as string | null) ?? '');
-    this.filterCategory.set((result['category'] as string | null) ?? '');
+    this.filterKind.set(many(result['kind']) as ApprovalKind[]);
+    this.filterPriority.set(many(result['priority']));
+    this.filterLevel.set(many(result['level']));
+    this.filterCategory.set(many(result['category']));
     const range = result['dateRange'] as Date[] | null;
     this.filterDateRange.set(range?.length ? range : null);
-    this.filterSubCategory.set((result['subCategory'] as string | null) ?? '');
-    this.filterCurrency.set((result['currency'] as string | null) ?? '');
+    this.filterSubCategory.set(many(result['subCategory']));
+    this.filterCurrency.set(many(result['currency']));
     this.filterAmountMin.set(typeof result['amountMin'] === 'string' ? result['amountMin'] : '');
     this.filterAmountMax.set(typeof result['amountMax'] === 'string' ? result['amountMax'] : '');
   }
@@ -1184,6 +1188,12 @@ export class CostApprovalQueueComponent implements OnInit {
 function toIsoDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** A multi-select value (or an older single value, '' / null = none) → the codes kept. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string | number => x != null && x !== '').map(String);
+  return v != null && v !== '' ? [String(v)] : [];
 }
 
 /** Amount bound typed as text ('1 500,50' accepted) → number, or null when empty/invalid. */

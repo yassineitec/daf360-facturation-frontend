@@ -224,12 +224,12 @@ export class CostLineDetailComponent implements OnInit {
     this.ledgerZoomed.update(z => !z);
   }
 
-  /** '' (no filter), or one of the `ledgerFilterFields()` option values below. */
-  ledgerType = signal('');
+  /** Picked `ledgerFilterFields()` type values ([] = no filter). */
+  ledgerType = signal<string[]>([]);
   /** Picked period on the row's date (one day or [from, to]); null = no filter. */
   ledgerPeriod = signal<Date[] | null>(null);
-  /** Originating cost invoice id as a string ('' = every invoice of the supplier). */
-  ledgerInvoice = signal('');
+  /** Originating cost invoice ids as strings ([] = every invoice of the supplier). */
+  ledgerInvoice = signal<string[]>([]);
   /** Minimum Montant TTC (grossAmountLocal), as typed; '' = no minimum. */
   ledgerAmountMin = signal('');
 
@@ -853,7 +853,7 @@ export class CostLineDetailComponent implements OnInit {
       {
         name:    'type',
         label:   t('COST.DETAIL.LEDGER.FILTER_TYPE'),
-        type:    'select',
+        type:    'multiselect',
         options: [
           { value: 'CREDIT',  label: t('COST.DETAIL.LEDGER.TYPE_CREDIT') },
           { value: 'DEBIT',   label: t('COST.DETAIL.LEDGER.TYPE_DEBIT') },
@@ -867,7 +867,7 @@ export class CostLineDetailComponent implements OnInit {
       {
         name:       'costInvoice',
         label:      t('COST.DETAIL.LEDGER.FILTER_INVOICE'),
-        type:       'select',
+        type:       'multiselect',
         searchable: true,
         options:    this.ledgerInvoiceOptions(),
       },
@@ -893,9 +893,9 @@ export class CostLineDetailComponent implements OnInit {
   onLedgerFilter(result: FilterResult): void {
     const one = (v: unknown): string => Array.isArray(v) ? (v[0] as string) ?? '' : (v as string) ?? '';
     const period = result['period'];
-    this.ledgerType.set(one(result['type']));
+    this.ledgerType.set(many(result['type']));
     this.ledgerPeriod.set(Array.isArray(period) && period.length ? period as Date[] : null);
-    this.ledgerInvoice.set(one(result['costInvoice']));
+    this.ledgerInvoice.set(many(result['costInvoice']));
     this.ledgerAmountMin.set(one(result['amountMin']).trim());
   }
 
@@ -912,14 +912,12 @@ export class CostLineDetailComponent implements OnInit {
         const day = (r.date ?? '').slice(0, 10);
         if (!day || day < from || day > to) return false;
       }
-      if (invoiceFilter && String(r.costInvoiceId) !== invoiceFilter) return false;
+      if (invoiceFilter.length && !invoiceFilter.includes(String(r.costInvoiceId))) return false;
       const amount = r.grossAmountLocal ?? r.montantPaye ?? null;   // invoice row: TTC; règlement row: paid
       if (min != null && !isNaN(min) && (amount == null || amount < min)) return false;
-      if (!type) return true;
+      if (!type.length) return true;
       // Classic statement (V116): invoices in crédit, règlements in débit.
-      if (type === 'CREDIT')  return r.kind === 'INVOICE';
-      if (type === 'DEBIT')   return r.kind === 'REGLEMENT';
-      return true;
+      return type.includes(r.kind === 'REGLEMENT' ? 'DEBIT' : 'CREDIT');
     });
   });
 
@@ -1332,6 +1330,12 @@ export class CostLineDetailComponent implements OnInit {
       ],
     });
   }
+}
+
+/** A multi-select value (or a single value, '' / null = none) → the codes kept. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string | number => x != null && x !== '').map(String);
+  return v != null && v !== '' ? [String(v)] : [];
 }
 
 /** Local calendar day as YYYY-MM-DD — never toISOString(), which shifts to UTC. */

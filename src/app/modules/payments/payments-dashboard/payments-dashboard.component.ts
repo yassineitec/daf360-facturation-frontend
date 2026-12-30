@@ -433,31 +433,44 @@ export class PaymentsDashboardComponent implements OnInit {
     untracked(() => this.loadStats());
   });
 
+  /** Bumped à chaque demande de tuiles : seule la réponse aux derniers critères est gardée. */
+  private statsSeq = 0;
+
   loadStats(): void {
+    const seq = ++this.statsSeq;
     const paysId = this.paysId();
     const currency = this.displayCurrency.selectedCurrency();
     this.statsCurrencyAsked = currency;
-    this.svc.getStats(paysId, currency).subscribe({
-      next:  s  => { if (paysId === this.paysId() && currency === this.statsCurrencyAsked) this.stats.set(s); },
+    // Mêmes critères que la liste : les tuiles suivent la recherche et les filtres.
+    this.svc.getStats(paysId, currency, this.criteria()).subscribe({
+      next:  s  => { if (seq === this.statsSeq) this.stats.set(s); },
       // The tiles fall back to "—" on their own; a stats failure must not blank the list.
-      error: () => this.stats.set(null),
+      error: () => { if (seq === this.statsSeq) this.stats.set(null); },
     });
+  }
+
+  /** Critères de la balance âgée, communs à la liste et aux tuiles. */
+  private criteria(): Pick<AgingFilter, 'affaireId' | 'clientId' | 'from' | 'to' | 'overdueOnly' | 'search'> {
+    const range = this.filterDateRange() ?? [];
+    return {
+      affaireId:   toId(this.filterAffaireId()),
+      clientId:    toId(this.filterClientId()),
+      from:        toIsoDate(range[0]),
+      // Un seul jour choisi = ce jour-là (from = to), comme la liste des factures.
+      to:          toIsoDate(range[1] ?? range[0]),
+      overdueOnly: this.filterOverdueOnly() || undefined,
+      search:      this.searchText().trim() || null,
+    };
   }
 
   loadRows(): void {
     this.loadingRows.set(true);
     this.error.set(null);
-    const range = this.filterDateRange() ?? [];
     const filter: AgingFilter = {
       paysId:      this.rowsPays(),
       page:        this.currentPage(),
       size:        this.pageSize(),
-      affaireId:   toId(this.filterAffaireId()),
-      clientId:    toId(this.filterClientId()),
-      from:        toIsoDate(range[0]),
-      to:          toIsoDate(range[1]),
-      overdueOnly: this.filterOverdueOnly() || undefined,
-      search:      this.searchText().trim() || null,
+      ...this.criteria(),
       sort:        sortParam(this.sort()),
       ...this.extraFilters(),
     };
@@ -501,6 +514,7 @@ export class PaymentsDashboardComponent implements OnInit {
     this.searchText.set(value);
     this.currentPage.set(0);
     this.loadRows();
+    this.loadStats();
   }
 
   applyFilters(result: FilterResult): void {
@@ -515,6 +529,7 @@ export class PaymentsDashboardComponent implements OnInit {
     this.filterClientType.set((result['clientType'] as string | null) ?? '');
     this.currentPage.set(0);
     this.loadRows();
+    this.loadStats();
   }
 
   /** Statut, type de client, tranche, relance — mêmes valeurs pour la liste et l'export. */
@@ -556,7 +571,7 @@ export class PaymentsDashboardComponent implements OnInit {
         affaireId:   toId(this.filterAffaireId()),
         clientId:    toId(this.filterClientId()),
         from:        toIsoDate(range[0]),
-        to:          toIsoDate(range[1]),
+        to:          toIsoDate(range[1] ?? range[0]),
         overdueOnly: this.filterOverdueOnly(),
         search:      this.searchText().trim() || null,
         sort:        sortParam(this.sort()),

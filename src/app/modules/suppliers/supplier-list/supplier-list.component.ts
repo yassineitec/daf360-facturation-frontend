@@ -41,6 +41,12 @@ function toPresence(raw: unknown): PresenceFilter {
   return raw === 'with' || raw === 'without' ? raw : '';
 }
 
+/** Valeurs cochées d'un filtre à choix multiple (chaîne d'un ancien état, ou tableau) → `string[]` propre. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
 /**
  * Liste des fournisseurs, refondue sur le squelette des autres listes finance.
  *
@@ -194,7 +200,7 @@ export class SupplierListComponent implements OnInit {
    */
   statusFilter = signal<SupplierStatusFilter>('ACTIVE');
   /** Type de fournisseur (id de valeur SUPPLIER_CATEGORY, en chaîne) — sent as `typeId`. */
-  typeFilter   = signal('');
+  typeFilter   = signal<string[]>([]);
   /** IBAN renseigné / manquant — sent as `hasIban`. */
   ibanFilter   = signal<PresenceFilter>('');
   /** N° TVA renseigné / manquant — sent as `hasTva`. */
@@ -233,7 +239,7 @@ export class SupplierListComponent implements OnInit {
     if (!s) return;
     this.searchText.set(s.searchText);
     this.statusFilter.set(s.statusFilter);
-    this.typeFilter.set(s.typeFilter);
+    this.typeFilter.set(many(s.typeFilter));
     this.ibanFilter.set(s.ibanFilter);
     this.tvaFilter.set(s.tvaFilter);
     this.sort.set(s.sort);
@@ -245,7 +251,7 @@ export class SupplierListComponent implements OnInit {
   /** Type / IBAN / TVA, partagés par la liste et les tuiles. */
   private extraFilter(): SupplierExtraFilter {
     return {
-      typeId:  this.typeFilter() ? Number(this.typeFilter()) : null,
+      typeId:  this.typeFilter().map(Number).filter(n => Number.isFinite(n)),
       hasIban: presenceToFlag(this.ibanFilter()),
       hasTva:  presenceToFlag(this.tvaFilter()),
     };
@@ -273,7 +279,7 @@ export class SupplierListComponent implements OnInit {
       {
         name:  'type',
         label: t('SUPPLIERS.LIST.TABLE.TYPE'),
-        type:  'select',
+        type:  'multiselect',
         placeholder: t('SUPPLIERS.LIST.FILTER.STATUS_ALL'),
         options: this.supplierTypes().map(v => ({
           value: String(v.id),
@@ -312,7 +318,7 @@ export class SupplierListComponent implements OnInit {
       // semait un contrôle qui se relisait vide.
       initialValues: {
         status: [this.statusFilter()],
-        type:   this.typeFilter() ? [this.typeFilter()] : [],
+        type:   this.typeFilter(),
         iban:   this.ibanFilter() ? [this.ibanFilter()] : [],
         tva:    this.tvaFilter()  ? [this.tvaFilter()]  : [],
       },
@@ -359,14 +365,15 @@ export class SupplierListComponent implements OnInit {
   readonly tvaDelta  = computed<MetricDelta | null>(() => this.pctDelta(this.tvaPct()));
 
   /**
-   * Les tuiles viennent de `GET /suppliers?paysId=`, qui ne renvoie **que les actifs** —
-   * elles décrivent donc le référentiel utilisable, pas la page affichée ni le total
-   * historique. Le delta de la première tuile le dit, sinon on lit « 42 fournisseurs »
-   * comme un total.
+   * Les tuiles comptent la liste filtrée (recherche, statut, type / IBAN / TVA), toutes
+   * pages. Le delta de la première tuile rappelle le statut retenu, sinon on lit
+   * « 42 fournisseurs » comme un total historique.
    */
   readonly scopeDelta = computed<MetricDelta | null>(() => {
     this.translate.currentLang();
-    return { value: this.translate.instant('SUPPLIERS.LIST.KPI.SCOPE_ACTIVE'), direction: 'neutral' };
+    const status = this.statusFilter();
+    const key = status === 'INACTIVE' ? 'SCOPE_INACTIVE' : status === 'ALL' ? 'SCOPE_ALL' : 'SCOPE_ACTIVE';
+    return { value: this.translate.instant('SUPPLIERS.LIST.KPI.' + key), direction: 'neutral' };
   });
 
   readonly viewOptions = computed<ToolbarToggleOption[]>(() => {
@@ -446,10 +453,15 @@ export class SupplierListComponent implements OnInit {
       `Fournisseurs_${day}.xlsx`, this.exporting);
   }
 
+  /** Bumped à chaque demande de tuiles : seule la réponse aux derniers critères est gardée. */
+  private statsSeq = 0;
+
+  /** Tuiles sur la liste filtrée : mêmes recherche, statut et filtres que le tableau. */
   loadStats(): void {
-    const paysId = this.paysId();
-    this.svc.getStats(paysId, this.extraFilter()).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(s => { if (paysId === this.paysId()) this.stats.set(s); });
+    const seq = ++this.statsSeq;
+    this.svc.getStats(this.paysId(), this.extraFilter(), this.searchText(), this.statusFilter())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(s => { if (seq === this.statsSeq) this.stats.set(s); });
   }
 
   /**
@@ -468,6 +480,7 @@ export class SupplierListComponent implements OnInit {
     this.searchText.set(value);
     this.currentPage.set(0);
     this.loadSuppliers();
+    this.loadStats();
   }
 
   /**
@@ -480,19 +493,18 @@ export class SupplierListComponent implements OnInit {
     const next: SupplierStatusFilter =
       raw === 'INACTIVE' || raw === 'ALL' ? raw : 'ACTIVE';
     this.statusFilter.set(next);
-    this.typeFilter.set((result['type'] as string | null) ?? '');
+    this.typeFilter.set(many(result['type']));
     this.ibanFilter.set(toPresence(result['iban']));
     this.tvaFilter.set(toPresence(result['tva']));
     this.currentPage.set(0);
     this.loadSuppliers();
-    // Les tuiles suivent type / IBAN / TVA, pas le statut : elles décrivent toujours le
-    // référentiel ACTIF (`GET /suppliers` ne renvoie que lui) et le delta de la première le dit.
+    // Les tuiles suivent tout le panneau, statut compris (le delta de la première le rappelle).
     this.loadStats();
   }
 
   onFilterReset(): void {
     this.statusFilter.set('ACTIVE');
-    this.typeFilter.set('');
+    this.typeFilter.set([]);
     this.ibanFilter.set('');
     this.tvaFilter.set('');
     this.currentPage.set(0);

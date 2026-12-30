@@ -12,7 +12,7 @@ import {
 } from '@khalilrebhiitec/daf360';
 import { ClientService } from '../client.service';
 import { UserStore } from '../../../core/user.store';
-import { ClientFilter, ClientListItemDto } from '../client.model';
+import { ClientFilter, ClientListItemDto, ClientListSummaryDto, ClientType } from '../client.model';
 import { ClientsCardsSectionComponent } from './clients-cards-section.component';
 import { ClientsTableSectionComponent } from './clients-table-section.component';
 import { PermissionDirective } from '../../../shared/permission.directive';
@@ -50,8 +50,11 @@ type KycFilter = '' | 'done' | 'pending';
 /** Affaires en cours — mapped to the backend `hasActiveAffaires` flag. */
 type AffairesFilter = '' | 'with' | 'without';
 
-/** Type de client — sent as `clientType`. */
-type ClientTypeFilter = '' | 'INTER_COMPANY' | 'THIRD_PARTY';
+/** Valeurs cochées d'un filtre à choix multiple (chaîne d'un ancien état, ou tableau) → `string[]` propre. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
 
 /** Same fixed list as the client form's « Devise par défaut » select. */
 const CURRENCY_CODES = ['TND', 'EGP', 'EUR', 'USD'];
@@ -108,7 +111,7 @@ export class ClientListComponent implements OnInit {
   readonly sort = signal<TableSort | null>(null);
   searchText   = signal('');
   /** Code CLIENT_SECTOR — sent as `sectorCode`. */
-  filterSector = signal('');
+  filterSector = signal<string[]>([]);
   filterStatus = signal<StatusFilter>('');
   /** KYC validé / en attente — sent as `isKycDone`, independent from the activity status. */
   filterKyc    = signal<KycFilter>('');
@@ -116,7 +119,7 @@ export class ClientListComponent implements OnInit {
    * Pays d'ORIGINE du client (adresse : `countryId`, id `pays_ref` en chaîne) — un champ du
    * panneau « Filtres ». '' = tous. À ne pas confondre avec l'entité ci-dessous.
    */
-  readonly filterCountry = signal('');
+  readonly filterCountry = signal<string[]>([]);
   /** Pays d'adresse présents chez les clients du périmètre — seules options du filtre
    *  « Localisation du client ». null = pas encore chargés (toute la liste en attendant). */
   private readonly clientCountryIds = signal<Set<number> | null>(null);
@@ -143,11 +146,11 @@ export class ClientListComponent implements OnInit {
     });
   });
   /** Devise par défaut du client — sent as `currency`. */
-  filterCurrency = signal('');
+  filterCurrency = signal<string[]>([]);
   /** Avec / sans affaire EN_COURS — sent as `hasActiveAffaires`. */
   filterAffaires = signal<AffairesFilter>('');
   /** Inter-company / third party — sent as `clientType`. */
-  filterClientType = signal<ClientTypeFilter>('');
+  filterClientType = signal<string[]>([]);
   viewMode     = signal<ViewMode>('grid');
 
   private readonly listState = inject(ClientListStateService);
@@ -183,27 +186,43 @@ export class ClientListComponent implements OnInit {
     const s = this.listState.restore();
     if (!s) return;
     this.searchText.set(s.searchText);
-    this.filterSector.set(s.sector);
+    this.filterSector.set(many(s.sector));
     this.filterStatus.set(s.status);
     this.filterKyc.set(s.kyc);
-    this.filterCountry.set(s.country ?? '');
-    this.filterCurrency.set(s.currency);
+    this.filterCountry.set(many(s.country));
+    this.filterCurrency.set(many(s.currency));
     this.filterAffaires.set(s.affaires);
-    this.filterClientType.set(s.clientType ?? '');
+    this.filterClientType.set(many(s.clientType));
     this.sort.set(s.sort);
     this.currentPage.set(s.page);
     this.pageSize.set(s.pageSize);
     this.viewMode.set(s.viewMode);
   }
 
+  /**
+   * Cartes KPI : GET /clients/summary, sur TOUS les clients qui répondent à la recherche et
+   * aux filtres — pas la page affichée. Changer de page, de taille ou de tri ne le redemande pas.
+   */
+  readonly summary = signal<ClientListSummaryDto | null>(null);
+  private summarySeq = 0;
+
+  private loadSummary(filter: ClientFilter): void {
+    const seq = ++this.summarySeq;
+    this.svc.getClientsSummary(filter).subscribe({
+      next: s => { if (seq === this.summarySeq) this.summary.set(s); },
+      // Les cartes gardent leurs derniers chiffres ; l'erreur de la liste suffit à l'écran.
+      error: () => {},
+    });
+  }
+
   /** `totalElements` is the real result-set size, so this tile is not page-scoped. */
   readonly statsTotal   = computed(() => this.totalElements());
-  readonly statsActive  = computed(() => this.clients().filter(c => c.isActive).length);
-  readonly statsKycDone = computed(() => this.clients().filter(c => c.isKycDone).length);
-  readonly statsTotalCA = computed(() => this.clients().reduce((sum, c) => sum + (c.totalCaEur ?? 0), 0));
+  readonly statsActive  = computed(() => this.summary()?.activeCount ?? 0);
+  readonly statsKycDone = computed(() => this.summary()?.kycDoneCount ?? 0);
+  readonly statsTotalCA = computed(() => this.summary()?.totalCa ?? 0);
   /** Le CA arrive déjà converti par le serveur dans la devise d'affichage (comme le P&L). */
-  readonly caCurrency = computed(() => this.clients()[0]?.caCurrency ?? 'EUR');
-  readonly caApprox   = computed(() => this.clients().some(c => !!c.fxApproximate));
+  readonly caCurrency = computed(() => this.summary()?.caCurrency ?? 'EUR');
+  readonly caApprox   = computed(() => !!this.summary()?.fxApproximate);
 
   private readonly displayCurrency = inject(CurrencyDisplayService);
   private caCurrencyAsked: string | null = null;
@@ -214,7 +233,7 @@ export class ClientListComponent implements OnInit {
     untracked(() => this.load());
   });
   readonly statsKycPct  = computed(() => {
-    const total = this.clients().length;
+    const total = this.summary()?.total ?? 0;
     return total === 0 ? 0 : Math.round((this.statsKycDone() / total) * 100);
   });
 
@@ -245,11 +264,6 @@ export class ClientListComponent implements OnInit {
     };
   });
 
-  /** The CA and actifs tiles sum the page on screen — the endpoint returns no aggregates. */
-  readonly deltaCurrentPage = computed<MetricDelta>(() => {
-    this.translate.currentLang();
-    return { value: this.translate.instant('CLIENTS.LIST.KPI.CURRENT_PAGE'), direction: 'neutral' };
-  });
 
   /**
    * Sector and status live *inside* the filter panel — never as loose selects or a
@@ -274,7 +288,7 @@ export class ClientListComponent implements OnInit {
       {
         name: 'clientType',
         label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('CLIENTS.LIST.FILTER.ALL'),
         options: [
           { value: 'THIRD_PARTY',   label: t('CLIENTS.FORM.CLIENT_TYPE_THIRD_PARTY')   },
@@ -284,7 +298,7 @@ export class ClientListComponent implements OnInit {
       {
         name: 'sector',
         label: t('CLIENTS.LIST.FILTER.SECTOR'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('CLIENTS.LIST.FILTER.ALL'),
         searchable: true,
         options: this.sectors().map(s => ({
@@ -320,7 +334,7 @@ export class ClientListComponent implements OnInit {
         // Seuls les pays présents chez les clients du périmètre sont proposés.
         name: 'country',
         label: t('CLIENTS.LIST.FILTER.LOCATION'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('CLIENTS.LIST.FILTER.ALL'),
         searchable: true,
         options: this.paysList()
@@ -330,7 +344,7 @@ export class ClientListComponent implements OnInit {
       {
         name: 'currency',
         label: t('CLIENTS.FORM.CURRENCY_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('CLIENTS.LIST.FILTER.ALL'),
         options: CURRENCY_CODES.map(code => ({ value: code, label: t(`CLIENTS.FORM.CURRENCY.${code}`) })),
       },
@@ -361,13 +375,13 @@ export class ClientListComponent implements OnInit {
       resetLabel:   t('CLIENTS.LIST.FILTER.RESET'),
       triggerLabel: t('CLIENTS.LIST.FILTER.FILTERS'),
       initialValues: {
-        sector: this.filterSector() ? [this.filterSector()] : [],
+        sector: this.filterSector(),
         status: this.filterStatus() ? [this.filterStatus()] : [],
         kyc:    this.filterKyc()    ? [this.filterKyc()]    : [],
-        country: this.filterCountry() ? [this.filterCountry()] : [],
-        currency: this.filterCurrency() ? [this.filterCurrency()] : [],
+        country: this.filterCountry(),
+        currency: this.filterCurrency(),
         affaires: this.filterAffaires() ? [this.filterAffaires()] : [],
-        clientType: this.filterClientType() ? [this.filterClientType()] : [],
+        clientType: this.filterClientType(),
       },
     };
   });
@@ -407,11 +421,11 @@ export class ClientListComponent implements OnInit {
       search:    this.searchText().trim() || null,
       isActive:  status === 'active' ? true : status === 'inactive' ? false : null,
       isKycDone: kyc === 'done' ? true : kyc === 'pending' ? false : null,
-      sectorCode: this.filterSector() || null,
-      countryId: this.filterCountry() ? Number(this.filterCountry()) : null,
-      currency:  this.filterCurrency() || null,
+      sectorCode: this.filterSector(),
+      countryId: this.filterCountry().map(Number).filter(n => Number.isFinite(n)),
+      currency:  this.filterCurrency(),
       hasActiveAffaires: affaires === 'with' ? true : affaires === 'without' ? false : null,
-      clientType: this.filterClientType() || null,
+      clientType: this.filterClientType() as ClientType[],
       sort:      sortParam(this.sort()),
     };
   }
@@ -425,7 +439,11 @@ export class ClientListComponent implements OnInit {
     this.exportSvc.download(this.exportSvc.clients(this.currentFilter()), `Clients_${day}.xlsx`, this.exporting);
   }
 
-  load(): void {
+  /**
+   * Recharge la page de clients. `withSummary` (par défaut) redemande aussi les cartes KPI ;
+   * pagination, taille et tri passent `false` — le résultat filtré, donc les cartes, n'a pas changé.
+   */
+  load(withSummary = true): void {
     this.loading.set(true);
     this.error.set(null);
     const filter: ClientFilter = {
@@ -435,13 +453,14 @@ export class ClientListComponent implements OnInit {
       displayCurrency: this.displayCurrency.selectedCurrency(),
     };
     this.caCurrencyAsked = filter.displayCurrency ?? null;
+    if (withSummary) this.loadSummary(filter);
     this.svc.getClients(filter).subscribe({
       next: res => {
         // Page restaurée devenue hors limites (clients supprimés entre-temps) :
         // on retombe sur la première plutôt que d'afficher une liste vide.
         if (res.content.length === 0 && this.currentPage() > 0) {
           this.currentPage.set(0);
-          this.load();
+          this.load(false);
           return;
         }
         this.clients.set(res.content);
@@ -473,7 +492,7 @@ export class ClientListComponent implements OnInit {
   onSortChange(sort: TableSort | null): void {
     this.sort.set(sort);
     this.currentPage.set(0);
-    this.load();
+    this.load(false);
   }
 
   onSearchTextChange(value: string): void {
@@ -483,13 +502,13 @@ export class ClientListComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    this.filterSector.set((result['sector'] as string | null) ?? '');
+    this.filterSector.set(many(result['sector']));
     this.filterStatus.set(((result['status'] as string | null) ?? '') as StatusFilter);
     this.filterKyc.set(((result['kyc'] as string | null) ?? '') as KycFilter);
-    this.filterCountry.set((result['country'] as string | null) ?? '');
-    this.filterCurrency.set((result['currency'] as string | null) ?? '');
+    this.filterCountry.set(many(result['country']));
+    this.filterCurrency.set(many(result['currency']));
     this.filterAffaires.set(((result['affaires'] as string | null) ?? '') as AffairesFilter);
-    this.filterClientType.set(((result['clientType'] as string | null) ?? '') as ClientTypeFilter);
+    this.filterClientType.set(many(result['clientType']));
     this.currentPage.set(0);
     this.load();
   }
@@ -497,14 +516,14 @@ export class ClientListComponent implements OnInit {
   goToPage(page: number): void {
     if (page < 0 || page >= this.totalPages()) return;
     this.currentPage.set(page);
-    this.load();
+    this.load(false);
   }
 
   /** `pageSizeChange` fires alone — the page decides to go back to the first page (§7). */
   onPageSize(size: number): void {
     this.pageSize.set(size);
     this.currentPage.set(0);
-    this.load();
+    this.load(false);
   }
 
   goToNewClient(): void {

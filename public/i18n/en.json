@@ -70,8 +70,8 @@
         "COST": "Expenses",
         "COST_OVERVIEW": "Expense management",
         "COST_LINES": "Expense management",
-        "COST_APPROVAL": "Expense validation",
-        "BILLING_APPROVAL": "Approval",
+        "COST_APPROVAL": "Pending approval",
+        "BILLING_APPROVAL": "Pending approval",
         "BILLING_ACTIVITIES": "Activities",
         "EMPLOYEE_COST": "Employee costs",
         "SUPPLIERS": "Suppliers",
@@ -80,7 +80,8 @@
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Salary advances",
         "RATE_COMPUTATIONS": "Rate computations",
-        "ST_APPROVALS": "Subcontracts to approve"
+        "ST_APPROVALS": "Pending approval",
+        "SUBCONTRACTING_LIST": "Subcontractor files"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -2067,7 +2068,7 @@
       "NEW_TITLE": "New supplier",
       "NEW_TEXT": "Opens the three-step creation wizard: identification, tax details, bank details.",
       "KPIS_TITLE": "The indicators",
-      "KPIS_TEXT": "Number of active suppliers, those with an IBAN (needed for a transfer), those with a VAT number, and the countries covered. They describe the entity's whole active register, not the page shown nor the search.",
+      "KPIS_TEXT": "Number of suppliers, those with an IBAN (needed for a transfer), those with a VAT number, and the countries covered. They follow the search and the filters (status included), across all pages, not just the page shown.",
       "TOOLBAR_TITLE": "Search and switch view",
       "TOOLBAR_TEXT": "« Filters »: supplier type, presence of an IBAN or a VAT number. The search covers name and code. The toggle switches between cards and a table you can sort by header.",
       "STATUS_TITLE": "Deactivated suppliers",
@@ -5820,7 +5821,7 @@
       "TOTAL_OTHER_TAX": "Other tax: {{name}}",
       "OTHER_TAX": {
         "TITLE": "Other taxes",
-        "HINT": "Amounts typed freely (no formula), added to the total incl. tax. Pick a type or write a label.",
+        "HINT": "Amounts typed freely (no formula), added to the total incl. tax. The label is required, the type is optional.",
         "ADD": "Add a tax",
         "REMOVE": "Remove the tax",
         "TYPE_LABEL": "Tax type",
@@ -5828,7 +5829,7 @@
         "LABEL_LABEL": "Label",
         "LABEL_PLACEHOLDER": "E.g. TCL, handling fee…",
         "AMOUNT_LABEL": "Amount",
-        "INCOMPLETE": "Enter a non-zero amount and a type or a label."
+        "INCOMPLETE": "Enter a label and a non-zero amount."
       }
     },
     "APPROVAL_QUEUE": {
@@ -8345,7 +8346,7 @@
       "UNLINK_ERROR": "Unable to remove the assignment.",
       "SITUATION_BADGE": "from a progress claim"
     },
-    "TITLE": "Subcontracting",
+    "TITLE": "Subcontractor files",
     "ENTITY": "Entity",
     "TABS": {
       "SUBCONTRACTORS": "Subcontractors",
@@ -8494,7 +8495,7 @@
       "ACTIVE": "Active",
       "INACTIVE": "Inactive",
       "COUNT": "{{count}} subcontractor(s)",
-      "NEW": "New subcontractor",
+      "NEW": "New file",
       "EXPORT_EXCEL": "Export to Excel",
       "SELECT_ENTITY": "Select an entity to display subcontractors.",
       "LOADING": "Loading…",
@@ -8512,7 +8513,28 @@
         "TABS": {
           "OVERVIEW": "Overview",
           "CONTACT": "Contacts",
+          "INVOICES": "Invoices",
           "TRACE": "Tracking"
+        },
+        "INVOICES": {
+          "SEARCH_PH": "Search an invoice no., a project, a subcontract…",
+          "EMPTY": "No invoice submitted by this subcontractor.",
+          "NO_MATCH": "No invoice matches the search.",
+          "EXPORT": "Export invoices (Excel)",
+          "DOWNLOAD": "Download invoice",
+          "OPEN": "Open invoice",
+          "NO_FILE": "Invoice file not found.",
+          "MISSING_FX_BANNER": "Missing monthly exchange rate: amount not converted for these invoices — {{refs}}.",
+          "PERIOD": "From {{from}} to {{to}}",
+          "COL": {
+            "NUMERO": "Invoice no.",
+            "DATE": "Date",
+            "AFFAIRE": "Project",
+            "ORDRE": "Subcontract",
+            "MONTANT": "Invoiced amount",
+            "STATUT": "Status",
+            "PAIEMENT": "Payment"
+          }
         },
         "ACTIONS": {
           "TITLE": "Actions",
@@ -8606,6 +8628,9 @@
         "COUNTRIES": "Countries"
       },
       "FILTER_CREATED": "Creation date",
+      "FILTER_AFFAIRE": "Project",
+      "FILTER_INVOICE_DATE": "Period (invoice date)",
+      "FILTER_INVOICE_DATE_HINT": "Subcontractors with at least one invoice in this period.",
       "FILTER_NO_TAX_ID": "Without tax ID only",
       "CONTACTS": {
         "TITLE": "Contact persons",
@@ -8942,7 +8967,7 @@
       }
     },
     "APPROVALS": {
-      "TITLE": "Subcontracts to approve",
+      "TITLE": "Pending approval",
       "EMPTY": "Nothing to approve right now.",
       "COL": {
         "AFFAIRE": "Project",
@@ -9460,10 +9485,12 @@
       "KPI": {
         "TOTAL": "Suppliers",
         "SCOPE_ACTIVE": "active only",
+        "SCOPE_INACTIVE": "inactive only",
+        "SCOPE_ALL": "active and inactive",
         "WITH_IBAN": "With IBAN",
         "WITH_TVA": "With VAT number",
         "COUNTRIES": "Countries covered",
-        "PCT_OF_BASE": "{{pct}}% of the directory"
+        "PCT_OF_BASE": "{{pct}}% of the list"
       },
       "CARD": {
         "COUNTRY": "Country",
@@ -9729,6 +9756,7 @@
       "ST_MATRIX": "Subcontracting matrix"
     },
     "AUDIT_TRAIL": {
+      "SEARCH_PH": "Search: item, value, author…",
       "COL_DATE": "Date",
       "COL_TABLE": "Item",
       "COL_ACTION": "Action",

@@ -192,11 +192,12 @@ export class MissionApprovalQueueComponent implements OnInit {
   // ── View state ───────────────────────────────────────────────────────────
   readonly viewMode = signal<ViewMode>('grid');
   readonly searchTerm = signal('');
-  readonly scopeFilter = signal<'' | MissionScope>('');
-  /** Employee user id as a string ('' = everyone) — the panel's select value. */
-  readonly employeeFilter = signal('');
-  /** Destination country label ('' = any) — only foreign destinations carry one. */
-  readonly countryFilter = signal('');
+  /** Every select of the panel is a multi-select: [] = no filter. */
+  readonly scopeFilter = signal<MissionScope[]>([]);
+  /** Employee user ids as strings ([] = everyone). */
+  readonly employeeFilter = signal<string[]>([]);
+  /** Destination country labels ([] = any) — only foreign destinations carry one. */
+  readonly countryFilter = signal<string[]>([]);
   /** Picked period (one day or [from, to]) — keeps missions overlapping it. */
   readonly periodFilter = signal<Date[] | null>(null);
 
@@ -250,6 +251,10 @@ export class MissionApprovalQueueComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // A state saved before the multi-selects held a bare string: normalise it.
+    this.scopeFilter.set(many(this.scopeFilter()) as MissionScope[]);
+    this.employeeFilter.set(many(this.employeeFilter()));
+    this.countryFilter.set(many(this.countryFilter()));
     this.loadedPaysId = this.headerPaysId();
     this.load();
   }
@@ -331,9 +336,9 @@ export class MissionApprovalQueueComponent implements OnInit {
       const matchesPeriod = !from || !to
         || (m.startDate.slice(0, 10) <= to && (m.endDate ?? m.startDate).slice(0, 10) >= from);
       return matchesTerm
-        && (!scope || i.scope === scope)
-        && (!employee || String(m.employeeUserId) === employee)
-        && (!country || m.countryLabel === country)
+        && (scope.length === 0 || scope.includes(i.scope))
+        && (employee.length === 0 || employee.includes(String(m.employeeUserId)))
+        && (country.length === 0 || (!!m.countryLabel && country.includes(m.countryLabel)))
         && matchesPeriod;
     });
   });
@@ -348,8 +353,8 @@ export class MissionApprovalQueueComponent implements OnInit {
 
   readonly emptyMessage = computed(() => {
     this.translate.currentLang();
-    const filtered = !!this.searchTerm().trim() || !!this.scopeFilter()
-      || !!this.employeeFilter() || !!this.countryFilter() || !!this.periodFilter();
+    const filtered = !!this.searchTerm().trim() || this.scopeFilter().length > 0
+      || this.employeeFilter().length > 0 || this.countryFilter().length > 0 || !!this.periodFilter();
     return this.translate.instant(filtered
       ? 'FACTURATION.MISSIONS.EMPTY_FILTERED'
       : 'FACTURATION.MISSIONS.EMPTY');
@@ -378,7 +383,7 @@ export class MissionApprovalQueueComponent implements OnInit {
       {
         name: 'scope',
         label: t('FACTURATION.MISSIONS.SCOPE'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('FACTURATION.MISSIONS.FILTER_ALL'),
         options: [
           { value: 'NATIONAL', label: t('FACTURATION.MISSIONS.SCOPE_NATIONAL') },
@@ -388,7 +393,7 @@ export class MissionApprovalQueueComponent implements OnInit {
       {
         name: 'employee',
         label: t('FACTURATION.MISSIONS.COL_EMPLOYEE'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('FACTURATION.MISSIONS.FILTER_ALL'),
         options: this.employeeOptions(),
@@ -396,7 +401,7 @@ export class MissionApprovalQueueComponent implements OnInit {
       {
         name: 'country',
         label: t('FACTURATION.MISSIONS.FILTER_COUNTRY'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('FACTURATION.MISSIONS.FILTER_ALL'),
         options: this.countryOptions(),
@@ -419,11 +424,11 @@ export class MissionApprovalQueueComponent implements OnInit {
       resetLabel: t('FACTURATION.MISSIONS.FILTERS_RESET'),
       triggerLabel: t('FACTURATION.MISSIONS.FILTERS_TRIGGER'),
       align: 'right',
-      // A `select` needs the panel's internal shape — a string[], not a bare string (§10b).
+      // A multi-select takes the panel's internal shape — a string[] (§10b).
       initialValues: {
-        scope: this.scopeFilter() ? [this.scopeFilter()] : [],
-        employee: this.employeeFilter() ? [this.employeeFilter()] : [],
-        country: this.countryFilter() ? [this.countryFilter()] : [],
+        scope: [...this.scopeFilter()],
+        employee: [...this.employeeFilter()],
+        country: [...this.countryFilter()],
         period: this.periodFilter(),
       },
     };
@@ -444,10 +449,10 @@ export class MissionApprovalQueueComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    const scope = typeof result['scope'] === 'string' ? result['scope'] : '';
-    this.scopeFilter.set(scope === 'NATIONAL' || scope === 'INTERNATIONAL' ? scope : '');
-    this.employeeFilter.set(typeof result['employee'] === 'string' ? result['employee'] : '');
-    this.countryFilter.set(typeof result['country'] === 'string' ? result['country'] : '');
+    this.scopeFilter.set(many(result['scope'])
+      .filter((s): s is MissionScope => s === 'NATIONAL' || s === 'INTERNATIONAL'));
+    this.employeeFilter.set(many(result['employee']));
+    this.countryFilter.set(many(result['country']));
     const period = result['period'];
     this.periodFilter.set(Array.isArray(period) && period.length ? period as Date[] : null);
   }
@@ -652,6 +657,12 @@ function distinctOptions(
   }
   return [...byValue].map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** A multi-select value (or an older single value, '' / null = none) → the codes kept. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string | number => x != null && x !== '').map(String);
+  return v != null && v !== '' ? [String(v)] : [];
 }
 
 /** Local calendar day as `YYYY-MM-DD` — never toISOString(), which shifts to UTC. */

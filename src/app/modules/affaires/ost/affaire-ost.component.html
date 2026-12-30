@@ -19,13 +19,13 @@
   <!-- KPI de l'affaire : même tuiles que les autres onglets (Dépenses, WIP…). -->
   <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
     <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.COUNT' | translate"
-                     [value]="kpi() ? kpi()!.count : '—'" [options]="kpiCount" />
+                     [value]="shownKpi() ? shownKpi()!.count : '—'" [options]="kpiCount" />
     <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.RETENU' | translate"
-                     [value]="kpi() ? (kpi()!.totalRetenu | displayCurrency: kpi()!.currency) : '—'" [options]="kpiRetenu" />
+                     [value]="shownKpi() ? (shownKpi()!.totalRetenu | displayCurrency: shownKpi()!.currency) : '—'" [options]="kpiRetenu" />
     <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.REALISE' | translate"
-                     [value]="kpi() ? (kpi()!.totalRealise | displayCurrency: kpi()!.currency) : '—'" [options]="kpiRealise" />
+                     [value]="shownKpi() ? (shownKpi()!.totalRealise | displayCurrency: shownKpi()!.currency) : '—'" [options]="kpiRealise" />
     <daf-metric-card [label]="'SUBCONTRACTING.WF.KPI.PART' | translate"
-                     [value]="kpi() ? fmtPct(kpi()!.partBudgetPct) : '—'" [options]="kpiPart" />
+                     [value]="shownKpi() ? fmtPct(shownKpi()!.partBudgetPct) : '—'" [options]="kpiPart" />
   </section>
 
   <!-- Recherche, filtres, export Excel et création, dans la barre commune à toutes les listes

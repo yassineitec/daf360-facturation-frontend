@@ -96,10 +96,10 @@ export class AffairesListComponent implements OnInit {
     this.listState.save({
       searchText:    this.searchText(),
       statut:        this.filterStatut(),
-      clientId:      this.filterClientId(),
+      clientId:      this.filterClientIds(),
       clientName:    this.clientName(),
       paysId:        this.filterPaysId(),
-      responsableId: this.filterResponsableId(),
+      responsableId: this.filterResponsableIds(),
       billingMode:   this.filterBillingMode(),
       clientType:    this.filterClientType(),
       dateDebut:     this.filterDateDebut(),
@@ -143,8 +143,8 @@ export class AffairesListComponent implements OnInit {
   loading   = signal(false);
 
   searchText   = signal('');
-  /** Statut de l'affaire (`statut`, filtre serveur) — '' = tous. */
-  filterStatut = signal('');
+  /** Statuts cochés (`statut` répété, filtre serveur) — vide = tous. */
+  filterStatut = signal<string[]>([]);
   /**
    * Pays / entité de l'affaire (`paysId`, filtre serveur) — null = tous. C'est le drapeau de
    * la navbar (store partagé avec le shell) : le panneau de filtres n'a plus de champ Pays.
@@ -170,13 +170,13 @@ export class AffairesListComponent implements OnInit {
       this.loadDeleted();
     });
   });
-  /** Manager de l'affaire (`responsableId`, filtre serveur) — null = tous. */
-  filterResponsableId = signal<number | null>(null);
-  /** Mode de facturation (`billingMode`, filtre serveur) — '' = tous. */
-  filterBillingMode   = signal('');
-  /** Type du client de l'affaire (`clientType`, filtre serveur) : THIRD_PARTY (3rd) |
-   *  INTER_COMPANY (Interco) — '' = tous. */
-  filterClientType    = signal('');
+  /** Managers cochés (`responsableId` répété, filtre serveur) — vide = tous. */
+  filterResponsableIds = signal<string[]>([]);
+  /** Modes de facturation cochés (`billingMode` répété, filtre serveur) — vide = tous. */
+  filterBillingMode   = signal<string[]>([]);
+  /** Types du client de l'affaire cochés (`clientType` répété, filtre serveur) : THIRD_PARTY (3rd) |
+   *  INTER_COMPANY (Interco) — vide = tous. */
+  filterClientType    = signal<string[]>([]);
   /** Période de début de l'affaire (`dateDebutFrom`/`dateDebutTo`, bornes incluses) — null = toutes. */
   filterDateDebut     = signal<Date[] | null>(null);
   /**
@@ -200,7 +200,12 @@ export class AffairesListComponent implements OnInit {
    * de filtres. Dans les deux cas le bandeau de contexte la rappelle, avec son bouton
    * pour revenir à la liste complète.
    */
-  filterClientId = signal<number | null>(null);
+  filterClientIds = signal<string[]>([]);
+  /** Le client du bandeau de contexte — seulement quand UN seul client est filtré. */
+  readonly filterClientId = computed<number | null>(() => {
+    const ids = this.filterClientIds();
+    return ids.length === 1 ? Number(ids[0]) || null : null;
+  });
   clientName     = signal<string | null>(null);
 
   /**
@@ -281,9 +286,9 @@ export class AffairesListComponent implements OnInit {
 
   /** Un filtre est-il actif ? Décide seulement de la légende des tuiles. */
   readonly hasActiveFilter = computed(() =>
-    !!this.searchText().trim() || !!this.filterStatut() || this.filterClientId() !== null
-    || this.filterPaysId() !== null || this.filterResponsableId() !== null
-    || !!this.filterBillingMode() || !!this.filterClientType() || !!this.filterDateDebut()?.length
+    !!this.searchText().trim() || this.filterStatut().length > 0 || this.filterClientIds().length > 0
+    || this.filterPaysId() !== null || this.filterResponsableIds().length > 0
+    || this.filterBillingMode().length > 0 || this.filterClientType().length > 0 || !!this.filterDateDebut()?.length
     || !!this.filterWipPeriode()?.length);
 
   /**
@@ -313,7 +318,7 @@ export class AffairesListComponent implements OnInit {
       {
         name: 'statut',
         label: t('AFFAIRES.LIST.TABLE.HEADERS.STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('AFFAIRES.LIST.FILTER_ALL'),
         options: Object.keys(STATUT_LABELS).map(k => ({ value: k, label: t(STATUT_LABELS[k]) })),
       },
@@ -326,7 +331,7 @@ export class AffairesListComponent implements OnInit {
       {
         name: 'client',
         label: t('AFFAIRES.LIST.TABLE.HEADERS.CLIENT'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('AFFAIRES.LIST.FILTER_ALL_CLIENTS'),
         searchable: true,
         options: this.clientOptions(),
@@ -334,7 +339,7 @@ export class AffairesListComponent implements OnInit {
       {
         name: 'clientType',
         label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('AFFAIRES.LIST.FILTER_ALL'),
         options: [
           { value: 'THIRD_PARTY',   label: t('CLIENTS.FORM.CLIENT_TYPE_THIRD_PARTY') },
@@ -345,7 +350,7 @@ export class AffairesListComponent implements OnInit {
       {
         name: 'manager',
         label: t('AFFAIRES.LIST.TABLE.HEADERS.MANAGER'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('AFFAIRES.LIST.FILTER_ALL_MANAGERS'),
         searchable: true,
         options: this.managerOptions(),
@@ -353,7 +358,7 @@ export class AffairesListComponent implements OnInit {
       {
         name: 'billingMode',
         label: t('AFFAIRES.DETAIL.INFO.BILLING_MODE'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('AFFAIRES.LIST.FILTER_ALL'),
         options: BILLING_MODES.map(m => ({ value: m.code, label: enumLabel(this.translate, 'BILLING_MODE', m.code) })),
       },
@@ -382,11 +387,11 @@ export class AffairesListComponent implements OnInit {
       resetLabel:   t('AFFAIRES.LIST.FILTER_RESET'),
       triggerLabel: t('AFFAIRES.LIST.TABLE.FILTERS'),
       initialValues: {
-        statut: this.filterStatut() ? [this.filterStatut()] : [],
-        client: this.filterClientId() !== null ? [String(this.filterClientId())] : [],
-        manager:     this.filterResponsableId() !== null ? [String(this.filterResponsableId())] : [],
-        billingMode: this.filterBillingMode() ? [this.filterBillingMode()] : [],
-        clientType:  this.filterClientType() ? [this.filterClientType()] : [],
+        statut:      this.filterStatut(),
+        client:      this.filterClientIds(),
+        manager:     this.filterResponsableIds(),
+        billingMode: this.filterBillingMode(),
+        clientType:  this.filterClientType(),
         dateDebut:   this.filterDateDebut(),
         wipPeriode:  this.filterWipPeriode(),
         showDeleted: this.showDeleted(),
@@ -397,14 +402,14 @@ export class AffairesListComponent implements OnInit {
   ngOnInit(): void {
     // Honor a ?statut= filter passed in (e.g. "Reprendre un brouillon" → statut=DRAFT).
     const statut = this.activatedRoute.snapshot.queryParamMap.get('statut');
-    if (statut) this.filterStatut.set(statut);
+    if (statut) this.filterStatut.set([statut]);
 
     // ?clientId= — arrivée depuis une fiche client. Le nom affiché dans le bandeau vient
     // du paramètre `client`, pour ne pas déclencher un appel de plus juste pour un libellé.
     const clientId = Number(this.activatedRoute.snapshot.queryParamMap.get('clientId'));
     const hasClientParam = Number.isFinite(clientId) && clientId > 0;
     if (hasClientParam) {
-      this.filterClientId.set(clientId);
+      this.filterClientIds.set([String(clientId)]);
       this.clientName.set(this.activatedRoute.snapshot.queryParamMap.get('client'));
     }
 
@@ -476,13 +481,14 @@ export class AffairesListComponent implements OnInit {
     const s = this.listState.restore();
     if (!s) return;
     this.searchText.set(s.searchText);
-    this.filterStatut.set(s.statut);
-    this.filterClientId.set(s.clientId);
-    this.clientName.set(s.clientName);
+    // Un état sauvé avant le choix multiple porte des valeurs simples : normalisées ici.
+    this.filterStatut.set(many(s.statut));
+    this.filterClientIds.set(many(s.clientId));
+    this.clientName.set(this.filterClientIds().length === 1 ? s.clientName : null);
     // `s.paysId` n'est plus restauré : le pays vient du drapeau de la navbar.
-    this.filterResponsableId.set(s.responsableId);
-    this.filterBillingMode.set(s.billingMode);
-    this.filterClientType.set(s.clientType ?? '');
+    this.filterResponsableIds.set(many(s.responsableId));
+    this.filterBillingMode.set(many(s.billingMode));
+    this.filterClientType.set(many(s.clientType));
     this.filterDateDebut.set(s.dateDebut);
     this.filterWipPeriode.set(s.wipPeriode ?? null);
     this.sort.set(s.sort);
@@ -498,12 +504,12 @@ export class AffairesListComponent implements OnInit {
     const wip = this.filterWipPeriode();
     return {
       search:   this.searchText().trim() || null,
-      statut:   this.filterStatut()      || null,
-      clientId: this.filterClientId(),
+      statut:   this.filterStatut(),
+      clientId: ids(this.filterClientIds()),
       paysId:   this.filterPaysId(),
-      responsableId: this.filterResponsableId(),
-      billingMode:   this.filterBillingMode() || null,
-      clientType:    this.filterClientType() || null,
+      responsableId: ids(this.filterResponsableIds()),
+      billingMode:   this.filterBillingMode(),
+      clientType:    this.filterClientType(),
       // Un seul jour choisi = une période d'un jour.
       dateDebutFrom: range?.length ? toIsoDay(range[0]) : null,
       dateDebutTo:   range?.length ? toIsoDay(range[range.length - 1]) : null,
@@ -567,13 +573,10 @@ export class AffairesListComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    this.filterStatut.set((result['statut'] as string | null) ?? '');
-
-    const manager = Number(result['manager']);
-    this.filterResponsableId.set(Number.isFinite(manager) && manager > 0 ? manager : null);
-
-    this.filterBillingMode.set((result['billingMode'] as string | null) ?? '');
-    this.filterClientType.set((result['clientType'] as string | null) ?? '');
+    this.filterStatut.set(many(result['statut']));
+    this.filterResponsableIds.set(many(result['manager']).filter(v => Number(v) > 0));
+    this.filterBillingMode.set(many(result['billingMode']));
+    this.filterClientType.set(many(result['clientType']));
 
     const dateDebut = result['dateDebut'];
     this.filterDateDebut.set(Array.isArray(dateDebut) && dateDebut.length ? dateDebut as Date[] : null);
@@ -584,12 +587,12 @@ export class AffairesListComponent implements OnInit {
     this.showDeleted.set(result['showDeleted'] === true);
     this.loadDeleted();
 
-    const client = Number(result['client']);
-    const clientId = Number.isFinite(client) && client > 0 ? client : null;
-    if (clientId !== this.filterClientId()) {
-      this.filterClientId.set(clientId);
-      this.clientName.set(clientId === null ? null
-        : this.clientOptions().find(o => o.value === String(clientId))?.label ?? null);
+    const clients = many(result['client']).filter(v => Number(v) > 0);
+    if (clients.join('|') !== this.filterClientIds().join('|')) {
+      this.filterClientIds.set(clients);
+      // Le bandeau ne nomme qu'un client seul ; plusieurs cochés = pas de bandeau.
+      this.clientName.set(clients.length !== 1 ? null
+        : this.clientOptions().find(o => o.value === clients[0])?.label ?? null);
       // Le client choisi dans le panneau remplace celui du lien d'arrivée : on retire
       // `?clientId=` de l'URL, sinon un rechargement ramènerait l'ancien.
       this.router.navigate([], {
@@ -627,7 +630,7 @@ export class AffairesListComponent implements OnInit {
 
   /** Retire la restriction client et recharge la liste complète. */
   clearClientFilter(): void {
-    this.filterClientId.set(null);
+    this.filterClientIds.set([]);
     this.clientName.set(null);
     this.currentPage.set(0);
     // L'URL est nettoyée aussi : un rechargement de page ne doit pas ramener le filtre.
@@ -734,13 +737,13 @@ export class AffairesListComponent implements OnInit {
     const f = this.currentFilter();
     this.exportSvc.download(
       this.exportSvc.affaires({
-        paysId:        f.paysId ?? null,
-        statut:        f.statut ?? null,
-        search:        f.search ?? null,
-        clientId:      f.clientId ?? null,
-        responsableId: f.responsableId ?? null,
-        billingMode:   f.billingMode ?? null,
-        clientType:    f.clientType ?? null,
+        paysId:         f.paysId ?? null,
+        search:         f.search ?? null,
+        statuts:        this.filterStatut(),
+        clientIds:      ids(this.filterClientIds()),
+        responsableIds: ids(this.filterResponsableIds()),
+        billingModes:   this.filterBillingMode(),
+        clientTypes:    this.filterClientType(),
         dateDebutFrom: f.dateDebutFrom ?? null,
         dateDebutTo:   f.dateDebutTo ?? null,
         wipFrom:       f.wipFrom ?? null,
@@ -759,4 +762,19 @@ export class AffairesListComponent implements OnInit {
 function toIsoDay(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Valeur(s) d'un filtre à choix multiple → `string[]` propre (sans vide). Accepte aussi la
+ *  valeur simple d'un ancien état sauvegardé (chaîne ou nombre). */
+function many(v: unknown): string[] {
+  const list = Array.isArray(v) ? v : [v];
+  return list
+    .map(x => typeof x === 'number' && Number.isFinite(x) ? String(x) : x)
+    .filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+    .map(x => x.trim());
+}
+
+/** Ids cochés (`string[]` du panneau) → nombres positifs. */
+function ids(values: string[]): number[] {
+  return values.map(Number).filter(n => Number.isFinite(n) && n > 0);
 }

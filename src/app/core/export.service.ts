@@ -154,6 +154,11 @@ export class ExportService {
     return this.post('/sous-traitants/export.xlsx', { ids }, paysId ? { paysId: String(paysId) } : {});
   }
 
+  /** Onglet Factures de la fiche sous-traitant : ids = situations affichées (ordre de l'écran). */
+  sousTraitantFactures(sousTraitantId: number, ids: number[], currency: string): Observable<Blob> {
+    return this.post(`/sous-traitants/${sousTraitantId}/factures/export.xlsx`, { ids }, { currency });
+  }
+
   /** Onglet Ordres ST : ordres affichés de l'affaire, leurs coûts et la synthèse. */
   ordresSt(affaireId: number, ids: number[]): Observable<Blob> {
     return this.post(`/affaires/${affaireId}/ordres-st/export.xlsx`, { ids });
@@ -174,6 +179,8 @@ export class ExportService {
     clientType: string | null;
     from: string | null; to: string | null; dueFrom: string | null; dueTo: string | null;
     minTtc: number | null; maxTtc: number | null; overdueOnly: boolean; sort: string | null;
+    /** Choix multiples de la liste ; non vides, ils remplacent la valeur simple. */
+    affaireIds?: number[]; clientIds?: number[]; statuts?: string[]; clientTypes?: string[];
   }): Observable<Blob> {
     // `paysId` en paramètre d'URL : c'est là que PaysIsolationInterceptor le contrôle.
     const { paysId, ...body } = filter;
@@ -185,8 +192,10 @@ export class ExportService {
   /** Liste paginée côté serveur : on envoie ses filtres et son tri (pas d'ids), le serveur
    * exporte toutes les affaires correspondantes — feuilles Affaires + Synthèse. */
   affaires(filter: {
-    paysId: number | string | null; statut: string | null; search: string | null; clientId: number | null;
-    responsableId: number | null; billingMode: string | null; clientType: string | null;
+    paysId: number | string | null; search: string | null;
+    /* Choix multiple (2026-12-30) : envoyés en listes (`statuts`, `clientIds`…). */
+    statuts: string[]; clientIds: number[]; responsableIds: number[];
+    billingModes: string[]; clientTypes: string[];
     dateDebutFrom: string | null; dateDebutTo: string | null; sort: string | null;
     wipFrom: string | null; wipTo: string | null;
   }): Observable<Blob> {
@@ -198,10 +207,14 @@ export class ExportService {
   /** Liste des fournisseurs d'une entité — mêmes filtres que GET /suppliers/search ;
    *  `paysId` en paramètre d'URL (contrôlé par PaysIsolationInterceptor), le reste dans le corps. */
   suppliers(paysId: number | string | null, filter: {
-    search: string | null; status: string | null; typeId: number | null;
+    search: string | null; status: string | null;
+    /* Type(s) coché(s) — envoyés en liste `typeIds` (choix multiple). */
+    typeId: number | number[] | null;
     hasIban: boolean | null; hasTva: boolean | null; sort: string | null;
   }): Observable<Blob> {
-    return this.post('/suppliers/export.xlsx', filter, paysId ? { paysId: String(paysId) } : {});
+    const { typeId, ...rest } = filter;
+    const body = { ...rest, typeIds: typeId == null ? [] : Array.isArray(typeId) ? typeId : [typeId] };
+    return this.post('/suppliers/export.xlsx', body, paysId ? { paysId: String(paysId) } : {});
   }
 
   // ── Clients ─────────────────────────────────────────────────────────────────────
@@ -210,11 +223,21 @@ export class ExportService {
    * tous les clients correspondants — feuilles Clients + Synthèse. */
   clients(filter: {
     paysId?: number | string | null;   // entités (drapeaux de la barre), en paramètre d'URL
-    search: string | null; isActive: boolean | null; isKycDone: boolean | null; sectorCode: string | null;
-    countryId: number | null; currency: string | null; hasActiveAffaires: boolean | null;
-    clientType: string | null; sort: string | null;
+    search: string | null; isActive: boolean | null; isKycDone: boolean | null;
+    /* Filtres à choix multiple : valeur simple ou liste, envoyés au serveur en listes. */
+    sectorCode: string | string[] | null;
+    countryId: number | number[] | null; currency: string | string[] | null; hasActiveAffaires: boolean | null;
+    clientType: string | string[] | null; sort: string | null;
   }): Observable<Blob> {
-    const { paysId, ...body } = filter;
+    const { paysId, sectorCode, countryId, currency, clientType, ...rest } = filter;
+    const list = <T>(v: T | T[] | null): T[] => v == null ? [] : Array.isArray(v) ? v : [v];
+    const body = {
+      ...rest,
+      sectorCodes: list(sectorCode),
+      countryIds:  list(countryId),
+      currencies:  list(currency),
+      clientTypes: list(clientType),
+    };
     return this.post('/clients/export.xlsx', body, paysId ? { paysId: String(paysId) } : {});
   }
 
@@ -324,8 +347,11 @@ export class ExportService {
   }
 
   /** Vue « Par fournisseur » de /finance/cost : une ligne par fournisseur, totaux EUR. */
-  costBySupplier(paysId: number | string | null): Observable<Blob> {
-    return this.post('/cost-invoices/by-supplier/export.xlsx', {}, paysId ? { paysId: String(paysId) } : {});
+  /** `selection` : cartes affichées (recherche + filtres de la vue) ; absente = toutes. */
+  costBySupplier(paysId: number | string | null,
+                 selection?: { supplierIds: number[]; noSupplier: boolean }): Observable<Blob> {
+    return this.post('/cost-invoices/by-supplier/export.xlsx', selection ?? {},
+      paysId ? { paysId: String(paysId) } : {});
   }
 
   /** ids = `rowId` des lignes du relevé affichées (−id facture / id règlement). */

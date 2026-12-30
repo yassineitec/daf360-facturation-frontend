@@ -209,13 +209,13 @@ interface DetailView {
       <!-- Domaines en un clic (synchronisés avec le filtre « Domaine »). -->
       @if (categoryChips().length > 1) {
         <div class="flex flex-wrap gap-2" role="group" [attr.aria-label]="l.colCategory">
-          <button type="button" class="feed-chip" [class.feed-chip--on]="!category()"
-                  [attr.aria-pressed]="!category()" (click)="setCategory('')">
+          <button type="button" class="feed-chip" [class.feed-chip--on]="!category().length"
+                  [attr.aria-pressed]="!category().length" (click)="setCategory('')">
             {{ l.all }} <span class="feed-chip__count">{{ entries().length }}</span>
           </button>
           @for (c of categoryChips(); track c.value) {
-            <button type="button" class="feed-chip" [class.feed-chip--on]="category() === c.value"
-                    [attr.aria-pressed]="category() === c.value" (click)="setCategory(c.value)">
+            <button type="button" class="feed-chip" [class.feed-chip--on]="category().includes(c.value)"
+                    [attr.aria-pressed]="category().includes(c.value)" (click)="setCategory(c.value)">
               <span class="feed-chip__dot" [style.background]="c.color"></span>
               {{ c.label }} <span class="feed-chip__count">{{ c.count }}</span>
             </button>
@@ -497,10 +497,10 @@ export class HistoryTableComponent {
   private readonly exportSvc = inject(ExportService);
 
   readonly search = signal('');
-  /** Catégorie — '' = toutes. */
-  readonly category = signal('');
-  /** Type d'événement précis — '' = tous. */
-  readonly eventType = signal('');
+  /** Catégories cochées — vide = toutes. */
+  readonly category = signal<string[]>([]);
+  /** Types d'événement précis cochés — vide = tous. */
+  readonly eventType = signal<string[]>([]);
   /** Période sur `performedAt` : 1 date = un seul jour, 2 dates = plage incluse. */
   readonly periode = signal<Date[] | null>(null);
 
@@ -559,9 +559,9 @@ export class HistoryTableComponent {
   readonly filterFields = computed<FilterField[]>(() => {
     const l = this.labels();
     return [
-      { name: 'category',  label: l.colCategory, type: 'select',
+      { name: 'category',  label: l.colCategory, type: 'multiselect',
         placeholder: this.label('ALL_CATEGORIES'), options: this.categoryOptions() },
-      { name: 'eventType', label: l.colEvent, type: 'select',
+      { name: 'eventType', label: l.colEvent, type: 'multiselect',
         placeholder: this.label('ALL_EVENTS'), searchable: true, options: this.eventOptions() },
       { name: 'periode',   label: this.label('FILTER_PERIOD'), type: 'daterange' },
     ];
@@ -576,16 +576,16 @@ export class HistoryTableComponent {
       resetLabel:   this.label('RESET'),
       triggerLabel: this.label('FILTERS'),
       initialValues: {
-        category:  this.category()  ? [this.category()]  : [],
-        eventType: this.eventType() ? [this.eventType()] : [],
+        category:  this.category(),
+        eventType: this.eventType(),
         periode:   this.periode(),
       },
     };
   });
 
   onFilter(r: FilterResult): void {
-    this.category.set(this.asFilterValue(r, 'category'));
-    this.eventType.set(this.asFilterValue(r, 'eventType'));
+    this.category.set(this.many(r['category']));
+    this.eventType.set(this.many(r['eventType']));
     const periode = r['periode'];
     this.periode.set(Array.isArray(periode) && periode.length ? periode as Date[] : null);
     this.page.set(0);
@@ -598,11 +598,10 @@ export class HistoryTableComponent {
     this.feedShown.set(FEED_PAGE);
   }
 
-  /** Un select de `daf-filter` vaut `string[]` en interne et un scalaire à l'émission. */
-  private asFilterValue(r: FilterResult, key: string): string {
-    const v = r[key];
-    if (Array.isArray(v)) return (v[0] as string) ?? '';
-    return typeof v === 'string' ? v : '';
+  /** Valeur(s) d'un multiselect de `daf-filter` (tableau, valeur seule ou vide) → liste. */
+  private many(v: unknown): string[] {
+    if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+    return v == null || v === '' ? [] : [String(v)];
   }
 
   // ── Tri et pagination (côté client, sur TOUTES les lignes filtrées) ──────
@@ -668,8 +667,8 @@ export class HistoryTableComponent {
     const from = periode?.length ? toIsoDay(periode[0]) : null;
     const to   = periode?.length ? toIsoDay(periode[1] ?? periode[0]) : null;
     return this.views().filter(v => {
-      if (cat && v.entry.category !== cat) return false;
-      if (ev && v.entry.eventType !== ev) return false;
+      if (cat.length && !cat.includes(v.entry.category)) return false;
+      if (ev.length && !ev.includes(v.entry.eventType)) return false;
       if (from && to) {
         const day = toIsoDay(new Date(v.entry.performedAt));
         if (day < from || day > to) return false;
@@ -774,8 +773,9 @@ export class HistoryTableComponent {
     });
   }
 
+  /** Pastille du fil : une seule catégorie (ou toutes avec ''). */
   setCategory(code: string): void {
-    this.category.set(code);
+    this.category.set(code ? [code] : []);
     this.feedShown.set(FEED_PAGE);
   }
 

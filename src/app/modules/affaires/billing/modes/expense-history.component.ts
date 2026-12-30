@@ -35,6 +35,12 @@ function toIsoDay(d: Date): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+/** Valeurs d'un multiselect (`string[]`) ; tolère un scalaire (ancien select). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v ? [v] : [];
+}
+
 /**
  * Historique des frais remboursables d'une affaire — l'onglet « Frais » de la fiche.
  *
@@ -135,10 +141,10 @@ export class ExpenseHistoryComponent implements OnInit {
   readonly loading = signal(false);
 
   readonly search = signal('');
-  /** Statut du frais (EN_ATTENTE, VALIDE…) — '' = tous. */
-  readonly statut = signal('');
-  /** Catégorie de frais (`expenseCategoryId` en chaîne) — '' = toutes. */
-  readonly categorie = signal('');
+  /** Statuts du frais (EN_ATTENTE, VALIDE…) — [] = tous. */
+  readonly statut = signal<string[]>([]);
+  /** Catégories de frais (`expenseCategoryId` en chaîne) — [] = toutes. */
+  readonly categorie = signal<string[]>([]);
   /** Période sur `expenseDate` : 1 date = un seul jour, 2 dates = plage incluse. */
   readonly periode = signal<Date[] | null>(null);
   /** Ne garder que les frais saisis sans justificatif — ceux qu'un valideur relance. */
@@ -217,7 +223,7 @@ export class ExpenseHistoryComponent implements OnInit {
       {
         name: 'statut',
         label: t('COL_STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('ALL'),
         options: Object.keys(EXPENSE_STATUT_BADGE).map(code => ({
           value: code,
@@ -227,7 +233,7 @@ export class ExpenseHistoryComponent implements OnInit {
       {
         name: 'categorie',
         label: t('COL_CATEGORY'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('ALL_CATEGORIES'),
         searchable: true,
         options: this.categoryOptions(),
@@ -260,8 +266,8 @@ export class ExpenseHistoryComponent implements OnInit {
       triggerLabel: this.translate.instant('AFFAIRES.EXPENSES.HISTORY.FILTERS'),
       // Seedé une fois, dans la forme interne du panneau — un select y est un string[].
       initialValues: {
-        statut:           this.statut()    ? [this.statut()]    : [],
-        categorie:        this.categorie() ? [this.categorie()] : [],
+        statut:           this.statut(),
+        categorie:        this.categorie(),
         periode:          this.periode(),
         sansJustificatif: this.sansJustificatif(),
         showDeleted:      this.showDeleted(),
@@ -270,8 +276,8 @@ export class ExpenseHistoryComponent implements OnInit {
   });
 
   onFilter(r: FilterResult): void {
-    this.statut.set((r['statut'] as string | null) ?? '');
-    this.categorie.set((r['categorie'] as string | null) ?? '');
+    this.statut.set(many(r['statut']));
+    this.categorie.set(many(r['categorie']));
     const periode = r['periode'];
     this.periode.set(Array.isArray(periode) && periode.length ? periode as Date[] : null);
     this.sansJustificatif.set(r['sansJustificatif'] === true);
@@ -320,8 +326,8 @@ export class ExpenseHistoryComponent implements OnInit {
     const sansJustificatif = this.sansJustificatif();
     // Les supprimés (liste vide tant que la case n'est pas cochée) passent par les mêmes filtres.
     return newestFirst([...this.expenses(), ...this.deleted()], e => e.expenseDate, e => e.id).filter(e => {
-      if (st && e.statut !== st) return false;
-      if (catId && String(e.expenseCategoryId) !== catId) return false;
+      if (st.length && !st.includes(e.statut)) return false;
+      if (catId.length && !catId.includes(String(e.expenseCategoryId))) return false;
       if (from && to) {
         // `expenseDate` est un LocalDate ('YYYY-MM-DD') : comparaison de chaînes ISO.
         const day = (e.expenseDate ?? '').slice(0, 10);

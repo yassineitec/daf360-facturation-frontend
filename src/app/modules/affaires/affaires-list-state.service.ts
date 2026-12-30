@@ -5,14 +5,18 @@ import { AffaireSort } from './components/affaires-table-section.component';
 /** Tout ce qui décrit la liste des affaires telle que l'utilisateur l'a laissée. */
 export interface AffairesListState {
   searchText:    string;
-  statut:        string;
-  clientId:      number | null;
+  /**
+   * Filtres à choix multiple (2026-12-30) : listes. Un état sauvé avant porte encore une
+   * valeur simple (`string` / `number | null`) — normalisée à la restauration.
+   */
+  statut:        string | string[];
+  clientId:      number | string | (number | string)[] | null;
   clientName:    string | null;
   paysId:        number | string | null;
-  responsableId: number | null;
-  billingMode:   string;
-  /** Type de client (THIRD_PARTY | INTER_COMPANY) — '' = tous. Absent d'un état sauvé avant. */
-  clientType?:   string;
+  responsableId: number | string | (number | string)[] | null;
+  billingMode:   string | string[];
+  /** Type de client (THIRD_PARTY | INTER_COMPANY) — vide = tous. Absent d'un état sauvé avant. */
+  clientType?:   string | string[];
   dateDebut:     Date[] | null;
   /** Période WIP choisie dans le panneau. Absente d'un état sauvé avant. */
   wipPeriode?:   Date[] | null;

@@ -18,6 +18,7 @@ import { FinancePaths } from '../../../core/finance-paths';
 import { InvoicesCardsSectionComponent } from './invoices-cards-section.component';
 import { InvoicesTableSectionComponent } from './invoices-table-section.component';
 import { PaymentModalComponent } from '../payment-modal.component';
+import { fetchAllPages } from '../../../shared/fetch-all-pages.util';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
@@ -36,6 +37,17 @@ import { HeaderPaysService } from '../../../core/header-pays.service';
 import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 
 /** Guide de la page — chaque `target` est un `data-guide` du gabarit. */
+/** Valeur d'un filtre à choix multiple (ou ancien état mono-valeur) → liste propre, sans vides. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v !== '' ? [v] : [];
+}
+
+/** Ids numériques d'un choix multiple (valeurs illisibles écartées). */
+function ids(v: string[]): number[] {
+  return v.map(x => +x).filter(n => Number.isFinite(n) && n > 0);
+}
+
 const GUIDE_STEPS: GuideStep[] = [
   { icon: 'receipt_long', titleKey: 'GUIDE.INVOICES.INTRO_TITLE',   textKey: 'GUIDE.INVOICES.INTRO_TEXT' },
   { icon: 'add',          titleKey: 'GUIDE.INVOICES.NEW_TITLE',     textKey: 'GUIDE.INVOICES.NEW_TEXT',     target: 'invoices-new' },
@@ -123,15 +135,16 @@ export class InvoiceListComponent implements OnInit {
   loading   = signal(false);
 
   searchText      = signal('');
-  filterStatut    = signal('');
+  /** Statuts cochés ([] = tous) — envoyés au serveur en `statut` répété. */
+  filterStatut    = signal<string[]>([]);
   filterDateRange = signal<Date[] | null>(null);
-  /** Client id as a string ('' = all) — sent server-side as `clientId`. */
-  filterClient    = signal('');
-  /** Type du client (`clientType`, filtre serveur) : THIRD_PARTY (3rd) | INTER_COMPANY
-   *  (Interco) — '' = tous. Même filtre que la liste des affaires. */
-  filterClientType = signal('');
-  /** Affaire id as a string ('' = all) — sent server-side as `affaireId`. */
-  filterAffaire   = signal('');
+  /** Client ids as strings ([] = all) — sent server-side as repeated `clientId`. */
+  filterClient    = signal<string[]>([]);
+  /** Types du client (`clientType` répété, filtre serveur) : THIRD_PARTY (3rd) | INTER_COMPANY
+   *  (Interco) — [] = tous. Même filtre que la liste des affaires. */
+  filterClientType = signal<string[]>([]);
+  /** Affaire ids as strings ([] = all) — sent server-side as repeated `affaireId`. */
+  filterAffaire   = signal<string[]>([]);
   /** Due-date range (1 or 2 days) — sent server-side as `dueFrom` / `dueTo`. */
   filterDueRange  = signal<Date[] | null>(null);
   /** Minimum TTC as typed ('' = no bound) — sent server-side as `minTtc`. */
@@ -191,7 +204,7 @@ export class InvoiceListComponent implements OnInit {
     untracked(() => {
       if (paysId === this.loadedPaysId) return;
       this.loadedPaysId = paysId;
-      if (!this.lockedAffaireId) this.filterAffaire.set('');
+      if (!this.lockedAffaireId) this.filterAffaire.set([]);
       this.currentPage.set(0);
       this.load();
       this.loadAffaireOptions();
@@ -295,7 +308,7 @@ export class InvoiceListComponent implements OnInit {
       {
         name: 'statut',
         label: t('INVOICING.LIST.TABLE.STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('INVOICING.LIST.FILTER.ALL'),
         options: Object.entries(INVOICE_STATUT_CONFIG).map(([value, cfg]) => ({ value, label: t(cfg.label) })),
       },
@@ -308,7 +321,7 @@ export class InvoiceListComponent implements OnInit {
       {
         name: 'client',
         label: t('INVOICING.LIST.TABLE.CLIENT'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('INVOICING.LIST.FILTER.ALL'),
         options: this.clientOptions(),
@@ -316,7 +329,7 @@ export class InvoiceListComponent implements OnInit {
       {
         name: 'clientType',
         label: t('CLIENTS.FORM.CLIENT_TYPE_LABEL'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('INVOICING.LIST.FILTER.ALL'),
         options: [
           { value: 'THIRD_PARTY',   label: t('CLIENTS.FORM.CLIENT_TYPE_THIRD_PARTY') },
@@ -326,7 +339,7 @@ export class InvoiceListComponent implements OnInit {
       {
         name: 'affaire',
         label: t('INVOICING.DETAIL.INFO.AFFAIRE'),
-        type: 'select',
+        type: 'multiselect',
         searchable: true,
         placeholder: t('INVOICING.LIST.FILTER.ALL'),
         options: this.affaireOptions(),
@@ -368,11 +381,11 @@ export class InvoiceListComponent implements OnInit {
       triggerLabel: t('INVOICING.LIST.FILTER.FILTERS'),
       // Seeded once, in the panel's internal shape — a select is a string[] there (§10b).
       initialValues: {
-        statut:  this.filterStatut()  ? [this.filterStatut()]  : [],
+        statut:  this.filterStatut(),
         dates:   this.filterDateRange(),
-        client:  this.filterClient()  ? [this.filterClient()]  : [],
-        clientType: this.filterClientType() ? [this.filterClientType()] : [],
-        affaire: this.filterAffaire() ? [this.filterAffaire()] : [],
+        client:  this.filterClient(),
+        clientType: this.filterClientType(),
+        affaire: this.filterAffaire(),
         overdue:  this.filterOverdue(),
         dueDates: this.filterDueRange(),
         minTtc:   this.filterMinTtc(),
@@ -383,7 +396,7 @@ export class InvoiceListComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.lockedAffaireId) {
-      this.filterAffaire.set(String(this.lockedAffaireId));
+      this.filterAffaire.set([String(this.lockedAffaireId)]);
       // Page d'affaire : vue tableau par défaut (la grille reste au choix).
       this.viewMode.set('list');
       this.affaireSvc.getAffaire(this.lockedAffaireId).subscribe({
@@ -402,8 +415,9 @@ export class InvoiceListComponent implements OnInit {
   /** Options du filtre « Affaire » : les affaires du pays du drapeau (toutes sur « Tous »). */
   private loadAffaireOptions(): void {
     const paysId = this.paysId();
-    this.affaireSvc.getAffaires({ size: 200, paysId }).subscribe({
-      next:  page => { if (paysId === this.paysId()) this.affaires.set(page.content); },
+    // Toutes les pages : la liste déroulante s'arrêtait sinon aux 200 premières affaires.
+    fetchAllPages<AffaireListItem>((page, size) => this.affaireSvc.getAffaires({ page, size, paysId })).subscribe({
+      next:  list => { if (paysId === this.paysId()) this.affaires.set(list); },
       error: () => this.affaires.set([]),
     });
   }
@@ -416,11 +430,12 @@ export class InvoiceListComponent implements OnInit {
     const s = this.listState.restore();
     if (!s) return;
     this.searchText.set(s.searchText);
-    this.filterStatut.set(s.statut);
+    // Anciens états mono-valeur (chaîne) comme nouveaux (listes).
+    this.filterStatut.set(many(s.statut));
     this.filterDateRange.set(s.dateRange);
-    this.filterClient.set(s.client);
-    this.filterClientType.set(s.clientType ?? '');
-    this.filterAffaire.set(s.affaire);
+    this.filterClient.set(many(s.client));
+    this.filterClientType.set(many(s.clientType));
+    this.filterAffaire.set(many(s.affaire));
     this.filterDueRange.set(s.dueRange);
     this.filterMinTtc.set(s.minTtc);
     this.filterMaxTtc.set(s.maxTtc);
@@ -434,8 +449,10 @@ export class InvoiceListComponent implements OnInit {
 /** Libellé de l'affaire filtrée, pour le bandeau (options du filtre, sinon la carte cliquée). */
   private readonly pickedLabel = signal<string | null>(null);
   readonly filteredAffaireLabel = computed(() => {
-    const id = this.filterAffaire();
-    if (!id) return null;
+    // Bandeau seulement pour UNE affaire choisie (plusieurs : le panneau de filtres suffit).
+    const picked = this.filterAffaire();
+    if (picked.length !== 1) return null;
+    const id = picked[0];
     return this.affaireOptions().find(o => o.value === id)?.label ?? this.pickedLabel() ?? `#${id}`;
   });
 
@@ -506,14 +523,15 @@ export class InvoiceListComponent implements OnInit {
   });
 
   private setAffaireFilter(affaire: string | null): void {
-    this.filterAffaire.set(affaire ?? '');
+    this.filterAffaire.set(affaire ? [affaire] : []);
     this.currentPage.set(0);
     this.toolbarKey.update(k => k + 1);
     this.load();
   }
 
   openAffaire(): void {
-    if (this.filterAffaire()) this.router.navigate(this.paths.affaire(this.filterAffaire()));
+    const picked = this.filterAffaire();
+    if (picked.length === 1) this.router.navigate(this.paths.affaire(picked[0]));
   }
 
   /** Entrée ou sortie de la vue « Par affaire » : la source des données change, on recharge. */
@@ -605,10 +623,11 @@ export class InvoiceListComponent implements OnInit {
     const dueRange = this.filterDueRange() ?? [];
     return {
       paysId:    this.paysId(),
-      statut:    this.filterStatut() || null,
-      clientId:  this.filterClient()  ? +this.filterClient()  : null,
-      clientType: this.filterClientType() || null,
-      affaireId: this.filterAffaire() ? +this.filterAffaire() : null,
+      // Choix multiples : listes, envoyées en paramètres répétés ([] = pas de filtre).
+      statut:    this.filterStatut(),
+      clientId:  ids(this.filterClient()),
+      clientType: this.filterClientType(),
+      affaireId: ids(this.filterAffaire()),
       // A single picked day is a one-day range.
       from:      toIsoDate(range[0]),
       to:        toIsoDate(range[1] ?? range[0]),
@@ -628,8 +647,18 @@ export class InvoiceListComponent implements OnInit {
   exportExcel(): void {
     if (!this.totalElements()) return;
     this.exportSvc.download(
-      this.exportSvc.invoices(this.currentFilter()),
+      this.exportSvc.invoices(this.exportFilter()),
       `Factures_${toIsoDay(new Date())}.xlsx`, this.exporting);
+  }
+
+  /** Filtres de l'écran au format de l'export : les choix multiples dans leurs listes. */
+  private exportFilter() {
+    const { statut, clientId, clientType, affaireId, ...rest } = this.currentFilter();
+    return {
+      ...rest,
+      statut: null, clientId: null, clientType: null, affaireId: null,
+      statuts: statut, clientIds: clientId, clientTypes: clientType, affaireIds: affaireId,
+    };
   }
 
   /** Nouveau tri d'en-tête → retour à la première page, triée par le serveur. */
@@ -646,14 +675,14 @@ export class InvoiceListComponent implements OnInit {
   }
 
   applyFilters(result: FilterResult): void {
-    this.filterStatut.set((result['statut'] as string | null) ?? '');
+    this.filterStatut.set(many(result['statut']));
     const dates = result['dates'];
     this.filterDateRange.set(Array.isArray(dates) && dates.length ? (dates as Date[]) : null);
-    this.filterClient.set((result['client'] as string | null) ?? '');
-    this.filterClientType.set((result['clientType'] as string | null) ?? '');
+    this.filterClient.set(many(result['client']));
+    this.filterClientType.set(many(result['clientType']));
     this.filterAffaire.set(this.lockedAffaireId
-      ? String(this.lockedAffaireId)
-      : ((result['affaire'] as string | null) ?? ''));
+      ? [String(this.lockedAffaireId)]
+      : many(result['affaire']));
     this.filterOverdue.set(result['overdue'] === true);
     const dueDates = result['dueDates'];
     this.filterDueRange.set(Array.isArray(dueDates) && dueDates.length ? (dueDates as Date[]) : null);

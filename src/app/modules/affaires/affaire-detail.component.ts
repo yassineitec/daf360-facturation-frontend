@@ -1002,7 +1002,7 @@ export class AffaireDetailComponent implements OnInit {
 
   // Filtres de tableaux
   tsSearch      = signal('');
-  tsStatut      = signal('');
+  tsStatut      = signal<string[]>([]);
   /** Jour ou plage [début, fin] de création du TS (`createdAt`), ou null. */
   tsCreatedRange = signal<Date[] | null>(null);
   /** Montant estimé minimum, saisi en texte ('' = pas de borne). */
@@ -1012,15 +1012,15 @@ export class AffaireDetailComponent implements OnInit {
   /** Ajoute au tableau les TS supprimés (badge « Supprimé », colonne « Supprimé le »). */
   tsShowDeleted = signal(false);
   invoiceSearch = signal('');
-  invoiceStatut = signal('');
-  /** Type de facture (`invoiceType`), '' = tous. */
-  invoiceType   = signal('');
+  invoiceStatut = signal<string[]>([]);
+  /** Types de facture (`invoiceType`), [] = tous. */
+  invoiceType   = signal<string[]>([]);
   /** Jour ou plage [début, fin] d'émission (`dateEmission`), ou null. */
   invoiceEmittedRange = signal<Date[] | null>(null);
   /** Échéance dépassée et facture non soldée (hors SETTLED_INVOICE_STATUTS). */
   invoiceOverdueOnly = signal(false);
   paymentSearch = signal('');
-  paymentMethod = signal('');
+  paymentMethod = signal<string[]>([]);
   /** Jour ou plage [début, fin] de règlement (`paymentDate`), ou null. */
   paymentDateRange = signal<Date[] | null>(null);
   /** Montant réglé minimum, saisi en texte ('' = pas de borne). */
@@ -3184,7 +3184,7 @@ export class AffaireDetailComponent implements OnInit {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.DETAIL.INVOICES.STATUS'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.tsList().map(ts => ts.statut))].sort()
         .map(value => ({ value, label: this.enumText('TS_STATUT', value) })),
     }, {
@@ -3214,13 +3214,13 @@ export class AffaireDetailComponent implements OnInit {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.DETAIL.INVOICES.STATUS'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.invoices().map(i => i.statut).filter((s): s is string => !!s))]
         .sort().map(value => ({ value, label: this.enumText('INVOICE_STATUT', value) })),
     }, {
       name:    'type',
       label:   t('AFFAIRES.DETAIL.INVOICES.TYPE'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.invoices().map(i => this.invoiceTypeKey(i)).filter((s): s is string => !!s))]
         .sort().map(value => ({ value, label: this.invoiceTypeText(value) })),
     }, {
@@ -3244,7 +3244,7 @@ export class AffaireDetailComponent implements OnInit {
     return [{
       name:    'method',
       label:   t('AFFAIRES.DETAIL.PAYMENTS.METHOD'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.payments().map(p => p.paymentMethod).filter((m): m is string => !!m))]
         .sort().map(value => ({ value, label: this.enumText('PAYMENT_METHOD', value) })),
     }, {
@@ -3275,7 +3275,7 @@ export class AffaireDetailComponent implements OnInit {
   readonly tsFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
     ...this.filterConfig(),
     initialValues: {
-      statut:       this.tsStatut() ? [this.tsStatut()] : [],
+      statut:       this.tsStatut(),
       createdRange: this.tsCreatedRange(),
       amountMin:    this.tsAmountMin(),
       amountMax:    this.tsAmountMax(),
@@ -3286,8 +3286,8 @@ export class AffaireDetailComponent implements OnInit {
   readonly invoiceFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
     ...this.filterConfig(),
     initialValues: {
-      statut:       this.invoiceStatut() ? [this.invoiceStatut()] : [],
-      type:         this.invoiceType()   ? [this.invoiceType()]   : [],
+      statut:       this.invoiceStatut(),
+      type:         this.invoiceType(),
       emittedRange: this.invoiceEmittedRange(),
       overdueOnly:  this.invoiceOverdueOnly(),
       showDeleted:  this.invoiceShowDeleted(),
@@ -3297,7 +3297,7 @@ export class AffaireDetailComponent implements OnInit {
   readonly paymentFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
     ...this.filterConfig(),
     initialValues: {
-      method:    this.paymentMethod() ? [this.paymentMethod()] : [],
+      method:    this.paymentMethod(),
       dateRange: this.paymentDateRange(),
       amountMin: this.paymentAmountMin(),
       amountMax: this.paymentAmountMax(),
@@ -3305,11 +3305,18 @@ export class AffaireDetailComponent implements OnInit {
     },
   }));
 
-  /** `daf-filter` renders a select as `string[]` internally and emits a scalar — normalise both. */
+  /** `daf-filter` renders a select as `string[]` internally and emits a scalar — normalise both.
+   *  Encore utilisé par les filtres à choix unique du graphique (période, granularité, vue). */
   asFilterValue(result: FilterResult, key: string): string {
     const v = result[key];
     if (Array.isArray(v)) return (v[0] as string) ?? '';
     return typeof v === 'string' ? v : '';
+  }
+
+  /** Valeurs d'un filtre multiselect (`string[]`) ; tolère un scalaire (ancien select). */
+  private many(v: unknown): string[] {
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+    return typeof v === 'string' && v ? [v] : [];
   }
 
   /** `daterange` émet Date[] (1 ou 2 dates) ; tout le reste → null. */
@@ -3325,7 +3332,7 @@ export class AffaireDetailComponent implements OnInit {
 
   // Listes chargées en entier (pas de pagination) : filtrage client, aucune page à remettre à 0.
   onTsFilterApply(result: FilterResult): void {
-    this.tsStatut.set(this.asFilterValue(result, 'statut'));
+    this.tsStatut.set(this.many(result['statut']));
     this.tsCreatedRange.set(this.asDateRange(result, 'createdRange'));
     this.tsAmountMin.set(this.asText(result, 'amountMin'));
     this.tsAmountMax.set(this.asText(result, 'amountMax'));
@@ -3337,7 +3344,7 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   onTsFilterReset(): void {
-    this.tsStatut.set('');
+    this.tsStatut.set([]);
     this.tsCreatedRange.set(null);
     this.tsAmountMin.set('');
     this.tsAmountMax.set('');
@@ -3348,8 +3355,8 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   onInvoiceFilterApply(result: FilterResult): void {
-    this.invoiceStatut.set(this.asFilterValue(result, 'statut'));
-    this.invoiceType.set(this.asFilterValue(result, 'type'));
+    this.invoiceStatut.set(this.many(result['statut']));
+    this.invoiceType.set(this.many(result['type']));
     this.invoiceEmittedRange.set(this.asDateRange(result, 'emittedRange'));
     this.invoiceOverdueOnly.set(result['overdueOnly'] === true);
     const showDeleted = result['showDeleted'] === true;
@@ -3360,8 +3367,8 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   onInvoiceFilterReset(): void {
-    this.invoiceStatut.set('');
-    this.invoiceType.set('');
+    this.invoiceStatut.set([]);
+    this.invoiceType.set([]);
     this.invoiceEmittedRange.set(null);
     this.invoiceOverdueOnly.set(false);
     if (this.invoiceShowDeleted()) {
@@ -3371,7 +3378,7 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   onPaymentFilterApply(result: FilterResult): void {
-    this.paymentMethod.set(this.asFilterValue(result, 'method'));
+    this.paymentMethod.set(this.many(result['method']));
     this.paymentDateRange.set(this.asDateRange(result, 'dateRange'));
     this.paymentAmountMin.set(this.asText(result, 'amountMin'));
     this.paymentAmountMax.set(this.asText(result, 'amountMax'));
@@ -3383,7 +3390,7 @@ export class AffaireDetailComponent implements OnInit {
   }
 
   onPaymentFilterReset(): void {
-    this.paymentMethod.set('');
+    this.paymentMethod.set([]);
     this.paymentDateRange.set(null);
     this.paymentAmountMin.set('');
     this.paymentAmountMax.set('');
@@ -3402,7 +3409,7 @@ export class AffaireDetailComponent implements OnInit {
     const min = parseAmount(this.tsAmountMin()), max = parseAmount(this.tsAmountMax());
     // Les supprimés (liste vide tant que la case n'est pas cochée) passent par les mêmes filtres.
     return newestFirst([...this.tsList(), ...this.tsDeletedList()].filter(t =>
-      (!statut || t.statut === statut) &&
+      (statut.length === 0 || statut.includes(t.statut)) &&
       inDayRange(t.createdAt, range) &&
       inAmountRange(t.montantEstime, min, max) &&
       (!q || `${t.referenceTs} ${t.intitule} ${this.tsResponsablesText(t)}`.toLowerCase().includes(q))),
@@ -3429,8 +3436,8 @@ export class AffaireDetailComponent implements OnInit {
     const overdueOnly = this.invoiceOverdueOnly(), today = toIsoDay(new Date());
     // Les brouillons supprimés (liste vide tant que la case n'est pas cochée) suivent les autres.
     return newestFirst([...this.invoices(), ...this.invoiceDeletedList()].filter(i =>
-      (!statut || i.statut === statut) &&
-      (!type || this.invoiceTypeKey(i) === type) &&
+      (statut.length === 0 || (!!i.statut && statut.includes(i.statut))) &&
+      (type.length === 0 || type.includes(this.invoiceTypeKey(i) ?? '')) &&
       inDayRange(i.dateEmission, range) &&
       // Même règle que les échéances de la vue d'ensemble : échéance passée, pas soldée.
       (!overdueOnly || (!!i.dateEcheance && i.dateEcheance.slice(0, 10) < today
@@ -3446,7 +3453,7 @@ export class AffaireDetailComponent implements OnInit {
     const min = parseAmount(this.paymentAmountMin()), max = parseAmount(this.paymentAmountMax());
     // Les paiements supprimés (liste vide tant que la case n'est pas cochée) suivent les autres.
     return newestFirst([...this.payments(), ...this.paymentDeletedList()].filter(p =>
-      (!method || p.paymentMethod === method) &&
+      (method.length === 0 || (!!p.paymentMethod && method.includes(p.paymentMethod))) &&
       inDayRange(p.paymentDate, range) &&
       inAmountRange(p.amountLocal, min, max) &&
       (!q || `${p.invoiceNumber ?? ''} ${p.bankReference ?? ''}`.toLowerCase().includes(q))),

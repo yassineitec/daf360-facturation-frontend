@@ -431,7 +431,7 @@ export class WipHoursPickerComponent implements OnChanges {
     const t = (k: string) => this.translate.instant('AFFAIRES.WIP.PICK.' + k);
     const rows = this.entryRows();
     const select = (name: string, label: string): FilterField => ({
-      name, label, type: 'select',
+      name, label, type: 'multiselect',
       options: [...new Set(rows.map(r => String(r[name] ?? '—')))].sort((a, b) => a.localeCompare(b))
         .map(v => ({ value: v, label: v })),
     });
@@ -462,10 +462,11 @@ export class WipHoursPickerComponent implements OnChanges {
     const num = (k: string) => { const s = text(k).replace(',', '.').trim(); const n = Number(s); return s && Number.isFinite(n) ? n : null; };
     const min = num('hoursMin'), max = num('hoursMax');
     const etat = text('etat');
+    const list = (k: string): string[] => { const v = f[k]; return Array.isArray(v) ? v.map(String) : typeof v === 'string' && v ? [v] : []; };
     const selects = ['collaborateur', 'document', 'discipline', 'wbs', 'tache', 'categorie', 'type'];
     const rows = this.entryRows().filter(r => {
       const e = r['_entry'] as ShownEntry;
-      for (const k of selects) { const v = text(k); if (v && String(r[k] ?? '—') !== v) return false; }
+      for (const k of selects) { const vals = list(k); if (vals.length && !vals.includes(String(r[k] ?? '—'))) return false; }
       if (range && (e.date.slice(0, 10) < range[0] || e.date.slice(0, 10) > range[1])) return false;
       if (min != null && e.hours < min) return false;
       if (max != null && e.hours > max) return false;

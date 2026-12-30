@@ -70,8 +70,8 @@
         "COST": "Dépenses",
         "COST_OVERVIEW": "Gestion des dépenses",
         "COST_LINES": "Gestion des dépenses",
-        "COST_APPROVAL": "Validation des dépenses",
-        "BILLING_APPROVAL": "Validation",
+        "COST_APPROVAL": "En attente de validation",
+        "BILLING_APPROVAL": "En attente de validation",
         "BILLING_ACTIVITIES": "Activités",
         "EMPLOYEE_COST": "Coûts collaborateurs",
         "SUPPLIERS": "Fournisseurs",
@@ -80,7 +80,8 @@
         "COST_MISSIONS": "Missions",
         "SALARY_ADVANCES": "Avances sur salaire",
         "RATE_COMPUTATIONS": "Barèmes de taux",
-        "ST_APPROVALS": "Sous-traitances à valider"
+        "ST_APPROVALS": "En attente de validation",
+        "SUBCONTRACTING_LIST": "Dossier sous-traitant"
       },
       "SECTION": "FINANCE",
       "MENU": "Menu"
@@ -2067,7 +2068,7 @@
       "NEW_TITLE": "Nouveau fournisseur",
       "NEW_TEXT": "Ouvre l'assistant de création en trois étapes : identification, informations fiscales, coordonnées bancaires.",
       "KPIS_TITLE": "Les indicateurs",
-      "KPIS_TEXT": "Nombre de fournisseurs actifs, ceux qui ont un IBAN (nécessaire pour un virement), ceux qui ont un n° de TVA, et les pays couverts. Ils décrivent tout le référentiel actif de l'entité, pas la page affichée ni la recherche.",
+      "KPIS_TEXT": "Nombre de fournisseurs, ceux qui ont un IBAN (nécessaire pour un virement), ceux qui ont un n° de TVA, et les pays couverts. Ils suivent la recherche et les filtres (statut compris), sur toutes les pages, pas seulement la page affichée.",
       "TOOLBAR_TITLE": "Rechercher et changer de vue",
       "TOOLBAR_TEXT": "La recherche porte sur le nom et le code. « Filtres » : type de fournisseur, présence d'un IBAN ou d'un n° de TVA. La bascule passe des cartes au tableau, triable par en-tête.",
       "STATUS_TITLE": "Fournisseurs désactivés",
@@ -5820,7 +5821,7 @@
       "TOTAL_OTHER_TAX": "Autre taxe : {{name}}",
       "OTHER_TAX": {
         "TITLE": "Autres taxes",
-        "HINT": "Montants saisis librement (sans formule), ajoutés au TTC. Choisissez un type ou écrivez un libellé.",
+        "HINT": "Montants saisis librement (sans formule), ajoutés au TTC. Le libellé est obligatoire, le type est facultatif.",
         "ADD": "Ajouter une taxe",
         "REMOVE": "Supprimer la taxe",
         "TYPE_LABEL": "Type de taxe",
@@ -5828,7 +5829,7 @@
         "LABEL_LABEL": "Libellé",
         "LABEL_PLACEHOLDER": "Ex. TCL, frais de dossier…",
         "AMOUNT_LABEL": "Montant",
-        "INCOMPLETE": "Saisissez un montant différent de zéro et un type ou un libellé."
+        "INCOMPLETE": "Saisissez un libellé et un montant différent de zéro."
       }
     },
     "APPROVAL_QUEUE": {
@@ -8316,7 +8317,7 @@
       "UNLINK_ERROR": "Impossible de retirer l'imputation.",
       "SITUATION_BADGE": "issu d'une situation"
     },
-    "TITLE": "Sous-traitance",
+    "TITLE": "Dossier sous-traitant",
     "ENTITY": "Entité",
     "TABS": {
       "SUBCONTRACTORS": "Sous-traitants",
@@ -8465,7 +8466,7 @@
       "ACTIVE": "Actif",
       "INACTIVE": "Inactif",
       "COUNT": "{{count}} sous-traitant(s)",
-      "NEW": "Nouveau sous-traitant",
+      "NEW": "Nouveau dossier",
       "EXPORT_EXCEL": "Exporter Excel",
       "SELECT_ENTITY": "Sélectionnez une entité pour afficher les sous-traitants.",
       "LOADING": "Chargement…",
@@ -8483,7 +8484,28 @@
         "TABS": {
           "OVERVIEW": "Vue générale",
           "CONTACT": "Contacts",
+          "INVOICES": "Factures",
           "TRACE": "Suivi"
+        },
+        "INVOICES": {
+          "SEARCH_PH": "Rechercher un n° de facture, une affaire, une sous-traitance…",
+          "EMPTY": "Aucune facture déposée par ce sous-traitant.",
+          "NO_MATCH": "Aucune facture ne correspond à la recherche.",
+          "EXPORT": "Exporter les factures (Excel)",
+          "DOWNLOAD": "Télécharger la facture",
+          "OPEN": "Ouvrir la facture",
+          "NO_FILE": "Fichier de facture introuvable.",
+          "MISSING_FX_BANNER": "Taux de change mensuel manquant : montant non converti pour ces factures — {{refs}}.",
+          "PERIOD": "Du {{from}} au {{to}}",
+          "COL": {
+            "NUMERO": "N° facture",
+            "DATE": "Date",
+            "AFFAIRE": "Affaire",
+            "ORDRE": "Sous-traitance",
+            "MONTANT": "Montant facturé",
+            "STATUT": "Statut",
+            "PAIEMENT": "Paiement"
+          }
         },
         "ACTIONS": {
           "TITLE": "Actions",
@@ -8577,6 +8599,9 @@
         "COUNTRIES": "Pays représentés"
       },
       "FILTER_CREATED": "Date de création",
+      "FILTER_AFFAIRE": "Affaire",
+      "FILTER_INVOICE_DATE": "Période (date de facture)",
+      "FILTER_INVOICE_DATE_HINT": "Sous-traitants ayant au moins une facture dans cette période.",
       "FILTER_NO_TAX_ID": "Sans n° fiscal uniquement",
       "CONTACTS": {
         "TITLE": "Personnes à contacter",
@@ -8913,7 +8938,7 @@
       }
     },
     "APPROVALS": {
-      "TITLE": "Sous-traitances à valider",
+      "TITLE": "En attente de validation",
       "EMPTY": "Rien à valider pour le moment.",
       "COL": {
         "AFFAIRE": "Affaire",
@@ -9431,10 +9456,12 @@
       "KPI": {
         "TOTAL": "Fournisseurs",
         "SCOPE_ACTIVE": "actifs uniquement",
+        "SCOPE_INACTIVE": "inactifs uniquement",
+        "SCOPE_ALL": "actifs et inactifs",
         "WITH_IBAN": "Avec IBAN",
         "WITH_TVA": "Avec n° TVA",
         "COUNTRIES": "Pays couverts",
-        "PCT_OF_BASE": "{{pct}} % du référentiel"
+        "PCT_OF_BASE": "{{pct}} % de la liste"
       },
       "CARD": {
         "COUNTRY": "Pays",
@@ -9700,6 +9727,7 @@
       "ST_MATRIX": "Matrice sous-traitance"
     },
     "AUDIT_TRAIL": {
+      "SEARCH_PH": "Rechercher : élément, valeur, auteur…",
       "COL_DATE": "Date",
       "COL_TABLE": "Élément",
       "COL_ACTION": "Action",

@@ -3,6 +3,7 @@ import { Injectable, inject }          from '@angular/core';
 import { HttpClient, HttpParams }        from '@angular/common/http';
 import { Observable, map, catchError, of } from 'rxjs';
 import { environment }                   from '../../../environments/environment';
+import { fetchAllPages }                 from '../../shared/fetch-all-pages.util';
 import {
   SupplierDto, SupplierStatsDto, CreateSupplierRequest, PageResponse, SupplierStatusFilter,
   SupplierExtraFilter,
@@ -42,19 +43,16 @@ export class SupplierService {
   }
 
   /**
-   * Statistiques du référentiel, comptées côté client sur `GET /?paysId=`.
-   *
-   * ⚠️ Cet endpoint ne renvoie **que les fournisseurs actifs**
-   * (`findByPaysIdAndIsActiveTrueOrderByNameAsc`). Compter `isActive` dessus ne pouvait
-   * donc produire que `active === total` et `pendingValidation === 0` : on compte
-   * maintenant ce que la réponse contient réellement — complétude bancaire, complétude
-   * fiscale, couverture géographique.
+   * Statistiques de la liste affichée — complétude bancaire, complétude fiscale, couverture
+   * géographique —, comptées côté client sur TOUTES les pages de `GET /search`, avec la MÊME
+   * recherche, le même statut et les mêmes filtres type / IBAN / TVA que la liste. Avant,
+   * elles lisaient `GET /?paysId=` (actifs seuls, sans recherche) et ne suivaient ni la
+   * recherche ni le statut.
    */
-  getStats(paysId: number | string | null, filter: SupplierExtraFilter = {}): Observable<SupplierStatsDto> {
-    // Mêmes filtres type / IBAN / TVA que la liste : les tuiles suivent le panneau.
-    const base = paysId ? new HttpParams().set('paysId', String(paysId)) : new HttpParams();
-    const p = this.withExtraFilter(base, filter);
-    return this.http.get<SupplierDto[]>(this.base, { params: p }).pipe(
+  getStats(paysId: number | string | null, filter: SupplierExtraFilter = {},
+           search?: string, status?: SupplierStatusFilter): Observable<SupplierStatsDto> {
+    return fetchAllPages<SupplierDto>((page, size) =>
+      this.getSuppliers({ ...filter, paysId, search: search?.trim() || undefined, status, page, size })).pipe(
       map(list => ({
         total:     list.length,
         withIban:  list.filter(s => !!s.iban).length,
@@ -67,7 +65,10 @@ export class SupplierService {
 
   /** Type / IBAN / TVA, communs à `/search` et à `GET /?paysId=` (tuiles). */
   private withExtraFilter(p: HttpParams, f: SupplierExtraFilter): HttpParams {
-    if (f.typeId != null)  p = p.set('typeId',  String(f.typeId));
+    // Types cochés : paramètres RÉPÉTÉS (jamais joints par une virgule).
+    for (const id of f.typeId == null ? [] : Array.isArray(f.typeId) ? f.typeId : [f.typeId]) {
+      p = p.append('typeId', String(id));
+    }
     if (f.hasIban != null) p = p.set('hasIban', String(f.hasIban));
     if (f.hasTva != null)  p = p.set('hasTva',  String(f.hasTva));
     return p;

@@ -94,6 +94,12 @@ const ARCHIVABLE_STATUSES: PlReportStatus[] = ['GROUP_ACCEPTED', 'SUPERSEDED'];
 /** Custom values (« Modifier ») only change while the report is a draft or sent back. */
 const EDITABLE_STATUSES: PlReportStatus[] = ['DRAFT', 'AMENDMENT_REQUESTED'];
 
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
+}
+
 /** Lifecycle order of a period — the Statut column sorts on it. */
 const PERIOD_STATUS_ORDER: PlPeriodStatus[] = ['OPEN', 'CLOSED', 'SUBMITTED', 'APPROVED'];
 
@@ -1060,8 +1066,8 @@ export class ReportingListComponent implements OnInit {
   // ── Search & filters (client-side: the whole pays' periods are already loaded) ──
   searchText         = signal('');
   filterYear         = signal('');
-  filterPeriodStatus = signal('');
-  filterReportStatus = signal('');
+  filterPeriodStatus = signal<string[]>([]);
+  filterReportStatus = signal<string[]>([]);
   /** Archived reports hidden by default (V174). */
   filterArchive      = signal(ARCHIVE_ACTIVE);
 
@@ -1074,11 +1080,11 @@ export class ReportingListComponent implements OnInit {
     return [
       { name: 'year', label: t('REPORTING.FILTER.YEAR'), type: 'select',
         options: [all, ...years.map(y => ({ value: String(y), label: String(y) }))] },
-      { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'select',
-        options: [all, ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
-          .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) }))] },
-      { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'select',
-        options: [all, { value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
+      { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'multiselect',
+        options: (Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
+          .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) })) },
+      { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'multiselect',
+        options: [{ value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
           ...(Object.keys(REPORT_STATUS_VARIANT) as PlReportStatus[])
             .filter(s => s !== 'SUPERSEDED')
             .map(s => ({ value: s, label: t(`REPORTING.REPORT_STATUS.${s}`) }))] },
@@ -1103,8 +1109,8 @@ export class ReportingListComponent implements OnInit {
       // Un `select` attend un `string[]` dans le seed, sinon il se relit vide.
       initialValues: {
         year:         this.filterYear()         ? [this.filterYear()]         : [],
-        periodStatus: this.filterPeriodStatus() ? [this.filterPeriodStatus()] : [],
-        reportStatus: this.filterReportStatus() ? [this.filterReportStatus()] : [],
+        periodStatus: this.filterPeriodStatus(),
+        reportStatus: this.filterReportStatus(),
         archive:      this.filterArchive()      ? [this.filterArchive()]      : [],
       },
     };
@@ -1112,15 +1118,15 @@ export class ReportingListComponent implements OnInit {
 
   applyFilters(result: FilterResult): void {
     this.filterYear.set((result['year'] as string | null) ?? '');
-    this.filterPeriodStatus.set((result['periodStatus'] as string | null) ?? '');
-    this.filterReportStatus.set((result['reportStatus'] as string | null) ?? '');
+    this.filterPeriodStatus.set(many(result['periodStatus']));
+    this.filterReportStatus.set(many(result['reportStatus']));
     this.filterArchive.set((result['archive'] as string | null) ?? ARCHIVE_ACTIVE);
   }
 
   resetFilters(): void {
     this.filterYear.set('');
-    this.filterPeriodStatus.set('');
-    this.filterReportStatus.set('');
+    this.filterPeriodStatus.set([]);
+    this.filterReportStatus.set([]);
     this.filterArchive.set(ARCHIVE_ACTIVE);
   }
 
@@ -1136,14 +1142,15 @@ export class ReportingListComponent implements OnInit {
       // Closed months, plus the open ones that have a report (2026-12-30: otherwise that report could
       // be neither opened nor deleted). Open months never count in the KPIs and charts (hasFigures).
       if (p.status === 'OPEN' && !this.currentReportFor(p.id)) return false;
-      if (status && p.status !== status) return false;
+      if (status.length && !status.includes(p.status)) return false;
       if (archive !== ARCHIVE_ALL) {
         const archived = !!this.currentReportFor(p.id)?.archivedAt;
         if (archive === ARCHIVE_ONLY ? !archived : archived) return false;
       }
-      if (report) {
+      if (report.length) {
         const current = this.currentReportFor(p.id);
-        if (report === NO_REPORT_FILTER ? current != null : current?.status !== report) return false;
+        const hit = report.some(r => r === NO_REPORT_FILTER ? current == null : current?.status === r);
+        if (!hit) return false;
       }
       return !q || this.periodLabel(p).toLowerCase().includes(q);
     });

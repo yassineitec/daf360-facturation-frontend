@@ -93,6 +93,8 @@
           [columns]="columns()"
           [rows]="tableRows()"
           [config]="config()"
+          (sortChange)="onSortChange($event.key, $event.dir)"
+          (resetClick)="onSortChange('', null)"
           (rowClick)="open(raw($any($event)))">
 
           <ng-template dafCell="affaire" let-row>

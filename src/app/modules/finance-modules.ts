@@ -118,7 +118,7 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
       {
         id: 'billing-approval',
         route: 'billing/approval',
-        icon: 'fact_check',
+        icon: 'hourglass_empty',
         tone: 'tertiary',
         labelKey: 'FACTURATION.layout.NAV.BILLING_APPROVAL',
       },
@@ -163,7 +163,7 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
       {
         id: 'cost-approval',
         route: 'cost/approval',
-        icon: 'price_check',
+        icon: 'hourglass_empty',
         tone: 'warning',
         labelKey: 'FACTURATION.layout.NAV.COST_APPROVAL',
         // « Missions » et « Avances sur salaire » ne sont plus dans la barre : ce sont des
@@ -191,7 +191,7 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
   {
     id: 'suppliers',
     route: 'suppliers',
-    icon: 'storefront',
+    icon: 'local_shipping',
     tone: 'secondary',
     labelKey: 'FACTURATION.layout.NAV.SUPPLIERS',
     descKey: 'HOME.MODULES.SUPPLIERS.DESC',
@@ -202,7 +202,9 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
   {
     id: 'tresorerie',
     route: 'tresorerie',
-    icon: 'account_balance_wallet',
+    // Icône propre au front (maison + pièce $), dessinée par CustomIconsDirective :
+    // Material Symbols n'en a pas d'équivalent.
+    icon: 'fact_treasury_house',
     tone: 'primary',
     labelKey: 'FACTURATION.layout.NAV.TREASURY',
     descKey: 'HOME.MODULES.TREASURY.DESC',
@@ -212,7 +214,7 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
   {
     id: 'subcontracting',
     route: 'subcontracting',
-    icon: 'group',
+    icon: 'handshake',
     tone: 'teal',
     labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING',
     descKey: 'HOME.MODULES.SUBCONTRACTING.DESC',
@@ -220,14 +222,14 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
       {
         id: 'subcontracting-list',
         route: 'subcontracting',
-        icon: 'group',
+        icon: 'contract',
         tone: 'teal',
-        labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING',
+        labelKey: 'FACTURATION.layout.NAV.SUBCONTRACTING_LIST',
       },
       {
         id: 'subcontracting-approvals',
         route: 'subcontracting/a-valider',
-        icon: 'task_alt',
+        icon: 'hourglass_empty',
         tone: 'teal',
         labelKey: 'FACTURATION.layout.NAV.ST_APPROVALS',
         descKey: 'HOME.MODULES.ST_APPROVALS.DESC',
@@ -238,7 +240,7 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
   {
     id: 'reporting',
     route: 'reporting',
-    icon: 'bar_chart',
+    icon: 'query_stats',
     tone: 'primary',
     labelKey: 'FACTURATION.layout.NAV.REPORTING',
     descKey: 'HOME.MODULES.REPORTING.DESC',
@@ -246,7 +248,7 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
   {
     id: 'admin',
     route: 'admin',
-    icon: 'admin_panel_settings',
+    icon: 'settings',
     tone: 'secondary',
     labelKey: 'FACTURATION.layout.NAV.ADMIN',
     descKey: 'HOME.MODULES.ADMIN.DESC',

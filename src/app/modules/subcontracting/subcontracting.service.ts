@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   SousTraitantDto, OSTDto, CoutSTDto, MarginDto,
   LinkableCostInvoiceDto, CostInvoiceOstLinkDto, OstCandidateDto,
-  CreateSousTraitantRequest, CreateCoutSTRequest, OstListDto,
+  CreateSousTraitantRequest, CreateCoutSTRequest, OstListDto, StFiltreIndexDto,
 } from './subcontracting.model';
 
 @Injectable({ providedIn: 'root' })
@@ -15,10 +15,18 @@ export class SubcontractingService {
 
   // ── Sous-traitants ─────────────────────────────────────────────────────
 
-  /** `paysId` : un id finance, ou plusieurs (`178,63`) ; null = tout le périmètre du rôle. */
-  listSousTraitants(paysId: number | string | null): Observable<SousTraitantDto[]> {
-    const params = paysId ? new HttpParams().set('paysId', String(paysId)) : new HttpParams();
+  /** `paysId` : un id finance, ou plusieurs (`178,63`) ; null = tout le périmètre du rôle.
+   *  `includeInactive` : désactivés compris (liste avec filtre « Inactif », fiche d'un inactif). */
+  listSousTraitants(paysId: number | string | null, includeInactive = false): Observable<SousTraitantDto[]> {
+    let params = paysId ? new HttpParams().set('paysId', String(paysId)) : new HttpParams();
+    if (includeInactive) params = params.set('includeInactive', 'true');
     return this.http.get<SousTraitantDto[]>(`${this.base}/sous-traitants`, { params });
+  }
+
+  /** Filtres Affaire / Période de facture de l'onglet Sous-traitants (mêmes drapeaux que la liste). */
+  filtreIndex(paysId: number | string | null): Observable<StFiltreIndexDto[]> {
+    const params = paysId ? new HttpParams().set('paysId', String(paysId)) : new HttpParams();
+    return this.http.get<StFiltreIndexDto[]>(`${this.base}/sous-traitants/filtres`, { params });
   }
 
   // Affaire-scoped: pays is resolved server-side, so no pays param is sent and

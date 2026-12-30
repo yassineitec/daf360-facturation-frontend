@@ -219,6 +219,114 @@
             </daf-section-card>
           }
 
+          <!-- ── Factures : déposées sur les situations de ses sous-traitances ; recherche
+               locale + export Excel des lignes affichées (généré par le serveur). ── -->
+          @if (activeTab() === 'factures') {
+            @if (facturesMissingFx().length) {
+              <p class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-body-sm text-warning" role="status">
+                <span class="material-symbols-outlined text-[18px]">currency_exchange</span>
+                {{ 'SUBCONTRACTING.ST.DETAIL.INVOICES.MISSING_FX_BANNER' | translate: { refs: facturesMissingFx().join(', ') } }}
+              </p>
+            }
+            @if (facturesApprox()) {
+              <p class="flex items-center gap-1.5 text-[11px] text-warning">
+                <span class="material-symbols-outlined text-[14px]">info</span>
+                {{ 'SUBCONTRACTING.SYN.APPROX' | translate }}
+              </p>
+            }
+            <daf-search-toolbar
+              [placeholder]="'SUBCONTRACTING.ST.DETAIL.INVOICES.SEARCH_PH' | translate"
+              [value]="facturesSearch()"
+              [debounce]="200"
+              (valueChange)="facturesSearch.set($event)"
+              [table]="facturesTable() ?? null">
+              <app-excel-export-button [title]="'SUBCONTRACTING.ST.DETAIL.INVOICES.EXPORT' | translate"
+                [disabled]="!facturesRows().length"
+                [loading]="exportingFactures()"
+                (pressed)="exportFactures()" />
+            </daf-search-toolbar>
+
+            <daf-data-table
+              [columns]="facturesColumns()"
+              [rows]="facturesRows()"
+              [config]="facturesConfig()">
+
+              <!-- N° de facture : lien (même style que la colonne « Facture » du WIP) qui ouvre
+                   le fichier joint dans un nouvel onglet ; texte simple sans fichier. -->
+              <ng-template dafCell="numero" let-row>
+                <div class="flex flex-col items-start">
+                  @if (row['fileName']) {
+                    <a class="text-[12px] font-semibold uppercase tracking-wider text-outline underline cursor-pointer whitespace-nowrap"
+                       role="link" tabindex="0"
+                       [title]="'SUBCONTRACTING.ST.DETAIL.INVOICES.OPEN' | translate"
+                       (click)="$event.stopPropagation(); openFacture(row)"
+                       (keydown.enter)="openFacture(row)">{{ row['numeroTxt'] }}</a>
+                  } @else {
+                    <span class="font-bold text-on-surface">{{ row['numeroTxt'] }}</span>
+                  }
+                  @if (row['fileName']) {
+                    <span class="flex items-center gap-1 text-[11px] text-on-surface-variant">
+                      <span class="material-symbols-outlined text-[13px]">attach_file</span>{{ row['fileName'] }}
+                    </span>
+                  }
+                </div>
+              </ng-template>
+
+              <ng-template dafCell="date" let-row>
+                <span class="text-on-surface">{{ row['dateTxt'] }}</span>
+              </ng-template>
+
+              <ng-template dafCell="affaire" let-row>
+                <div class="flex flex-col">
+                  <span class="font-bold text-on-surface">{{ row['affaireRef'] }}</span>
+                  @if (row['affaireLib']) {
+                    <span class="text-[11px] text-on-surface-variant">{{ row['affaireLib'] }}</span>
+                  }
+                </div>
+              </ng-template>
+
+              <ng-template dafCell="ordre" let-row>
+                <div class="flex flex-col">
+                  <span class="font-semibold text-on-surface">{{ row['ordreRef'] }}</span>
+                  @if (row['period']) {
+                    <span class="text-[11px] text-on-surface-variant">{{ row['period'] }}</span>
+                  }
+                </div>
+              </ng-template>
+
+              <ng-template dafCell="montant" let-row>
+                <div class="flex flex-col items-end gap-0.5">
+                  <span class="font-semibold text-on-surface">{{ row['montantTxt'] }}</span>
+                  @if (row['montantOrig']) {
+                    <span class="text-[11px] text-on-surface-variant">{{ row['montantOrig'] }}</span>
+                  }
+                  @if (row['missingFx']) {
+                    <daf-badge [label]="'SUBCONTRACTING.SYN.MISSING_FX' | translate" [options]="{ variant: 'warning', size: 'sm' }" />
+                  }
+                </div>
+              </ng-template>
+
+              <ng-template dafCell="paiement" let-row>
+                @if (row['payeTxt']) {
+                  <div class="flex flex-col">
+                    <span class="text-on-surface">{{ row['payeTxt'] }}</span>
+                    @if (row['payeRef']) {
+                      <span class="text-[11px] text-on-surface-variant">{{ row['payeRef'] }}</span>
+                    }
+                  </div>
+                } @else {
+                  <span class="text-on-surface-variant">—</span>
+                }
+              </ng-template>
+
+              <!-- Menu ⋮ : télécharger le fichier, ouvrir l'affaire. -->
+              <ng-template dafCell="_actions" let-row>
+                <fact-row-actions [items]="factureMenu(row)" (itemClick)="onFactureMenu(row, $event)" />
+              </ng-template>
+
+            </daf-data-table>
+          }
+
           <!-- ── Suivi ── -->
           @if (activeTab() === 'trace') {
             <daf-section-card>

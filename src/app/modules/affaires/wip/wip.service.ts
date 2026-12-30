@@ -137,9 +137,13 @@ export class WipService {
   }
 
   /** Résumé / Détails / Heures par semaine des heures CHOISIES — recalculés côté serveur. */
-  exportTm(affaireId: number, body: RegieSelectionBody, lang: string): Observable<Blob> {
+  /** `userIds` : collaborateurs affichés par le tableau « Détails » (recherche / filtres) ;
+   *  absent = toute la sélection. */
+  exportTm(affaireId: number, body: RegieSelectionBody, lang: string, userIds?: number[] | null): Observable<Blob> {
+    const params: Record<string, string> = { lang };
+    if (userIds?.length) params['userId'] = userIds.join(',');
     return this.http.post(`${this.exportBase(affaireId)}/tm.xlsx`, body, {
-      params: { lang }, responseType: 'blob', withCredentials: true,
+      params, responseType: 'blob', withCredentials: true,
     });
   }
 

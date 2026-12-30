@@ -18,6 +18,12 @@ import {
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
+}
+
 function toIsoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -87,11 +93,19 @@ export class AuditTrailAdminComponent implements OnInit {
   loadError = signal<string | null>(null);
   tableOptions = signal<{ value: string; label: string }[]>([]);
   filter = signal<FilterResult>({});
+  /** Recherche de la barre : envoyée au serveur (`q`), sur tout le journal avant pagination. */
+  searchText = signal('');
 
-  /** Filtres, page et taille gardés en changeant de page Finance. */
+  /** Filtres, recherche, page et taille gardés en changeant de page Finance. */
   private readonly memory = rememberPageState('admin.audit-trail', {
-    filter: this.filter, currentPage: this.currentPage, pageSize: this.pageSize,
+    filter: this.filter, searchText: this.searchText, currentPage: this.currentPage, pageSize: this.pageSize,
   });
+
+  onSearchChange(value: string): void {
+    this.searchText.set(value);
+    this.currentPage.set(0);
+    this.load();
+  }
 
   /** affaire_id -> reference, resolved lazily for whichever ids show up on the current page.
    *  'Affaire #<id>' is shown as a placeholder (and kept) if the lookup 404s -- an unauthorized
@@ -170,7 +184,7 @@ export class AuditTrailAdminComponent implements OnInit {
     const t = (key: string) => this.translate.instant(key);
     return [
       { name: 'changedAt', label: t('ADMIN.AUDIT_TRAIL.COL_DATE'), type: 'daterange' },
-      { name: 'tableName', label: t('ADMIN.AUDIT_TRAIL.COL_TABLE'), type: 'select', searchable: true, options: this.tableOptions() },
+      { name: 'tableName', label: t('ADMIN.AUDIT_TRAIL.COL_TABLE'), type: 'multiselect', searchable: true, options: this.tableOptions() },
       { name: 'changedBy', label: t('ADMIN.AUDIT_TRAIL.COL_ACTOR'), type: 'text' },
     ];
     // Domain isn't filterable server-side (it's a frontend-only grouping over tableName, not a
@@ -183,9 +197,9 @@ export class AuditTrailAdminComponent implements OnInit {
     cancelLabel: this.translate.instant('ADMIN.COMMON.CANCEL'),
     resetLabel: this.translate.instant('ADMIN.AUDIT_TRAIL.FILTER_RESET'),
     align: 'right',
-    // Seed en forme interne : un `select` attend un `string[]` (le filtre est stocké émis).
+    // Seed en forme interne : un `multiselect` attend un `string[]` (ancienne mémoire : valeur seule).
     initialValues: Object.fromEntries(Object.entries(untracked(this.filter)).map(([k, v]) =>
-      [k, k === 'tableName' ? (v == null || v === '' ? [] : Array.isArray(v) ? v : [String(v)]) : v])),
+      [k, k === 'tableName' ? many(v) : v])),
   }));
 
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.totalElements() / this.pageSize())));
@@ -313,10 +327,11 @@ export class AuditTrailAdminComponent implements OnInit {
     const to = range?.length ? `${toIsoDay(range[range.length - 1])}T23:59:59` : undefined;
 
     this.auditSvc.search({
-      tableName: f['tableName'] as string | undefined,
+      tableName: many(f['tableName']),
       actor: f['changedBy'] as string | undefined,
       from,
       to,
+      q: this.searchText().trim() || undefined,
       page: this.currentPage(),
       size: this.pageSize(),
     }).subscribe({

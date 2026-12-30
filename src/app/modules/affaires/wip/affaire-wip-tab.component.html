@@ -382,8 +382,8 @@
       [search]="tmHistoryCardSearch()" (searchChange)="tmHistoryCardSearch.set($event)"
       [filterFields]="historyFilterFields()" [filterConfig]="tmHistoryCardFilterConfig()"
       (filterApply)="onTmHistoryCardFilterApply($event)"
-      [exportDisabled]="!tmHistory().length" [exportLoading]="exporting() === 'history'"
-      (export)="exportHistoryExcel(tmHistory())"
+      [exportDisabled]="!tmHistoryCardLines().length" [exportLoading]="exporting() === 'history'"
+      (export)="exportHistoryExcel(tmHistoryCardLines())"
       (showAllClick)="openHistoryPage()">
       <ng-template #body let-rows let-ctx="ctx">
         <daf-data-table [columns]="tmHistoryColumns()" [rows]="rows"
@@ -430,11 +430,11 @@
         <div class="daf-modal-fill">
             @if (selectedCollaboratorUserId() === null) {
               <app-wip-tm-detail-table class="daf-modal-grow" [hours]="tmPreview()!.hours"
-                [exportLoading]="exporting() === 'tm'" (exportClick)="exportWipExcel()"
+                [exportLoading]="exporting() === 'tm'" (exportClick)="exportWipExcel(undefined, $event)"
                 (collaboratorSelected)="selectedCollaboratorUserId.set($event)" />
             } @else {
               <app-wip-tm-collaborator-detail class="daf-modal-grow" [hours]="tmPreview()!.hours" [userId]="selectedCollaboratorUserId()!"
-                [exportLoading]="exporting() === 'tm'" (exportClick)="exportWipExcel()"
+                [exportLoading]="exporting() === 'tm'" (exportClick)="exportWipExcel(undefined, [selectedCollaboratorUserId()!])"
                 (back)="selectedCollaboratorUserId.set(null)" />
             }
           </div>
@@ -672,8 +672,8 @@
       [search]="livrableHistoryCardSearch()" (searchChange)="livrableHistoryCardSearch.set($event)"
       [filterFields]="livrableHistoryCardFilterFields()" [filterConfig]="livrableHistoryCardFilterConfig()"
       (filterApply)="onLivrableHistoryCardFilterApply($event)"
-      [exportDisabled]="!livrableHistory().length" [exportLoading]="exporting() === 'livrables'"
-      (export)="exportLivrableHistoryExcel(livrableHistory())"
+      [exportDisabled]="!livrableHistoryCardLines().length" [exportLoading]="exporting() === 'livrables'"
+      (export)="exportLivrableHistoryExcel(livrableHistoryCardLines())"
       (showAllClick)="openHistoryPage()">
       <ng-template #body let-rows let-ctx="ctx">
         <daf-data-table [columns]="livrableHistoryColumns()" [rows]="rows"

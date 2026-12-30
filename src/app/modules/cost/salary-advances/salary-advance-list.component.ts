@@ -228,18 +228,18 @@ export class SalaryAdvanceListComponent implements OnInit {
     const all = t('FACTURATION.ADVANCES.FILTER_ALL');
     return [
       {
-        name: 'status', label: t('FACTURATION.ADVANCES.COL_STATUS'), type: 'select', placeholder: all,
+        name: 'status', label: t('FACTURATION.ADVANCES.COL_STATUS'), type: 'multiselect', placeholder: all,
         options: ADVANCE_STATUSES.map(s => ({ value: s, label: t('FACTURATION.ADVANCES.STATUS.' + s) })),
       },
       {
-        name: 'contract', label: t('FACTURATION.ADVANCES.COL_CONTRACT'), type: 'select', placeholder: all,
+        name: 'contract', label: t('FACTURATION.ADVANCES.COL_CONTRACT'), type: 'multiselect', placeholder: all,
         options: [
           { value: 'TO_SIGN', label: t('FACTURATION.ADVANCES.CONTRACT.TO_SIGN') },
           { value: 'SIGNED',  label: t('FACTURATION.ADVANCES.CONTRACT.SIGNED') },
         ],
       },
       {
-        name: 'currency', label: t('FACTURATION.ADVANCES.COL_CURRENCY'), type: 'select', placeholder: all,
+        name: 'currency', label: t('FACTURATION.ADVANCES.COL_CURRENCY'), type: 'multiselect', placeholder: all,
         options: [...new Set(this.advances().map(a => a.currency))].sort().map(c => ({ value: c, label: c })),
       },
     ];
@@ -256,16 +256,15 @@ export class SalaryAdvanceListComponent implements OnInit {
       resetLabel: t('FACTURATION.ADVANCES.FILTER_RESET'),
       align: 'right',
       // Seed lu une fois : le panneau naît avec les filtres restaurés. Les trois champs sont
-      // des `select`, émis en valeur seule mais attendus en `string[]` dans le seed.
+      // des `multiselect` : `string[]` dans le seed (une valeur seule d'un ancien état est acceptée).
       initialValues: Object.fromEntries(Object.entries(untracked(this.filters))
-        .map(([k, v]) => [k, v == null || v === '' ? [] : Array.isArray(v) ? v : [String(v)]])),
+        .map(([k, v]) => [k, many(v)])),
     };
   });
 
-  private pick(name: string): string {
-    const v = this.filters()[name];
-    if (Array.isArray(v)) return (v[0] as string) ?? '';
-    return typeof v === 'string' ? v : '';
+  /** The values picked in one multi-select ([] = no filter). */
+  private pick(name: string): string[] {
+    return many(this.filters()[name]);
   }
 
   readonly visible = computed(() => {
@@ -275,9 +274,9 @@ export class SalaryAdvanceListComponent implements OnInit {
     const currency = this.pick('currency');
     return this.advances().filter(a =>
       (!q || (a.employeeName ?? '').toLowerCase().includes(q) || ('avs-' + a.id).includes(q))
-      && (!status || a.status === status)
-      && (!contract || a.contractStatus === contract)
-      && (!currency || a.currency === currency));
+      && (status.length === 0 || status.includes(a.status))
+      && (contract.length === 0 || (!!a.contractStatus && contract.includes(a.contractStatus)))
+      && (currency.length === 0 || (!!a.currency && currency.includes(a.currency))));
   });
 
   // ── Table ────────────────────────────────────────────────────────────────
@@ -569,4 +568,10 @@ export class SalaryAdvanceListComponent implements OnInit {
     }
     return this.message(err);
   }
+}
+
+/** A multi-select value (or an older single value, '' / null = none) → the codes kept. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string | number => x != null && x !== '').map(String);
+  return v != null && v !== '' ? [String(v)] : [];
 }

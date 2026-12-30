@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import {
   AvatarCell, BadgeCell, DafCellDirective, DataTableComponent,
-  TableAction, TableColumn, TableConfig, TableRow,
+  SortDirection, TableAction, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { SousTraitantDto } from '../subcontracting.model';
 import { initials } from '../subcontracting-display';
-import { tableTools } from '../../../shared/table-tools';
+import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /**
@@ -27,6 +27,8 @@ import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-acti
       [columns]="columns()"
       [rows]="rows()"
       [config]="config()"
+      (sortChange)="onSortChange($event.key, $event.dir)"
+      (resetClick)="onSortChange('', null)"
       (rowClick)="open.emit($any($event)['_raw'])">
 
       <ng-template dafCell="_actions" let-row>
@@ -43,12 +45,26 @@ export class StTableSectionComponent {
    *  réinitialiser + choix des colonnes à droite de Filtres, au lieu d'au-dessus de la carte. */
   readonly table = viewChild(DataTableComponent);
 
+  /** TOUTE la liste filtrée (pas la page) : le tri porte sur elle, puis la page est découpée. */
   list         = input.required<SousTraitantDto[]>();
+  /** Page affichée (0-based) et taille — la pagination reste à la page parente. */
+  page         = input(0);
+  pageSize     = input(20);
   loading      = input(false);
   emptyMessage = input('');
 
   /** Clic sur la ligne : fiche sous-traitant (subcontracting/:id). */
   readonly open = output<SousTraitantDto>();
+  /** Tri changé : la page parente revient à la première page. */
+  readonly sortChanged = output<TableSort | null>();
+
+  /** Tri d'en-tête, appliqué à toute la liste avant la découpe (la lib ne trie plus : `manualSort`). */
+  readonly sort = signal<TableSort | null>(null);
+
+  onSortChange(key: string, dir: SortDirection): void {
+    this.sort.set(toTableSort({ key, dir }));
+    this.sortChanged.emit(this.sort());
+  }
 
   protected readonly columns = computed<TableColumn[]>(() => {
     this.translate.currentLang();
@@ -67,7 +83,17 @@ export class StTableSectionComponent {
     ];
   });
 
+  /** Lignes de la page : toute la liste triée, PUIS découpée — sinon le tri ne réordonnait
+   *  que les lignes de la page affichée. */
   protected readonly rows = computed<TableRow[]>(() => {
+    const sorted = sortTableRows(this.allRows(), this.columns(), this.sort());
+    const size = this.pageSize();
+    const last = Math.max(0, Math.ceil(sorted.length / size) - 1);
+    const p = Math.min(this.page(), last);
+    return sorted.slice(p * size, (p + 1) * size);
+  });
+
+  private readonly allRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
 
@@ -105,6 +131,7 @@ export class StTableSectionComponent {
     skeletonRows: 6,
     emptyMessage: this.emptyMessage(),
     ...tableTools(this.translate),
+    ...delegatedSort(untracked(this.sort)),
   }));
 
   /** Entrées du menu ⋮ de chaque ligne (ex-`config.actions`) : « Voir la fiche ». */
