@@ -13,12 +13,21 @@ export class PaymentService {
    * KPI de recouvrement d'UN pays. Sans `paysId`, le serveur prend le pays de l'utilisateur :
    * les montants ne s'additionnent pas d'une devise à l'autre, il n'y a donc pas de « tous ».
    */
-  getStats(paysId?: number | null, currency?: string): Observable<PaymentsDashboardStats> {
+  getStats(paysId?: number | null, currency?: string,
+           criteria: Pick<AgingFilter, 'affaireId' | 'clientId' | 'from' | 'to' | 'overdueOnly' | 'search'> = {},
+  ): Observable<PaymentsDashboardStats> {
     let params = new HttpParams();
     if (paysId) params = params.set('paysId', String(paysId));
     // Devise d'affichage : le serveur convertit comme le P&L (créances au taux de fin de mois,
     // encaissements au taux de leur mois).
     if (currency) params = params.set('currency', currency);
+    // Mêmes critères que la balance âgée : les tuiles suivent la liste affichée.
+    if (criteria.affaireId)   params = params.set('affaireId', String(criteria.affaireId));
+    if (criteria.clientId)    params = params.set('clientId',  String(criteria.clientId));
+    if (criteria.from)        params = params.set('from',      criteria.from);
+    if (criteria.to)          params = params.set('to',        criteria.to);
+    if (criteria.overdueOnly) params = params.set('overdueOnly', 'true');
+    if (criteria.search?.trim()) params = params.set('search', criteria.search.trim());
     return this.http.get<PaymentsDashboardStats>(`${this.base}/payments/stats`, { params });
   }
 

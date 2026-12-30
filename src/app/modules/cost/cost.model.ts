@@ -775,6 +775,47 @@ export interface UpdateReglementRequest {
 // ── Costs-by-supplier cards ─────────────────────────────────────────────────────
 
 /**
+ * Filtres de `GET /cost-invoices` et `GET /cost-invoices/summary`, appliqués par le serveur
+ * sur toutes les factures (avant la pagination pour la liste).
+ */
+export interface CostInvoiceListFilter {
+  /** Un id finance, ou plusieurs (`178,63`) ; null = tout le périmètre du rôle. */
+  paysId: number | string | null;
+  status?: string | null;
+  supplierId?: number | null;
+  noSupplier?: boolean;
+  /** Sélection multiple de statuts (s'ajoute à `status`) ; [] = tous. */
+  statuses?: string[];
+  search?: string | null;
+  /** Sélection multiple : une facture passe si une de ses lignes a l'une des catégories. */
+  categoryIds?: number[];
+  /** `yyyy-MM-dd`, bornes incluses sur la date de facture. */
+  dateFrom?: string | null;
+  dateTo?: string | null;
+  /** Bornes incluses sur le TTC en devise locale. */
+  amountMin?: number | null;
+  amountMax?: number | null;
+}
+
+/**
+ * `GET /cost-invoices/summary` — cartes KPI de /finance/cost sur tout le résultat filtré.
+ * Sommes par statut, devise et mois de période (date de facture à défaut), en devise locale :
+ * le front convertit chaque groupe au taux mensuel de son mois.
+ */
+export interface CostInvoiceSummaryDto {
+  total: number;
+  groups: {
+    status: string;
+    currency: string | null;
+    periodYear: number | null;
+    periodMonth: number | null;
+    count: number;
+    netAmountLocal: number;
+    grossAmountLocal: number;
+  }[];
+}
+
+/**
  * `GET /cost-invoices/by-supplier` — one row per distinct supplier for this pays, plus one
  * `supplierId: null` row ("Sans fournisseur") when any invoice has no supplier.
  * Deliberately ALL statuses, not just POSTED like the ledger.

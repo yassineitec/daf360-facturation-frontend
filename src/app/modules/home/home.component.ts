@@ -24,6 +24,7 @@ import { PaysRefDto, paysLabel } from '../affaires/affaire.model';
 import { DisplayCurrencyPipe } from '../../shared/display-currency.pipe';
 import { HOME_MODULES } from '../finance-modules';
 import type { FinanceModuleDef } from '../finance-modules';
+import { CustomIconsDirective } from '../../shared/custom-icons.directive';
 import { PageGuideComponent } from '../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../shared/guide/page-guide.types';
 import { HeaderPaysService } from '../../core/header-pays.service';
@@ -123,7 +124,7 @@ const ACTIVITY_CONFIG: Record<string, { icon: string; tone: string }> = {
   imports: [
     TranslatePipe,
     PageComponent, PageHeaderComponent, MetricCardComponent, CardComponent,
-    DrawerComponent, SkeletonComponent, ButtonComponent, PageGuideComponent,
+    DrawerComponent, SkeletonComponent, ButtonComponent, PageGuideComponent, CustomIconsDirective,
   ],
   // Conversion du P&L : tuiles converties par le serveur (créances au taux de fin du mois en cours,
   // encaissements au taux de leur mois), factures récentes au taux de leur mois d'émission.

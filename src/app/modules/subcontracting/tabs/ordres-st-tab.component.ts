@@ -116,9 +116,10 @@ export class OrdresStTabComponent implements OnInit {
     );
   });
 
-  readonly totalBudget  = computed(() => this.ordres().reduce((s, o) => s + (o.montantBudgetAffaireCcy  ?? 0), 0));
-  readonly totalRealise = computed(() => this.ordres().reduce((s, o) => s + (o.montantRealiseAffaireCcy ?? 0), 0));
-  readonly overrunCount = computed(() => this.ordres().filter(o => isOver(o)).length);
+  // KPI sur les ordres AFFICHÉS : ils suivent le filtre de recherche.
+  readonly totalBudget  = computed(() => this.visibleOrdres().reduce((s, o) => s + (o.montantBudgetAffaireCcy  ?? 0), 0));
+  readonly totalRealise = computed(() => this.visibleOrdres().reduce((s, o) => s + (o.montantRealiseAffaireCcy ?? 0), 0));
+  readonly overrunCount = computed(() => this.visibleOrdres().filter(o => isOver(o)).length);
 
   /** Complete literal Tailwind classes on lib tokens (UI-PLAYBOOK §3/§4). */
   readonly kpiOrders   : MetricCardOptions = { icon: 'assignment', iconColor: 'text-primary',   iconBg: 'bg-primary/10'   };

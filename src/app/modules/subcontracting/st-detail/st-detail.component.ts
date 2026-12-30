@@ -16,12 +16,16 @@ import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
 import { FinancePaths } from '../../../core/finance-paths';
 import { UserStore } from '../../../core/user.store';
+import { ExportService } from '../../../core/export.service';
+import { saveBlob } from '../../../shared/blob-download';
+import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.component';
 import { StContactService } from '../st-contact.service';
 import { StExecutionService } from '../st-execution.service';
 import { stErrorText } from '../st-error';
+import { SITUATION_BADGE_VARIANT } from '../subcontracting-display';
 import { SubcontractingService } from '../subcontracting.service';
 import {
-  fmtAmt, fmtPct, SousTraitantDto, StContactDto, StSyntheseDetailDto,
+  fmtAmt, fmtPct, SousTraitantDto, StContactDto, StFactureDto, StSyntheseDetailDto,
 } from '../subcontracting.model';
 
 interface DetailField { label: string; value: string; href?: string; }
@@ -30,7 +34,8 @@ interface KpiTile { label: string; value: string; delta: MetricDelta | null; opt
 /**
  * Fiche sous-traitant (`subcontracting/:id?tab=overview`) — même squelette que la fiche
  * client : à gauche (30 %, sticky) le titre, l'identité et les actions ; à droite les KPI,
- * puis les onglets Vue générale (synthèse par affaire et sous-traitance), Contacts, Suivi.
+ * puis les onglets Vue générale (synthèse par affaire et sous-traitance), Contacts, Factures
+ * (factures déposées sur ses situations, export Excel), Suivi.
  *
  * Les montants viennent de GET /sous-traitants/{id}/synthese (déjà convertis par le serveur
  * dans la devise d'affichage, taux mensuels du P&L). Il n'y a pas d'appel « un sous-traitant » :
@@ -42,6 +47,7 @@ interface KpiTile { label: string; value: string; delta: MetricDelta | null; opt
     TranslatePipe, PageComponent, PageHeaderComponent, SectionCardComponent, MetricCardComponent,
     TabsComponent, ButtonComponent, StatusBadgeComponent, FieldMessageComponent,
     DataTableComponent, DafCellDirective, RowActionsMenuComponent, SearchToolbarComponent,
+    ExcelExportButtonComponent,
   ],
   providers: [{ provide: CurrencyRateService, useClass: MonthlyCurrencyRateService }],
   templateUrl: './st-detail.component.html',
@@ -57,6 +63,7 @@ export class StDetailComponent implements OnInit {
   private readonly modal      = inject(ModalService);
   private readonly userStore  = inject(UserStore);
   private readonly translate  = inject(TranslateService);
+  private readonly exportSvc  = inject(ExportService);
 
   readonly fmtAmt = fmtAmt;
   readonly fmtPct = fmtPct;
@@ -82,6 +89,7 @@ export class StDetailComponent implements OnInit {
     return [
       { id: 'overview', label: t('OVERVIEW') },
       { id: 'contact',  label: t('CONTACT')  },
+      { id: 'factures', label: t('INVOICES') },
       { id: 'trace',    label: t('TRACE')    },
     ];
   });
@@ -121,7 +129,8 @@ export class StDetailComponent implements OnInit {
   }
 
   private loadSt(id: number): void {
-    this.svc.listSousTraitants(null).subscribe({
+    // Désactivés compris : la fiche d'un sous-traitant désactivé ne doit pas tomber en « introuvable ».
+    this.svc.listSousTraitants(null, true).subscribe({
       next: list => {
         const st = list.find(s => s.id === id) ?? null;
         this.st.set(st);
@@ -325,6 +334,176 @@ export class StDetailComponent implements OnInit {
   /** Nombre de sous-traitances engagées, toutes affaires confondues. */
   readonly nbOrdres = computed(() =>
     (this.synthese()?.affaires ?? []).reduce((n, a) => n + a.ordres.length, 0));
+
+  // ── Factures : factures déposées sur les situations de ses sous-traitances ──
+  readonly factures        = signal<StFactureDto[]>([]);
+  readonly facturesLoading = signal(false);
+  /** `id|devise` déjà chargé : évite de recharger en revenant sur l'onglet. */
+  private facturesLoadedFor: string | null = null;
+  private facSeq = 0;
+  readonly facturesSearch  = signal('');
+  readonly exportingFactures = signal(false);
+  readonly facturesTable = viewChild(DataTableComponent);
+
+  /** Chargées à l'ouverture de l'onglet, puis rechargées quand la devise d'affichage change
+   *  (montants convertis par le serveur au taux mensuel du mois de la situation). */
+  private readonly facturesLoad = effect(() => {
+    const id = this.id();
+    const cur = this.currency();
+    if (id == null || this.activeTab() !== 'factures') return;
+    untracked(() => {
+      const key = `${id}|${cur}`;
+      if (this.facturesLoadedFor === key) return;
+      this.facturesLoadedFor = key;
+      const seq = ++this.facSeq;
+      this.facturesLoading.set(true);
+      this.exec.factures(id, cur).subscribe({
+        next: list => { if (seq === this.facSeq) { this.factures.set(list); this.facturesLoading.set(false); } },
+        error: e => {
+          if (seq !== this.facSeq) return;
+          this.facturesLoadedFor = null;
+          this.facturesLoading.set(false);
+          this.actionError.set(stErrorText(this.translate, e));
+        },
+      });
+    });
+  });
+
+  /** Bandeaux de l'onglet : factures sans taux du mois, taux provisoires. */
+  readonly facturesMissingFx = computed(() =>
+    this.factures().filter(f => f.missingFx).map(f => f.factureNumero));
+  readonly facturesApprox = computed(() => this.factures().some(f => f.fxApproximate));
+
+  readonly facturesColumns = computed<TableColumn[]>(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(`SUBCONTRACTING.ST.DETAIL.INVOICES.COL.${k}`);
+    return [
+      { key: 'numero',   label: t('NUMERO'),   type: 'custom', sortable: true, sortAccessor: (r: TableRow) => r['numeroTxt'] as string },
+      { key: 'date',     label: t('DATE'),     type: 'custom', sortable: true, sortAccessor: (r: TableRow) => (r['dateIso'] as string) ?? '' },
+      { key: 'affaire',  label: t('AFFAIRE'),  type: 'custom', sortable: true, sortAccessor: (r: TableRow) => r['affaireRef'] as string },
+      { key: 'ordre',    label: t('ORDRE'),    type: 'custom', sortable: true, sortAccessor: (r: TableRow) => r['ordreRef'] as string },
+      { key: 'montant',  label: t('MONTANT'),  type: 'custom', align: 'right', sortable: true,
+        sortAccessor: (r: TableRow) => (r['montantNum'] as number | null) ?? 0 },
+      { key: 'statut',   label: t('STATUT'),   type: 'badge',  sortable: true, sortAccessor: (r: TableRow) => r['statutCode'] as string },
+      { key: 'paiement', label: t('PAIEMENT'), type: 'custom', sortable: true, sortAccessor: (r: TableRow) => (r['payeIso'] as string) ?? '' },
+      rowMenuColumn(),
+    ];
+  });
+
+  private readonly allFacturesRows = computed<TableRow[]>(() => {
+    this.translate.currentLang();
+    // Mêmes couleurs que le tableau des situations (tiroir de la sous-traitance).
+    const variant = SITUATION_BADGE_VARIANT;
+    const day = (iso: string | null) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('fr-FR') : '');
+    return this.factures().map(f => ({
+      id:         f.situationId,
+      numeroTxt:  f.factureNumero,
+      fileName:   f.factureFileName ?? '',
+      dateIso:    f.factureDate,
+      dateTxt:    day(f.factureDate) || '—',
+      affaireId:  f.affaireId,
+      affaireRef: f.affaireReference ?? '',
+      affaireLib: f.affaireIntitule ?? '',
+      ordreRef:   f.referenceOst,
+      period:     f.dateDebut && f.dateFin
+        ? this.translate.instant('SUBCONTRACTING.ST.DETAIL.INVOICES.PERIOD', { from: day(f.dateDebut), to: day(f.dateFin) }) : '',
+      // Montant converti (devise d'affichage, taux du mois) ; l'original en dessous s'il diffère.
+      montantNum: f.factureMontantConverti,
+      montantTxt: f.missingFx ? '—'
+        : (f.fxApproximate ? '≈ ' : '') + fmtAmt(f.factureMontantConverti, f.currency || 'EUR'),
+      montantOrig: f.devise && f.devise !== f.currency ? fmtAmt(f.factureMontant, f.devise) : '',
+      missingFx:  f.missingFx,
+      statutCode: f.situationStatut,
+      statut: {
+        label:   this.translate.instant(`SUBCONTRACTING.SIT.STATUT.${f.situationStatut}`),
+        options: { variant: variant[f.situationStatut] ?? 'neutral', dot: true, size: 'sm' },
+      } satisfies BadgeCell,
+      payeIso:    f.datePaiement,
+      payeTxt:    day(f.datePaiement),
+      payeRef:    f.referencePaiement ?? '',
+    }));
+  });
+
+  readonly facturesRows = computed<TableRow[]>(() => {
+    const q = this.facturesSearch().trim().toLowerCase();
+    const rows = this.allFacturesRows();
+    if (!q) return rows;
+    return rows.filter(r =>
+      [r['numeroTxt'], r['fileName'], r['affaireRef'], r['affaireLib'], r['ordreRef'], r['payeRef'],
+       (r['statut'] as BadgeCell).label]
+        .some(v => String(v ?? '').toLowerCase().includes(q)));
+  });
+
+  readonly facturesConfig = computed<TableConfig>(() => ({
+    showHeader:   false,
+    hoverable:    true,
+    loading:      this.facturesLoading() && !this.factures().length,
+    skeletonRows: 4,
+    emptyMessage: this.translate.instant(this.facturesSearch().trim()
+      ? 'SUBCONTRACTING.ST.DETAIL.INVOICES.NO_MATCH' : 'SUBCONTRACTING.ST.DETAIL.INVOICES.EMPTY'),
+    ...tableTools(this.translate),
+  }));
+
+  /** Menu ⋮ d'une facture : « Télécharger » seulement si un fichier est joint. */
+  private readonly factureMenus = computed(() => {
+    this.translate.currentLang();
+    const t = (k: string) => this.translate.instant(k);
+    const open: ActionMenuItem = { id: 'openAffaire', icon: 'open_in_new', label: t('SUBCONTRACTING.ST.DETAIL.SHOW_AFFAIRE') };
+    const dl: ActionMenuItem = { id: 'download', icon: 'download', label: t('SUBCONTRACTING.ST.DETAIL.INVOICES.DOWNLOAD') };
+    return { withFile: [dl, open], noFile: [open] };
+  });
+
+  factureMenu(row: TableRow): ActionMenuItem[] {
+    const m = this.factureMenus();
+    return row['fileName'] ? m.withFile : m.noFile;
+  }
+
+  onFactureMenu(row: TableRow, item: ActionMenuItem): void {
+    if (item.id === 'openAffaire') this.openAffaire(row['affaireId'] as number);
+    if (item.id === 'download') this.downloadFacture(row);
+  }
+
+  /** Clic sur le n° : ouvre le fichier dans un nouvel onglet (un PDF s'affiche, les autres
+   *  formats se téléchargent). L'onglet est ouvert tout de suite, dans le geste de l'utilisateur,
+   *  sinon le navigateur bloque la fenêtre ouverte après la réponse HTTP. */
+  openFacture(row: TableRow): void {
+    const win = window.open('', '_blank');
+    this.exec.downloadInvoice(row['id'] as number).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        if (win) win.location.href = url;
+        else saveBlob(blob, (row['fileName'] as string) || 'facture');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: e => {
+        win?.close();
+        this.actionError.set((e as { status?: number })?.status === 404
+          ? this.translate.instant('SUBCONTRACTING.ST.DETAIL.INVOICES.NO_FILE')
+          : stErrorText(this.translate, e));
+      },
+    });
+  }
+
+  private downloadFacture(row: TableRow): void {
+    this.exec.downloadInvoice(row['id'] as number).subscribe({
+      next: blob => saveBlob(blob, (row['fileName'] as string) || 'facture'),
+      error: e => this.actionError.set((e as { status?: number })?.status === 404
+        ? this.translate.instant('SUBCONTRACTING.ST.DETAIL.INVOICES.NO_FILE')
+        : stErrorText(this.translate, e)),
+    });
+  }
+
+  /** Export Excel des factures affichées (après recherche), dans l'ordre de l'écran. */
+  exportFactures(): void {
+    const id = this.id();
+    if (id == null) return;
+    const name = (this.st()?.name ?? String(id)).replace(/[\\/:*?"<>|]+/g, '_');
+    const today = new Date().toISOString().slice(0, 10);
+    this.exportSvc.download(
+      this.exportSvc.sousTraitantFactures(id, this.facturesRows().map(r => r['id'] as number), this.currency() ?? 'EUR'),
+      `${this.translate.instant('SUBCONTRACTING.ST.DETAIL.TABS.INVOICES')}_${name}_${today}.xlsx`,
+      this.exportingFactures);
+  }
 
   // ── Contacts ────────────────────────────────────────────────────────────
   contactMeta(c: StContactDto): string {

@@ -19,6 +19,7 @@ import { SupplierDto, supplierTypeLabel } from '../supplier.model';
 import {
   SUPPLIER_STATE_BADGE, SUPPLIER_STATE_LABEL, supplierCode, supplierState,
 } from '../supplier-display';
+import { fetchAllPages } from '../../../shared/fetch-all-pages.util';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { SupplierHistoryComponent } from './supplier-history.component';
 import { CostService } from '../../cost/cost.service';
@@ -81,9 +82,9 @@ interface KpiTile {
 type SupplierTab = 'costs' | 'ledger';
 
 /**
- * Page unique et généreuse plutôt qu'une seconde pagination : la fiche RÉSUME, la vue
- * fournisseur du module coûts (`/finance/cost/supplier/:id`) est l'écran complet — et
- * elle applique déjà exactement le même plafond, pour la même raison.
+ * Taille des pages lues pour l'onglet Factures. TOUTES les pages sont chargées
+ * (`fetchAllPages`) : l'onglet cherche, filtre, compte et exporte côté navigateur, et ne
+ * voyait auparavant que les 200 premières factures.
  */
 const SUPPLIER_COST_PAGE_SIZE = 200;
 
@@ -644,18 +645,16 @@ export class SupplierDetailComponent implements OnInit {
   // « Paiements » de la fiche affaire — même `daf-search-toolbar`, même action
   // d'export à droite, même `asFilterValue()` pour lire le panneau.
   //
-  // Tout se fait CÔTÉ CLIENT, et c'est un choix, pas un raccourci : les deux jeux de
-  // données sont déjà chargés en entier (200 lignes au plus, cf.
-  // SUPPLIER_COST_PAGE_SIZE) et aucun des deux endpoints ne prend de paramètre de
-  // recherche. Filtrer au serveur demanderait de nouveaux paramètres d'API pour un
-  // volume qui tient en mémoire.
+  // Tout se fait CÔTÉ CLIENT : les deux jeux de données sont chargés en entier (toutes
+  // les pages des factures, cf. SUPPLIER_COST_PAGE_SIZE ; le relevé en un appel), donc
+  // recherche, filtres, compteurs et export portent sur toutes les lignes.
 
   costSearch = signal('');
-  costStatus = signal('');
-  /** Catégorie de coût (`costCategoryLabel` d'au moins une ligne de la facture) — vide = toutes. */
-  costCategory = signal('');
-  /** Devise de la facture (`currency`) — vide = toutes. */
-  costCurrency = signal('');
+  costStatus = signal<string[]>([]);
+  /** Catégories de coût (`costCategoryLabel` d'au moins une ligne de la facture) — vide = toutes. */
+  costCategory = signal<string[]>([]);
+  /** Devises de la facture (`currency`) — vide = toutes. */
+  costCurrency = signal<string[]>([]);
   /** Période sur `invoiceDate` — 1 date = une journée, 2 dates = bornes incluses. */
   costPeriod   = signal<Date[] | null>(null);
   costPage     = signal(0);
@@ -665,10 +664,10 @@ export class SupplierDetailComponent implements OnInit {
   ledgerType   = signal('');
   /** Période sur la date du règlement — 1 date = une journée, 2 dates = bornes incluses. */
   ledgerPeriod   = signal<Date[] | null>(null);
-  /** Facture de coût d'origine de l'écriture (`costInvoiceId`, en chaîne) — vide = toutes. */
-  ledgerInvoice  = signal('');
-  /** Catégorie des lignes de la facture d'origine, résolue via `costInvoices()` — vide = toutes. */
-  ledgerCategory = signal('');
+  /** Factures de coût d'origine de l'écriture (`costInvoiceId`, en chaîne) — vide = toutes. */
+  ledgerInvoice  = signal<string[]>([]);
+  /** Catégories des lignes de la facture d'origine, résolues via `costInvoices()` — vide = toutes. */
+  ledgerCategory = signal<string[]>([]);
   ledgerPage     = signal(0);
   ledgerPageSize = signal(10);
 
@@ -688,14 +687,15 @@ export class SupplierDetailComponent implements OnInit {
       resetLabel:   t('SUPPLIERS.DETAIL.TOOLBAR.RESET'),
       triggerLabel: t('SUPPLIERS.DETAIL.TOOLBAR.FILTERS'),
       initialValues: {
-        status:         one(this.costStatus()),
-        costCategory:   one(this.costCategory()),
-        costCurrency:   one(this.costCurrency()),
+        status:         this.costStatus(),
+        costCategory:   this.costCategory(),
+        costCurrency:   this.costCurrency(),
         costPeriod:     this.costPeriod(),
+        // Crédit / débit : deux valeurs, les deux cochées = aucun filtre — reste un choix unique.
         type:           one(this.ledgerType()),
         ledgerPeriod:   this.ledgerPeriod(),
-        ledgerInvoice:  one(this.ledgerInvoice()),
-        ledgerCategory: one(this.ledgerCategory()),
+        ledgerInvoice:  this.ledgerInvoice(),
+        ledgerCategory: this.ledgerCategory(),
       },
     };
   });
@@ -728,21 +728,21 @@ export class SupplierDetailComponent implements OnInit {
       {
         name:    'status',
         label:   this.translate.instant('SUPPLIERS.DETAIL.COSTS.COL_STATUS'),
-        type:    'select',
+        type:    'multiselect',
         options: [...new Set(invoices.map(inv => inv.status))].sort()
           .map(value => ({ value, label: this.translate.instant(statusKey(value)) })),
       },
       {
         name:       'costCategory',
         label:      this.translate.instant('COST.LINES.CATEGORY_FILTER_LABEL'),
-        type:       'select',
+        type:       'multiselect',
         searchable: true,
         options:    categoryFilterOptions(invoices, lang),
       },
       {
         name:    'costCurrency',
         label:   this.translate.instant('SUPPLIERS.DETAIL.EXPORT.CURRENCY'),
-        type:    'select',
+        type:    'multiselect',
         options: distinct(invoices.map(inv => inv.currency)).map(v => ({ value: v, label: v })),
       },
       {
@@ -787,14 +787,14 @@ export class SupplierDetailComponent implements OnInit {
       {
         name:       'ledgerInvoice',
         label:      t('SUPPLIERS.DETAIL.LEDGER.FILTER_INVOICE'),
-        type:       'select',
+        type:       'multiselect',
         searchable: true,
         options:    invoiceOptions,
       },
       {
         name:       'ledgerCategory',
         label:      t('COST.LINES.CATEGORY_FILTER_LABEL'),
-        type:       'select',
+        type:       'multiselect',
         searchable: true,
         options:    categories,
       },
@@ -808,6 +808,12 @@ export class SupplierDetailComponent implements OnInit {
     return typeof v === 'string' ? v : '';
   }
 
+  /** Valeurs d'un champ multi-sélection : tableau, valeur seule ou vide → liste de chaînes. */
+  private many(v: unknown): string[] {
+    if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+    return v == null || v === '' ? [] : [String(v)];
+  }
+
   onCostSearch(value: string): void   { this.costSearch.set(value);   this.costPage.set(0); }
   /** Un `daterange` émet `Date[]` (1 ou 2 dates) ; vide ou absent = pas de borne. */
   private asPeriod(result: FilterResult, key: string): Date[] | null {
@@ -816,16 +822,16 @@ export class SupplierDetailComponent implements OnInit {
   }
 
   onCostFilter(result: FilterResult): void {
-    this.costStatus.set(this.asFilterValue(result, 'status'));
-    this.costCategory.set(this.asFilterValue(result, 'costCategory'));
-    this.costCurrency.set(this.asFilterValue(result, 'costCurrency'));
+    this.costStatus.set(this.many(result['status']));
+    this.costCategory.set(this.many(result['costCategory']));
+    this.costCurrency.set(this.many(result['costCurrency']));
     this.costPeriod.set(this.asPeriod(result, 'costPeriod'));
     this.costPage.set(0);
   }
   onCostFilterReset(): void {
-    this.costStatus.set('');
-    this.costCategory.set('');
-    this.costCurrency.set('');
+    this.costStatus.set([]);
+    this.costCategory.set([]);
+    this.costCurrency.set([]);
     this.costPeriod.set(null);
     this.costPage.set(0);
   }
@@ -834,15 +840,15 @@ export class SupplierDetailComponent implements OnInit {
   onLedgerFilter(result: FilterResult): void {
     this.ledgerType.set(this.asFilterValue(result, 'type'));
     this.ledgerPeriod.set(this.asPeriod(result, 'ledgerPeriod'));
-    this.ledgerInvoice.set(this.asFilterValue(result, 'ledgerInvoice'));
-    this.ledgerCategory.set(this.asFilterValue(result, 'ledgerCategory'));
+    this.ledgerInvoice.set(this.many(result['ledgerInvoice']));
+    this.ledgerCategory.set(this.many(result['ledgerCategory']));
     this.ledgerPage.set(0);
   }
   onLedgerFilterReset(): void {
     this.ledgerType.set('');
     this.ledgerPeriod.set(null);
-    this.ledgerInvoice.set('');
-    this.ledgerCategory.set('');
+    this.ledgerInvoice.set([]);
+    this.ledgerCategory.set([]);
     this.ledgerPage.set(0);
   }
 
@@ -857,9 +863,9 @@ export class SupplierDetailComponent implements OnInit {
     const currency = this.costCurrency();
     const period   = this.costPeriod();
     return this.costInvoices().filter(inv =>
-      (!status   || inv.status === status) &&
-      (!category || invoiceHasCategory(inv, category)) &&
-      (!currency || inv.currency === currency) &&
+      (status.length   === 0 || status.includes(inv.status)) &&
+      (category.length === 0 || category.some(c => invoiceHasCategory(inv, c))) &&
+      (currency.length === 0 || currency.includes(inv.currency ?? '')) &&
       this.inPeriod(inv.invoiceDate, period) &&
       (!q || [inv.reference, inv.supplierInvoiceNumber, ...(inv.lines ?? []).map(l => l.label)]
         .filter(Boolean).join(' ').toLowerCase().includes(q)));
@@ -999,10 +1005,10 @@ export class SupplierDetailComponent implements OnInit {
     const byId     = this.costInvoiceById();
     return (this.ledger()?.rows ?? []).filter(r => {
       if (!this.inPeriod(r.date, period)) return false;
-      if (invoice && String(r.costInvoiceId) !== invoice) return false;
+      if (invoice.length && !invoice.includes(String(r.costInvoiceId))) return false;
       // Une écriture dont la facture n'est pas parmi les 200 chargées n'a pas de
       // catégorie connue : elle sort du résultat dès qu'une catégorie est demandée.
-      if (category && !invoiceHasCategory(byId.get(r.costInvoiceId), category)) return false;
+      if (category.length && !category.some(c => invoiceHasCategory(byId.get(r.costInvoiceId), c))) return false;
       const matchesType =
         !type ||
         (type === 'CREDIT' && r.kind === 'INVOICE') ||
@@ -1131,12 +1137,13 @@ export class SupplierDetailComponent implements OnInit {
     this.loadingFinance.set(true);
     forkJoin({
       summaries: this.costSvc.getCostInvoicesBySupplier(paysId, this.askSummaryCurrency()),
-      invoices:  this.costSvc.getCostInvoices({ paysId, supplierId: s.id, size: SUPPLIER_COST_PAGE_SIZE }),
+      invoices:  fetchAllPages<CostInvoiceDto>((page, size) =>
+        this.costSvc.getCostInvoices({ paysId, supplierId: s.id, page, size }), SUPPLIER_COST_PAGE_SIZE),
       ledger:    this.costSvc.getLedgerForSupplier(s.id),
     }).subscribe({
       next: ({ summaries, invoices, ledger }) => {
         this.summary.set(summaries.find(x => x.supplierId === s.id) ?? null);
-        this.costInvoices.set(invoices.content);
+        this.costInvoices.set(invoices);
         this.ledger.set(ledger);
         this.loadingFinance.set(false);
       },

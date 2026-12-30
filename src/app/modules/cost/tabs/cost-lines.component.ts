@@ -10,7 +10,7 @@ import {
   PaginationComponent, SearchToolbarComponent, SearchToolbarFilterConfig, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { CostService } from '../cost.service';
-import { COST_STATUS_CONFIG, CostInvoiceDto, ListValueDto, SupplierCostSummaryDto, localizedLabel } from '../cost.model';
+import { COST_STATUS_CONFIG, CostInvoiceDto, CostInvoiceSummaryDto, ListValueDto, SupplierCostSummaryDto, localizedLabel } from '../cost.model';
 import { forkJoin } from 'rxjs';
 import { ClientService } from '../../clients/client.service';
 import { statusKey } from '../cost-display';
@@ -19,7 +19,7 @@ import { CostInvoiceSort, CostLinesTableSectionComponent } from './cost-lines-ta
 import { CostSupplierCardsSectionComponent } from './cost-supplier-cards-section.component';
 import { ReglementModalComponent } from '../modals/reglement-modal.component';
 import {
-  costPeriod, invoiceCategories, invoicePayableAmount,
+  invoiceCategories, invoicePayableAmount,
 } from './cost-invoice-display';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { currencyFractionDigits } from '../../../shared/currency-decimals.util';
@@ -99,7 +99,14 @@ export class CostLinesComponent implements OnInit {
     if (this.exportDisabled()) return;
     const day = toIsoDay(new Date());
     if (this.viewMode() === 'supplier') {
-      this.exportSvc.download(this.exportSvc.costBySupplier(paysId), `Couts_par_fournisseur_${day}.xlsx`, this.exporting);
+      // Les cartes affichées (recherche + filtres de la vue), pas tout le périmètre.
+      const shown = this.visibleSupplierSummaries();
+      const selection = {
+        supplierIds: shown.filter(s => s.supplierId != null).map(s => s.supplierId as number),
+        noSupplier:  shown.some(s => s.supplierId == null),
+      };
+      this.exportSvc.download(this.exportSvc.costBySupplier(paysId, selection),
+        `Couts_par_fournisseur_${day}.xlsx`, this.exporting);
       return;
     }
     this.exportSvc.download(
@@ -343,30 +350,51 @@ export class CostLinesComponent implements OnInit {
    *  le même champ sans recharger les factures ; au retour on recharge si elle a changé. */
   private loadedSearch = '';
 
-  /** KPI tiles count INVOICES (of the loaded page), not lines. */
-  draftCount    = computed(() => this.invoices().filter(i => i.status === 'DRAFT').length);
-  pendingCount  = computed(() => this.invoices().filter(i => i.status === 'SUBMITTED').length);
-  approvedCount = computed(() =>
-    this.invoices().filter(i => ['APPROVED', 'VALIDATED', 'PARTIALLY_PAID', 'POSTED'].includes(i.status)).length,
-  );
+  /**
+   * Cartes KPI : GET /cost-invoices/summary, sur TOUTES les factures qui répondent à la
+   * recherche et aux filtres — pas la page affichée. Rechargé quand les filtres, le pays ou
+   * les données changent ; changer de page, de taille ou de tri ne le redemande pas.
+   */
+  readonly summary = signal<CostInvoiceSummaryDto | null>(null);
+  private summarySeq = 0;
+
+  private loadSummary(): void {
+    const seq = ++this.summarySeq;
+    this.svc.getCostInvoicesSummary({ paysId: this.paysId(), ...this.serverFilters() }).subscribe({
+      next: s => { if (seq === this.summarySeq) this.summary.set(s); },
+      // Les cartes gardent leurs derniers chiffres ; l'erreur de la liste suffit à l'écran.
+      error: () => {},
+    });
+  }
+
+  private countStatuses(statuses: string[]): number {
+    return (this.summary()?.groups ?? [])
+      .filter(g => statuses.includes(g.status))
+      .reduce((n, g) => n + g.count, 0);
+  }
+
+  /** KPI tiles count INVOICES (of the whole filtered result), not lines. */
+  draftCount    = computed(() => this.countStatuses(['DRAFT']));
+  pendingCount  = computed(() => this.countStatuses(['SUBMITTED']));
+  approvedCount = computed(() => this.countStatuses(['APPROVED', 'VALIDATED', 'PARTIALLY_PAID', 'POSTED']));
 
   /**
-   * Montants totaux HT / TTC des factures affichées (page chargée + recherche et filtres),
-   * annulées et rejetées exclues. Chaque facture est convertie dans la devise d'affichage
-   * au taux du mois de sa période, comme ses colonnes HT / TTC ; « ≈ » si un taux manque.
+   * Montants totaux HT / TTC de toutes les factures filtrées, annulées et rejetées exclues.
+   * Chaque groupe (devise × mois) est converti dans la devise d'affichage au taux du mois
+   * de sa période, comme les colonnes HT / TTC ; « ≈ » si un taux manque.
    */
   private readonly rates           = inject(CurrencyRateService);
   private readonly currencyContext = inject(CurrencyContextService);
-  private totalAmount(pick: (inv: CostInvoiceDto) => number | null | undefined): string {
+  private totalAmount(pick: (g: CostInvoiceSummaryDto['groups'][number]) => number | null | undefined): string {
     const target = this.displayCurrency.selectedCurrency();
     let sum = 0;
     let approximate = false;
-    for (const inv of this.visibleInvoices()) {
-      if (inv.status === 'CANCELLED' || inv.status === 'REJECTED') continue;
-      const amount = pick(inv);
+    for (const g of this.summary()?.groups ?? []) {
+      if (g.status === 'CANCELLED' || g.status === 'REJECTED') continue;
+      const amount = pick(g);
       if (amount == null) continue;
-      const source = (inv.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR').toUpperCase();
-      const at = costPeriod(inv);
+      const source = (g.currency ?? this.currencyContext.defaultCurrency() ?? 'EUR').toUpperCase();
+      const at = g.periodYear && g.periodMonth ? `${g.periodYear}-${String(g.periodMonth).padStart(2, '0')}` : '';
       sum += this.rates.convert(amount, source, target, at);
       if (source !== target.toUpperCase()
           && (this.rates.needsFallbackRate(source, at) || this.rates.needsFallbackRate(target, at))) {
@@ -381,8 +409,8 @@ export class CostLinesComponent implements OnInit {
       return `${prefix}${sum.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ${target}`;
     }
   }
-  totalHt  = computed(() => this.totalAmount(inv => inv.netAmountLocal));
-  totalTtc = computed(() => this.totalAmount(inv => inv.grossAmountLocal));
+  totalHt  = computed(() => this.totalAmount(g => g.netAmountLocal));
+  totalTtc = computed(() => this.totalAmount(g => g.grossAmountLocal));
 
   readonly totalPagesCount = computed(() => Math.ceil(this.total() / this.size()) || 1);
 
@@ -523,12 +551,17 @@ export class CostLinesComponent implements OnInit {
   /** Bumped à chaque chargement : une page lente de l'ancien pays est ignorée. */
   private loadSeq = 0;
 
-  load(): void {
+  /**
+   * Recharge la page de factures. `withSummary` (par défaut) redemande aussi les cartes KPI ;
+   * pagination, taille et tri passent `false` — le résultat filtré, donc les cartes, n'a pas changé.
+   */
+  load(withSummary = true): void {
     const paysId = this.paysId();
     const seq = ++this.loadSeq;
     this.isLoading.set(true);
     this.serverError.set(null);
     this.loadedSearch = this.searchText();
+    if (withSummary) this.loadSummary();
     this.svc.getCostInvoices({
       paysId,
       ...this.serverFilters(),
@@ -542,7 +575,7 @@ export class CostLinesComponent implements OnInit {
         // on retombe sur la première plutôt que d'afficher une liste vide.
         if (p.content.length === 0 && this.page() > 0) {
           this.page.set(0);
-          this.load();
+          this.load(false);
           return;
         }
         this.invoices.set(p.content);
@@ -571,20 +604,20 @@ export class CostLinesComponent implements OnInit {
     this.sort.set(change.sort);
     this.sortParam.set(change.param);
     this.page.set(0);
-    this.load();
+    this.load(false);
   }
 
   goToPage(p: number): void {
     if (p < 0 || p >= this.totalPagesCount()) return;
     this.page.set(p);
-    this.load();
+    this.load(false);
   }
 
   /** `pageSizeChange` fires alone — the page decides to go back to the first page (§7). */
   onPageSize(size: number): void {
     this.size.set(size);
     this.page.set(0);
-    this.load();
+    this.load(false);
   }
 
   /** `cost/new` = the new-invoice form. */

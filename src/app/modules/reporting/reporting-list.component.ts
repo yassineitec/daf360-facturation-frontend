@@ -66,6 +66,12 @@ const PENDING_REPORT_STATUSES: PlReportStatus[] = ['SUBMITTED', 'CD_ENDORSED', '
 /** Filter value for "period without any report" in the report-status filter. */
 const NO_REPORT_FILTER = 'NONE';
 
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
+}
+
 /** Lifecycle order of a period — the Statut column sorts on it. */
 const PERIOD_STATUS_ORDER: PlPeriodStatus[] = ['OPEN', 'CLOSED', 'SUBMITTED', 'APPROVED'];
 
@@ -205,6 +211,9 @@ export class ReportingListComponent implements OnInit {
 
   // ── Lifecycle ────────────────────────────────────────────────────────────
   ngOnInit(): void {
+    // Mémoire d'avant le passage en multi-sélection : une valeur seule redevient une liste.
+    this.filterPeriodStatus.set(many(this.filterPeriodStatus()));
+    this.filterReportStatus.set(many(this.filterReportStatus()));
     this.firstLoad.set(true);
     forkJoin({
       myPays:    this.clientSvc.getMyPays(),
@@ -441,8 +450,8 @@ export class ReportingListComponent implements OnInit {
   // ── Search & filters (client-side: the whole pays' periods are already loaded) ──
   searchText         = signal('');
   filterYear         = signal('');
-  filterPeriodStatus = signal('');
-  filterReportStatus = signal('');
+  filterPeriodStatus = signal<string[]>([]);
+  filterReportStatus = signal<string[]>([]);
 
   readonly filterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
@@ -453,11 +462,11 @@ export class ReportingListComponent implements OnInit {
     return [
       { name: 'year', label: t('REPORTING.FILTER.YEAR'), type: 'select',
         options: [all, ...years.map(y => ({ value: String(y), label: String(y) }))] },
-      { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'select',
-        options: [all, ...(Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
-          .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) }))] },
-      { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'select',
-        options: [all, { value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
+      { name: 'periodStatus', label: t('REPORTING.FILTER.PERIOD_STATUS'), type: 'multiselect',
+        options: (Object.keys(PERIOD_STATUS_VARIANT) as PlPeriodStatus[])
+          .map(s => ({ value: s, label: t(`REPORTING.PERIOD_STATUS.${s}`) })) },
+      { name: 'reportStatus', label: t('REPORTING.FILTER.REPORT_STATUS'), type: 'multiselect',
+        options: [{ value: NO_REPORT_FILTER, label: t('REPORTING.NO_REPORT') },
           ...(Object.keys(REPORT_STATUS_VARIANT) as PlReportStatus[])
             .filter(s => s !== 'SUPERSEDED')
             .map(s => ({ value: s, label: t(`REPORTING.REPORT_STATUS.${s}`) }))] },
@@ -476,22 +485,22 @@ export class ReportingListComponent implements OnInit {
       // Un `select` attend un `string[]` dans le seed, sinon il se relit vide.
       initialValues: {
         year:         this.filterYear()         ? [this.filterYear()]         : [],
-        periodStatus: this.filterPeriodStatus() ? [this.filterPeriodStatus()] : [],
-        reportStatus: this.filterReportStatus() ? [this.filterReportStatus()] : [],
+        periodStatus: this.filterPeriodStatus(),
+        reportStatus: this.filterReportStatus(),
       },
     };
   });
 
   applyFilters(result: FilterResult): void {
     this.filterYear.set((result['year'] as string | null) ?? '');
-    this.filterPeriodStatus.set((result['periodStatus'] as string | null) ?? '');
-    this.filterReportStatus.set((result['reportStatus'] as string | null) ?? '');
+    this.filterPeriodStatus.set(many(result['periodStatus']));
+    this.filterReportStatus.set(many(result['reportStatus']));
   }
 
   resetFilters(): void {
     this.filterYear.set('');
-    this.filterPeriodStatus.set('');
-    this.filterReportStatus.set('');
+    this.filterPeriodStatus.set([]);
+    this.filterReportStatus.set([]);
   }
 
   private readonly filteredPeriods = computed(() => {
@@ -502,10 +511,11 @@ export class ReportingListComponent implements OnInit {
     this.translate.currentLang();
     return this.periods().filter(p => {
       if (year > 0 && p.periodYear !== year) return false;
-      if (status && p.status !== status) return false;
-      if (report) {
+      if (status.length && !status.includes(p.status)) return false;
+      if (report.length) {
         const current = this.currentReportFor(p.id);
-        if (report === NO_REPORT_FILTER ? current != null : current?.status !== report) return false;
+        const hit = report.some(r => r === NO_REPORT_FILTER ? current == null : current?.status === r);
+        if (!hit) return false;
       }
       return !q || this.periodLabel(p).toLowerCase().includes(q);
     });

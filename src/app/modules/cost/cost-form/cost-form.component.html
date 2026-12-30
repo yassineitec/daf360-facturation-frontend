@@ -20,22 +20,6 @@
       <daf-field-message [error]="err" />
     }
 
-    <!-- Modification après validation (DAF) : le statut, l'approbation et le règlement
-         restent ; la justification est obligatoire et chaque modification est historisée. -->
-    @if (validatedMode()) {
-      <div class="validated-banner">
-        <div class="validated-banner__title">
-          <span class="material-symbols-outlined">admin_panel_settings</span>
-          {{ 'COST.FORM.VALIDATED_TITLE' | translate:{ status: ('COST.STATUS.' + editStatus() | translate) } }}
-        </div>
-        <p class="validated-banner__text">{{ 'COST.FORM.VALIDATED_TEXT' | translate }}</p>
-        <daf-form-field
-          [options]="{ type: 'textarea', label: ('COST.FORM.JUSTIFICATION_LABEL' | translate), placeholder: ('COST.FORM.JUSTIFICATION_PLACEHOLDER' | translate), rows: 2, required: true }"
-          [(value)]="justification">
-        </daf-form-field>
-      </div>
-    }
-
     <div style="display:grid;grid-template-columns:1fr 320px;gap:1.5rem;align-items:start">
 
       <!-- ═══════ LEFT: FORM SECTIONS ════════════════════════════════════════ -->
@@ -366,7 +350,7 @@
                   (selectedChange)="patchOtherTax(tax.key, { taxTypeId: rateOf($event) })">
                 </daf-select>
                 <daf-form-field
-                  [options]="{ type: 'text', label: ('COST.FORM.OTHER_TAX.LABEL_LABEL' | translate), placeholder: ('COST.FORM.OTHER_TAX.LABEL_PLACEHOLDER' | translate), required: tax.taxTypeId === null }"
+                  [options]="{ type: 'text', label: ('COST.FORM.OTHER_TAX.LABEL_LABEL' | translate), placeholder: ('COST.FORM.OTHER_TAX.LABEL_PLACEHOLDER' | translate), required: true }"
                   [value]="tax.label"
                   (valueChange)="patchOtherTax(tax.key, { label: $any($event) ?? '' })">
                 </daf-form-field>
@@ -626,6 +610,23 @@
 
       </div>
     </div>
+
+    <!-- Modification après validation (DAF) : le statut, l'approbation et le règlement
+         restent ; la justification est obligatoire et chaque modification est historisée.
+         Placée en bas de page, juste avant la barre d'actions. -->
+    @if (validatedMode()) {
+      <div class="validated-banner validated-banner--bottom">
+        <div class="validated-banner__title">
+          <span class="material-symbols-outlined">admin_panel_settings</span>
+          {{ 'COST.FORM.VALIDATED_TITLE' | translate:{ status: ('COST.STATUS.' + editStatus() | translate) } }}
+        </div>
+        <p class="validated-banner__text">{{ 'COST.FORM.VALIDATED_TEXT' | translate }}</p>
+        <daf-form-field
+          [options]="{ type: 'textarea', label: ('COST.FORM.JUSTIFICATION_LABEL' | translate), placeholder: ('COST.FORM.JUSTIFICATION_PLACEHOLDER' | translate), rows: 2, required: true }"
+          [(value)]="justification">
+        </daf-form-field>
+      </div>
+    }
   }
 
   <!-- Barre d'actions — Annuler · rappel des champs obligatoires · Enregistrer brouillon / Soumettre -->

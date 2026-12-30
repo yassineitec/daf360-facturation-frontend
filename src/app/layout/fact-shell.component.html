@@ -1,6 +1,7 @@
 <!-- Sidebar — daf-side-nav owns its own responsive behaviour (fixed left rail
      on desktop, fixed bottom bar on mobile), so no custom drawer/hamburger here. -->
 <daf-side-nav
+  factCustomIcons
   [items]="navItems()"
   [config]="sideNavConfig()"
   [activeRoute]="activeRoute()"
@@ -11,6 +12,13 @@
        app-help-center draws the line), the currency, « Aide & guides ». On mobile the
        shell's navbar keeps the globe instead. -->
   <app-help-center dafSideNavFooter>
+    <!-- TEST — le bouton vert « Nouvelle affaire » (même daf-button que l'en-tête de la page),
+         entre « Administration » et « Tous les pays », liste des affaires seulement. -->
+    @if (showNewAffaire()) {
+      <daf-button class="mb-1 block"
+        [options]="{ variant: 'teal', label: 'AFFAIRES.LIST.NEW_BTN' | translate, iconStart: 'add', fullWidth: true }"
+        (onClick)="openNewAffaire()" />
+    }
     <daf-country-picker
       [separator]="false"
       [countries]="countryPicker.countries()"

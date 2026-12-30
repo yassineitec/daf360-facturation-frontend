@@ -1,22 +1,28 @@
-import { Component, DestroyRef, TemplateRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, TemplateRef, computed, inject, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   ActionMenuComponent, ActionMenuItem, DafCellDirective, DataTableComponent, FilterField, FilterResult, FormFieldComponent,
   MetricCardComponent, MetricCardOptions, ModalRef, ModalService, PaginationComponent,
-  SearchToolbarComponent, SearchToolbarFilterConfig, TableColumn, TableConfig, TableRow,
+  SearchToolbarComponent, SearchToolbarFilterConfig, SortDirection, TableColumn, TableConfig, TableRow,
 } from '@khalilrebhiitec/daf360';
 import { FinancePaths } from '../../../core/finance-paths';
 import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { MonthlyCurrencyRateService } from '../../../core/monthly-currency-rate.service';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
-import { tableTools } from '../../../shared/table-tools';
+import { TableSort, delegatedSort, sortTableRows, tableTools, toTableSort } from '../../../shared/table-tools';
 import { StExecutionService } from '../st-execution.service';
 import { stErrorText } from '../st-error';
 import { fmtAmt, fmtPct, situationPeriodLabel, StPendingSituationDto } from '../subcontracting.model';
 
 type Decision = { kind: 'validate' | 'refuse'; situation: StPendingSituationDto } | null;
+
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
+}
 
 /**
  * Onglet « Sous-traitance » de « Validation des dépenses » (approval-hub.component.ts) :
@@ -123,7 +129,8 @@ export class SituationApprovalQueueComponent {
   readonly kpis = computed<{ label: string; value: number; options: MetricCardOptions }[]>(() => {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
-    const l = this.rows();
+    // Après recherche et filtres : les tuiles suivent la liste affichée.
+    const l = this.filtered();
     return [
       { label: t('SUBCONTRACTING.SIT_QUEUE.KPI_COUNT'), value: l.length,
         options: { icon: 'pending_actions', iconColor: 'text-warning', iconBg: 'bg-warning/10' } },
@@ -136,9 +143,9 @@ export class SituationApprovalQueueComponent {
 
   // ── Recherche + filtres ─────────────────────────────────────────────────
   readonly search = signal('');
-  readonly filterSt = signal('');
-  readonly filterAffaire = signal('');
-  readonly filterType = signal('');
+  readonly filterSt = signal<string[]>([]);
+  readonly filterAffaire = signal<string[]>([]);
+  readonly filterType = signal<string[]>([]);
 
   onSearch(v: string): void { this.search.set(v); this.page.set(0); }
 
@@ -151,11 +158,11 @@ export class SituationApprovalQueueComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [
-      { name: 'st', label: t('SUBCONTRACTING.SIT_QUEUE.COL.ST'), type: 'select', searchable: true,
+      { name: 'st', label: t('SUBCONTRACTING.SIT_QUEUE.COL.ST'), type: 'multiselect', searchable: true,
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'), options: this.uniqueOptions(this.rows().map(r => r.sousTraitantName)) },
-      { name: 'affaire', label: t('SUBCONTRACTING.SIT_QUEUE.COL.AFFAIRE'), type: 'select', searchable: true,
+      { name: 'affaire', label: t('SUBCONTRACTING.SIT_QUEUE.COL.AFFAIRE'), type: 'multiselect', searchable: true,
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'), options: this.uniqueOptions(this.rows().map(r => r.affaireReference)) },
-      { name: 'type', label: t('SUBCONTRACTING.SIT_QUEUE.COL.TYPE'), type: 'select',
+      { name: 'type', label: t('SUBCONTRACTING.SIT_QUEUE.COL.TYPE'), type: 'multiselect',
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'),
         options: (['FORFAIT', 'REGIE', 'LIVRABLE'] as const)
           .filter(v => this.rows().some(r => r.typeContrat === v))
@@ -173,17 +180,17 @@ export class SituationApprovalQueueComponent {
       resetLabel:   t('SUBCONTRACTING.ST.FILTER_RESET'),
       triggerLabel: t('SUBCONTRACTING.ST.FILTERS'),
       initialValues: {
-        st:      this.filterSt() ? [this.filterSt()] : [],
-        affaire: this.filterAffaire() ? [this.filterAffaire()] : [],
-        type:    this.filterType() ? [this.filterType()] : [],
+        st:      this.filterSt(),
+        affaire: this.filterAffaire(),
+        type:    this.filterType(),
       },
     };
   });
 
   onFilterApply(r: FilterResult): void {
-    this.filterSt.set((r['st'] as string | null) ?? '');
-    this.filterAffaire.set((r['affaire'] as string | null) ?? '');
-    this.filterType.set((r['type'] as string | null) ?? '');
+    this.filterSt.set(many(r['st']));
+    this.filterAffaire.set(many(r['affaire']));
+    this.filterType.set(many(r['type']));
     this.page.set(0);
   }
 
@@ -193,9 +200,9 @@ export class SituationApprovalQueueComponent {
     const aff = this.filterAffaire();
     const type = this.filterType();
     return this.rows().filter(r => {
-      if (st && (r.sousTraitantName ?? '').trim() !== st) return false;
-      if (aff && r.affaireReference !== aff) return false;
-      if (type && r.typeContrat !== type) return false;
+      if (st.length && !st.includes((r.sousTraitantName ?? '').trim())) return false;
+      if (aff.length && !aff.includes(r.affaireReference ?? '')) return false;
+      if (type.length && !type.includes(r.typeContrat ?? '')) return false;
       if (!q) return true;
       const typeLabel = r.typeContrat ? this.translate.instant('SUBCONTRACTING.WF.TYPE.' + r.typeContrat) : '';
       return [r.affaireReference, r.sousTraitantName, r.referenceOst, r.titre, typeLabel, this.month(r), r.createdByName]
@@ -207,10 +214,16 @@ export class SituationApprovalQueueComponent {
   readonly page = signal(0);
   readonly pageSize = signal(10);
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.pageSize())));
-  readonly paged = computed(() => {
-    const start = Math.min(this.page(), this.totalPages() - 1) * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
-  });
+  /** Situations de la page affichée, dans l'ordre du tri (cf. `tableRows`). */
+  readonly paged = computed(() => this.tableRows().map(r => r['_raw'] as StPendingSituationDto));
+
+  /** Tri d'en-tête : appliqué à TOUTE la file filtrée avant la découpe en pages. */
+  readonly sort = signal<TableSort | null>(null);
+
+  onSortChange(key: string, dir: SortDirection): void {
+    this.sort.set(toTableSort({ key, dir }));
+    this.page.set(0);
+  }
 
   // ── Tableau ─────────────────────────────────────────────────────────────
   protected readonly columns = computed<TableColumn[]>(() => {
@@ -232,9 +245,19 @@ export class SituationApprovalQueueComponent {
     ];
   });
 
+  /**
+   * Page affichée : toutes les lignes filtrées, triées, PUIS découpées — la lib ne trie
+   * plus elle-même (`manualSort`), sinon elle ne réordonnait que les lignes de la page.
+   */
   protected readonly tableRows = computed<TableRow[]>(() => {
+    const sorted = sortTableRows(this.allTableRows(), this.columns(), this.sort());
+    const start = Math.min(this.page(), this.totalPages() - 1) * this.pageSize();
+    return sorted.slice(start, start + this.pageSize());
+  });
+
+  private readonly allTableRows = computed<TableRow[]>(() => {
     this.translate.currentLang();
-    return this.paged().map(r => ({
+    return this.filtered().map(r => ({
       id:        r.id,
       st:        r.sousTraitantName ?? '—',
       pct:       r.pctAvancement != null ? fmtPct(r.pctAvancement, 2) : '—',
@@ -251,6 +274,7 @@ export class SituationApprovalQueueComponent {
     emptyMessage: this.translate.instant(this.rows().length
       ? 'SUBCONTRACTING.SIT_QUEUE.EMPTY_FILTERED' : 'SUBCONTRACTING.SIT_QUEUE.EMPTY'),
     ...tableTools(this.translate),
+    ...delegatedSort(untracked(this.sort)),
   }));
 
   constructor() {

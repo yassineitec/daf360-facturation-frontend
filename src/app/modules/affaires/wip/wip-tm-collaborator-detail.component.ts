@@ -7,7 +7,7 @@ import { ExcelExportButtonComponent } from '../../../shared/excel-export-button.
 import { WipTmHourDto } from './wip.model';
 import { isoWeek } from '../../../shared/iso-week';
 import { searchTableRows, tableTools } from '../../../shared/table-tools';
-import { filterNumber, filterText, rateLabel } from './wip-tm-detail-table.component';
+import { filterList, filterNumber, filterText, rateLabel } from './wip-tm-detail-table.component';
 /**
  * Drill-down for one collaborator out of a WIP T&M preview — the "most important
  * information" summary strip (hours, cost, average rate, days worked) plus the full
@@ -110,14 +110,15 @@ export class WipTmCollaboratorDetailComponent {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     const rows = this.rows();
-    const select = (name: string, label: string): FilterField => ({
-      name, label, type: 'select',
+    // Semaine = repère de période : reste un choix unique ; les autres colonnes en multi.
+    const select = (name: string, label: string, multi = true): FilterField => ({
+      name, label, type: multi ? 'multiselect' : 'select',
       options: [...new Set(rows.map(r => String(r[name] ?? '—')))].sort((a, b) => a.localeCompare(b))
         .map(v => ({ value: v, label: v })),
     });
     return [
       { name: 'date', label: t('AFFAIRES.WIP.COL_DATE'), type: 'daterange' },
-      select('week', t('AFFAIRES.WIP.COL_WEEK')),
+      select('week', t('AFFAIRES.WIP.COL_WEEK'), false),
       select('discipline', t('AFFAIRES.WIP.COL_DISCIPLINE')),
       select('wbs', t('AFFAIRES.WIP.COL_WBS')),
       select('document', t('AFFAIRES.WIP.COL_DOCUMENT')),
@@ -133,9 +134,11 @@ export class WipTmCollaboratorDetailComponent {
     const hMin = filterNumber(f, 'hoursMin'), hMax = filterNumber(f, 'hoursMax');
     const rows = this.rows().filter(r => {
       const h = r['_source'] as WipTmHourDto;
-      for (const k of ['week', 'discipline', 'wbs', 'document']) {
-        const v = filterText(f, k);
-        if (v && String(r[k] ?? '—') !== v) return false;
+      const week = filterText(f, 'week');
+      if (week && String(r['week'] ?? '—') !== week) return false;
+      for (const k of ['discipline', 'wbs', 'document']) {
+        const vals = filterList(f, k);
+        if (vals.length && !vals.includes(String(r[k] ?? '—'))) return false;
       }
       if (range && (h.workDate.slice(0, 10) < range[0] || h.workDate.slice(0, 10) > range[1])) return false;
       if (hMin != null && h.hoursValidated < hMin) return false;

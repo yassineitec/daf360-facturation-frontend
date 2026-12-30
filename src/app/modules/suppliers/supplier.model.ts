@@ -59,7 +59,8 @@ export type SupplierStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
  * `hasIban` / `hasTva` = true (renseigné) / false (manquant) ; absent = indifférent.
  */
 export interface SupplierExtraFilter {
-  typeId?:  number | null;
+  /** Un id, ou plusieurs (choix multiple) envoyés en paramètres `typeId` répétés. */
+  typeId?:  number | number[] | null;
   hasIban?: boolean | null;
   hasTva?:  boolean | null;
 }

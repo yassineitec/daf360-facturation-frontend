@@ -13,6 +13,7 @@ import {
   RateComputationDto, CreateRateComputationRequest, UpdateRateComputationRequest,
   RateComputationLineDto, RateComputationAggregateDto, PoolCompositionDto,
   CreateReglementRequest, UpdateReglementRequest,
+  CostInvoiceListFilter, CostInvoiceSummaryDto,
 } from './cost.model';
 
 @Injectable({ providedIn: 'root' })
@@ -79,46 +80,41 @@ export class CostService {
 
   // ── Cost invoices (V93) — entry, approval, payment, attachments ──────────────
 
-  getCostInvoices(filter: {
-    /** Un id finance, ou plusieurs (`178,63`) ; null = tout le périmètre du rôle. */
-    paysId: number | string | null;
-    status?: string | null;
-    supplierId?: number | null;
-    noSupplier?: boolean;
-    /** Sélection multiple de statuts (s'ajoute à `status`) ; [] = tous. */
-    statuses?: string[];
-    /** Recherche + filtres du panneau, appliqués par le serveur avant la pagination. */
-    search?: string | null;
-    /** Sélection multiple : une facture passe si une de ses lignes a l'une des catégories. */
-    categoryIds?: number[];
-    /** `yyyy-MM-dd`, bornes incluses sur la date de facture. */
-    dateFrom?: string | null;
-    dateTo?: string | null;
-    /** Bornes incluses sur le TTC en devise locale. */
-    amountMin?: number | null;
-    amountMax?: number | null;
+  getCostInvoices(filter: CostInvoiceListFilter & {
     page?: number;
     size?: number;
     /** `champ,asc|desc` pour le `Pageable` de `GET /cost-invoices` (champs de `CostInvoice`). */
     sort?: string | null;
   }): Observable<PageResponse<CostInvoiceDto>> {
-    let params = new HttpParams()
+    let params = this.costInvoiceFilterParams(filter)
       .set('page', String(filter.page ?? 0))
       .set('size', String(filter.size ?? 25));
+    if (filter.sort) params = params.set('sort', filter.sort);
+    return this.http.get<PageResponse<CostInvoiceDto>>(`${this.base}/cost-invoices`, { params });
+  }
+
+  /** Cartes KPI de la liste : mêmes filtres que {@link getCostInvoices}, sur tout le résultat (pas la page). */
+  getCostInvoicesSummary(filter: CostInvoiceListFilter): Observable<CostInvoiceSummaryDto> {
+    return this.http.get<CostInvoiceSummaryDto>(`${this.base}/cost-invoices/summary`,
+      { params: this.costInvoiceFilterParams(filter) });
+  }
+
+  private costInvoiceFilterParams(filter: CostInvoiceListFilter): HttpParams {
+    let params = new HttpParams();
     // « Tous les pays » : pas de paysId du tout (sinon « null » en texte → 500 côté serveur).
     if (filter.paysId != null && filter.paysId !== '') params = params.set('paysId', String(filter.paysId));
     const statuses = [...(filter.status ? [filter.status] : []), ...(filter.statuses ?? [])];
-    if (statuses.length)           params = params.set('status', statuses.join(','));
+    // Paramètres RÉPÉTÉS (`status=A&status=B`), jamais joints par une virgule.
+    for (const st of new Set(statuses.filter(Boolean))) params = params.append('status', st);
     if (filter.supplierId != null) params = params.set('supplierId', String(filter.supplierId));
     if (filter.noSupplier)         params = params.set('noSupplier', 'true');
     if (filter.search)             params = params.set('search', filter.search);
-    if (filter.categoryIds?.length) params = params.set('categoryId', filter.categoryIds.join(','));
+    for (const id of new Set(filter.categoryIds ?? [])) params = params.append('categoryId', String(id));
     if (filter.dateFrom)           params = params.set('dateFrom', filter.dateFrom);
     if (filter.dateTo)             params = params.set('dateTo', filter.dateTo);
     if (filter.amountMin != null)  params = params.set('amountMin', String(filter.amountMin));
     if (filter.amountMax != null)  params = params.set('amountMax', String(filter.amountMax));
-    if (filter.sort)               params = params.set('sort', filter.sort);
-    return this.http.get<PageResponse<CostInvoiceDto>>(`${this.base}/cost-invoices`, { params });
+    return params;
   }
 
   getCostInvoice(id: number): Observable<CostInvoiceDto> {

@@ -44,10 +44,16 @@ export class InvoiceService {
   private filterParams(filter: InvoiceFilter): HttpParams {
     let params = new HttpParams();
     if (filter.paysId)    params = params.set('paysId',    String(filter.paysId));
-    if (filter.statut)    params = params.set('statut',    filter.statut);
-    if (filter.affaireId) params = params.set('affaireId', String(filter.affaireId));
-    if (filter.clientId)  params = params.set('clientId',  String(filter.clientId));
-    if (filter.clientType) params = params.set('clientType', filter.clientType);
+    // Choix multiples : paramètres RÉPÉTÉS (jamais joints par virgule — un libellé peut en contenir).
+    const appendAll = (name: string, v: string | number | (string | number)[] | null | undefined) => {
+      for (const x of Array.isArray(v) ? v : [v]) {
+        if (x !== null && x !== undefined && x !== '' && x !== 0) params = params.append(name, String(x));
+      }
+    };
+    appendAll('statut',     filter.statut);
+    appendAll('affaireId',  filter.affaireId);
+    appendAll('clientId',   filter.clientId);
+    appendAll('clientType', filter.clientType);
     if (filter.from)      params = params.set('from',      filter.from);
     if (filter.to)        params = params.set('to',        filter.to);
     if (filter.dueFrom)   params = params.set('dueFrom',   filter.dueFrom);

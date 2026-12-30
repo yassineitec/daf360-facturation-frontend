@@ -34,7 +34,16 @@ import { WipHistoryModalComponent } from '../wip/wip-history-modal.component';
 import { MT_CLIENT_COL_WIDTH, WIP_MENU_COL_WIDTH, WipHistoryCardComponent } from '../wip/wip-history-card.component';
 
 /** Valeurs à plat du panneau Filtres : texte pour un select/montant, dates pour une plage. */
-type TsFilterValues = Record<string, string | Date[] | null>;
+type TsFilterValues = Record<string, string | string[] | Date[] | null>;
+
+/** Champs multiselect de l'historique : valeurs gardées en `string[]`. */
+const TS_HISTORY_MULTI_KEYS = ['statut', 'invoicing'];
+
+/** Valeurs d'un multiselect (`string[]`) ; tolère un scalaire (ancien select). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v ? [v] : [];
+}
 
 /**
  * The "TS WIP" affaire tab — a TS is treated as a sub-affaire: its montantEstime plays the
@@ -1324,7 +1333,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.WIP.TS_COL_STATUT'),
-      type:    'select',
+      type:    'multiselect',
       // Limité aux statuts réellement présents dans l'historique.
       options: [...new Set(this.tauxHistory().map(x => x.statut))].sort()
         .map(value => ({ value, label: t('ENUMS.WIP_TAUX_STATUT.' + value) })),
@@ -1341,7 +1350,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
     }, {
       name:    'invoicing',
       label:   t('AFFAIRES.WIP.FILTER_INVOICING'),
-      type:    'select',
+      type:    'multiselect',
       options: (['NONE', 'PARTIAL', 'FULL'] as const)
         .map(value => ({ value, label: t('AFFAIRES.WIP.FILTER_INVOICING_' + value) })),
     }, {
@@ -1367,7 +1376,7 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
 
   onHistoryFilterApply(result: FilterResult): void {
     const { showDeleted, ...rest } = result;
-    this.historyFilters.set(this.normalizeFilters(rest as FilterResult, ['period']));
+    this.historyFilters.set(this.normalizeFilters(rest as FilterResult, ['period'], TS_HISTORY_MULTI_KEYS));
     if ((showDeleted === true) !== this.showDeleted()) {
       this.showDeleted.set(showDeleted === true);
       this.loadDeletedTaux();
@@ -1376,21 +1385,21 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
 
   readonly filteredHistoryRows = computed(() => {
     const f      = this.historyFilters();
-    const statut = this.filterText(f, 'statut');
+    const statut = this.filterList(f, 'statut');
     const range  = this.dayRange(f['period']);
     const min    = this.parseAmount(this.filterText(f, 'amountMin'));
     const max    = this.parseAmount(this.filterText(f, 'amountMax'));
-    const billed = this.filterText(f, 'invoicing');
+    const billed = this.filterList(f, 'invoicing');
     const client = this.filterText(f, 'clientAmount');
     const rows = this.historyRows().filter(row => {
       const t    = row['_raw'] as TsTauxDto;
       const line = row['_line'] as (LineDetailDto & { clientApprovedAmount?: number | null }) | null;
-      if (statut && t.statut !== statut) return false;
+      if (statut.length && !statut.includes(t.statut)) return false;
       // Chevauchement : la période de la déclaration croise la plage choisie.
       if (range && !(t.periodDateFrom.slice(0, 10) <= range[1] && t.periodDateTo.slice(0, 10) >= range[0])) return false;
       if (min != null && t.montantIncremental < min) return false;
       if (max != null && t.montantIncremental > max) return false;
-      if (billed && this.historyInvoicing(row) !== billed) return false;
+      if (billed.length && !billed.includes(this.historyInvoicing(row))) return false;
       if (client === 'PENDING' && line?.statut !== 'EN_ATTENTE_CLIENT') return false;
       if (client === 'ENTERED' && line?.clientApprovedAmount == null) return false;
       return true;
@@ -1481,12 +1490,14 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
   }
 
   /** Résultat du panneau Filtres → valeurs à plat (voir `TsFilterValues`). */
-  private normalizeFilters(result: FilterResult, dateKeys: string[] = []): TsFilterValues {
+  private normalizeFilters(result: FilterResult, dateKeys: string[] = [], multiKeys: string[] = []): TsFilterValues {
     const out: TsFilterValues = {};
     for (const key of Object.keys(result)) {
       const v = result[key];
       if (dateKeys.includes(key)) {
         out[key] = Array.isArray(v) && v.length ? v as Date[] : null;
+      } else if (multiKeys.includes(key)) {
+        out[key] = many(v);
       } else {
         out[key] = Array.isArray(v) ? ((v[0] as string) ?? '') : (typeof v === 'string' ? v : '');
       }
@@ -1498,9 +1509,13 @@ export class AffaireTsWipTabComponent implements OnInit, OnDestroy {
   private filterSeed(values: TsFilterValues, selectKeys: string[]): FilterResult {
     const seed: Record<string, string | string[] | Date[] | null> = {};
     for (const [key, v] of Object.entries(values)) {
-      seed[key] = selectKeys.includes(key) ? (typeof v === 'string' && v ? [v] : []) : v;
+      seed[key] = selectKeys.includes(key) ? many(v) : v;
     }
     return seed as FilterResult;
+  }
+
+  private filterList(values: TsFilterValues, key: string): string[] {
+    return many(values[key]);
   }
 
   private filterText(values: TsFilterValues, key: string): string {

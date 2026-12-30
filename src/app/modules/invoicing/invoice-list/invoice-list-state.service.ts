@@ -5,11 +5,13 @@ import { TableSort } from '../../../shared/table-tools';
 /** Tout ce qui décrit la liste des factures telle que l'utilisateur l'a laissée. */
 export interface InvoiceListState {
   searchText: string;
-  statut:     string;
+  /** Choix multiples (2026-12-30) ; un état sauvé avant est une simple chaîne — normalisé
+   *  à la restauration. */
+  statut:     string | string[];
   dateRange:  Date[] | null;
-  client:     string;
-  clientType?: string;
-  affaire:    string;
+  client:     string | string[];
+  clientType?: string | string[];
+  affaire:    string | string[];
   dueRange:   Date[] | null;
   minTtc:     string;
   maxTtc:     string;

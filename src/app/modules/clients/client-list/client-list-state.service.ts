@@ -5,13 +5,14 @@ import { TableSort } from '../../../shared/table-tools';
 /** Tout ce qui décrit la liste des clients telle que l'utilisateur l'a laissée. */
 export interface ClientListState {
   searchText: string;
-  sector:     string;
+  /** Choix multiple depuis 2026-12-30 ; un état mono-valeur d'avant est normalisé à la restauration. */
+  sector:     string | string[];
   status:     '' | 'active' | 'inactive';
   kyc:        '' | 'done' | 'pending';
-  country:    string;
-  currency:   string;
+  country:    string | string[];
+  currency:   string | string[];
   affaires:   '' | 'with' | 'without';
-  clientType: '' | 'INTER_COMPANY' | 'THIRD_PARTY';
+  clientType: string | string[];
   sort:       TableSort | null;
   page:       number;
   pageSize:   number;

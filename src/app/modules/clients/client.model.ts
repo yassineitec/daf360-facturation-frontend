@@ -131,6 +131,17 @@ export interface CreateClientRequest {
   }[];
 }
 
+/** `GET /clients/summary` — cartes KPI de /finance/clients sur tous les clients filtrés. */
+export interface ClientListSummaryDto {
+  total: number;
+  activeCount: number;
+  kycDoneCount: number;
+  /** CA (hors brouillons et annulées) converti dans `caCurrency`, taux moyen du mois. */
+  totalCa: number;
+  caCurrency: string;
+  fxApproximate: boolean;
+}
+
 export interface ClientFilter {
   /** ENTITÉ qui facture (`clients.pays_id`) : les drapeaux de la barre, `178,63`. */
   paysId?:    number | string | null;
@@ -141,17 +152,17 @@ export interface ClientFilter {
    * CODE de la valeur CLIENT_SECTOR, pas son id : la liste n'est pas limitée à une entité,
    * et un secteur renommé pour une entité est une autre ligne qui garde le même code.
    */
-  sectorCode?: string | null;
+  sectorCode?: string | string[] | null;
   /** Pays du client (`countryId`, `pays_ref.id`) — pas l'entité `paysId`. */
-  countryId?: number | null;
+  countryId?: number | number[] | null;
   /** Devise par défaut du client (`defaultCurrency`). */
-  currency?:  string | null;
+  currency?:  string | string[] | null;
   /** Devise d'affichage du CA (pas un filtre). */
   displayCurrency?: string | null;
   /** true = au moins une affaire EN_COURS, false = aucune. */
   hasActiveAffaires?: boolean | null;
   /** INTER_COMPANY ou THIRD_PARTY ; null = indifférent. */
-  clientType?: ClientType | null;
+  clientType?: ClientType | ClientType[] | null;
   page?:      number;
   size?:      number;
   /** `colonne,asc|desc` — clé de colonne du tableau, traduite côté serveur (ClientService.SORT_COLUMNS). */

@@ -1,6 +1,7 @@
 import { Injectable, inject }          from '@angular/core';
 import { HttpClient, HttpParams }       from '@angular/common/http';
 import { Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
+import { fetchAllPages } from '../../shared/fetch-all-pages.util';
 
 export interface EmployeeCostRates {
   cost: number | null;
@@ -31,12 +32,8 @@ export class AffaireService {
       .set('page', String(filter.page ?? 0))
       .set('size', String(filter.size ?? 18));
     if (filter.paysId)   params = params.set('paysId',   String(filter.paysId));
-    if (filter.statut)   params = params.set('statut',   filter.statut);
-    if (filter.clientId) params = params.set('clientId', String(filter.clientId));
     if (filter.search)   params = params.set('search',   filter.search);
-    if (filter.responsableId) params = params.set('responsableId', String(filter.responsableId));
-    if (filter.billingMode)   params = params.set('billingMode',   filter.billingMode);
-    if (filter.clientType)    params = params.set('clientType',    filter.clientType);
+    params = appendMultiFilters(params, filter);
     if (filter.dateDebutFrom) params = params.set('dateDebutFrom', filter.dateDebutFrom);
     if (filter.dateDebutTo)   params = params.set('dateDebutTo',   filter.dateDebutTo);
     if (filter.wipFrom)       params = params.set('wipFrom',       filter.wipFrom);
@@ -53,12 +50,8 @@ export class AffaireService {
   getAffairesSummary(filter: AffaireFilter = {}): Observable<AffairesSummary> {
     let params = new HttpParams();
     if (filter.paysId)   params = params.set('paysId',   String(filter.paysId));
-    if (filter.statut)   params = params.set('statut',   filter.statut);
-    if (filter.clientId) params = params.set('clientId', String(filter.clientId));
     if (filter.search)   params = params.set('search',   filter.search);
-    if (filter.responsableId) params = params.set('responsableId', String(filter.responsableId));
-    if (filter.billingMode)   params = params.set('billingMode',   filter.billingMode);
-    if (filter.clientType)    params = params.set('clientType',    filter.clientType);
+    params = appendMultiFilters(params, filter);
     if (filter.dateDebutFrom) params = params.set('dateDebutFrom', filter.dateDebutFrom);
     if (filter.dateDebutTo)   params = params.set('dateDebutTo',   filter.dateDebutTo);
     if (filter.wipFrom)       params = params.set('wipFrom',       filter.wipFrom);
@@ -200,13 +193,16 @@ export class AffaireService {
 
   // ── Invoices & Payments (affaire-scoped) ─────────────────────────────
 
+  /** TOUTES les factures de l'affaire (toutes les pages) : l'onglet Factures cherche, filtre,
+   *  compte et exporte côté navigateur, et la fiche en tire ses totaux de paiement. */
   getAffaireInvoices(affaireId: number): Observable<AffaireInvoiceItem[]> {
-    const params = new HttpParams()
-      .set('affaireId', String(affaireId))
-      .set('page', '0')
-      .set('size', '200');
-    return this.http.get<PageResponse<AffaireInvoiceItem>>(`${this.base}/invoices`, { params }).pipe(
-      map(res => res.content ?? []),
+    return fetchAllPages<AffaireInvoiceItem>((page, size) =>
+      this.http.get<PageResponse<AffaireInvoiceItem>>(`${this.base}/invoices`, {
+        params: new HttpParams()
+          .set('affaireId', String(affaireId))
+          .set('page', String(page))
+          .set('size', String(size)),
+      })).pipe(
       catchError(() => of([] as AffaireInvoiceItem[])),
     );
   }
@@ -255,10 +251,14 @@ export class AffaireService {
 
   // ── Reference data ───────────────────────────────────────────────────
 
+  /** TOUS les clients du périmètre (toutes les pages) — options des listes déroulantes, qui
+   *  s'arrêtaient sinon aux 200 premiers. */
   getClients(): Observable<ClientDto[]> {
-    const params = new HttpParams().set('page', '0').set('size', '200');
-    return this.http.get<PageResponse<ClientDto> | ClientDto[]>(`${this.base}/clients`, { params }).pipe(
-      map(res => Array.isArray(res) ? res : res.content),
+    return fetchAllPages<ClientDto>((page, size) =>
+      this.http.get<PageResponse<ClientDto> | ClientDto[]>(`${this.base}/clients`, {
+        params: new HttpParams().set('page', String(page)).set('size', String(size)),
+      // Réponse non paginée (tableau) : tout est déjà là, les pages suivantes sont vides.
+      }).pipe(map(res => ({ content: Array.isArray(res) ? (page === 0 ? res : []) : res.content })))).pipe(
       catchError(() => of([] as ClientDto[])),
     );
   }
@@ -407,4 +407,23 @@ export class AffaireService {
       }),
     );
   }
+}
+
+/**
+ * Filtres à choix multiple de la liste : une valeur ou une liste, envoyées en paramètres
+ * RÉPÉTÉS (`statut=A&statut=B`) — jamais jointes par une virgule. Vides ignorés.
+ */
+function appendMultiFilters(params: HttpParams, filter: AffaireFilter): HttpParams {
+  const add = (name: string, v: string | number | (string | number)[] | null | undefined) => {
+    for (const x of Array.isArray(v) ? v : [v]) {
+      if (x === null || x === undefined || x === '' || x === 0) continue;
+      params = params.append(name, String(x));
+    }
+  };
+  add('statut',        filter.statut);
+  add('clientId',      filter.clientId);
+  add('responsableId', filter.responsableId);
+  add('billingMode',   filter.billingMode);
+  add('clientType',    filter.clientType);
+  return params;
 }

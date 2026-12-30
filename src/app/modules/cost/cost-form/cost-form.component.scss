@@ -26,6 +26,9 @@
 
 // ── Modification après validation (DAF, V94) ────────────────────────────────
 
+.validated-banner--bottom {
+  margin-top: 1.5rem;
+}
 .validated-banner {
   display: flex;
   flex-direction: column;

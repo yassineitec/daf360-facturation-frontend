@@ -1,5 +1,8 @@
 <div class="audit-trail-admin">
   <daf-search-toolbar [card]="false"
+    [placeholder]="'ADMIN.AUDIT_TRAIL.SEARCH_PH' | translate"
+    [value]="searchText()"
+    (valueChange)="onSearchChange($event)"
     [filterFields]="filterFields()"
     [filterConfig]="filterConfig()"
     (filterApply)="onFilterApply($event)"

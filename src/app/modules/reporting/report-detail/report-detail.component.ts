@@ -84,11 +84,10 @@ function inAmountRange(amount: number | null | undefined, min: number | null, ma
   return (min == null || amount >= min) && (max == null || amount <= max);
 }
 
-/** `daf-filter` renders a select as `string[]` internally and emits a scalar — normalise both. */
-function asFilterValue(result: FilterResult, key: string): string {
-  const v = result[key];
-  if (Array.isArray(v)) return (v[0] as string) ?? '';
-  return typeof v === 'string' ? v : '';
+/** Valeur(s) d'un filtre multi-sélection (tableau, valeur seule ou vide) → liste de chaînes. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.map(x => String(x ?? '')).filter(Boolean);
+  return v == null || v === '' ? [] : [String(v)];
 }
 
 function asText(result: FilterResult, key: string): string {
@@ -97,7 +96,7 @@ function asText(result: FilterResult, key: string): string {
 }
 
 /** Recap "Écart" filter values: favourable / unfavourable to the result, or no budget. */
-type VarianceFilter = '' | 'good' | 'bad' | 'no-budget' | 'cmp-good' | 'cmp-bad';
+type VarianceFilter = 'good' | 'bad' | 'no-budget' | 'cmp-good' | 'cmp-bad';
 
 /** How a line's variance reads: good for the result, bad, or nothing to say. */
 type RecapTone = 'good' | 'bad' | 'neutral';
@@ -1179,7 +1178,8 @@ export class ReportDetailComponent implements OnInit {
 
   // Recap — search on the line label, filter on the variance sign and the actual amount.
   recapSearch    = signal('');
-  recapVariance  = signal<VarianceFilter>('');
+  /** Écarts cochés (OU) — vide = toutes les lignes. */
+  recapVariance  = signal<VarianceFilter[]>([]);
   recapAmountMin = signal('');
   recapAmountMax = signal('');
 
@@ -1191,7 +1191,7 @@ export class ReportDetailComponent implements OnInit {
     return [{
       name:    'variance',
       label:   t('REPORTING.DETAIL.TOOLBAR.VARIANCE'),
-      type:    'select',
+      type:    'multiselect',
       options: [
         { value: 'good',      label: t('REPORTING.DETAIL.RECAP.FAVOURABLE') },
         { value: 'bad',       label: t('REPORTING.DETAIL.RECAP.UNFAVOURABLE') },
@@ -1213,34 +1213,37 @@ export class ReportDetailComponent implements OnInit {
   readonly recapFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
     ...this.filterConfigBase(),
     initialValues: {
-      variance:  this.recapVariance() ? [this.recapVariance()] : [],
+      variance:  this.recapVariance(),
       amountMin: this.recapAmountMin(),
       amountMax: this.recapAmountMax(),
     },
   }));
 
   onRecapFilterApply(result: FilterResult): void {
-    this.recapVariance.set(asFilterValue(result, 'variance') as VarianceFilter);
+    this.recapVariance.set(many(result['variance']) as VarianceFilter[]);
     this.recapAmountMin.set(asText(result, 'amountMin'));
     this.recapAmountMax.set(asText(result, 'amountMax'));
   }
 
   onRecapFilterReset(): void {
-    this.recapVariance.set('');
+    this.recapVariance.set([]);
     this.recapAmountMin.set('');
     this.recapAmountMax.set('');
   }
 
   private readonly filteredLines = computed(() => {
-    const q = this.recapSearch().trim().toLowerCase(), variance = this.recapVariance();
+    const q = this.recapSearch().trim().toLowerCase();
+    // The « vs month » filters only bite while a comparison is chosen.
+    const variance = this.recapVariance().filter(v => !v.startsWith('cmp-') || !!this.compareLabel());
     const min = parseAmount(this.recapAmountMin()), max = parseAmount(this.recapAmountMax());
+    const matches = (l: PlReportLineDto, v: VarianceFilter): boolean =>
+      v === 'good'      ? this.varianceTone(l) === 'good' :
+      v === 'bad'       ? this.varianceTone(l) === 'bad' :
+      v === 'no-budget' ? l.budgetAmountLocal == null :
+      v === 'cmp-good'  ? this.lineCompare(l)?.tone === 'good' :
+                          this.lineCompare(l)?.tone === 'bad';
     return this.sortedLines().filter(l =>
-      (variance !== 'good'      || this.varianceTone(l) === 'good') &&
-      (variance !== 'bad'       || this.varianceTone(l) === 'bad') &&
-      (variance !== 'no-budget' || l.budgetAmountLocal == null) &&
-      // The « vs month » filters only bite while a comparison is chosen.
-      (variance !== 'cmp-good'  || !this.compareLabel() || this.lineCompare(l)?.tone === 'good') &&
-      (variance !== 'cmp-bad'   || !this.compareLabel() || this.lineCompare(l)?.tone === 'bad') &&
+      (variance.length === 0 || variance.some(v => matches(l, v))) &&
       inAmountRange(l.amountLocal, min, max) &&
       (!q || `${this.lineLabel(l)} ${l.catalogueLineCode}`.toLowerCase().includes(q)));
   });

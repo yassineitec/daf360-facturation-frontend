@@ -34,10 +34,14 @@
     [emptyMessage]="'SUBCONTRACTING.ST.EMPTY' | translate"
     (open)="openDetail($event)" />
 } @else {
+  <!-- Toute la liste filtrée : la section trie l'ensemble puis découpe la page. -->
   <app-st-table-section data-guide="sc-list"
-    [list]="pagedList()"
+    [list]="visibleList()"
+    [page]="page()"
+    [pageSize]="pageSize()"
     [loading]="loading()"
     [emptyMessage]="'SUBCONTRACTING.ST.EMPTY' | translate"
+    (sortChanged)="page.set(0)"
     (open)="openDetail($event)" />
 }
 

@@ -560,7 +560,7 @@ export class TsRegieWipPanelComponent implements OnChanges {
     this.translate.currentLang();
     const t = (k: string) => this.translate.instant(k);
     return [{
-      name: 'statut', label: t('AFFAIRES.WIP.COL_STATUS'), type: 'select',
+      name: 'statut', label: t('AFFAIRES.WIP.COL_STATUS'), type: 'multiselect',
       // Limité aux statuts réellement présents dans l'historique.
       options: [...new Set(this.lines().map(l => l.statut))].sort()
         .map(value => ({ value, label: enumLabel(this.translate, 'BILLING_LINE_STATUT', value) })),
@@ -586,12 +586,12 @@ export class TsRegieWipPanelComponent implements OnChanges {
 
   /** Filtres Statut / Période / Montant min-max — partagés par la carte et la popup. */
   private matchesFilters(f: FilterResult, row: TableRow): boolean {
-    const statut = this.filterText(f['statut']);
+    const statuts = this.filterList(f['statut']);
     const range = Array.isArray(f['period']) && f['period'].length === 2 ? f['period'] as Date[] : null;
     const from = range ? this.toIso(range[0]) : null, to = range ? this.toIso(range[1]) : null;
     const min = this.parseAmount(this.filterText(f['amountMin'])), max = this.parseAmount(this.filterText(f['amountMax']));
     const l = row['_line'] as TsRegieWipLine;
-    if (statut && l.statut !== statut) return false;
+    if (statuts.length && !statuts.includes(l.statut)) return false;
     // Chevauchement : la période de la ligne croise la plage choisie.
     if (from && to && !(l.periodDateFrom.slice(0, 10) <= to && l.periodDateTo.slice(0, 10) >= from)) return false;
     if (min != null && l.montantHt < min) return false;
@@ -648,6 +648,12 @@ export class TsRegieWipPanelComponent implements OnChanges {
         readBlobError(err, this.translate.instant('AFFAIRES.WIP.EXPORT_ERROR')).then(msg => this.toast.error(msg));
       },
     });
+  }
+
+  /** Valeurs d'un multiselect (`string[]`) ; tolère un scalaire (ancien select). */
+  private filterList(v: unknown): string[] {
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+    return typeof v === 'string' && v.trim() ? [v.trim()] : [];
   }
 
   /** Valeur texte d'un champ de filtre (un select peut renvoyer une liste d'une valeur). */

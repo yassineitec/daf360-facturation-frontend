@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { rememberPageState } from '../../../core/page-state';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -7,13 +7,13 @@ import {
   SearchToolbarFilterConfig, ToolbarToggleOption,
 } from '@khalilrebhiitec/daf360';
 import { SubcontractingService } from '../subcontracting.service';
-import { SousTraitantDto } from '../subcontracting.model';
+import { SousTraitantDto, StFiltreIndexDto } from '../subcontracting.model';
 import { StCardsSectionComponent } from './st-cards-section.component';
 import { StTableSectionComponent } from './st-table-section.component';
 import { ExportService } from '../../../core/export.service';
 
 type ViewMode = 'grid' | 'list';
-type StatusFilter = '' | 'active' | 'inactive';
+type StatusFilter = 'active' | 'inactive';
 
 /** Jour local 'YYYY-MM-DD' — jamais `toISOString()`, qui décale d'un jour en UTC. */
 function toIsoDay(d: Date): string {
@@ -40,6 +40,20 @@ export class SousTraitantsTabComponent {
   /** Les entités listées : drapeaux cochés (`178,63`) ; null = tout le périmètre du rôle. */
   listPays = input<string | null>(null);
 
+  /**
+   * Ids des sous-traitants de la liste filtrée, quand une recherche ou un filtre est actif
+   * (`null` sinon) : la page recalcule ses tuiles KPI sur eux, pour qu'elles suivent la liste.
+   */
+  readonly visibleIdsChange = output<number[] | null>();
+  private readonly emitVisibleIds = effect(() => {
+    const filtered = !!this.searchText().trim() || this.filterStatuses().length > 0
+      || this.filterTypes().length > 0 || this.filterCountries().length > 0
+      || this.filterAffaires().length > 0 || !!this.filterInvoiced()?.length
+      || !!this.filterCreated()?.length || this.filterNoTaxId();
+    const ids = filtered ? this.visibleList().map(st => st.id) : null;
+    untracked(() => this.visibleIdsChange.emit(ids));
+  });
+
   private readonly svc       = inject(SubcontractingService);
   private readonly translate = inject(TranslateService);
   private readonly exportSvc = inject(ExportService);
@@ -63,12 +77,17 @@ export class SousTraitantsTabComponent {
   error   = signal<string | null>(null);
 
   searchText   = signal('');
-  /** Actif / inactif — '' = tous. */
-  filterStatus = signal<StatusFilter>('');
-  /** Type (V165) : THIRD_PARTY / INTER_COMPANY — '' = tous. */
-  filterType   = signal('');
-  /** Pays saisi sur la fiche (`country`, texte libre) — '' = tous. */
-  filterCountry = signal('');
+  // Filtres multi-sélection : [] = tous.
+  /** Actif / inactif. */
+  filterStatuses  = signal<StatusFilter[]>([]);
+  /** Type (V165) : THIRD_PARTY / INTER_COMPANY. */
+  filterTypes     = signal<string[]>([]);
+  /** Pays saisi sur la fiche (`country`, texte libre). */
+  filterCountries = signal<string[]>([]);
+  /** Affaires (ids en chaîne) : sous-traitants ayant une sous-traitance sur l'une d'elles. */
+  filterAffaires  = signal<string[]>([]);
+  /** Date de facture : sous-traitants ayant au moins une facture dans la plage (incluse). */
+  filterInvoiced  = signal<Date[] | null>(null);
   /** Date de création : 1 date = un seul jour, 2 dates = plage incluse. */
   filterCreated = signal<Date[] | null>(null);
   /** Ne garder que les fiches sans n° fiscal — à compléter avant tout ordre ou paiement. */
@@ -78,9 +97,13 @@ export class SousTraitantsTabComponent {
   page         = signal(0);
   pageSize     = signal(20);
 
+  /** Affaires et dates de facture par sous-traitant (GET /sous-traitants/filtres). */
+  readonly filtreIndex = signal<Map<number, StFiltreIndexDto>>(new Map());
+
   /** Recherche, filtres et vue gardés en changeant de page Finance. */
   private readonly memory = rememberPageState('subcontracting.sous-traitants', {
-    searchText: this.searchText, filterStatus: this.filterStatus, filterType: this.filterType, filterCountry: this.filterCountry,
+    searchText: this.searchText, filterStatuses: this.filterStatuses, filterTypes: this.filterTypes,
+    filterCountries: this.filterCountries, filterAffaires: this.filterAffaires, filterInvoiced: this.filterInvoiced,
     filterCreated: this.filterCreated, filterNoTaxId: this.filterNoTaxId, viewMode: this.viewMode,
     pageSize: this.pageSize,
   });
@@ -92,18 +115,27 @@ export class SousTraitantsTabComponent {
    */
   readonly visibleList = computed<SousTraitantDto[]>(() => {
     const q = this.searchText().trim().toLowerCase();
-    const status  = this.filterStatus();
-    const type    = this.filterType();
-    const country = this.filterCountry();
+    const statuses  = this.filterStatuses();
+    const types     = this.filterTypes();
+    const countries = this.filterCountries();
+    const affaires  = new Set(this.filterAffaires().map(Number));
+    const invoiced  = this.filterInvoiced();
+    const invFrom   = invoiced?.length ? toIsoDay(invoiced[0]) : null;
+    const invTo     = invoiced?.length ? toIsoDay(invoiced[1] ?? invoiced[0]) : null;
+    const index     = this.filtreIndex();
     const created = this.filterCreated();
     const from    = created?.length ? toIsoDay(created[0]) : null;
     const to      = created?.length ? toIsoDay(created[1] ?? created[0]) : null;
     const noTaxId = this.filterNoTaxId();
     return this.list().filter(st => {
-      if (status === 'active'   && !st.isActive) return false;
-      if (status === 'inactive' &&  st.isActive) return false;
-      if (type && (st.stType ?? 'THIRD_PARTY') !== type) return false;
-      if (country && (st.country ?? '').trim() !== country) return false;
+      // La liste arrive désactivés compris : sans filtre Statut, seuls les actifs (comme avant) ;
+      // les désactivés ne s'affichent que si « Inactif » est coché.
+      if (statuses.length ? !statuses.includes(st.isActive ? 'active' : 'inactive') : !st.isActive) return false;
+      if (types.length && !types.includes(st.stType ?? 'THIRD_PARTY')) return false;
+      if (countries.length && !countries.includes((st.country ?? '').trim())) return false;
+      if (affaires.size && !index.get(st.id)?.affaires.some(a => affaires.has(a.affaireId))) return false;
+      if (invFrom && invTo
+          && !index.get(st.id)?.factureDates.some(d => d >= invFrom && d <= invTo)) return false;
       if (from && to) {
         // `createdAt` est un LocalDateTime sans fuseau : ses 10 premiers caractères
         // sont le jour tel que saisi, comparable en chaîne ISO.
@@ -140,6 +172,19 @@ export class SousTraitantsTabComponent {
       .sort((a, b) => a.localeCompare(b))
       .map(c => ({ value: c, label: c })));
 
+  /** Affaires présentes dans l'index (sous-traitances des sous-traitants listés), par référence. */
+  private readonly affaireOptions = computed(() => {
+    const byId = new Map<number, { value: string; label: string }>();
+    for (const e of this.filtreIndex().values()) {
+      for (const a of e.affaires) {
+        if (byId.has(a.affaireId)) continue;
+        const ref = a.reference ?? `#${a.affaireId}`;
+        byId.set(a.affaireId, { value: String(a.affaireId), label: a.intitule ? `${ref} — ${a.intitule}` : ref });
+      }
+    }
+    return [...byId.values()].sort((x, y) => x.label.localeCompare(y.label));
+  });
+
   readonly filterFields = computed<FilterField[]>(() => {
     this.translate.currentLang();
     const t = (key: string) => this.translate.instant(key);
@@ -147,7 +192,7 @@ export class SousTraitantsTabComponent {
       {
         name: 'status',
         label: t('SUBCONTRACTING.ST.TABLE.STATUS'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'),
         options: [
           { value: 'active',   label: t('SUBCONTRACTING.ST.ACTIVE')   },
@@ -157,7 +202,7 @@ export class SousTraitantsTabComponent {
       {
         name: 'type',
         label: t('SUBCONTRACTING.ST.TYPE.FILTER'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('SUBCONTRACTING.ST.TYPE.ALL'),
         options: [
           { value: 'THIRD_PARTY',   label: t('SUBCONTRACTING.ST.TYPE.THIRD_PARTY') },
@@ -167,10 +212,24 @@ export class SousTraitantsTabComponent {
       {
         name: 'country',
         label: t('SUBCONTRACTING.ST.TABLE.COUNTRY'),
-        type: 'select',
+        type: 'multiselect',
         placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'),
         searchable: true,
         options: this.countryOptions(),
+      },
+      {
+        name: 'affaire',
+        label: t('SUBCONTRACTING.ST.FILTER_AFFAIRE'),
+        type: 'multiselect',
+        placeholder: t('SUBCONTRACTING.ST.FILTER_ALL'),
+        searchable: true,
+        options: this.affaireOptions(),
+      },
+      {
+        name: 'invoiced',
+        label: t('SUBCONTRACTING.ST.FILTER_INVOICE_DATE'),
+        type: 'daterange',
+        hint: t('SUBCONTRACTING.ST.FILTER_INVOICE_DATE_HINT'),
       },
       {
         name: 'created',
@@ -196,10 +255,12 @@ export class SousTraitantsTabComponent {
       triggerLabel: t('SUBCONTRACTING.ST.FILTERS'),
       // Seeded once, in the panel's internal shape — a select is a string[] (§10b).
       initialValues: {
-        status:  this.filterStatus()  ? [this.filterStatus()]  : [],
-        type:    this.filterType()    ? [this.filterType()]    : [],
-        country: this.filterCountry() ? [this.filterCountry()] : [],
-        created: this.filterCreated(),
+        status:   this.filterStatuses(),
+        type:     this.filterTypes(),
+        country:  this.filterCountries(),
+        affaire:  this.filterAffaires(),
+        invoiced: this.filterInvoiced(),
+        created:  this.filterCreated(),
         noTaxId: this.filterNoTaxId(),
       },
     };
@@ -216,12 +277,17 @@ export class SousTraitantsTabComponent {
   load(pays: string | null = this.listPays()): void {
     this.loading.set(true);
     this.error.set(null);
-    this.svc.listSousTraitants(pays).subscribe({
+    this.svc.listSousTraitants(pays, true).subscribe({
       next: l => { this.list.set(l); this.loading.set(false); },
       error: () => {
         this.error.set(this.translate.instant('SUBCONTRACTING.ST.ERROR_LOAD'));
         this.loading.set(false);
       },
+    });
+    // Index des filtres Affaire / Période de facture ; en échec, ces deux filtres restent vides.
+    this.svc.filtreIndex(pays).subscribe({
+      next: rows => this.filtreIndex.set(new Map(rows.map(r => [r.sousTraitantId, r]))),
+      error: () => this.filtreIndex.set(new Map()),
     });
   }
 
@@ -243,9 +309,13 @@ export class SousTraitantsTabComponent {
 
   applyFilters(result: FilterResult): void {
     this.page.set(0);
-    this.filterStatus.set(((result['status'] as string | null) ?? '') as StatusFilter);
-    this.filterType.set((result['type'] as string | null) ?? '');
-    this.filterCountry.set((result['country'] as string | null) ?? '');
+    const many = (v: unknown): string[] => (Array.isArray(v) ? v as string[] : v ? [String(v)] : []);
+    this.filterStatuses.set(many(result['status']) as StatusFilter[]);
+    this.filterTypes.set(many(result['type']));
+    this.filterCountries.set(many(result['country']));
+    this.filterAffaires.set(many(result['affaire']));
+    const invoiced = result['invoiced'];
+    this.filterInvoiced.set(Array.isArray(invoiced) && invoiced.length ? invoiced as Date[] : null);
     const created = result['created'];
     this.filterCreated.set(Array.isArray(created) && created.length ? created as Date[] : null);
     this.filterNoTaxId.set(result['noTaxId'] === true);

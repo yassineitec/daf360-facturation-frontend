@@ -42,9 +42,16 @@ import { BILLING_LINE_STATUT_BADGE, WIP_TAUX_STATUT_BADGE, LIVRABLE_STATUT_BADGE
 import { WipTmDetailTableComponent } from './wip-tm-detail-table.component';
 import { WipTmCollaboratorDetailComponent } from './wip-tm-collaborator-detail.component';
 
-/** Valeurs d'un panneau Filtres, à plat : select → code (`''` = tous), plage de dates →
- *  `Date[] | null`, champ texte → texte saisi. Forme gardée par les tableaux de l'onglet WIP. */
-type WipFilterValues = Record<string, string | Date[] | null>;
+/** Valeurs d'un panneau Filtres, à plat : multiselect → `string[]` (`[]` = tous), select →
+ *  code (`''` = tous), plage de dates → `Date[] | null`, champ texte → texte saisi. Forme
+ *  gardée par les tableaux de l'onglet WIP. */
+type WipFilterValues = Record<string, string | string[] | Date[] | null>;
+
+/** Valeurs d'un multiselect (`string[]`) ; tolère un scalaire (ancien select). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v ? [v] : [];
+}
 
 @Component({
   selector: 'app-affaire-wip-tab',
@@ -382,17 +389,17 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * 900px (taille max native de ModalConfig, sans option pour aller plus loin). */
   showHistoryPage = signal(false);
   historySearch = signal('');
-  historyStatut = signal('');
+  historyStatut = signal<string[]>([]);
   /** Régie — jour ou plage [début, fin] chevauchant la période WIP de la ligne, ou null. */
   historyPeriodRange = signal<Date[] | null>(null);
   /** Régie — montant HT minimum, saisi en texte ('' = pas de borne). */
   historyAmountMin = signal('');
   /** Régie — montant HT maximum, saisi en texte ('' = pas de borne). */
   historyAmountMax = signal('');
-  /** Livrable — discipline du document (`disciplineLabel`), '' = toutes. */
-  livrableHistoryDiscipline = signal('');
-  /** Livrable — WBS du document (`wbsTitre`), '' = tous. */
-  livrableHistoryWbs = signal('');
+  /** Livrable — disciplines du document (`disciplineLabel`), [] = toutes. */
+  livrableHistoryDiscipline = signal<string[]>([]);
+  /** Livrable — WBS du document (`wbsTitre`), [] = tous. */
+  livrableHistoryWbs = signal<string[]>([]);
   /** Livrable — budget alloué minimum, saisi en texte ('' = pas de borne). */
   livrableHistoryBudgetMin = signal('');
   livrableHistoryBudgetMax = signal('');
@@ -414,12 +421,12 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   /** Réinitialise tous les filtres des deux popups Historique (Régie et Livrable). */
   onHistoryStatutReset(): void {
-    this.historyStatut.set('');
+    this.historyStatut.set([]);
     this.historyPeriodRange.set(null);
     this.historyAmountMin.set('');
     this.historyAmountMax.set('');
-    this.livrableHistoryDiscipline.set('');
-    this.livrableHistoryWbs.set('');
+    this.livrableHistoryDiscipline.set([]);
+    this.livrableHistoryWbs.set([]);
     this.livrableHistoryBudgetMin.set('');
     this.livrableHistoryBudgetMax.set('');
     this.historyPage.set(0);
@@ -889,21 +896,21 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.WIP.COL_STATUS'),
-      type:    'select',
+      type:    'multiselect',
       options: [
         { value: 'NONE', label: t('AFFAIRES.WIP.FILTER_NO_BATCH') },
         ...batchStatuses.map(value => ({ value, label: t('AFFAIRES.WIP.BATCH_STATUS_' + value) })),
       ],
     }, {
-      name: 'discipline', label: t('AFFAIRES.WIP.COL_DISCIPLINE'), type: 'select', searchable: true,
+      name: 'discipline', label: t('AFFAIRES.WIP.COL_DISCIPLINE'), type: 'multiselect', searchable: true,
       options: this.distinctOptions(items.map(l => l.disciplineLabel)),
     }, {
-      name: 'wbs', label: t('AFFAIRES.WIP.COL_WBS'), type: 'select', searchable: true,
+      name: 'wbs', label: t('AFFAIRES.WIP.COL_WBS'), type: 'multiselect', searchable: true,
       options: this.distinctOptions(items.map(l => l.wbsTitre)),
     }, ...this.budgetRangeFields(), {
       name:    'progress',
       label:   t('AFFAIRES.WIP.FILTER_PROGRESS'),
-      type:    'select',
+      type:    'multiselect',
       options: (['ZERO', 'IN_PROGRESS', 'ALMOST'] as const)
         .map(value => ({ value, label: t('AFFAIRES.WIP.FILTER_PROGRESS_' + value) })),
     }];
@@ -924,15 +931,15 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   readonly filteredLivrablePendingRows = computed(() => {
     const f        = this.livrablePendingFilters();
-    const statut   = this.filterText(f, 'statut');
-    const progress = this.filterText(f, 'progress');
+    const statut   = this.filterList(f, 'statut');
+    const progress = this.filterList(f, 'progress');
     const kept = this.filterLivrables(this.pendingLivrables(), {
-      discipline: this.filterText(f, 'discipline'), wbs: this.filterText(f, 'wbs'),
+      discipline: this.filterList(f, 'discipline'), wbs: this.filterList(f, 'wbs'),
       budgetMin: this.parseAmount(this.filterText(f, 'budgetMin')),
       budgetMax: this.parseAmount(this.filterText(f, 'budgetMax')),
     })
-      .filter(l => !statut || (this.livrableBatchStatus(l.id) ?? 'NONE') === statut)
-      .filter(l => !progress || this.progressBucket(l.pctFacture) === progress);
+      .filter(l => !statut.length || statut.includes(this.livrableBatchStatus(l.id) ?? 'NONE'))
+      .filter(l => !progress.length || progress.includes(this.progressBucket(l.pctFacture)));
     const ids = new Set(kept.map(l => l.id));
     return searchTableRows(this.livrablePendingRows().filter(r => ids.has(r['id'] as number)),
       this.livrablePendingColumns(), this.livrablePendingSearch());
@@ -1067,7 +1074,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   readonly searchedLivrableHistoryCardRows = computed(() => {
     const f = this.livrableHistoryCardFilters();
     const kept = this.filterLivrables(this.livrableHistory(), {
-      discipline: this.filterText(f, 'discipline'), wbs: this.filterText(f, 'wbs'),
+      discipline: this.filterList(f, 'discipline'), wbs: this.filterList(f, 'wbs'),
       budgetMin: this.parseAmount(this.filterText(f, 'budgetMin')),
       budgetMax: this.parseAmount(this.filterText(f, 'budgetMax')),
     });
@@ -1124,19 +1131,19 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.WIP.COL_STATUS'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.livrableHistory().map(l => l.statut))].sort()
         .map(value => ({ value, label: t('AFFAIRES.WIP.BATCH_STATUS_' + value) })),
     }, {
       name:       'discipline',
       label:      t('AFFAIRES.WIP.COL_DISCIPLINE'),
-      type:       'select',
+      type:       'multiselect',
       searchable: true,
       options:    distinct(this.livrableHistory().map(l => l.disciplineLabel)),
     }, {
       name:       'wbs',
       label:      t('AFFAIRES.WIP.COL_WBS'),
-      type:       'select',
+      type:       'multiselect',
       searchable: true,
       options:    distinct(this.livrableHistory().map(l => l.wbsTitre)),
     }, ...this.budgetRangeFields()];
@@ -1158,18 +1165,18 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * panneau : select → string[]. Libellés du panneau : défauts de la lib, comme avant. */
   readonly livrableHistoryFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
     initialValues: {
-      statut:     this.historyStatut()             ? [this.historyStatut()]             : [],
-      discipline: this.livrableHistoryDiscipline() ? [this.livrableHistoryDiscipline()] : [],
-      wbs:        this.livrableHistoryWbs()        ? [this.livrableHistoryWbs()]        : [],
+      statut:     this.historyStatut(),
+      discipline: this.livrableHistoryDiscipline(),
+      wbs:        this.livrableHistoryWbs(),
       budgetMin:  this.livrableHistoryBudgetMin(),
       budgetMax:  this.livrableHistoryBudgetMax(),
     },
   }));
 
   onLivrableHistoryFilterApply(result: FilterResult): void {
-    this.historyStatut.set(this.asFilterValue(result, 'statut'));
-    this.livrableHistoryDiscipline.set(this.asFilterValue(result, 'discipline'));
-    this.livrableHistoryWbs.set(this.asFilterValue(result, 'wbs'));
+    this.historyStatut.set(many(result['statut']));
+    this.livrableHistoryDiscipline.set(many(result['discipline']));
+    this.livrableHistoryWbs.set(many(result['wbs']));
     this.livrableHistoryBudgetMin.set(typeof result['budgetMin'] === 'string' ? result['budgetMin'] as string : '');
     this.livrableHistoryBudgetMax.set(typeof result['budgetMax'] === 'string' ? result['budgetMax'] as string : '');
     this.historyPage.set(0);
@@ -1200,8 +1207,13 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       .slice(page * size, page * size + size);
   });
 
+  /** Livrables de la carte « Historique » après sa recherche et ses filtres : ce que la carte
+   *  exporte (elle exportait tout l'historique, filtres ignorés). */
+  readonly livrableHistoryCardLines = computed<AffaireLivrableDto[]>(() =>
+    this.searchedLivrableHistoryCardRows().map(r => r['_source'] as AffaireLivrableDto));
+
   /** Fichier généré par le backend (WipExportController) — appelé depuis la carte
-   * (livrableHistory, tout) et depuis la popup (filteredLivrableHistory) : on envoie les ids
+   * (livrableHistoryCardLines) et depuis la popup (filteredLivrableHistory) : on envoie les ids
    * des lignes affichées, le serveur les relit en base. */
   exportLivrableHistoryExcel(lines: AffaireLivrableDto[]): void {
     if (!lines.length || this.exporting()) return;
@@ -2135,7 +2147,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.WIP.COL_STATUS'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.tauxHistory().map(x => x.statut))].sort()
         .map(value => ({ value, label: enumLabel(this.translate, 'WIP_TAUX_STATUT', value) })),
     }, {
@@ -2145,7 +2157,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     }, ...this.amountRangeFields(), {
       name:    'invoicing',
       label:   t('AFFAIRES.WIP.FILTER_INVOICING'),
-      type:    'select',
+      type:    'multiselect',
       options: (['NONE', 'PARTIAL', 'FULL'] as const)
         .map(value => ({ value, label: t('AFFAIRES.WIP.FILTER_INVOICING_' + value) })),
     }, {
@@ -2188,22 +2200,22 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   readonly filteredTauxHistoryRows = computed(() => {
     const f       = this.tauxHistoryFilters();
-    const statut  = this.filterText(f, 'statut');
+    const statut  = this.filterList(f, 'statut');
     const range   = this.dayRange(f['period']);
     const min     = this.parseAmount(this.filterText(f, 'amountMin'));
     const max     = this.parseAmount(this.filterText(f, 'amountMax'));
-    const billed  = this.filterText(f, 'invoicing');
+    const billed  = this.filterList(f, 'invoicing');
     const client  = this.filterText(f, 'clientAmount');
     // Filtré sur les lignes déjà construites : le cumul reste celui de l'historique complet.
     const rows = this.tauxHistoryRows().filter(row => {
       const t    = row['_source'] as WipTauxDto;
       const line = row['_line'] as (LineDetailDto & { clientApprovedAmount?: number | null }) | null;
-      if (statut && t.statut !== statut) return false;
+      if (statut.length && !statut.includes(t.statut)) return false;
       // Chevauchement : la période du taux croise la plage choisie.
       if (range && !(t.periodDateFrom.slice(0, 10) <= range[1] && t.periodDateTo.slice(0, 10) >= range[0])) return false;
       if (min != null && t.montantIncremental < min) return false;
       if (max != null && t.montantIncremental > max) return false;
-      if (billed && this.tauxInvoicing(row) !== billed) return false;
+      if (billed.length && !billed.includes(this.tauxInvoicing(row))) return false;
       if (client === 'PENDING' && line?.statut !== 'EN_ATTENTE_CLIENT') return false;
       if (client === 'ENTERED' && line?.clientApprovedAmount == null) return false;
       return true;
@@ -2273,13 +2285,15 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * collaborateur, « Détails » chaque saisie d'heures, « Heures par semaine » une colonne par
    * semaine ISO — recalculés côté serveur sur la même période que le preview affiché (le
    * changement de dates recharge le preview, donc tmDateFrom/To sont bien les siennes). */
-  /** `ids` : entrées cochées dans la fenêtre « Choisir les heures » (sélection en cours). */
-  exportWipExcel(ids: number[] = this.tmSelection()): void {
+  /** `ids` : entrées cochées dans la fenêtre « Choisir les heures » (sélection en cours).
+   *  `userIds` : collaborateurs affichés par le tableau « Détails » après sa recherche et ses
+   *  filtres (ou le collaborateur ouvert) ; absent / null = toute la sélection. */
+  exportWipExcel(ids: number[] = this.tmSelection(), userIds?: number[] | null): void {
     if (!ids.length || this.exporting()) return;
     const affaireRef = this.affaire.reference ?? String(this.affaire.id);
     const dateFrom = this.tmDateFrom(), dateTo = this.tmDateTo();
     this.runExport('tm',
-      this.svc.exportTm(this.affaire.id, { dateFrom, dateTo, recordIds: ids }, this.exportLang()),
+      this.svc.exportTm(this.affaire.id, { dateFrom, dateTo, recordIds: ids }, this.exportLang(), userIds),
       `WIP_${affaireRef}_${dateFrom}_${dateTo}.xlsx`);
   }
 
@@ -2475,7 +2489,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   readonly filteredTmHistoryRows = computed(() => {
     const f = this.tmHistoryCardFilters();
-    const lines = this.filterTmLines(this.tmHistory(), this.filterText(f, 'statut'), this.dayRange(f['period']),
+    const lines = this.filterTmLines(this.tmHistory(), this.filterList(f, 'statut'), this.dayRange(f['period']),
       this.parseAmount(this.filterText(f, 'amountMin')), this.parseAmount(this.filterText(f, 'amountMax')));
     return searchTableRows(lines.map(l => this.toHistoryRow(l)), this.tmHistoryColumns(), this.tmHistoryCardSearch());
   });
@@ -2518,7 +2532,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.WIP.COL_STATUS'),
-      type:    'select',
+      type:    'multiselect',
       options: [...new Set(this.tmHistory().map(l => l.statut))].sort()
         .map(value => ({ value, label: enumLabel(this.translate, 'BILLING_LINE_STATUT', value) })),
     }, {
@@ -2542,7 +2556,7 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
    * panneau : select → string[], daterange → Date[] | null. Libellés : défauts de la lib. */
   readonly historyFilterConfig = computed<SearchToolbarFilterConfig>(() => ({
     initialValues: {
-      statut:    this.historyStatut() ? [this.historyStatut()] : [],
+      statut:    this.historyStatut(),
       period:    this.historyPeriodRange(),
       amountMin: this.historyAmountMin(),
       amountMax: this.historyAmountMax(),
@@ -2559,10 +2573,10 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
 
   /** Statut, période (chevauchement) et bornes de montant — partagé par la carte Régie et sa
    *  popup « Afficher tout ». `range` en jours 'yyyy-MM-dd'. */
-  private filterTmLines(lines: LineDetailDto[], statut: string, range: [string, string] | null,
+  private filterTmLines(lines: LineDetailDto[], statut: string[], range: [string, string] | null,
                         min: number | null, max: number | null): LineDetailDto[] {
     return lines
-      .filter(l => !statut || l.statut === statut)
+      .filter(l => !statut.length || statut.includes(l.statut))
       .filter(l => {
         if (!range) return true;
         const [start, end] = this.lineDayBounds(l);
@@ -2574,12 +2588,12 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   /** Discipline, WBS, statut et bornes de budget — partagé par les deux tableaux Livrable de
    *  l'onglet et la popup « Afficher tout ». */
   private filterLivrables(items: AffaireLivrableDto[], f: {
-    statut?: string; discipline: string; wbs: string; budgetMin: number | null; budgetMax: number | null;
+    statut?: string[]; discipline: string[]; wbs: string[]; budgetMin: number | null; budgetMax: number | null;
   }): AffaireLivrableDto[] {
     return items
-      .filter(l => !f.statut || l.statut === f.statut)
-      .filter(l => !f.discipline || l.disciplineLabel === f.discipline)
-      .filter(l => !f.wbs || l.wbsTitre === f.wbs)
+      .filter(l => !f.statut?.length || f.statut.includes(l.statut))
+      .filter(l => !f.discipline.length || (!!l.disciplineLabel && f.discipline.includes(l.disciplineLabel)))
+      .filter(l => !f.wbs.length || (!!l.wbsTitre && f.wbs.includes(l.wbsTitre)))
       .filter(l => f.budgetMin == null || (l.budgetAlloue ?? 0) >= f.budgetMin)
       .filter(l => f.budgetMax == null || (l.budgetAlloue ?? 0) <= f.budgetMax);
   }
@@ -2608,7 +2622,8 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       const v = result[key];
       out[key] = dateKeys.includes(key)
         ? (Array.isArray(v) && v.length ? v as Date[] : null)
-        : this.asFilterValue(result, key);
+        // multiselect → string[] gardé entier ; select / texte → chaîne.
+        : Array.isArray(v) ? many(v) : (typeof v === 'string' ? v : '');
     }
     return out;
   }
@@ -2617,14 +2632,20 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
   private filterSeed(values: WipFilterValues, selectKeys: string[]): FilterResult {
     const seed: Record<string, string | string[] | Date[] | null> = {};
     for (const [key, v] of Object.entries(values)) {
-      seed[key] = selectKeys.includes(key) ? (typeof v === 'string' && v ? [v] : []) : v;
+      seed[key] = selectKeys.includes(key) ? many(v) : v;
     }
     return seed as FilterResult;
   }
 
   private filterText(values: WipFilterValues, key: string): string {
     const v = values[key];
+    if (Array.isArray(v)) return typeof v[0] === 'string' ? v[0] : '';
     return typeof v === 'string' ? v : '';
+  }
+
+  /** Valeurs d'un champ multiselect (`[]` = tous). */
+  private filterList(values: WipFilterValues, key: string): string[] {
+    return many(values[key]);
   }
 
   /** Plage du panneau (1 ou 2 dates) → bornes en jours 'yyyy-MM-dd', ou null si vide. */
@@ -2669,8 +2690,15 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       .slice(page * size, page * size + size);
   });
 
+  /** Lignes de la carte « Historique WIP » après sa recherche et ses filtres : ce que la carte
+   *  exporte (elle exportait tout l'historique, filtres ignorés). */
+  readonly tmHistoryCardLines = computed<LineDetailDto[]>(() => {
+    const ids = new Set(this.filteredTmHistoryRows().map(r => r['id']));
+    return this.tmHistory().filter(l => ids.has(l.id));
+  });
+
   /** Fichier généré par le backend (WipExportController) — appelé depuis la carte
-   * (tmHistory, tout) et depuis la popup (filteredHistoryLines) : on envoie les ids des
+   * (tmHistoryCardLines) et depuis la popup (filteredHistoryLines) : on envoie les ids des
    * lignes affichées, le serveur les relit en base. */
   exportHistoryExcel(lines: LineDetailDto[]): void {
     if (!lines.length || this.exporting()) return;
@@ -2680,17 +2708,10 @@ export class AffaireWipTabComponent implements OnInit, OnDestroy {
       `Historique_WIP_${affaireRef}.xlsx`);
   }
 
-  /** `daf-filter` renders a select as `string[]` internally and emits a scalar — normalise both. */
-  private asFilterValue(result: FilterResult, key: string): string {
-    const v = result[key];
-    if (Array.isArray(v)) return (v[0] as string) ?? '';
-    return typeof v === 'string' ? v : '';
-  }
-
   onHistoryFilterApply(result: FilterResult): void {
     const period = result['period'];
     const text   = (key: string) => typeof result[key] === 'string' ? result[key] as string : '';
-    this.historyStatut.set(this.asFilterValue(result, 'statut'));
+    this.historyStatut.set(many(result['statut']));
     this.historyPeriodRange.set(Array.isArray(period) && period.length ? period as Date[] : null);
     this.historyAmountMin.set(text('amountMin'));
     this.historyAmountMax.set(text('amountMax'));

@@ -5,13 +5,14 @@ import { ApprovalKind } from './approval-item';
 /** Tout ce qui décrit la file d'approbation des coûts telle que l'utilisateur l'a laissée. */
 export interface CostApprovalQueueState {
   searchTerm:  string;
-  kind:        '' | ApprovalKind;
-  priority:    string;
-  level:       string;
-  category:    string;
+  /** Multi-select values; a plain string (older single-select state) is still accepted. */
+  kind:        '' | ApprovalKind | ApprovalKind[];
+  priority:    string | string[];
+  level:       string | string[];
+  category:    string | string[];
   dateRange:   Date[] | null;
-  subCategory: string;
-  currency:    string;
+  subCategory: string | string[];
+  currency:    string | string[];
   amountMin:   string;
   amountMax:   string;
   viewMode:    'grid' | 'list';

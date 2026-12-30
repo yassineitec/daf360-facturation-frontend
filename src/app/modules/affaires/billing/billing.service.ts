@@ -381,10 +381,14 @@ export class BillingService {
 
   // ── Audit Log ──────────────────────────────────────────────────────────────
 
-  getAuditLog(affaireId?: number): Observable<AuditLogEntryDto[]> {
-    const params = affaireId ? `?affaireId=${affaireId}` : '';
+  /** Tout le journal de la file (plus de fenêtre des 200 dernières actions), limité aux
+   *  affaires des pays du drapeau quand `paysId` est donné. */
+  getAuditLog(affaireId?: number, paysId?: number | string | null): Observable<AuditLogEntryDto[]> {
+    const params: Record<string, string> = {};
+    if (affaireId) params['affaireId'] = String(affaireId);
+    else if (paysId) params['paysId'] = String(paysId);
     return this.http.get<AuditLogEntryDto[]>(
-      `${this.base}/billing/audit${params}`, this.opts);
+      `${this.base}/billing/audit`, { ...this.opts, params });
   }
 
   /** Full history for one entity (before/after status + who + when) — used by the approval detail page. */

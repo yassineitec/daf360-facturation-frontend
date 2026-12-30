@@ -283,7 +283,7 @@
                     <daf-pagination
                       [currentPage]="lineForfaitPage()"
                       [totalPages]="lineForfaitTotalPages()"
-                      [totalElements]="linesForfait().length"
+                      [totalElements]="filteredLineRowsForfait().length"
                       [pageSize]="lineForfaitPageSize()"
                       [pageSizeOptions]="[10, 20, 50, 100]"
                       [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
@@ -453,7 +453,7 @@
                 <daf-pagination
                   [currentPage]="lineRegiePage()"
                   [totalPages]="lineRegieTotalPages()"
-                  [totalElements]="linesRegie().length"
+                  [totalElements]="filteredLineRowsRegie().length"
                   [pageSize]="lineRegiePageSize()"
                   [pageSizeOptions]="[10, 20, 50, 100]"
                   [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
@@ -613,7 +613,7 @@
                 <daf-pagination
                   [currentPage]="livrableBatchPage()"
                   [totalPages]="livrableBatchTotalPages()"
-                  [totalElements]="livrableBatchRows().length"
+                  [totalElements]="filteredLivrableBatchRows().length"
                   [pageSize]="livrableBatchPageSize()"
                   [pageSizeOptions]="[10, 20, 50, 100]"
                   [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
@@ -785,7 +785,7 @@
                 <daf-pagination
                   [currentPage]="tsPage()"
                   [totalPages]="tsTotalPages()"
-                  [totalElements]="linesTs().length"
+                  [totalElements]="filteredLineRowsTs().length"
                   [pageSize]="tsPageSize()"
                   [pageSizeOptions]="[10, 20, 50, 100]"
                   [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"

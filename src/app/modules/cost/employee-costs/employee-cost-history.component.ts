@@ -155,8 +155,9 @@ export class EmployeeCostHistoryComponent implements OnInit {
   users = signal<UserRefDto[]>([]);
 
   historySearch = signal('');
-  historyAction = signal('');
-  historyField  = signal('');
+  /** Multi-select values ([] = no filter). */
+  historyAction = signal<string[]>([]);
+  historyField  = signal<string[]>([]);
   historyDate   = signal<Date | null>(null);
   historyPage   = signal(0);
   historySize   = signal(25);
@@ -277,7 +278,7 @@ export class EmployeeCostHistoryComponent implements OnInit {
       {
         name: 'action',
         label: this.translate.instant('COST.EMPLOYEE_COST.HISTORY_COL_ACTION'),
-        type: 'select',
+        type: 'multiselect',
         options: [...new Set(this.historyTrail().map(e => e.action))].sort()
           .map(value => ({ value, label: this.actionLabel(value) })),
       },
@@ -289,7 +290,7 @@ export class EmployeeCostHistoryComponent implements OnInit {
       {
         name: 'field',
         label: this.translate.instant('COST.EMPLOYEE_COST.HISTORY_COL_FIELD'),
-        type: 'select',
+        type: 'multiselect',
         options: [...new Set(this.events().flatMap(ev => ev.diffs.map(d => d.label)))].sort()
           .map(value => ({ value, label: value })),
       },
@@ -305,27 +306,27 @@ export class EmployeeCostHistoryComponent implements OnInit {
       cancelLabel:  t('COST.EMPLOYEE_COST.FILTER_CANCEL'),
       resetLabel:   t('COST.EMPLOYEE_COST.FILTER_RESET'),
       triggerLabel: t('COST.EMPLOYEE_COST.FILTERS'),
-      initialValues: { action: this.historyAction(), date: this.historyDate(), field: this.historyField() },
+      initialValues: { action: [...this.historyAction()], date: this.historyDate(), field: [...this.historyField()] },
     };
   });
 
   /** `daf-filter` types a select's value as `FilterFieldValue` (string | string[] | boolean
-   * | Date | Date[] | null) even though this field only ever emits a plain string —
-   * narrow it down, same pattern as affaire-wip-tab.component.ts's own `asFilterValue`. */
+   * | Date | Date[] | null) — the two multi-selects emit string[], normalised by `many()`
+   * (a single string is still accepted). */
   onHistoryFilterApply(result: FilterResult): void {
     const action = result['action'];
-    this.historyAction.set(Array.isArray(action) ? (action[0] as string ?? '') : (typeof action === 'string' ? action : ''));
+    this.historyAction.set(many(action));
     const date = result['date'];
     this.historyDate.set(date instanceof Date ? date : null);
     const field = result['field'];
-    this.historyField.set(Array.isArray(field) ? (field[0] as string ?? '') : (typeof field === 'string' ? field : ''));
+    this.historyField.set(many(field));
     this.historyPage.set(0);
   }
 
   resetHistoryFilters(): void {
-    this.historyAction.set('');
+    this.historyAction.set([]);
     this.historyDate.set(null);
-    this.historyField.set('');
+    this.historyField.set([]);
     this.historyPage.set(0);
   }
 
@@ -347,7 +348,7 @@ export class EmployeeCostHistoryComponent implements OnInit {
     const action = this.historyAction();
     const date   = this.historyDate();
     return this.historyTrail()
-      .filter(e => !action || e.action === action)
+      .filter(e => action.length === 0 || action.includes(e.action))
       .filter(e => !date || this.isSameDay(new Date(e.timestampUtc), date));
   });
 
@@ -426,7 +427,7 @@ export class EmployeeCostHistoryComponent implements OnInit {
     const q     = this.historySearch().trim().toLowerCase();
     const field = this.historyField();
     return this.events()
-      .filter(ev => !field || ev.diffs.some(d => d.label === field))
+      .filter(ev => field.length === 0 || ev.diffs.some(d => field.includes(d.label)))
       .filter(ev => !q || `${ev.action} ${ev.actor} ${ev.statusChange ?? ''} ` +
         ev.diffs.map(d => `${d.label} ${d.before} ${d.after}`).join(' ')
           .toLowerCase().includes(q));
@@ -601,4 +602,10 @@ export class EmployeeCostHistoryComponent implements OnInit {
       `Historique_Cout_${who.replace(/[^A-Za-z0-9-]+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`,
       this.exporting);
   }
+}
+
+/** A multi-select value (or a single value, '' / null = none) → the codes kept. */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string | number => x != null && x !== '').map(String);
+  return v != null && v !== '' ? [String(v)] : [];
 }

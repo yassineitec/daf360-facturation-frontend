@@ -2,8 +2,8 @@ import { Component, Injector, computed, inject, signal } from '@angular/core';
 import { Router, NavigationEnd, RouterOutlet, ActivatedRoute } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { TranslateService } from '@ngx-translate/core';
-import { CountryPickerComponent, RadialMenuComponent, SideNavComponent } from '@khalilrebhiitec/daf360';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { ButtonComponent, CountryPickerComponent, RadialMenuComponent, SideNavComponent } from '@khalilrebhiitec/daf360';
 import { CountryPickerService } from '../core/country-picker.service';
 import type { NavItem, RadialMenuConfig, RadialMenuItem, SideNavConfig } from '@khalilrebhiitec/daf360';
 import { UserStore } from '../core/user.store';
@@ -11,6 +11,7 @@ import {
   FINANCE_MODULES, activeNavRoute, isNavigableRoute, routePermissions,
 } from '../modules/finance-modules';
 import type { FinanceModuleDef } from '../modules/finance-modules';
+import { CustomIconsDirective } from '../shared/custom-icons.directive';
 import { CurrencyDisplayService, SUPPORTED_CURRENCIES } from '../core/currency-display.service';
 import { HelpCenterComponent } from '../shared/guide/help-center.component';
 import { HelpChatComponent } from '../shared/guide/help-chat.component';
@@ -21,7 +22,7 @@ import { CURRENCY_GLYPHS, CurrencySwitchComponent } from './currency-switch.comp
 @Component({
   selector: 'app-fact-shell',
   standalone: true,
-  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, HelpChatComponent, CurrencySwitchComponent],
+  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, HelpChatComponent, CurrencySwitchComponent, TranslatePipe, ButtonComponent, CustomIconsDirective],
   templateUrl: './fact-shell.component.html',
   styleUrl: './fact-shell.component.scss',
 })
@@ -68,6 +69,17 @@ export class FactShellComponent {
    * jamais. C'est le même correctif que `hr-shell`.
    */
   readonly activeRoute = computed(() => activeNavRoute(this.rawUrl() ?? '', FINANCE_MODULES));
+
+  /**
+   * TEST — « Nouvelle affaire » dans le bas de la barre latérale, au-dessus de « Tous les
+   * pays », seulement sur la liste /finance/affaires (pas sur une fiche ni l'assistant).
+   */
+  readonly showNewAffaire = computed(() =>
+    /\/affaires\/?$/.test((this.rawUrl() ?? '').split(/[?#]/)[0]));
+
+  openNewAffaire(): void {
+    this.router.navigate(['affaires', 'new'], { relativeTo: this.activatedRoute });
+  }
 
   /**
    * Les enfants de la route de layout — donc la config réelle des écrans finance. C'est

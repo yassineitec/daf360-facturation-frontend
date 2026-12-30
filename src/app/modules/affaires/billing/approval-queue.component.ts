@@ -60,10 +60,10 @@ const LINE_STATUT_VARIANT: Record<string, BadgeVariant> = {
 
 /** Filtres d'une section « lignes de facturation » (FORFAIT ou RÉGIE) — un signal par champ. */
 class LineFilterState {
-  /** Statut de la ligne, '' = tous. */
-  readonly statut    = signal('');
-  /** Affaire de la ligne (id en texte), '' = toutes. */
-  readonly affaire   = signal('');
+  /** Statuts de la ligne, [] = tous. */
+  readonly statut    = signal<string[]>([]);
+  /** Affaires de la ligne (ids en texte), [] = toutes. */
+  readonly affaire   = signal<string[]>([]);
   /** Période de la ligne ('MM/YYYY'), '' = toutes. */
   readonly periode   = signal('');
   /** Montant HT minimum, saisi en texte ('1 500,50' accepté, '' = pas de borne). */
@@ -71,10 +71,10 @@ class LineFilterState {
   /** Montant HT maximum, saisi en texte ('' = pas de borne). */
   readonly amountMax = signal('');
 
-  /** Relit chaque champ du panneau (un select émet un scalaire, un text une chaîne). */
+  /** Relit chaque champ du panneau (multiselect → string[], select → scalaire, text → chaîne). */
   apply(result: FilterResult): void {
-    this.statut.set(selectValue(result, 'statut'));
-    this.affaire.set(selectValue(result, 'affaire'));
+    this.statut.set(many(result['statut']));
+    this.affaire.set(many(result['affaire']));
     this.periode.set(selectValue(result, 'periode'));
     this.amountMin.set(textValue(result, 'amountMin'));
     this.amountMax.set(textValue(result, 'amountMax'));
@@ -86,6 +86,12 @@ function selectValue(result: FilterResult, key: string): string {
   const v = result[key];
   if (Array.isArray(v)) return typeof v[0] === 'string' ? v[0] : '';
   return typeof v === 'string' ? v : '';
+}
+
+/** Valeurs d'un multiselect (`string[]`) ; tolère un scalaire (ancien select / état sauvegardé). */
+function many(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x !== '');
+  return typeof v === 'string' && v ? [v] : [];
 }
 
 function textValue(result: FilterResult, key: string): string {
@@ -245,7 +251,7 @@ export class ApprovalQueueComponent implements OnInit {
   /** Jour ou plage [début, fin] de `billingDate` du batch, ou null. */
   livrableBatchDateRange   = signal<Date[] | null>(null);
   /** Affaire du batch (id en texte), '' = toutes. */
-  livrableBatchAffaire     = signal('');
+  livrableBatchAffaire     = signal<string[]>([]);
   /** Montant cumulé minimum, saisi en texte ('1 500,50' accepté, '' = pas de borne). */
   livrableBatchAmountMin   = signal('');
   /** Montant cumulé maximum, saisi en texte ('' = pas de borne). */
@@ -385,15 +391,18 @@ export class ApprovalQueueComponent implements OnInit {
   readonly creditNotesRegie    = computed(() => this.pendingCreditNotes().filter(c => c.billingMode === 'REGIE'));
   readonly creditNotesLivrable = computed(() => this.pendingCreditNotes().filter(c => c.billingMode === 'LIVRABLE'));
 
+  // Tuiles DF : lignes APRÈS la recherche et les filtres de chaque section (lignes + avoirs),
+  // pour suivre ce que les tableaux affichent — sans filtre, mêmes chiffres qu'avant.
   readonly forfaitaireCount = computed(() =>
-    this.linesForfait().length + this.creditNotesForfait().length
+    this.filteredLineRowsForfait().length + this.filteredCreditNoteRowsForfait().length
   );
-  readonly regieCount = computed(() => this.linesRegie().length + this.creditNotesRegie().length);
+  readonly regieCount = computed(() =>
+    this.filteredLineRowsRegie().length + this.filteredCreditNoteRowsRegie().length);
   readonly livrableCount = computed(() =>
-    this.pendingLivrableBatches().length + this.creditNotesLivrable().length
+    this.filteredLivrableBatchRows().length + this.filteredCreditNoteRowsLivrable().length
   );
   // TS has no credit-note section — a TS line is never returned as a credit note.
-  readonly tsCount = computed(() => this.linesTs().length);
+  readonly tsCount = computed(() => this.filteredLineRowsTs().length);
 
   // ── daf-data-table: Billing lines (DF) ───────────────────────────────────────
   readonly lineColumns = computed<TableColumn[]>(() => {
@@ -447,12 +456,12 @@ export class ApprovalQueueComponent implements OnInit {
     return [{
       name:    'statut',
       label:   t('AFFAIRES.billing.approval.filter_statut'),
-      type:    'select',
+      type:    'multiselect',
       options: statuts.map(s => ({ value: s, label: this.lineStatusLabel(s) })),
     }, {
       name:       'affaire',
       label:      t('AFFAIRES.billing.approval.col_affaire'),
-      type:       'select',
+      type:       'multiselect',
       searchable: true,
       options:    affaireOptions(lines),
     }, {
@@ -496,8 +505,8 @@ export class ApprovalQueueComponent implements OnInit {
       resetLabel:    t('AFFAIRES.billing.approval.filter_reset'),
       align:         'right',
       initialValues: {
-        statut:    filter.statut()  ? [filter.statut()]  : [],
-        affaire:   filter.affaire() ? [filter.affaire()] : [],
+        statut:    filter.statut(),
+        affaire:   filter.affaire(),
         periode:   filter.periode() ? [filter.periode()] : [],
         amountMin: filter.amountMin(),
         amountMax: filter.amountMax(),
@@ -561,8 +570,8 @@ export class ApprovalQueueComponent implements OnInit {
     const max     = parseAmount(filter.amountMax());
     return rows.filter(r => {
       if (q && !`${r.affaireRef} ${r.affaireIntitule} ${r.reference}`.toLowerCase().includes(q)) return false;
-      if (statut && r._raw.statut !== statut) return false;
-      if (affaire && String(r._raw.affaireId) !== affaire) return false;
+      if (statut.length && !statut.includes(r._raw.statut)) return false;
+      if (affaire.length && !affaire.includes(String(r._raw.affaireId))) return false;
       if (periode && r._raw.periode !== periode) return false;
       if (!inAmountRange(r._raw.montantHt, min, max)) return false;
       return true;
@@ -671,7 +680,7 @@ export class ApprovalQueueComponent implements OnInit {
     }, {
       name:       'affaire',
       label:      t('AFFAIRES.billing.approval.col_affaire'),
-      type:       'select',
+      type:       'multiselect',
       searchable: true,
       options:    affaireOptions(this.pendingLivrableBatches()),
     }, {
@@ -702,7 +711,7 @@ export class ApprovalQueueComponent implements OnInit {
       align:         'right',
       initialValues: {
         billingDate:  this.livrableBatchDateRange(),
-        affaire:      this.livrableBatchAffaire() ? [this.livrableBatchAffaire()] : [],
+        affaire:      this.livrableBatchAffaire(),
         amountMin:    this.livrableBatchAmountMin(),
         amountMax:    this.livrableBatchAmountMax(),
         multiDocOnly: this.livrableBatchMultiDocOnly(),
@@ -718,7 +727,7 @@ export class ApprovalQueueComponent implements OnInit {
   onLivrableBatchFilterApply(result: FilterResult): void {
     const range = result['billingDate'];
     this.livrableBatchDateRange.set(Array.isArray(range) && range.length ? range as Date[] : null);
-    this.livrableBatchAffaire.set(selectValue(result, 'affaire'));
+    this.livrableBatchAffaire.set(many(result['affaire']));
     this.livrableBatchAmountMin.set(textValue(result, 'amountMin'));
     this.livrableBatchAmountMax.set(textValue(result, 'amountMax'));
     this.livrableBatchMultiDocOnly.set(result['multiDocOnly'] === true);
@@ -735,7 +744,7 @@ export class ApprovalQueueComponent implements OnInit {
     return this.livrableBatchRows().filter(r => {
       if (q && !`${r.affaireRef} ${r.affaireIntitule}`.toLowerCase().includes(q)) return false;
       if (!inDayRange(r._raw.billingDate, range)) return false;
-      if (affaire && String(r._raw.affaireId) !== affaire) return false;
+      if (affaire.length && !affaire.includes(String(r._raw.affaireId))) return false;
       if (!inAmountRange(r._raw.combinedMontant, min, max)) return false;
       if (multi && r._raw.documentCount < 2) return false;
       return true;
@@ -793,7 +802,7 @@ export class ApprovalQueueComponent implements OnInit {
     return [{
       name:    'motif',
       label:   this.translate.instant('AFFAIRES.billing.approval.filter_motif'),
-      type:    'select',
+      type:    'multiselect',
       options: Object.entries(CREDIT_NOTE_REASONS).map(([value, key]) => ({
         value, label: this.translate.instant(key),
       })),
@@ -851,7 +860,7 @@ export class ApprovalQueueComponent implements OnInit {
     search: string,
     filter: FilterResult,
   ) {
-    const motif = filter['motif'] as string | null;
+    const motifs = many(filter['motif']);
     // Recherche sur les colonnes affichées (searchTableRows : casse et accents ignorés,
     // chaque mot doit se trouver dans une colonne) + l'intitulé d'affaire, affiché sous la
     // référence mais absent de la valeur de la colonne « affaire » (affaireRef).
@@ -860,7 +869,7 @@ export class ApprovalQueueComponent implements OnInit {
       { key: 'affaireIntitule', label: 'intitule' },
     ];
     return searchTableRows(rows, searchCols, search)
-      .filter(r => !motif || r._raw.creditNoteReason === motif);
+      .filter(r => motifs.length === 0 || motifs.includes(r._raw.creditNoteReason ?? ''));
   }
 
   readonly filteredCreditNoteRowsForfait = computed(() =>
@@ -948,7 +957,7 @@ export class ApprovalQueueComponent implements OnInit {
     }, {
       name:       'user',
       label:      t('AFFAIRES.billing.approval.col_user'),
-      type:       'select',
+      type:       'multiselect',
       searchable: true,
       options:    this.historyOptions(e => e.userNom),
     }, {
@@ -989,13 +998,13 @@ export class ApprovalQueueComponent implements OnInit {
     const range   = Array.isArray(filter['createdAt']) && filter['createdAt'].length
       ? filter['createdAt'] as Date[] : null;
     const actions = Array.isArray(filter['action']) ? filter['action'] as string[] : [];
-    const user    = selectValue(filter, 'user');
+    const users   = many(filter['user']);
     const types   = Array.isArray(filter['entityType']) ? filter['entityType'] as string[] : [];
     return this.historyRows().filter(r => {
       if (q && !`${r.userNom} ${r.action} ${r.entity} ${r.commentaire ?? ''}`.toLowerCase().includes(q)) return false;
       if (!inDayRange(r._createdAt, range)) return false;
       if (actions.length && !actions.includes(r.action)) return false;
-      if (user && r.userNom !== user) return false;
+      if (users.length && !users.includes(r.userNom)) return false;
       if (types.length && !types.includes(r._entityType)) return false;
       return true;
     });
@@ -1246,8 +1255,19 @@ export class ApprovalQueueComponent implements OnInit {
     const s = this.queueState.restore();
     if (!s) return;
     for (const [key, sig] of Object.entries(this.persisted)) {
-      if (key in s) sig.set(s[key]);
+      if (key in s) sig.set(ApprovalQueueComponent.normalizeRestored(key, s[key]));
     }
+  }
+
+  /** Anciens états sauvegardés : statut / affaire étaient des scalaires, et les filtres
+   *  avoirs / historique portaient motif / user en scalaire — tout devient string[]. */
+  private static normalizeRestored(key: string, value: any): any {
+    if (/^(lineForfait|lineRegie|ts)(Statut|Affaire)$/.test(key) || key === 'livrableBatchAffaire') return many(value);
+    if (/^creditNote(Forfait|Regie|Livrable)Filter$/.test(key) && value && typeof value === 'object')
+      return { ...value, motif: many(value['motif']) };
+    if (key === 'historyFilter' && value && typeof value === 'object')
+      return { ...value, user: many(value['user']) };
+    return value;
   }
 
   // ── Pays : le drapeau de la navbar (store partagé avec le shell) ───────────
@@ -1267,9 +1287,10 @@ export class ApprovalQueueComponent implements OnInit {
   private readonly followHeaderCountry = effect(() => {
     const paysId = this.paysId();
     untracked(() => {
-      if (this.activitiesMode) return;
       if (paysId === this.loadedPaysId) return;
       this.loadedPaysId = paysId;
+      // Page « Activités » : le journal suit aussi le drapeau.
+      if (this.activitiesMode) { this.loadHistory(); return; }
       this.dfLineSelection.clear();
       this.livrableSelection.clear();
       this.cancelClientPicker();
@@ -1398,11 +1419,18 @@ export class ApprovalQueueComponent implements OnInit {
     });
   }
 
+  /** Bumped à chaque chargement du journal : une réponse lente pour l'ancien pays est ignorée. */
+  private histSeq = 0;
+
   private loadHistory(): void {
+    const seq = ++this.histSeq;
     this.histLoading.set(true);
-    this.svc.getAuditLog().subscribe({
-      next:  a => { this.auditLog.set(a); this.histLoading.set(false); this.firstLoad.set(false); },
-      error: () => { this.histLoading.set(false); this.firstLoad.set(false); },
+    this.svc.getAuditLog(undefined, this.paysId()).subscribe({
+      next:  a => {
+        if (seq !== this.histSeq) return;
+        this.auditLog.set(a); this.histLoading.set(false); this.firstLoad.set(false);
+      },
+      error: () => { if (seq === this.histSeq) { this.histLoading.set(false); this.firstLoad.set(false); } },
     });
   }
 
