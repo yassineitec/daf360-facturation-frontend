@@ -305,10 +305,26 @@ export interface BudgetLineDto {
   currency: string;
 }
 
-export interface BudgetLineUpsert {
-  catalogueLineId: number;
+/** DRAFT (modifiable) → SUBMITTED → CD_APPROVED → APPROVED (définitif) ; renvoi = DRAFT. */
+export type BudgetStatus = 'DRAFT' | 'SUBMITTED' | 'CD_APPROVED' | 'APPROVED';
+
+/** Une cellule saisie, signe de l'onglet « Bud 26 EUR ». */
+export interface BudgetRowAmountDto {
+  rowCode: string;
   month: number;
-  amountLocal: number;
+  /** En EUR (nombre pour les FTE). */
+  amount: number;
+  /** Montant tapé et sa devise, s'il ne l'a pas été en EUR. */
+  enteredAmount: number | null;
+  enteredCurrency: string | null;
+}
+
+/** `amount` null = cellule vidée. */
+export interface BudgetCellSave {
+  rowCode: string;
+  month: number;
+  amount: number | null;
+  /** Devise du montant tapé. */
   currency: string;
 }
 
@@ -324,11 +340,20 @@ export interface BudgetReferenceDto {
   groupApprovedBy: number | null;
   approvalDate: string | null;
   previousVersionId: number | null;
+  /** Par ligne du catalogue P&L, dérivé de `rows` par le serveur (liste des rapports). */
   lines: BudgetLineDto[];
-}
-
-export interface UpsertBudgetLinesRequest {
-  lines: BudgetLineUpsert[];
+  status: BudgetStatus;
+  submittedBy: number | null;
+  submittedByName: string | null;
+  submittedAt: string | null;
+  approvedByName: string | null;
+  cdApprovedAt: string | null;
+  groupApprovedByName: string | null;
+  groupApprovedAt: string | null;
+  returnedByName: string | null;
+  returnedAt: string | null;
+  returnReason: string | null;
+  rows: BudgetRowAmountDto[];
 }
 
 // ── SubmissionCalendar ───────────────────────────────────────────────────────

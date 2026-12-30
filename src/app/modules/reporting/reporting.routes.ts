@@ -17,8 +17,8 @@ export const REPORTING_ROUTES: Routes = [
   /**
    * Budget Reference entry grid. Visible to anyone with `FACT_VIEW_PL_REPORT` (Finance
    * Manager included, to read the grid and submit it for CD approval) — the two approval
-   * actions (`approve-cd`/`approve-group`, `FACT_ADMIN_PL_REPORT`) are gated at the
-   * component/button level, not here, same split `cost.routes.ts` uses for its own screens.
+   * actions (`approve-cd`: `FACT_ENDORSE_PL_REPORT`, `approve-group`: `FACT_ACCEPT_PL_REPORT`)
+   * are gated at the component/button level, not here, same split `cost.routes.ts` uses for its own screens.
    *
    * Component does not exist yet — Task 3.3 creates it. This route only wires the future
    * lazy-loaded path.

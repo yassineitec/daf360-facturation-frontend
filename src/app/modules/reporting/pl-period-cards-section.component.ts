@@ -89,7 +89,7 @@ export class PlPeriodCardsSectionComponent {
 
       const generating = this.generatingId() === period.id;
       const actions: EntityCardAction[] = [];
-      if (row['_canGenerate']) actions.push({ id: 'generate', icon: generating ? 'hourglass_top' : 'auto_awesome',
+      if (row['_canGenerate']) actions.push({ id: 'generate', icon: generating ? 'hourglass_top' : 'note_add',
                                               tooltip: t('REPORTING.CREATE_REPORT') });
       if (row['_canEdit'])      actions.push({ id: 'edit',      icon: 'edit',        tooltip: t('REPORTING.EDIT_REPORT') });
       if (row['_canArchive'])   actions.push({ id: 'archive',   icon: 'inventory_2', tooltip: t('REPORTING.ARCHIVE') });

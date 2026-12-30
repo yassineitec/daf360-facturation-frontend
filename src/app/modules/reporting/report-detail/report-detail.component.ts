@@ -31,6 +31,8 @@ import { AffaireService } from '../../affaires/affaire.service';
 import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
 import { PlReportService } from '../pl-report.service';
 import { PlPeriodService } from '../pl-period.service';
+import { BudgetReferenceService } from '../budget-reference.service';
+import { ExportBudgetStatusComponent, isBudgetMissing } from '../export-budget-status.component';
 import { VarianceCommentaryService } from '../variance-commentary.service';
 import { PlTemplateStatementComponent } from '../pl-template-statement/pl-template-statement.component';
 import { ClosePeriodModel, PlClosePeriodFormComponent } from '../pl-close-period-form.component';
@@ -38,7 +40,7 @@ import { TableActionComponent } from '../../../shared/table-action.component';
 import { plErrorMessage } from '../pl-error';
 import { ToastService } from '../../../core/toast.service';
 import {
-  PlActivityKind, PlCloseBlockingLine, PlModifiedRowDto, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
+  BudgetReferenceDto, PlActivityKind, PlCloseBlockingLine, PlModifiedRowDto, PlPeriodDto, PlReportActivityEntry, PlReportDto, PlReportLineDto, PlReportStatus, PlTemplateRowDto,
   ReopenMethod, TemplateGridDto, TemplateOverrideChange, VarianceCommentaryDto,
   VarianceSectionType, WorkbookVersion,
 } from '../pl-reporting.model';
@@ -300,7 +302,7 @@ const GUIDE_STEPS: GuideStep[] = [
     MetricCardComponent, TabsComponent, ProgressBarComponent, BarChartComponent, AccordionCardComponent,
     SearchToolbarComponent, DrawerComponent, SelectComponent, SkeletonComponent, StatusBadgeComponent,
     ToggleComponent, PageGuideComponent, PlTemplateStatementComponent, NgTemplateOutlet,
-    PlClosePeriodFormComponent, TableActionComponent,
+    PlClosePeriodFormComponent, TableActionComponent, ExportBudgetStatusComponent,
   ],
   providers: [DisplayCurrencyPipe],
   host: { class: 'block' },
@@ -2171,6 +2173,9 @@ export class ReportDetailComponent implements OnInit {
   readonly exportValues = signal<'system' | 'custom'>('system');
   /** Version being exported (its button shows the spinner, the others wait). */
   readonly exportingVersionId = signal<number | null>(null);
+  private readonly budgetSvc = inject(BudgetReferenceService);
+  /** Budget the export will carry; undefined = could not be read (the server decides). */
+  readonly exportBudget = signal<BudgetReferenceDto | null | undefined>(undefined);
 
   readonly exportValueOptions = computed<RadioOption[]>(() => {
     this.translate.currentLang();
@@ -2182,6 +2187,17 @@ export class ReportDetailComponent implements OnInit {
   });
 
   openExportVersion(v: VersionVm): void {
+    const r = this.report();
+    if (!r) return;
+    this.budgetSvc.getByPaysAndYear(r.paysId, r.periodYear).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next:  budget => this.openExportWindow(v, budget),
+      error: () => this.openExportWindow(v, undefined),
+    });
+  }
+
+  private openExportWindow(v: VersionVm, budget: BudgetReferenceDto | null | undefined): void {
+    this.exportBudget.set(budget);
+    const blocked = budget !== undefined && isBudgetMissing(budget);
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     this.exportValues.set('custom');
     this.modals.open({
@@ -2191,10 +2207,15 @@ export class ReportDetailComponent implements OnInit {
       size:  'sm',
       buttons: [
         { label: t('REPORTING.DETAIL.CANCEL'), variant: 'secondary', action: ref => ref.close() },
-        { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download', action: ref => {
-            ref.close();
-            this.exportVersion(v, this.exportValues());
-          } },
+        blocked
+          ? { label: t('REPORTING.EXPORT_BUDGET.OPEN'), variant: 'primary', icon: 'request_quote', action: ref => {
+              ref.close();
+              this.router.navigate(['../budget'], { relativeTo: this.route });
+            } }
+          : { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download', action: ref => {
+              ref.close();
+              this.exportVersion(v, this.exportValues());
+            } },
       ],
     });
   }

@@ -160,7 +160,7 @@
                   <!-- Rappel, sans blocage : des commentaires sont encore le texte généré. -->
                   @if (action.id === 'submit' && commentariesToReview() > 0) {
                     <p class="wf-hint m-0">
-                      <span class="material-symbols-outlined text-warning" style="font-size:16px" aria-hidden="true">auto_awesome</span>
+                      <span class="material-symbols-outlined text-warning" style="font-size:16px" aria-hidden="true">rate_review</span>
                       {{ 'REPORTING.DETAIL.WORKFLOW.TO_REVIEW' | translate: { n: commentariesToReview() } }}
                       <button type="button" class="wf-hint__link" (click)="goToReview()">
                         {{ 'REPORTING.DETAIL.WORKFLOW.REVIEW' | translate }}
@@ -555,7 +555,7 @@
                     <button type="button" class="recap-com recap-com--auto"
                             [title]="'REPORTING.DETAIL.RECAP.COMMENT_AUTO_HINT' | translate"
                             (click)="openLineCommentary(row['_source'])">
-                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_note</span>
                       {{ 'REPORTING.DETAIL.RECAP.COMMENT_AUTO' | translate }}
                     </button>
                   }
@@ -908,6 +908,7 @@
 <!-- « Exporter » une version : valeurs système ou personnalisées (2026-12-29). -->
 <ng-template #exportVersionTpl>
   <div class="flex flex-col gap-3">
+    <app-export-budget-status [budget]="exportBudget()" [year]="report()!.periodYear" />
     <daf-radio-group
       [options]="exportValueOptions()"
       [config]="{ label: ('REPORTING.DETAIL.VERSIONS.EXPORT_VALUES' | translate), layout: 'vertical' }"

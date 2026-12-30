@@ -1312,7 +1312,7 @@
           },
           "READONLY": {
             "Q": "Je ne peux pas saisir dans la grille",
-            "A": "La saisie demande le droit de gérer le P&L ; les approbations, celui de l'administrer."
+            "A": "La saisie demande le droit de gérer le P&L et un budget en brouillon. Un budget soumis ou approuvé n'est plus modifiable."
           }
         },
         "PL_CALENDAR": {
@@ -2152,17 +2152,17 @@
     "PL_BUDGET": {
       "PAGE": "Budget de référence",
       "INTRO_TITLE": "Le budget de référence",
-      "INTRO_TEXT": "Le budget annuel d'un pays, mois par mois et ligne par ligne du catalogue groupe. Il sert de base aux écarts budgétaires des rapports P&L.",
+      "INTRO_TEXT": "Le budget annuel d'un pays (un seul par année), mois par mois, sur les lignes de l'onglet « Bud EUR ». Il sert de base aux écarts budgétaires des rapports P&L.",
       "FILTERS_TITLE": "Pays et année",
       "FILTERS_TEXT": "Choisissez le pays (si vous en suivez plusieurs) et l'année du budget à afficher.",
       "CREATE_TITLE": "Créer le budget",
       "CREATE_TEXT": "S'il n'existe pas encore de budget pour ce pays et cette année, le bouton « Créer le budget » l'ouvre (droit de gérer le P&L).",
       "GRID_TITLE": "La grille",
-      "GRID_TEXT": "Une ligne par poste du catalogue, une colonne par mois. Une case vide vaut zéro. Sans le droit de gérer, la grille est en lecture seule.",
+      "GRID_TEXT": "Les lignes de l'onglet « Bud EUR » du P&L, une colonne par mois. Montants dans la devise choisie dans le menu, coûts en négatif ; l'équivalent CHF s'affiche dessous. Les lignes grisées sont calculées.",
       "SAVE_TITLE": "Enregistrer",
-      "SAVE_TEXT": "Enregistre toute la grille. Un rapport P&L prend le budget tel qu'il est au moment où il est généré.",
+      "SAVE_TEXT": "Enregistre les cases modifiées. Ensuite, « Soumettre » verrouille la grille et envoie le budget à l'approbation.",
       "APPROVALS_TITLE": "Approbations",
-      "APPROVALS_TEXT": "Deux approbations : Directeur de pays puis Groupe, réservées aux administrateurs du P&L. Chacune affiche sa date et son auteur une fois donnée.",
+      "APPROVALS_TEXT": "Soumission, Directeur de pays, puis Groupe : trois personnes différentes. Avant l'approbation du Groupe, le budget peut être renvoyé en brouillon avec un motif.",
       "END_TITLE": "Besoin d'aide ?",
       "END_TEXT": "Relancez ce guide à tout moment depuis « Aide & guides », en bas du menu, ou posez votre question à l'assistant."
     },
@@ -6814,7 +6814,9 @@
       "NOTHING_PENDING": "Rien en attente",
       "REVENUE": "Chiffre d'affaires",
       "REVENUE_HELP": "CA = Gross Revenue 1 + Gross Revenue 2, cumulé de {{period}} (mois clôturés et mois ouverts dont le rapport a des chiffres provisoires, valeurs personnalisées comprises). Comparé aux mêmes mois de l’année précédente.",
-      "EBITDA_TILE": "EBITDA (HT)",
+      "GR1": "Gross Revenue 1",
+      "GR2": "Gross Revenue 2",
+      "EBITDA_TILE": "EBITDA",
       "NET_RESULT": "Résultat net",
       "NET_RESULT_HELP": "Résultat net = CA − Total coûts, cumulé de {{period}}.",
       "VS_PREV_YEAR": "{{delta}} % vs N-1",
@@ -6822,7 +6824,7 @@
       "TOTAL_COSTS": "Total coûts",
       "TOTAL_COSTS_HELP": "Ligne « Total Costs » du P&L (salaires, refacturations, frais siège, autres coûts), cumulée de {{period}}.",
       "EBITDA_TILE_HELP": "EBITDA cumulé de {{period}}. EBITDA % = EBITDA cumulé / Gross Revenue 2 cumulé, même base que le % EBITDA de chaque mois.",
-      "EBITDA_PCT": "EBITDA % (HT)"
+      "EBITDA_PCT": "EBITDA %"
     },
     "FILTER": {
       "SEARCH_PH": "Rechercher une période…",
@@ -6911,9 +6913,9 @@
     },
     "BUDGET": {
       "TITLE": "Budget de référence",
-      "SUBTITLE": "Saisie du budget annuel par pays, mois et ligne du catalogue groupe.",
+      "SUBTITLE": "Un budget par pays et par année, sur les lignes de l'onglet « Bud EUR » du P&L. Saisie dans la devise choisie, équivalent CHF pour information.",
       "YEAR": "Année",
-      "LINE": "Ligne du catalogue",
+      "LINE": "Ligne ({{currency}})",
       "LOAD_ERROR": "Impossible de charger le budget de référence.",
       "EMPTY": "Aucun budget de référence pour {{year}}.",
       "CREATE": "Créer le budget {{year}}",
@@ -6922,10 +6924,83 @@
       "SAVE_ERROR": "Erreur lors de l'enregistrement du budget.",
       "APPROVE_CD": "Approuver (Directeur de pays)",
       "APPROVE_GROUP": "Approuver (Groupe)",
-      "APPROVED_CD": "Approuvé (Directeur de pays) le {{date}} par l'utilisateur #{{id}}.",
-      "NOT_APPROVED_CD": "Non approuvé (Directeur de pays).",
-      "APPROVED_GROUP": "Approuvé (Groupe) le {{date}} par l'utilisateur #{{id}}.",
-      "NOT_APPROVED_GROUP": "Non approuvé (Groupe).",
+      "SUBMIT": "Soumettre",
+      "RETURN": "Renvoyer en brouillon",
+      "RETURN_REASON": "Motif du renvoi",
+      "SUBMIT_CONFIRM": "Le budget ne sera plus modifiable. Une autre personne devra l'approuver (Directeur de pays), puis une troisième (Groupe).",
+      "APPROVE_CD_CONFIRM": "Vous approuvez ce budget comme Directeur de pays. Il reste ensuite l'approbation du Groupe.",
+      "APPROVE_GROUP_CONFIRM": "Approbation finale : ce budget ne pourra plus être modifié ni renvoyé.",
+      "SUBMIT_SUCCESS": "Budget soumis.",
+      "APPROVE_SUCCESS": "Budget approuvé.",
+      "RETURN_SUCCESS": "Budget renvoyé en brouillon.",
+      "RETURNED_BY": "Renvoyé par {{name}} le {{date}} :",
+      "TO_CHECK": "À vérifier :",
+      "PENDING": "En attente",
+      "OTHER_PERSON": "Vous avez déjà fait une étape de ce budget : une autre personne doit l'approuver.",
+      "HINT": "Montants en {{currency}} (devise choisie dans le menu), coûts en négatif comme dans Excel. Les lignes grisées sont calculées.",
+      "UNSAVED": "Modifications non enregistrées : enregistrez avant de soumettre.",
+      "SIGN_ERROR": "Cases en rouge : les coûts et les lignes (-) doivent être négatifs, les lignes (+) et les FTE positifs.",
+      "READONLY": "Lecture seule : la saisie demande le droit de gérer le P&L.",
+      "LOCKED": "Budget verrouillé : il n'est plus modifiable depuis sa soumission.",
+      "STATUS": {
+        "DRAFT": "Brouillon"
+      },
+      "STEPS": {
+        "LABEL": "Circuit du budget",
+        "DONE": "terminé",
+        "CURRENT": "étape en cours",
+        "SUBMIT": "Saisie et soumission",
+        "APPROVE_CD": "Approbation Directeur de pays",
+        "APPROVE_GROUP": "Approbation Groupe"
+      },
+      "YEAR_TOTAL": "Cumul",
+      "NO_RATE": "Aucun taux de change pour {{currency}} : la saisie est bloquée. Ajoutez ses taux mensuels, ou choisissez une autre devise dans le menu.",
+      "NO_CHF": "Équivalent CHF indisponible : aucun taux mensuel CHF n'est enregistré.",
+      "ROWS": {
+        "AVG_FTE": "ETP moyen",
+        "ORDER_INTAKE": "Prises de commandes",
+        "PROD_FTE": "dont ETP productifs",
+        "NONPROD_FTE": "dont ETP non productifs",
+        "INVOICED": "Facturé",
+        "WIP_PREVIOUS_YEARS": "En-cours années précédentes",
+        "WIP": "En-cours (WIP)",
+        "GROSS_REVENUE_1": "Chiffre d'affaires brut 1",
+        "COMMITTED": "Dont engagé (backlog)",
+        "PIPELINE": "Dont pipeline (offres soumises que vous estimez gagner)",
+        "TO_BID": "Dont contrats à soumissionner et gagner",
+        "INTERSEDE_IN": "Intersiège (+)",
+        "INTERSEDE_OUT": "Intersiège (-)",
+        "INTERCO_IN": "Intercompagnie (+)",
+        "INTERCO_OUT": "Intercompagnie (-)",
+        "NORMALIZATION": "Normalisation",
+        "GROSS_REVENUE_2": "Chiffre d'affaires brut 2",
+        "MATERIAL_ENERGY": "Matériel et énergie",
+        "SUBCONTRACTORS": "Sous-traitants",
+        "NET_REVENUE": "Chiffre d'affaires net",
+        "SALARY": "Coûts salariaux",
+        "PROD_SALARY": "dont liés aux ETP productifs",
+        "NONPROD_SALARY": "dont liés aux ETP non productifs",
+        "HQ_COST": "Frais de siège Groupe (5 %)",
+        "RENT": "Loyers",
+        "CONSULTING": "Conseil (juridique, fiscal, RH, paie, etc.)",
+        "IT": "Informatique",
+        "MARKETING": "Marketing, communication et RP",
+        "INSURANCE": "Assurances",
+        "TRAVEL": "Déplacements et réceptions",
+        "OTHER_COSTS": "Autres coûts",
+        "TOTAL_COSTS": "Total des coûts",
+        "EBITDA": "EBITDA",
+        "EBITDA_PCT": "EBITDA %",
+        "BONDS": "Montant des cautions (soumission + bonne exécution + avance + autres)"
+      },
+      "SECTIONS": {
+        "KPI": "Indicateurs opérationnels",
+        "INCOME": "Compte de résultat",
+        "INTERNAL_COGS": "Coûts directs internes",
+        "EXTERNAL_COGS": "Coûts directs externes",
+        "OTHER_COSTS": "Autres coûts",
+        "BONDS": "Cautions"
+      },
       "ACTIVITY": "Activité",
       "ACTIVITY_TITLE": "Activité du budget",
       "ACTIVITY_LOG": {
@@ -6940,13 +7015,17 @@
         "EVENTS": {
           "CREATE_BUDGET_REFERENCE_DRAFT": "Budget créé",
           "UPSERT_BUDGET_LINES": "Budget enregistré",
+          "SUBMIT_BUDGET": "Budget soumis",
+          "RETURN_BUDGET_CD": "Renvoyé par le CD",
+          "RETURN_BUDGET_GROUP": "Renvoyé par le Groupe",
           "APPROVE_BUDGET_CD": "Approuvé par le CD",
           "APPROVE_BUDGET_GROUP": "Approuvé par le Groupe"
         },
         "FIELDS": {
           "annee": "Année",
           "version": "Version",
-          "cellules": "Cellules enregistrées"
+          "cellules": "Cellules enregistrées",
+          "motif": "Motif"
         }
       }
     },
@@ -7576,7 +7655,7 @@
         "REQUEST_AMENDMENT": "Demander une modification",
         "REOPEN": "Rouvrir",
         "REASON_LABEL": "Motif",
-        "EXPORT_WORKBOOK": "Exporter le classeur complet (7 onglets)",
+        "EXPORT_WORKBOOK": "Exporter le classeur complet (P&L, créances, budget, infos générales)",
         "EXPORT_WORKBOOK_SHORT": "Classeur complet",
         "QUICK_TITLE": "Actions rapides",
         "NOTHING_TO_DO": "Aucune action du workflow ne vous revient à ce stade.",
@@ -7753,7 +7832,7 @@
         "EXPORT_SYSTEM_HINT": "Les chiffres calculés, sans valeur personnalisée.",
         "EXPORT_CUSTOM": "Valeurs personnalisées",
         "EXPORT_CUSTOM_HINT": "Les chiffres de la version avec ses valeurs personnalisées appliquées.",
-        "EXPORT_HINT": "Fichier Excel des lignes du P&L de cette version : chaque mois de l'année jusqu'au mois du rapport et le cumul.",
+        "EXPORT_HINT": "Le classeur complet (P&L, créances, budget, infos générales) avec les chiffres enregistrés sur cette version.",
         "EXPORT_DOWNLOAD": "Télécharger"
       },
       "SWITCHING": "Chargement de la version…",
@@ -7818,10 +7897,23 @@
     "PAGE_SUBTITLE": "Analyse de la performance financière, marges et structure de coûts",
     "CONSOLIDATED": "Consolidé {{year}}",
     "EXPORT_EXCEL": "Exporter Excel",
-    "EXPORT_EXCEL_HINT": "Un fichier : le Template de chaque mois des graphiques, un onglet par mois",
-    "EXPORT_EXCEL_NONE": "Aucun mois à exporter sur cette période",
+    "EXPORT_EXCEL_HINT": "Un fichier : le classeur complet avec un onglet par mois de la période, le budget et les infos générales",
+    "EXPORT_EXCEL_NONE": "Aucun rapport sur cette période",
     "EXPORT_EXCEL_TITLE": "Exporter {{period}}",
-    "EXPORT_EXCEL_MODAL_HINT": "Un seul fichier : un onglet par mois (Template du mois, en valeurs), puis un onglet « Infos générales ». En version personnalisée, les valeurs saisies sont en ambre gras avec la valeur système en commentaire.",
+    "EXPORT_EXCEL_MODAL_HINT": "Un seul fichier : le classeur complet, avec un onglet par mois (Janvier, Février…) pour le rapport du mois (sa dernière version), puis les créances, le budget et un onglet « Infos générales ». En version personnalisée, les valeurs saisies sont en ambre gras avec la valeur système en commentaire.",
+    "EXPORT_BUDGET": {
+      "MISSING": "Export bloqué : le budget {{year}} n'est pas saisi",
+      "MISSING_DETAIL": "Tous les exports Excel contiennent le budget. Saisissez-le d'abord dans « Budget de référence ».",
+      "APPROVED": "Budget {{year}} approuvé",
+      "APPROVED_DETAIL": "Approbation finale du Groupe : {{name}}, le {{date}}.",
+      "NOT_APPROVED": "Budget {{year}} non approuvé",
+      "STATUS": {
+        "DRAFT": "Brouillon : il n'est pas encore soumis. Le fichier indiquera qu'il n'est pas approuvé.",
+        "SUBMITTED": "Soumis : en attente du Directeur de pays. Le fichier indiquera qu'il n'est pas approuvé.",
+        "CD_APPROVED": "Approuvé par le Directeur de pays : en attente du Groupe. Le fichier indiquera qu'il n'est pas approuvé."
+      },
+      "OPEN": "Ouvrir le budget"
+    },
     "EXPORT_EXCEL_ERROR": "L'export Excel a échoué.",
     "MORE_ACTIONS": "Plus d'actions",
     "CHARTS": {

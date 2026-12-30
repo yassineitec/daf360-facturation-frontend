@@ -58,70 +58,117 @@
     </div>
   }
 
-  @if (budgetRef()) {
-    <div class="overflow-x-auto rounded-xl border border-outline/10" data-guide="budget-grid">
-      <table class="w-full min-w-[960px] border-collapse text-body-sm">
-        <thead>
-          <tr class="border-b border-outline/10 bg-surface-variant/40">
-            <th class="sticky left-0 z-10 min-w-[220px] bg-surface-variant/40 px-3 py-2 text-left font-medium text-on-surface-variant">
-              {{ 'REPORTING.BUDGET.LINE' | translate }}
-            </th>
-            @for (label of monthLabels(); track $index) {
-              <th class="min-w-[90px] px-2 py-2 text-right font-medium text-on-surface-variant">{{ label }}</th>
-            }
-          </tr>
-        </thead>
-        <tbody [formGroup]="form">
-          <ng-container formArrayName="grid">
-            @for (meta of catalogueLines(); track meta.code; let rowIndex = $index) {
-              <tr [formGroupName]="rowIndex" class="border-b border-outline/5 last:border-b-0">
-                <td class="sticky left-0 z-10 bg-surface px-3 py-1.5 text-on-surface">{{ lineLabel(meta) }}</td>
-                <ng-container formArrayName="months">
-                  @for (m of monthIndexes; track m) {
-                    <td class="px-1 py-1">
-                      <daf-form-field
-                        [options]="{ type: 'number', align: 'end', placeholder: '0', disabled: !canManage() }"
-                        [value]="monthControl(rowIndex, m).value"
-                        (valueChange)="setMonthValue(rowIndex, m, $event)" />
-                    </td>
-                  }
-                </ng-container>
-              </tr>
-            }
-          </ng-container>
-        </tbody>
-      </table>
-    </div>
-
-    @if (canManage()) {
-      <div class="flex justify-end" data-guide="budget-save">
-        <daf-button
-          [options]="{
-            variant: 'primary', label: ('REPORTING.BUDGET.SAVE' | translate),
-            iconStart: 'save', loading: saving(), disabled: catalogueLines().length === 0
-          }"
-          (onClick)="save()" />
+  @if (budgetRef(); as ref) {
+    @if (ref.status === 'DRAFT' && ref.returnReason) {
+      <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-on-surface">
+        <span class="material-symbols-outlined text-[18px] text-warning">undo</span>
+        <span>
+          <strong>{{ (ref.returnedByName ? 'REPORTING.BUDGET.RETURNED_BY' : 'REPORTING.BUDGET.TO_CHECK')
+            | translate: { name: ref.returnedByName, date: formatDate(ref.returnedAt) } }}</strong>
+          {{ ref.returnReason }}
+        </span>
       </div>
     }
 
-    <!-- Approvals — status line + action, gated on FACT_ADMIN_PL_REPORT per Task 3.3's brief. -->
-    <div class="flex flex-col gap-3 rounded-xl bg-surface-variant/40 px-4 py-4" data-guide="budget-approvals">
-      <div class="flex items-center justify-between gap-3">
-        <span class="text-body-sm text-on-surface-variant">{{ approvedCdText() }}</span>
-        @if (canAdmin() && !budgetRef()!.approvedBy) {
+    <!-- Circuit : soumission, Directeur de pays, Groupe — trois personnes différentes. -->
+    <div class="flex flex-col gap-4 rounded-xl border border-outline/10 bg-surface px-4 py-4" data-guide="budget-approvals">
+      <daf-stepper orientation="horizontal" class="block"
+        [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        @if (canEdit()) {
+          <daf-button data-guide="budget-save"
+            [options]="{ variant: 'secondary', iconStart: 'save', label: ('REPORTING.BUDGET.SAVE' | translate),
+                         loading: saving(), disabled: !dirty() || hasErrors() }"
+            (onClick)="save()" />
           <daf-button
-            [options]="{ variant: 'secondary', size: 'sm', label: ('REPORTING.BUDGET.APPROVE_CD' | translate) }"
-            (onClick)="approveCd()" />
+            [options]="{ variant: 'primary', iconStart: 'send', label: ('REPORTING.BUDGET.SUBMIT' | translate),
+                         disabled: saving() || dirty() || isEmpty() || hasErrors() }"
+            (onClick)="submit()" />
+        }
+        @if (myTurn()) {
+          <daf-button
+            [options]="{ variant: 'secondary', iconStart: 'undo', label: ('REPORTING.BUDGET.RETURN' | translate), disabled: saving() }"
+            (onClick)="returnToDraft()" />
+          @if (alreadyActed()) {
+            <span class="text-label-md text-on-surface-variant">{{ 'REPORTING.BUDGET.OTHER_PERSON' | translate }}</span>
+          } @else {
+            <daf-button
+              [options]="{ variant: 'primary', iconStart: 'verified', loading: saving(),
+                           label: ((ref.status === 'SUBMITTED' ? 'REPORTING.BUDGET.APPROVE_CD' : 'REPORTING.BUDGET.APPROVE_GROUP') | translate) }"
+              (onClick)="approve()" />
+          }
         }
       </div>
-      <div class="flex items-center justify-between gap-3">
-        <span class="text-body-sm text-on-surface-variant">{{ approvedGroupText() }}</span>
-        @if (canAdmin() && !budgetRef()!.groupApprovedBy) {
-          <daf-button
-            [options]="{ variant: 'secondary', size: 'sm', label: ('REPORTING.BUDGET.APPROVE_GROUP' | translate) }"
-            (onClick)="approveGroup()" />
-        }
-      </div>
+    </div>
+
+    @if (canEdit() && noRate()) {
+      <p class="text-label-md text-danger">{{ 'REPORTING.BUDGET.NO_RATE' | translate: { currency: currency() } }}</p>
+    } @else if (canEdit()) {
+      <p class="text-label-md" [class.text-danger]="hasErrors()" [class.text-on-surface-variant]="!hasErrors()">
+        {{ (hasErrors() ? 'REPORTING.BUDGET.SIGN_ERROR' : dirty() ? 'REPORTING.BUDGET.UNSAVED' : 'REPORTING.BUDGET.HINT') | translate: { currency: currency() } }}
+      </p>
+    } @else {
+      <p class="text-label-md text-on-surface-variant">
+        {{ (ref.status === 'DRAFT' ? 'REPORTING.BUDGET.READONLY' : 'REPORTING.BUDGET.LOCKED') | translate }}
+      </p>
+    }
+
+    @if (noChf()) {
+      <p class="text-label-md text-on-surface-variant">{{ 'REPORTING.BUDGET.NO_CHF' | translate }}</p>
+    }
+
+    <!-- Les lignes de l'onglet « Bud 26 EUR » (budget-sheet.ts) ; sous chaque montant, l'équivalent CHF. -->
+    <div class="overflow-x-auto rounded-xl border border-outline/10" data-guide="budget-grid">
+      <table class="w-full border-collapse text-body-sm">
+        <thead>
+          <tr class="border-b border-outline/10 bg-surface-container">
+            <th class="sticky left-0 z-10 min-w-[280px] bg-surface-container px-3 py-2 text-left font-medium text-on-surface-variant">
+              {{ 'REPORTING.BUDGET.LINE' | translate: { currency: currency() } }}
+            </th>
+            @for (label of monthLabels(); track $index) {
+              <th class="min-w-[128px] px-2 py-2 text-right font-medium text-on-surface-variant">{{ label }}</th>
+            }
+            <th class="min-w-[136px] px-3 py-2 text-right font-medium text-on-surface-variant">{{ 'REPORTING.BUDGET.YEAR_TOTAL' | translate }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.def.code) {
+            @if (row.def.section) {
+              <tr class="bg-surface-container-low">
+                <td class="sticky left-0 z-10 bg-surface-container-low px-3 py-1.5 text-label-md font-bold text-on-surface">{{ 'REPORTING.BUDGET.SECTIONS.' + row.def.section | translate }}</td>
+                <td colspan="13"></td>
+              </tr>
+            }
+            <tr class="border-b border-outline/5 last:border-b-0" [class.bg-surface-container]="row.def.computed" [class.font-semibold]="row.def.computed">
+              <td class="sticky left-0 z-10 px-3 py-1.5 text-on-surface"
+                  [class.bg-surface]="!row.def.computed" [class.bg-surface-container]="row.def.computed" [class.pl-8]="row.def.indent">
+                {{ 'REPORTING.BUDGET.ROWS.' + row.def.code | translate }}
+              </td>
+              @for (cell of row.cells; track $index) {
+                <td class="px-1 py-1 text-right align-top tabular-nums">
+                  @if (editable() && !row.def.computed) {
+                    <daf-form-field
+                      [options]="fieldOptions(row.def, $index)"
+                      [value]="cells()[row.def.code][$index]"
+                      (valueChange)="setCell(row.def, $index, $event)" />
+                  } @else {
+                    <div class="px-3 py-1 whitespace-nowrap text-on-surface">{{ cell.text }}</div>
+                  }
+                  @if (cell.chf) {
+                    <div class="px-3 text-label-sm font-normal whitespace-nowrap text-on-surface-variant">{{ cell.chf }}</div>
+                  }
+                </td>
+              }
+              <td class="px-3 py-2 text-right align-top font-semibold whitespace-nowrap tabular-nums text-on-surface">
+                {{ row.year.text }}
+                @if (row.year.chf) {
+                  <div class="text-label-sm font-normal text-on-surface-variant">{{ row.year.chf }}</div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   }
 
@@ -136,3 +183,8 @@
     <app-budget-activity [budgetReferenceId]="b.id" [year]="b.year" />
   }
 </daf-drawer>
+
+<!-- Corps de la modale « Renvoyer en brouillon » : motif requis. -->
+<ng-template #reasonTpl>
+  <daf-form-field [options]="reasonOptions()" [value]="reasonText()" (valueChange)="onReasonChange($event)" />
+</ng-template>

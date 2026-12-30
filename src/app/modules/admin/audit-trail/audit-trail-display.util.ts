@@ -24,6 +24,7 @@ const TABLE_LABELS: Record<string, string> = {
   billing_lots: 'Lots de facturation',
   budget_lines: 'Lignes budgétaires',
   budget_references: 'Budgets de référence',
+  budget_row_amounts: 'Cellules du budget',
   client_contacts: 'Contacts client',
   clients: 'Clients',
   cost_approval_thresholds: "Seuils d'approbation",
@@ -131,7 +132,7 @@ const TABLE_DOMAINS: Record<string, FunctionalDomain> = {
   cost_invoice_reglements: 'Règlements', cost_line_reglements: 'Règlements',
   bank_reconciliation_imports: 'Règlements', bank_transactions: 'Règlements',
 
-  budget_lines: 'Reporting', budget_references: 'Reporting', dashboard_definitions: 'Reporting',
+  budget_lines: 'Reporting', budget_references: 'Reporting', budget_row_amounts: 'Reporting', dashboard_definitions: 'Reporting',
   dashboard_snapshots: 'Reporting', pl_period_edits: 'Reporting', pl_periods: 'Reporting',
   pl_report_lines: 'Reporting', pl_reports: 'Reporting', rate_computation_lines: 'Reporting',
   rate_computations: 'Reporting', rate_formula_items: 'Reporting', variance_commentaries: 'Reporting',

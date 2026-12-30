@@ -48,18 +48,20 @@
        the months that have figures (closed, or provisional on an open month's report):
        CA = GR1 + GR2 · EBITDA + EBITDA % · Total coûts (row 38) · Résultat net = CA − Total coûts. -->
   <section data-guide="reporting-kpis" class="grid grid-cols-4 gap-2 sm:gap-4">
-    <daf-metric-card
-      [label]="'REPORTING.KPI.REVENUE' | translate"
-      [value]="kpiRevenueDisplay()"
-      [delta]="kpiRevenueDelta()"
+    <!-- CA on the left, the Gross Revenue 1 / 2 it adds up stacked on the right (lib daf-split-value-card).
+         No title line: the CA amount itself is the card's title (choice 2026-12-30). -->
+    <daf-split-value-card
+      [primaryLabel]="''"
+      role="group" [attr.aria-label]="'REPORTING.KPI.REVENUE' | translate"
+      [primaryValue]="kpiRevenueDisplay()"
+      [secondaryValues]="kpiRevenueGrossItems()"
       [options]="kpiRevenueOptions()" />
 
-    <!-- EBITDA and EBITDA % side by side, equal weight (lib daf-dual-value-card). -->
-    <daf-dual-value-card
-      [topLabel]="'REPORTING.KPI.EBITDA_TILE' | translate"
-      [topValue]="kpiEbitdaDisplay()"
-      [bottomLabel]="'REPORTING.KPI.EBITDA_PCT' | translate"
-      [bottomValue]="kpiEbitdaPctDisplay()"
+    <!-- EBITDA as the value, EBITDA % as the info line at the bottom. -->
+    <daf-metric-card
+      [label]="'REPORTING.KPI.EBITDA_TILE' | translate"
+      [value]="kpiEbitdaDisplay()"
+      [delta]="kpiEbitdaPctDelta()"
       [options]="kpiEbitdaOptions()" />
 
     <daf-metric-card
@@ -134,6 +136,7 @@
 
   <ng-template #exportWorkbookTpl>
     <div class="flex flex-col gap-3">
+      <app-export-budget-status [budget]="exportBudget()" [year]="kpiYear()" />
       <daf-radio-group
         [options]="exportValueOptions()"
         [config]="{ label: ('REPORTING.DETAIL.VERSIONS.EXPORT_VALUES' | translate), layout: 'vertical' }"

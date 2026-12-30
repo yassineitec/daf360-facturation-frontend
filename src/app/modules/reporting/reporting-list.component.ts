@@ -10,7 +10,8 @@ import {
   ModalRef, ModalService, PageComponent, PageHeaderComponent, SearchToolbarComponent,
   SearchToolbarFilterConfig, SelectComponent, SelectOption, LoadingComponent, ButtonComponent,
   TableAction, TableColumn, TableConfig, TableRow,
-  PageHeaderBadge, RadioGroupComponent, RadioOption, DualValueCardComponent, DualValueCardOptions,
+  PageHeaderBadge, RadioGroupComponent, RadioOption,
+  SplitValueCardComponent, SplitValueCardItem, SplitValueCardOptions,
   ComboChartComponent, ComboChartCombined, ComboChartLabels, ComboChartPeriod, ComboChartSeries,
   DonutChartComponent, DonutChartLabels, DonutChartSlice,
 } from '@khalilrebhiitec/daf360';
@@ -18,6 +19,7 @@ import { GroupCatalogueLineService } from './group-catalogue-line.service';
 import { FactListService } from '../../core/fact-list.service';
 import { ListValueDto } from '../cost/cost.model';
 import { BudgetReferenceService } from './budget-reference.service';
+import { ExportBudgetStatusComponent, isBudgetMissing } from './export-budget-status.component';
 import { PlMonthPickerComponent } from './pl-month-picker.component';
 import { PlActionsMenuComponent, PlActionsMenuItem } from './pl-actions-menu.component';
 import { ClientService } from '../clients/client.service';
@@ -129,7 +131,7 @@ const GUIDE_STEPS: GuideStep[] = [
     SelectComponent, MetricCardComponent, SearchToolbarComponent,
     PlActionsMenuComponent, MonthCalendarComponent,
     PageGuideComponent, RowActionsMenuComponent, LoadingComponent, ButtonComponent, PlClosePeriodFormComponent,
-    PlMonthPickerComponent, RadioGroupComponent, DualValueCardComponent,
+    PlMonthPickerComponent, RadioGroupComponent, SplitValueCardComponent, ExportBudgetStatusComponent,
     ComboChartComponent, DonutChartComponent,
   ],
   providers: [DisplayCurrencyPipe],
@@ -521,6 +523,7 @@ export class ReportingListComponent implements OnInit {
     return v.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   }
 
+  /** « vs N-1 » under the CA — not shown while the CA card is a `daf-split-value-card` (no delta line). */
   readonly kpiRevenueDelta = computed<MetricDelta | null>(() => {
     this.translate.currentLang();
     const d = this.revenueVsPrev();
@@ -572,24 +575,43 @@ export class ReportingListComponent implements OnInit {
   /** Lib 5.34.0: 12px titles on the 4 KPI cards (default 10px), same on the dual card. */
   private static readonly TILE = { iconColor: 'text-primary', iconBg: 'bg-primary/10', labelSize: 'md' } as const;
 
-  readonly kpiRevenueOptions = computed<MetricCardOptions>(() => {
-    const d = this.revenueVsPrev();
-    return {
-      icon: 'trending_up', ...ReportingListComponent.TILE,
-      deltaColor: d == null || d === 0 ? 'text-on-surface-variant' : d > 0 ? 'text-success' : 'text-danger',
-      ...this.help('REVENUE'),
-    };
+  /**
+   * « Chiffre d'affaires » (lib `daf-split-value-card`): CA large on the left, the two amounts it
+   * adds up — Gross Revenue 1 and Gross Revenue 2 — stacked on the right, same span.
+   * The card has no delta line nor help (lib 5.36.0): `kpiRevenueDelta` (vs N-1) waits for them.
+   */
+  readonly kpiRevenueGrossItems = computed<[SplitValueCardItem, SplitValueCardItem]>(() => {
+    this.translate.currentLang();
+    return [
+      { label: this.translate.instant('REPORTING.KPI.GR1'), value: this.ytdDisplay(p => this.figuresOf(p).grossRevenue1) },
+      { label: this.translate.instant('REPORTING.KPI.GR2'), value: this.ytdDisplay(p => this.figuresOf(p).grossRevenue2) },
+    ];
   });
+  readonly kpiRevenueOptions = computed<SplitValueCardOptions>(() => ({
+    icon: 'trending_up', iconColor: ReportingListComponent.TILE.iconColor, iconBg: ReportingListComponent.TILE.iconBg,
+    // Same value colours as the metric cards beside it (the lib's default primary is text-secondary).
+    primaryValueColor: this.kpiRevenueNegative() ? 'text-danger' : 'text-on-surface',
+    secondaryValueColor: 'text-on-surface',
+  }));
+  private readonly kpiRevenueNegative = computed(() => this.sumOf(this.ytd(), p => this.revenueOf(p)) < 0);
 
-  /** EBITDA + EBITDA % side by side (lib `daf-dual-value-card`), red when negative. */
-  readonly kpiEbitdaOptions = computed<DualValueCardOptions>(() => ({
-    // Lib 5.35.0: titles on the top row with the icon, values under them, like the metric cards.
-    icon: 'bar_chart', labelSize: 'md', size: 'lg', layout: 'top',
+  /** EBITDA as the value, red when negative; EBITDA % as the info line at the bottom. */
+  readonly kpiEbitdaOptions = computed<MetricCardOptions>(() => ({
+    icon: 'bar_chart', labelSize: 'md',
     ...(this.kpiEbitda() < 0
       ? { iconColor: 'text-danger', iconBg: 'bg-danger/10', valueColor: 'text-danger' }
       : { iconColor: 'text-primary', iconBg: 'bg-primary/10' }),
+    // `deltaColor` is added to the bottom line's classes (lib 5.36.0 has no alignment option):
+    // `text-right` puts « EBITDA % : x % » in the card's bottom-right corner.
+    deltaColor: 'text-on-surface-variant text-right',
     ...this.help('EBITDA_TILE'),
   }));
+
+  /** Bottom of the EBITDA card: « EBITDA % : 12,3 % » (« — » without Gross Revenue 2). */
+  readonly kpiEbitdaPctDelta = computed<MetricDelta>(() => {
+    this.translate.currentLang();
+    return { value: `${this.translate.instant('REPORTING.KPI.EBITDA_PCT')} : ${this.kpiEbitdaPctDisplay()}` };
+  });
 
   readonly kpiCostsOptions = computed<MetricCardOptions>(() => ({
     icon: 'payments', iconColor: 'text-tertiary', iconBg: 'bg-tertiary/10', labelSize: 'md',
@@ -885,6 +907,8 @@ export class ReportingListComponent implements OnInit {
   private readonly exportWorkbookTpl = viewChild.required<TemplateRef<unknown>>('exportWorkbookTpl');
   readonly exportValues      = signal<WorkbookVersion>('custom');
   readonly exportingWorkbook = signal(false);
+  /** Budget the export will carry; undefined = could not be read (the server decides). */
+  readonly exportBudget      = signal<BudgetReferenceDto | null | undefined>(undefined);
 
   readonly exportValueOptions = computed<RadioOption[]>(() => {
     this.translate.currentLang();
@@ -895,15 +919,24 @@ export class ReportingListComponent implements OnInit {
     ];
   });
 
-  /** The months the export carries: the year's periods from January to the picked month. */
+  /** The months the export carries: those of the picked period that have a report (one sheet each). */
   readonly exportMonths = computed<PlPeriodDto[]>(() =>
     this.periods().filter(p => p.periodYear === this.kpiYear() && p.periodMonth >= this.kpiFromMonth()
-      && p.periodMonth <= this.kpiMonth())
+      && p.periodMonth <= this.kpiMonth() && this.currentReportFor(p.id) != null)
       .sort((a, b) => a.periodMonth - b.periodMonth));
 
   /** « Exporter Excel » (2026-12-29): ONE file, the Template of every month the charts show. */
   openExportWorkbook(): void {
     if (!this.exportMonths().length) return;
+    this.budgetSvc.getByPaysAndYear(this.paysId(), this.kpiYear()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next:  budget => this.openExportWindow(budget),
+      error: () => this.openExportWindow(undefined),
+    });
+  }
+
+  private openExportWindow(budget: BudgetReferenceDto | null | undefined): void {
+    this.exportBudget.set(budget);
+    const blocked = budget !== undefined && isBudgetMissing(budget);
     const t = (k: string, p?: object) => this.translate.instant(k, p);
     this.exportValues.set('custom');
     this.modal.open({
@@ -913,8 +946,11 @@ export class ReportingListComponent implements OnInit {
       size:  'sm',
       buttons: [
         { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: ref => ref.close() },
-        { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download',
-          action: ref => { ref.close(); this.exportYear(this.exportValues()); } },
+        blocked
+          ? { label: t('REPORTING.EXPORT_BUDGET.OPEN'), variant: 'primary', icon: 'request_quote',
+              action: ref => { ref.close(); this.goToBudget(); } }
+          : { label: t('REPORTING.DETAIL.VERSIONS.EXPORT_DOWNLOAD'), variant: 'primary', icon: 'download',
+              action: ref => { ref.close(); this.exportYear(this.exportValues()); } },
       ],
     });
   }
@@ -1240,7 +1276,7 @@ export class ReportingListComponent implements OnInit {
     this.translate.currentLang();
     return [{
       id:       'generate',
-      icon:     'auto_awesome',
+      icon:     'note_add',
       tooltip:  this.translate.instant('REPORTING.CREATE_REPORT'),
       hidden:   row => !row['_canGenerate'],
       disabled: () => this.generatingId() != null,
@@ -1590,7 +1626,7 @@ export class ReportingListComponent implements OnInit {
       closeOnBackdrop: false,
       buttons: [
         { label: t('REPORTING.NEW_PERIOD_CANCEL'), variant: 'secondary', action: () => this.closeCreatePeriod() },
-        { label: t('REPORTING.NEW_PERIOD_CREATE_REPORT'), variant: 'primary', icon: 'auto_awesome', action: () => this.submitCreatePeriod() },
+        { label: t('REPORTING.NEW_PERIOD_CREATE_REPORT'), variant: 'primary', icon: 'note_add', action: () => this.submitCreatePeriod() },
       ],
     });
   }

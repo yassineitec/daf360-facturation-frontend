@@ -1312,7 +1312,7 @@
           },
           "READONLY": {
             "Q": "I can't type in the grid",
-            "A": "Entry requires the right to manage the P&L; approvals, the right to administer it."
+            "A": "Entry requires the right to manage the P&L and a draft budget. A submitted or approved budget can no longer be edited."
           }
         },
         "PL_CALENDAR": {
@@ -2152,17 +2152,17 @@
     "PL_BUDGET": {
       "PAGE": "Reference budget",
       "INTRO_TITLE": "The reference budget",
-      "INTRO_TEXT": "A country's annual budget, month by month and line by line of the group catalogue. It is the basis of the budget variances in P&L reports.",
+      "INTRO_TEXT": "A country's annual budget (one per year), month by month, on the rows of the « Bud EUR » sheet. It is the basis of the budget variances in P&L reports.",
       "FILTERS_TITLE": "Country and year",
       "FILTERS_TEXT": "Choose the country (if you follow several) and the budget year to show.",
       "CREATE_TITLE": "Create the budget",
       "CREATE_TEXT": "If there is no budget yet for this country and year, « Create the budget » opens one (right to manage the P&L).",
       "GRID_TITLE": "The grid",
-      "GRID_TEXT": "One row per catalogue line, one column per month. An empty cell counts as zero. Without the right to manage, the grid is read-only.",
+      "GRID_TEXT": "The rows of the P&L « Bud EUR » sheet, one column per month. Amounts in the currency selected in the menu, costs negative; the CHF equivalent is shown below. Shaded rows are calculated.",
       "SAVE_TITLE": "Save",
-      "SAVE_TEXT": "Saves the whole grid. A P&L report takes the budget as it stands when the report is generated.",
+      "SAVE_TEXT": "Saves the changed cells. « Submit » then locks the grid and sends the budget for approval.",
       "APPROVALS_TITLE": "Approvals",
-      "APPROVALS_TEXT": "Two approvals: Country Director then Group, reserved to P&L administrators. Each shows its date and author once given.",
+      "APPROVALS_TEXT": "Submission, Country Director, then Group: three different people. Before the Group approval, the budget can be sent back to draft with a reason.",
       "END_TITLE": "Need help?",
       "END_TEXT": "Restart this guide at any time from « Help & guides » at the bottom of the menu, or ask the assistant."
     },
@@ -6814,7 +6814,9 @@
       "NOTHING_PENDING": "Nothing pending",
       "REVENUE": "Revenue",
       "REVENUE_HELP": "Revenue = Gross Revenue 1 + Gross Revenue 2, {{period}} year to date (closed months and open months whose report has provisional figures, custom values included). Compared with the same months of the previous year.",
-      "EBITDA_TILE": "EBITDA (HT)",
+      "GR1": "Gross Revenue 1",
+      "GR2": "Gross Revenue 2",
+      "EBITDA_TILE": "EBITDA",
       "NET_RESULT": "Net result",
       "NET_RESULT_HELP": "Net result = Revenue − Total costs, {{period}} year to date.",
       "VS_PREV_YEAR": "{{delta}} % vs PY",
@@ -6822,7 +6824,7 @@
       "TOTAL_COSTS": "Total costs",
       "TOTAL_COSTS_HELP": "P&L « Total Costs » line (salaries, recharges, HQ cost, other costs), {{period}} year to date.",
       "EBITDA_TILE_HELP": "EBITDA, {{period}} year to date. EBITDA % = cumulative EBITDA / cumulative Gross Revenue 2, same base as each month’s EBITDA %.",
-      "EBITDA_PCT": "EBITDA % (HT)"
+      "EBITDA_PCT": "EBITDA %"
     },
     "FILTER": {
       "SEARCH_PH": "Search a period…",
@@ -6911,9 +6913,9 @@
     },
     "BUDGET": {
       "TITLE": "Budget reference",
-      "SUBTITLE": "Annual budget entry by country, month and group catalogue line.",
+      "SUBTITLE": "One budget per country and year, on the rows of the P&L « Bud EUR » sheet. Entered in the selected currency, CHF equivalent for information.",
       "YEAR": "Year",
-      "LINE": "Catalogue line",
+      "LINE": "Line ({{currency}})",
       "LOAD_ERROR": "Could not load the budget reference.",
       "EMPTY": "No budget reference for {{year}}.",
       "CREATE": "Create the {{year}} budget",
@@ -6922,10 +6924,83 @@
       "SAVE_ERROR": "Error saving the budget.",
       "APPROVE_CD": "Approve (Country Director)",
       "APPROVE_GROUP": "Approve (Group)",
-      "APPROVED_CD": "Approved (Country Director) on {{date}} by user #{{id}}.",
-      "NOT_APPROVED_CD": "Not approved (Country Director).",
-      "APPROVED_GROUP": "Approved (Group) on {{date}} by user #{{id}}.",
-      "NOT_APPROVED_GROUP": "Not approved (Group).",
+      "SUBMIT": "Submit",
+      "RETURN": "Send back to draft",
+      "RETURN_REASON": "Reason",
+      "SUBMIT_CONFIRM": "The budget can no longer be edited. Another person must approve it (Country Director), then a third one (Group).",
+      "APPROVE_CD_CONFIRM": "You approve this budget as Country Director. The Group approval comes next.",
+      "APPROVE_GROUP_CONFIRM": "Final approval: this budget can no longer be edited or sent back.",
+      "SUBMIT_SUCCESS": "Budget submitted.",
+      "APPROVE_SUCCESS": "Budget approved.",
+      "RETURN_SUCCESS": "Budget sent back to draft.",
+      "RETURNED_BY": "Sent back by {{name}} on {{date}}:",
+      "TO_CHECK": "To check:",
+      "PENDING": "Pending",
+      "OTHER_PERSON": "You already did a step of this budget: another person must approve it.",
+      "HINT": "Amounts in {{currency}} (currency selected in the menu), costs negative as in Excel. Shaded rows are calculated.",
+      "UNSAVED": "Unsaved changes: save before submitting.",
+      "SIGN_ERROR": "Cells in red: costs and (-) rows must be negative, (+) rows and FTEs positive.",
+      "READONLY": "Read-only: entry requires the right to manage the P&L.",
+      "LOCKED": "Budget locked: it can no longer be edited since it was submitted.",
+      "STATUS": {
+        "DRAFT": "Draft"
+      },
+      "STEPS": {
+        "LABEL": "Budget workflow",
+        "DONE": "done",
+        "CURRENT": "current step",
+        "SUBMIT": "Entry and submission",
+        "APPROVE_CD": "Country Director approval",
+        "APPROVE_GROUP": "Group approval"
+      },
+      "YEAR_TOTAL": "YTD",
+      "NO_RATE": "No exchange rate for {{currency}}: entry is blocked. Add its monthly rates, or select another currency in the menu.",
+      "NO_CHF": "CHF equivalent unavailable: no monthly CHF rate is recorded.",
+      "ROWS": {
+        "AVG_FTE": "Average FTE",
+        "ORDER_INTAKE": "Order Intake",
+        "PROD_FTE": "of which Productive FTEs",
+        "NONPROD_FTE": "of which Non Productive FTEs",
+        "INVOICED": "Invoiced",
+        "WIP_PREVIOUS_YEARS": "WIP Previous Years",
+        "WIP": "WIP",
+        "GROSS_REVENUE_1": "Gross Revenue 1",
+        "COMMITTED": "Of which Committed (i.e. Backlog)",
+        "PIPELINE": "Of which Pipeline (bids submitted that you estimate to win)",
+        "TO_BID": "Of which contracts still to bid and win",
+        "INTERSEDE_IN": "Intersede (+)",
+        "INTERSEDE_OUT": "Intersede (-)",
+        "INTERCO_IN": "Intercompany (+)",
+        "INTERCO_OUT": "Intercompany (-)",
+        "NORMALIZATION": "Normalization",
+        "GROSS_REVENUE_2": "Gross Revenue 2",
+        "MATERIAL_ENERGY": "Material & Energy",
+        "SUBCONTRACTORS": "Subcontractors",
+        "NET_REVENUE": "Net Revenue",
+        "SALARY": "Salary Costs",
+        "PROD_SALARY": "of which related to Productive FTEs",
+        "NONPROD_SALARY": "of which related to Non Productive FTEs",
+        "HQ_COST": "HQ Group Cost (5%)",
+        "RENT": "Rent Costs",
+        "CONSULTING": "Consulting Costs (Legal, Tax, HR, Payroll, etc.)",
+        "IT": "IT Costs",
+        "MARKETING": "Marketing, Communication & PR Costs",
+        "INSURANCE": "Insurance costs",
+        "TRAVEL": "Travel & Entertainment Expenses",
+        "OTHER_COSTS": "Other Costs",
+        "TOTAL_COSTS": "Total Costs",
+        "EBITDA": "EBITDA",
+        "EBITDA_PCT": "EBITDA %",
+        "BONDS": "Bonds amount (Bid + Performance + Advance + Others)"
+      },
+      "SECTIONS": {
+        "KPI": "Operational KPIs",
+        "INCOME": "Income Statement",
+        "INTERNAL_COGS": "Internal COGS",
+        "EXTERNAL_COGS": "External COGS",
+        "OTHER_COSTS": "Other Costs",
+        "BONDS": "Bonds"
+      },
       "ACTIVITY": "Activity",
       "ACTIVITY_TITLE": "Budget activity",
       "ACTIVITY_LOG": {
@@ -6940,13 +7015,17 @@
         "EVENTS": {
           "CREATE_BUDGET_REFERENCE_DRAFT": "Budget created",
           "UPSERT_BUDGET_LINES": "Budget saved",
+          "SUBMIT_BUDGET": "Budget submitted",
+          "RETURN_BUDGET_CD": "Sent back by the CD",
+          "RETURN_BUDGET_GROUP": "Sent back by the Group",
           "APPROVE_BUDGET_CD": "Approved by the CD",
           "APPROVE_BUDGET_GROUP": "Approved by the Group"
         },
         "FIELDS": {
           "annee": "Year",
           "version": "Version",
-          "cellules": "Cells saved"
+          "cellules": "Cells saved",
+          "motif": "Reason"
         }
       }
     },
@@ -7576,7 +7655,7 @@
         "REQUEST_AMENDMENT": "Request amendment",
         "REOPEN": "Reopen",
         "REASON_LABEL": "Reason",
-        "EXPORT_WORKBOOK": "Export full workbook (7 tabs)",
+        "EXPORT_WORKBOOK": "Export the full workbook (P&L, receivables, budget, general information)",
         "EXPORT_WORKBOOK_SHORT": "Full workbook",
         "QUICK_TITLE": "Quick actions",
         "NOTHING_TO_DO": "No workflow action is yours at this stage.",
@@ -7753,7 +7832,7 @@
         "EXPORT_SYSTEM_HINT": "The computed figures, without any custom value.",
         "EXPORT_CUSTOM": "Custom values",
         "EXPORT_CUSTOM_HINT": "The version's figures with its custom values applied.",
-        "EXPORT_HINT": "Excel file of this version's P&L lines: every month of the year up to the report month, and the YTD.",
+        "EXPORT_HINT": "The full workbook (P&L, receivables, budget, general information) with the figures saved on this version.",
         "EXPORT_DOWNLOAD": "Download"
       },
       "SWITCHING": "Loading the version…",
@@ -7836,7 +7915,8 @@
         "RG_PERIOD_CLOSE_TOO_EARLY": "{{month}} cannot be closed yet: a month is closed from the 1st day of the next month ({{availableFrom}}).",
         "RG_PERIOD_CLOSE_ORDER": "Close {{previous}} first: months are closed in order, and {{previous}} is not closed yet (or does not exist — create it with « New period »).",
         "RG_EXPORT_MONTH_FAILED": "The Template of {{month}} could not be generated. The other months are fine: export without this month, or open its report.",
-        "RG_EXPORT_EMPTY": "No month to export in this period.",
+        "RG_BUDGET_MISSING": "Export blocked: the {{year}} budget ({{pays}}) has not been entered. Enter it in P&L → Budget reference, then export again.",
+        "RG_EXPORT_EMPTY": "No report to export in this period: create the months’ reports first.",
         "RG_EXPORT_MONTH": "Invalid export period."
       }
     },
@@ -7845,10 +7925,23 @@
     "PAGE_SUBTITLE": "Financial performance, margins and cost structure",
     "CONSOLIDATED": "Consolidated {{year}}",
     "EXPORT_EXCEL": "Export Excel",
-    "EXPORT_EXCEL_HINT": "One file: the Template of every month of the charts, one sheet per month",
-    "EXPORT_EXCEL_NONE": "No month to export in this range",
+    "EXPORT_EXCEL_HINT": "One file: the full workbook with one sheet per month of the period, the budget and the general information",
+    "EXPORT_EXCEL_NONE": "No report in this period",
     "EXPORT_EXCEL_TITLE": "Export {{period}}",
-    "EXPORT_EXCEL_MODAL_HINT": "One file: one sheet per month (the month’s Template, as values), then a « General information » sheet. In the custom version, entered values are bold amber with the system value as a comment.",
+    "EXPORT_EXCEL_MODAL_HINT": "One file: the full workbook, with one sheet per month (named in French: Janvier, Février…) for the month’s report (its latest version), then receivables, the budget and an « Infos générales » sheet. In the custom version, entered values are bold amber with the system value as a comment.",
+    "EXPORT_BUDGET": {
+      "MISSING": "Export blocked: the {{year}} budget has not been entered",
+      "MISSING_DETAIL": "Every Excel export includes the budget. Enter it first in « Budget reference ».",
+      "APPROVED": "{{year}} budget approved",
+      "APPROVED_DETAIL": "Final Group approval: {{name}}, on {{date}}.",
+      "NOT_APPROVED": "{{year}} budget not approved",
+      "STATUS": {
+        "DRAFT": "Draft: not submitted yet. The file will say it is not approved.",
+        "SUBMITTED": "Submitted: waiting for the Country Director. The file will say it is not approved.",
+        "CD_APPROVED": "Approved by the Country Director: waiting for the Group. The file will say it is not approved."
+      },
+      "OPEN": "Open the budget"
+    },
     "EXPORT_EXCEL_ERROR": "The Excel export failed.",
     "MORE_ACTIONS": "More actions",
     "CHARTS": {

@@ -3,11 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { BudgetLineDto, BudgetReferenceDto, UpsertBudgetLinesRequest } from './pl-reporting.model';
+import { BudgetCellSave, BudgetReferenceDto } from './pl-reporting.model';
 
 /**
- * Thin wrapper over `/api/fact/budget-references` — the yearly budget grid (12 months ×
- * 13 catalogue lines) a `PlReport`'s lines are compared against.
+ * Thin wrapper over `/api/fact/budget-references` — the yearly budget of a country
+ * (one per country and year), entered on the rows of the « Bud 26 EUR » sheet, in EUR.
  *
  * `getByPaysAndYear` returns `null` on a `204 No Content` (no draft exists yet for that
  * pays/year) — the caller MUST handle that explicitly, it is not an error.
@@ -36,17 +36,32 @@ export class BudgetReferenceService {
     return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references`, { paysId, year });
   }
 
-  /** Batch upsert — one network call for the whole grid. `FACT_MANAGE_PL_REPORT`. */
-  upsertLines(id: number, dto: UpsertBudgetLinesRequest): Observable<BudgetLineDto[]> {
-    return this.http.put<BudgetLineDto[]>(`${this.base}/budget-references/${id}/lines`, dto);
+  /** Cellules changées, brouillon uniquement. `FACT_MANAGE_PL_REPORT`. */
+  saveCells(id: number, cells: BudgetCellSave[]): Observable<BudgetReferenceDto> {
+    return this.http.put<BudgetReferenceDto>(`${this.base}/budget-references/${id}/rows`, { cells });
   }
 
-  /** `FACT_ADMIN_PL_REPORT`. */
+  /** Brouillon → soumis (verrouille la grille). `FACT_MANAGE_PL_REPORT`. */
+  submit(id: number): Observable<BudgetReferenceDto> {
+    return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/submit`, {});
+  }
+
+  /** Budget soumis → brouillon. `FACT_ENDORSE_PL_REPORT`. */
+  returnCd(id: number, reason: string): Observable<BudgetReferenceDto> {
+    return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/return-cd`, { reason });
+  }
+
+  /** Budget approuvé par le CD → brouillon. `FACT_ACCEPT_PL_REPORT`. */
+  returnGroup(id: number, reason: string): Observable<BudgetReferenceDto> {
+    return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/return-group`, { reason });
+  }
+
+  /** `FACT_ENDORSE_PL_REPORT`, une autre personne que celle qui a soumis. */
   approveCd(id: number): Observable<BudgetReferenceDto> {
     return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/approve-cd`, {});
   }
 
-  /** `FACT_ADMIN_PL_REPORT`. */
+  /** Définitif. `FACT_ACCEPT_PL_REPORT`, une troisième personne. */
   approveGroup(id: number): Observable<BudgetReferenceDto> {
     return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/approve-group`, {});
   }
