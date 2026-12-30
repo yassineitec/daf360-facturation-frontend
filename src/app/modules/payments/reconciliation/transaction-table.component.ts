@@ -221,6 +221,7 @@ import type { RefusalView } from './match.logic';
 @if (manualTarget(); as t) {
   <app-manual-match-modal
     [tx]="t"
+    [canAttach]="access().canAttachDocument"
     (dismissed)="manualTarget.set(null)"
     (confirmed)="onConfirmed()" />
 }

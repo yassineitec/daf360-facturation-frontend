@@ -8131,7 +8131,8 @@
       "SEARCH_LABEL": "Search for an invoice",
       "SELECTED": "Reconcile with <strong>{{invoice}}</strong> — {{client}} ({{amount}})",
       "CONFIRM_BTN": "Confirm reconciliation",
-      "ERROR": "Error during reconciliation."
+      "ERROR": "Error during reconciliation.",
+      "SELECTED_PLAIN": "Match with {{invoice}} — {{client}} ({{amount}})"
     },
     "MANUAL_TX": {
       "TITLE": "Manual transaction entry",

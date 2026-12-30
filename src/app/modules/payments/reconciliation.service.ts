@@ -144,8 +144,9 @@ export class ReconciliationService {
           this.reasons$ = null;
           return [] as MatchReasonDto[];
         }),
-        catchError(() => {
-          this.reasons$ = null;
+        catchError((err: unknown) => {
+          // 403 = pas le droit de lire le catalogue : réponse gardée (aucune relance inutile) ; autre échec : retenté.
+          if ((err as { status?: unknown } | null)?.status !== 403) this.reasons$ = null;
           return of([] as MatchReasonDto[]);
         }),
         shareReplay({ bufferSize: 1, refCount: false }),

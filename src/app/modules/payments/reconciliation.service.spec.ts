@@ -99,6 +99,17 @@ describe('ReconciliationService.matchReasons (cache)', () => {
     http.expectOne(url).flush([{ code: 'NO_CANDIDATE', labelFr: 'Aucune facture', labelEn: 'No invoice' }]);
     expect((second as { code: string }[])[0].code).toBe('NO_CANDIDATE');
   });
+
+  it('keeps an empty catalogue after a 403 (no right) instead of asking again', () => {
+    let first: unknown = null;
+    service.matchReasons().subscribe(l => (first = l));
+    http.expectOne(url).flush({ detail: 'Accès refusé' }, { status: 403, statusText: 'Forbidden' });
+    expect(first).toEqual([]);
+    let second: unknown = null;
+    service.matchReasons().subscribe(l => (second = l));
+    http.expectNone(url);
+    expect(second).toEqual([]);
+  });
 });
 
 /** Confirmation et saisie manuelle : formes envoyées (F.06 phase 3, P3-F1b). Données fictives. */

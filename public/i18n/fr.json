@@ -8131,7 +8131,8 @@
       "SEARCH_LABEL": "Rechercher une facture",
       "SELECTED": "Rapprocher avec <strong>{{invoice}}</strong> — {{client}} ({{amount}})",
       "CONFIRM_BTN": "Confirmer le rapprochement",
-      "ERROR": "Erreur lors du rapprochement."
+      "ERROR": "Erreur lors du rapprochement.",
+      "SELECTED_PLAIN": "Rapprocher avec {{invoice}} — {{client}} ({{amount}})"
     },
     "MANUAL_TX": {
       "TITLE": "Saisie manuelle d'une transaction",
