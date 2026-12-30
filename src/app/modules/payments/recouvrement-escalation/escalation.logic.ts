@@ -3,6 +3,7 @@ import type {
   DunningOverrideRequestDto, OverrideEligibilityDto,
 } from '../recouvrement-queue/recouvrement-dunning.model';
 import type { StepLabels } from '../recouvrement-queue/recouvrement-queue.logic';
+import { stepCodeLabel, stepLabel } from '../recouvrement-queue/recouvrement-queue.logic';
 import { RATIONALE_MIN, TEXT_MAX } from '../recouvrement-approvals/recouvrement-case.logic';
 
 /**
@@ -128,6 +129,22 @@ export function overrideDecisionActions(r: Pick<DunningOverrideRequestDto, 'stat
 }
 
 // ── Libellés des paliers d'une entité ────────────────────────────────────────
+
+/**
+ * Libellé du palier d'une demande de saut d'étape : celui que porte la demande (lot backend BG-P2,
+ * `stepLabelFr` / `stepLabelEn`), sinon les libellés connus de l'écran (règles de relance, événements),
+ * sinon le code rendu lisible.
+ */
+export function overrideStepLabel(
+  r: Pick<DunningOverrideRequestDto, 'stepCode' | 'stepLabelFr' | 'stepLabelEn'>,
+  fallback: StepLabels,
+  lang: string | null | undefined,
+): string {
+  if (r.stepLabelFr?.trim() || r.stepLabelEn?.trim()) {
+    return stepLabel({ stepCode: r.stepCode, stepLabelFr: r.stepLabelFr ?? null, stepLabelEn: r.stepLabelEn ?? null }, lang);
+  }
+  return stepCodeLabel(r.stepCode, fallback, lang);
+}
 
 /**
  * Libellés de palier d'une entité à partir des règles de relance : la règle de l'entité remplace

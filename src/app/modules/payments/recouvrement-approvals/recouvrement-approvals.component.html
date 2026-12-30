@@ -69,62 +69,7 @@
             </p>
           }
           @for (o of overrideCards(); track o.id) {
-            <daf-section-card>
-              <div class="flex flex-col gap-3 p-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex flex-wrap items-center gap-2">
-                    @if (canOpenDetail()) {
-                      <a href="" class="font-semibold text-teal hover:underline"
-                         (click)="$event.preventDefault(); openInvoice(o.invoiceId)">{{ o.invoice }}</a>
-                    } @else {
-                      <span class="font-semibold">{{ o.invoice }}</span>
-                    }
-                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="o.chip">
-                      {{ ('RECOUVREMENT.REQUEST_STATUS.' + o.status) | translate }}
-                    </span>
-                    <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
-                      <span class="material-symbols-outlined text-[13px]">skip_next</span>
-                      {{ 'RECOUVREMENT.OVERRIDE.SKIP_STEP' | translate: { step: o.step } }}
-                    </span>
-                  </div>
-                  <span class="text-[12px] text-on-surface-variant">{{ o.requested }}</span>
-                </div>
-                <p class="text-body-sm text-on-surface">{{ o.silence }}</p>
-                <div class="flex flex-col gap-1">
-                  <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-                    {{ 'RECOUVREMENT.CASE.RATIONALE' | translate }}
-                  </p>
-                  <p class="whitespace-pre-line text-body-md text-on-surface">{{ o.rationale }}</p>
-                </div>
-                @if (o.ref) {
-                  <div class="flex flex-col gap-1">
-                    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-                      {{ 'RECOUVREMENT.OVERRIDE.COMMUNICATION_REF' | translate }}
-                    </p>
-                    @if (o.href) {
-                      <a class="break-all text-body-sm font-semibold text-teal hover:underline" [href]="o.href"
-                         target="_blank" rel="noopener noreferrer">{{ o.ref }}</a>
-                    } @else {
-                      <p class="whitespace-pre-line text-body-sm text-on-surface">{{ o.ref }}</p>
-                    }
-                  </div>
-                }
-                @if (o.canDecide) {
-                  <div class="flex flex-wrap justify-end gap-2 border-t border-outline-variant/30 pt-3">
-                    <daf-button
-                      [options]="{ variant: 'danger', size: 'sm', iconStart: 'block',
-                                   label: 'RECOUVREMENT.APPROVALS.REJECT' | translate }"
-                      (onClick)="rejectOverride(o.raw)" />
-                    <daf-button
-                      [options]="{ variant: 'teal', size: 'sm', iconStart: 'task_alt',
-                                   label: 'RECOUVREMENT.APPROVALS.APPROVE_OVERRIDE' | translate }"
-                      (onClick)="approveOverride(o.raw)" />
-                  </div>
-                } @else if (o.ownRequest) {
-                  <p class="rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">{{ 'RECOUVREMENT.OVERRIDE.FOUR_EYES' | translate }}</p>
-                }
-              </div>
-            </daf-section-card>
+            <ng-container *ngTemplateOutlet="overrideCard; context: { $implicit: o }" />
           }
         </section>
       </ng-container>
@@ -132,7 +77,7 @@
 
     @if (activeTab() === 'history') {
       <!-- Historique des décisions (GET /recouvrement/approvals/history) : période de décision,
-           pagination serveur, contentieux et pertes mêlés avec leur badge. -->
+           pagination serveur, contentieux, pertes et sauts d'étape mêlés avec leur badge. -->
       <div class="flex flex-wrap items-end gap-3">
         <div style="flex:0 1 200px; min-width:160px">
           <daf-form-field
@@ -177,9 +122,10 @@
             <div class="flex flex-col gap-1">
               <div class="flex flex-wrap items-center gap-2 text-[12px] text-on-surface-variant">
                 <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                      [class]="h.kind === 'contentious' ? 'bg-danger/10 text-danger' : 'bg-warning/10 text-warning'">
-                  <span class="material-symbols-outlined text-[14px]">{{ h.kind === 'contentious' ? 'gavel' : 'money_off' }}</span>
-                  {{ (h.kind === 'contentious' ? 'RECOUVREMENT.APPROVALS.TYPE_CONTENTIOUS' : 'RECOUVREMENT.APPROVALS.TYPE_WRITE_OFF') | translate }}
+                      [class]="h.kind === 'contentious' ? 'bg-danger/10 text-danger' : h.kind === 'override' ? 'bg-primary/10 text-primary' : 'bg-warning/10 text-warning'">
+                  <span class="material-symbols-outlined text-[14px]">{{ h.kind === 'contentious' ? 'gavel' : h.kind === 'override' ? 'skip_next' : 'money_off' }}</span>
+                  {{ (h.kind === 'contentious' ? 'RECOUVREMENT.APPROVALS.TYPE_CONTENTIOUS'
+                      : h.kind === 'override' ? 'RECOUVREMENT.APPROVALS.TYPE_OVERRIDE' : 'RECOUVREMENT.APPROVALS.TYPE_WRITE_OFF') | translate }}
                 </span>
                 @if (h.decidedAt) {
                   <span>{{ 'RECOUVREMENT.APPROVALS.DECIDED_AT' | translate: { at: h.decidedAt } }}</span>
@@ -187,6 +133,8 @@
               </div>
               @if (h.kind === 'contentious') {
                 <ng-container *ngTemplateOutlet="contentiousCard; context: { $implicit: h.card }" />
+              } @else if (h.kind === 'override') {
+                <ng-container *ngTemplateOutlet="overrideCard; context: { $implicit: h.card }" />
               } @else {
                 <ng-container *ngTemplateOutlet="writeOffCard; context: { $implicit: h.card, actionable: false }" />
               }
@@ -275,6 +223,72 @@
               (onClick)="approveContentious(c.raw, side)" />
           }
         </div>
+      }
+    </div>
+  </daf-section-card>
+</ng-template>
+
+<!-- ══ Carte d'une demande de saut d'étape (F.06 phase 2, WP2F.4) : à décider, ou décidée dans l'historique ══ -->
+<ng-template #overrideCard let-o>
+  <daf-section-card>
+    <div class="flex flex-col gap-3 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          @if (canOpenDetail()) {
+            <a href="" class="font-semibold text-teal hover:underline"
+               (click)="$event.preventDefault(); openInvoice(o.invoiceId)">{{ o.invoice }}</a>
+          } @else {
+            <span class="font-semibold">{{ o.invoice }}</span>
+          }
+          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="o.chip">
+            {{ ('RECOUVREMENT.REQUEST_STATUS.' + o.status) | translate }}
+          </span>
+          <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+            <span class="material-symbols-outlined text-[13px]">skip_next</span>
+            {{ 'RECOUVREMENT.OVERRIDE.SKIP_STEP' | translate: { step: o.step } }}
+          </span>
+        </div>
+        <span class="text-[12px] text-on-surface-variant">{{ o.requested }}</span>
+      </div>
+      <p class="text-body-sm text-on-surface">{{ o.silence }}</p>
+      <div class="flex flex-col gap-1">
+        <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+          {{ 'RECOUVREMENT.CASE.RATIONALE' | translate }}
+        </p>
+        <p class="whitespace-pre-line text-body-md text-on-surface">{{ o.rationale }}</p>
+      </div>
+      @if (o.ref) {
+        <div class="flex flex-col gap-1">
+          <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+            {{ 'RECOUVREMENT.OVERRIDE.COMMUNICATION_REF' | translate }}
+          </p>
+          @if (o.href) {
+            <a class="break-all text-body-sm font-semibold text-teal hover:underline" [href]="o.href"
+               target="_blank" rel="noopener noreferrer">{{ o.ref }}</a>
+          } @else {
+            <p class="whitespace-pre-line text-body-sm text-on-surface">{{ o.ref }}</p>
+          }
+        </div>
+      }
+      @if (o.decided || o.note) {
+        <div class="flex flex-col gap-1 border-t border-outline-variant/30 pt-3 text-body-sm">
+          @if (o.decided) { <span class="text-on-surface">{{ o.decided }}</span> }
+          @if (o.note) { <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ o.note }} »</span> }
+        </div>
+      }
+      @if (o.canDecide) {
+        <div class="flex flex-wrap justify-end gap-2 border-t border-outline-variant/30 pt-3">
+          <daf-button
+            [options]="{ variant: 'danger', size: 'sm', iconStart: 'block',
+                         label: 'RECOUVREMENT.APPROVALS.REJECT' | translate }"
+            (onClick)="rejectOverride(o.raw)" />
+          <daf-button
+            [options]="{ variant: 'teal', size: 'sm', iconStart: 'task_alt',
+                         label: 'RECOUVREMENT.APPROVALS.APPROVE_OVERRIDE' | translate }"
+            (onClick)="approveOverride(o.raw)" />
+        </div>
+      } @else if (o.ownRequest) {
+        <p class="rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">{{ 'RECOUVREMENT.OVERRIDE.FOUR_EYES' | translate }}</p>
       }
     </div>
   </daf-section-card>

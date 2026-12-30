@@ -1,6 +1,6 @@
 import {
   OVERRIDE_REF_MAX, communicationHref, overrideDecisionActions, overrideEligibilityView, overrideFormError,
-  overrideRequestActions, stepLabelsForPays, tierView,
+  overrideRequestActions, overrideStepLabel, stepLabelsForPays, tierView,
 } from './escalation.logic';
 import type { OverrideEligibilityDto } from '../recouvrement-queue/recouvrement-dunning.model';
 
@@ -98,5 +98,15 @@ describe('escalation logic', () => {
     ];
     expect(stepLabelsForPays(rules, 53)).toEqual({ LETTRE_FORMELLE: { stepLabelFr: 'Mise en demeure', stepLabelEn: 'Formal notice' } });
     expect(stepLabelsForPays(rules, null)).toEqual({ LETTRE_FORMELLE: { stepLabelFr: 'Lettre formelle', stepLabelEn: 'Formal letter' } });
+  });
+
+  it('overrideStepLabel: the label carried by the request first (BG-P2), else the known labels, else the readable code', () => {
+    const fallback = { LETTRE_FORMELLE: { stepLabelFr: 'Lettre (règle)', stepLabelEn: 'Letter (rule)' } };
+    const carried = { stepCode: 'LETTRE_FORMELLE', stepLabelFr: 'Mise en demeure', stepLabelEn: 'Formal notice' };
+    expect(overrideStepLabel(carried, fallback, 'fr')).toBe('Mise en demeure');
+    expect(overrideStepLabel(carried, fallback, 'en')).toBe('Formal notice');
+    expect(overrideStepLabel({ stepCode: 'LETTRE_FORMELLE', stepLabelFr: 'Seulement FR', stepLabelEn: null }, fallback, 'en')).toBe('Seulement FR');
+    expect(overrideStepLabel({ stepCode: 'LETTRE_FORMELLE', stepLabelFr: null, stepLabelEn: null }, fallback, 'en')).toBe('Letter (rule)');
+    expect(overrideStepLabel({ stepCode: 'APPEL_DIRECT' }, {}, 'fr')).toBe('Appel direct');
   });
 });

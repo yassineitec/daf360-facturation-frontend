@@ -1,5 +1,5 @@
 import {
-  HISTORY_PAGE_SIZE, approvalHistoryParams, historyRangeInvalid, inboxPaysParam, isoDate, keepInScope, pageCount,
+  HISTORY_PAGE_SIZE, approvalHistoryParams, historyKind, historyRangeInvalid, inboxPaysParam, isoDate, keepInScope, pageCount,
   parsePaysList,
 } from './recouvrement-approvals.logic';
 
@@ -49,5 +49,17 @@ describe('approval history paging params', () => {
     expect(historyRangeInvalid('', '2026-12-01')).toBe(false);
     expect(pageCount(0, 20)).toBe(1);
     expect(pageCount(41, 20)).toBe(3);
+  });
+});
+
+/** Lignes de l'historique des décisions — charges utiles fictives. */
+describe('approval history kinds', () => {
+  it('maps CONTENTIOUS / WRITE_OFF / OVERRIDE to their card, only with their payload', () => {
+    expect(historyKind({ type: 'CONTENTIOUS', contentious: {} })).toBe('contentious');
+    expect(historyKind({ type: 'WRITE_OFF', writeOff: {} })).toBe('writeOff');
+    expect(historyKind({ type: 'OVERRIDE', override: { id: 1 } })).toBe('override');
+    expect(historyKind({ type: 'OVERRIDE', override: null })).toBeNull();
+    expect(historyKind({ type: 'CONTENTIOUS', contentious: null })).toBeNull();
+    expect(historyKind({ type: 'SOMETHING_ELSE' })).toBeNull();
   });
 });

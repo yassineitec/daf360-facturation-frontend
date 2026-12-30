@@ -10899,7 +10899,8 @@
       "DECIDED_AT": "Décision du {{at}}",
       "OVERRIDES": "Sauts d'étape de relance",
       "EMPTY_OVERRIDES": "Aucune demande de saut d'étape en attente de votre décision.",
-      "APPROVE_OVERRIDE": "Approuver le saut"
+      "APPROVE_OVERRIDE": "Approuver le saut",
+      "TYPE_OVERRIDE": "Saut d'étape"
     },
     "RECEIPTS": {
       "CHANNEL": {

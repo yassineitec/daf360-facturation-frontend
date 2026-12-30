@@ -170,6 +170,9 @@ export interface DunningOverrideRequestDto {
   invoiceNumber:           string | null;
   paysId:                  number | null;
   stepCode:                string;
+  /** Libellés du palier (lot backend BG-P2) ; absents d'un ancien serveur → repli sur les règles de relance. */
+  stepLabelFr?:            string | null;
+  stepLabelEn?:            string | null;
   status:                  string;
   rationale:               string | null;
   communicationRef:        string | null;

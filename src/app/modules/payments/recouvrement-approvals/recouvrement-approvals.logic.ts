@@ -61,6 +61,20 @@ export function historyRangeInvalid(from: string | null | undefined, to: string 
   return !!f && !!t && f > t;
 }
 
+/**
+ * Gabarit d'une ligne de `GET /approvals/history` : contentieux, perte ou saut d'étape (type `OVERRIDE`,
+ * lot backend BG-P2) — `null` quand la charge utile du type manque (ligne ignorée).
+ */
+export function historyKind(item: { type: string | null | undefined; contentious?: unknown; writeOff?: unknown; override?: unknown }):
+  'contentious' | 'writeOff' | 'override' | null {
+  switch ((item.type ?? '').toUpperCase()) {
+    case 'CONTENTIOUS': return item.contentious ? 'contentious' : null;
+    case 'WRITE_OFF':   return item.writeOff ? 'writeOff' : null;
+    case 'OVERRIDE':    return item.override ? 'override' : null;
+    default:            return null;
+  }
+}
+
 /** Nombre de pages d'un total, au moins 1. */
 export function pageCount(total: number, size: number): number {
   return Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, size)));

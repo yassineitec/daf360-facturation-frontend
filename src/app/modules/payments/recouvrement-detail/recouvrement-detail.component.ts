@@ -67,7 +67,7 @@ import {
 import type { InstalmentDraft } from '../recouvrement-plans/payment-plan.logic';
 import { formatNativeAmount } from '../recouvrement-format';
 import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
-import { communicationHref, overrideDecisionActions } from '../recouvrement-escalation/escalation.logic';
+import { communicationHref, overrideDecisionActions, overrideStepLabel } from '../recouvrement-escalation/escalation.logic';
 import { ReceiptService } from '../recouvrement-receipts/receipt.service';
 import {
   channelDetailParts, channelLabelKey, countedPayments, receiptStatusBadge, sumCountedPayments,
@@ -739,7 +739,8 @@ export class RecouvrementDetailComponent implements OnInit {
         id:        r.id,
         status:    r.status,
         chip:      this.chipClass(REQUEST_BADGE[r.status] ?? 'neutral'),
-        step:      stepCodeLabel(r.stepCode, labels, lang),
+        // Libellé porté par la demande (lot backend BG-P2), sinon celui des événements de la facture.
+        step:      overrideStepLabel(r, labels, lang),
         silence:   t('RECOUVREMENT.OVERRIDE.SILENCE', { n: r.unresponsiveWorkingDays ?? 0, at: formatDate(r.lastActionAt, lang) }),
         rationale: r.rationale ?? '',
         ref:       r.communicationRef ?? '',

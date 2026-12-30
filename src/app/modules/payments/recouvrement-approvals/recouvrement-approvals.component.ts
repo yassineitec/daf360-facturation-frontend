@@ -19,7 +19,7 @@ import {
   rejectNoteError,
 } from './recouvrement-case.logic';
 import {
-  HISTORY_PAGE_SIZE, historyRangeInvalid, inboxPaysParam, keepInScope, pageCount,
+  HISTORY_PAGE_SIZE, historyKind, historyRangeInvalid, inboxPaysParam, keepInScope, pageCount,
 } from './recouvrement-approvals.logic';
 import { HeaderPaysService } from '../../../core/header-pays.service';
 import { UserStore } from '../../../core/user.store';
@@ -27,8 +27,10 @@ import { ToastService } from '../../../core/toast.service';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { formatDate } from '../payments-display';
 import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
-import { stepCodeLabel } from '../recouvrement-queue/recouvrement-queue.logic';
-import { communicationHref, overrideDecisionActions, stepLabelsForPays } from '../recouvrement-escalation/escalation.logic';
+import {
+  communicationHref, overrideDecisionActions, overrideStepLabel, stepLabelsForPays,
+} from '../recouvrement-escalation/escalation.logic';
+import { serverMessage } from '../recouvrement-format';
 import { ReminderRuleService } from '../reminder-rule.service';
 import type { ReminderRule } from '../reminder-rule.model';
 
@@ -62,7 +64,9 @@ const CHIP_CLASS: Record<string, string> = {
  *
  * Onglet « Historique » (lecture seule) : `GET /recouvrement/approvals/history` — les demandes
  * décidées (approuvées, refusées, annulées) du périmètre, la plus récente d'abord, paginées par le
- * serveur, filtrables par période de décision. Contentieux et pertes mêlés, chacun avec son badge.
+ * serveur, filtrables par période de décision. Contentieux, pertes et — phase 2, lot backend BG-P2 —
+ * sauts d'étape (`OVERRIDE`) mêlés, chacun avec son badge ; un approbateur des seuls sauts d'étape
+ * n'y voit que les siens (le serveur filtre).
  */
 @Component({
   selector: 'app-recouvrement-approvals',
@@ -165,7 +169,7 @@ export class RecouvrementApprovalsComponent implements OnInit {
         if (this.activeTab() === 'history') this.loadHistory();
       },
       error: err => {
-        this.error.set(err?.error?.message ?? this.translate.instant('RECOUVREMENT.APPROVALS.LOAD_ERROR'));
+        this.error.set(serverMessage(err, this.translate.instant('RECOUVREMENT.APPROVALS.LOAD_ERROR')));
         this.loading.set(false);
         this.firstLoad.set(false);
       },
@@ -243,19 +247,22 @@ export class RecouvrementApprovalsComponent implements OnInit {
   readonly contentiousCards = computed(() => this.contentious().map(r => this.contentiousCard(r, true)));
   readonly writeOffCards    = computed(() => this.writeOffs().map(r => this.writeOffCard(r)));
   readonly overrideCards    = computed(() => this.overrides().map(r => this.overrideCard(r)));
-  /** Une carte par décision, contentieux et pertes mêlés dans l'ordre du serveur (plus récente d'abord). */
+  /** Une carte par décision, contentieux, pertes et sauts d'étape mêlés dans l'ordre du serveur (plus récente d'abord). */
   readonly historyCards = computed(() => {
     const lang = this.translate.currentLang();
-    // `card` : le contexte des gabarits de carte (contentieux ou perte), lu sans type par `let-c`.
-    return this.historyItems().flatMap((item): { key: string; kind: 'contentious' | 'writeOff'; decidedAt: string; card: object }[] => {
+    // `card` : le contexte des gabarits de carte, lu sans type par `let-c`.
+    return this.historyItems().flatMap((item): { key: string; kind: 'contentious' | 'writeOff' | 'override'; decidedAt: string; card: object }[] => {
       const decidedAt = item.decidedAt ? formatDate(item.decidedAt, lang) : '';
-      if (item.type === 'WRITE_OFF' && item.writeOff) {
-        return [{ key: `W${item.id}`, kind: 'writeOff' as const, decidedAt, card: this.writeOffCard(item.writeOff) }];
+      switch (historyKind(item)) {
+        case 'writeOff':
+          return [{ key: `W${item.id}`, kind: 'writeOff', decidedAt, card: this.writeOffCard(item.writeOff!) }];
+        case 'contentious':
+          return [{ key: `C${item.id}`, kind: 'contentious', decidedAt, card: this.contentiousCard(item.contentious!, false) }];
+        case 'override':
+          return [{ key: `O${item.id}`, kind: 'override', decidedAt, card: this.overrideCard(item.override!, false) }];
+        default:
+          return [];
       }
-      if (item.type === 'CONTENTIOUS' && item.contentious) {
-        return [{ key: `C${item.id}`, kind: 'contentious' as const, decidedAt, card: this.contentiousCard(item.contentious, false) }];
-      }
-      return [];
     });
   });
 
@@ -314,8 +321,11 @@ export class RecouvrementApprovalsComponent implements OnInit {
     };
   }
 
-  /** Une demande de saut d'étape : palier, jours ouvrés sans réponse, justification, référence. */
-  private overrideCard(r: DunningOverrideRequestDto) {
+  /**
+   * Une demande de saut d'étape : palier (libellé porté par la demande, sinon celui des règles),
+   * jours ouvrés sans réponse, justification, référence ; décision et note dans l'historique.
+   */
+  private overrideCard(r: DunningOverrideRequestDto, actionable = true) {
     const lang = this.translate.currentLang();
     this.userStore.permissions();
     const actions = overrideDecisionActions(r, this.userStore.user()?.userId ?? null, c => this.userStore.hasPermission(c));
@@ -326,7 +336,7 @@ export class RecouvrementApprovalsComponent implements OnInit {
       invoice: r.invoiceNumber ?? `#${r.invoiceId}`,
       status: r.status,
       chip: this.chipClass(REQUEST_BADGE[r.status] ?? 'neutral'),
-      step: stepCodeLabel(r.stepCode, stepLabelsForPays(this.rules(), r.paysId), lang),
+      step: overrideStepLabel(r, stepLabelsForPays(this.rules(), r.paysId), lang),
       silence: this.translate.instant('RECOUVREMENT.OVERRIDE.SILENCE', {
         n: r.unresponsiveWorkingDays ?? 0, at: formatDate(r.lastActionAt, lang) }),
       rationale: r.rationale ?? '',
@@ -336,8 +346,13 @@ export class RecouvrementApprovalsComponent implements OnInit {
         by: r.requestedByName ?? (r.requestedBy != null ? `#${r.requestedBy}` : '—'),
         at: formatDate(r.requestedAt, lang),
       }),
-      canDecide: actions.canDecide,
-      ownRequest: actions.ownRequest,
+      decided: r.decidedAt
+        ? this.translate.instant(r.status === 'REJECTED' ? 'RECOUVREMENT.OVERRIDE.REJECTED_BY_AT' : 'RECOUVREMENT.OVERRIDE.APPROVED_BY_AT', {
+            by: r.decidedByName ?? (r.decidedBy != null ? `#${r.decidedBy}` : '—'), at: formatDate(r.decidedAt, lang) })
+        : r.cancelledAt ? this.translate.instant('RECOUVREMENT.CASE.CANCELLED_AT', { at: formatDate(r.cancelledAt, lang) }) : '',
+      note: r.decisionNote ?? '',
+      canDecide: actionable && actions.canDecide,
+      ownRequest: actionable && actions.ownRequest,
     };
   }
 
@@ -441,9 +456,9 @@ export class RecouvrementApprovalsComponent implements OnInit {
           ? 'RECOUVREMENT.APPROVALS.SUCCESS.APPROVED' : 'RECOUVREMENT.APPROVALS.SUCCESS.REJECTED'));
         this.load();
       },
-      error: (e: { error?: { message?: string } }) => {
+      error: (e: unknown) => {
         this.decisionBusy.set(false);
-        this.decisionError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.APPROVALS.ACTION_ERROR'));
+        this.decisionError.set(serverMessage(e, this.translate.instant('RECOUVREMENT.APPROVALS.ACTION_ERROR')));
       },
     });
   }

@@ -10917,7 +10917,8 @@
       "DECIDED_AT": "Decided on {{at}}",
       "OVERRIDES": "Dunning step skips",
       "EMPTY_OVERRIDES": "No step-skip request awaiting your decision.",
-      "APPROVE_OVERRIDE": "Approve the skip"
+      "APPROVE_OVERRIDE": "Approve the skip",
+      "TYPE_OVERRIDE": "Step skip"
     },
     "RECEIPTS": {
       "CHANNEL": {

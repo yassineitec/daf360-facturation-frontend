@@ -180,9 +180,10 @@ export interface DunningEventHistoryDto {
   recipientsCount:  number | null;
 }
 
-// ── Historique des décisions (backend 5a33c28e) ───────────────────────────────────
+// ── Historique des décisions (backend 5a33c28e ; sauts d'étape : lot BG-P2) ───────
 
-export type ApprovalHistoryType = 'CONTENTIOUS' | 'WRITE_OFF';
+/** OVERRIDE : décisions de saut d'étape (phase 2) — un approbateur des seuls sauts n'en reçoit que celles-là. */
+export type ApprovalHistoryType = 'CONTENTIOUS' | 'WRITE_OFF' | 'OVERRIDE';
 
 export interface ApprovalHistoryItemDto {
   type:        ApprovalHistoryType | string;
@@ -193,6 +194,8 @@ export interface ApprovalHistoryItemDto {
   decidedAt:   string | null;
   contentious: ContentiousRequestDto | null;
   writeOff:    WriteOffRequestDto | null;
+  /** Rempli pour `OVERRIDE`, `null` sinon ; absent d'un ancien serveur. */
+  override?:   DunningOverrideRequestDto | null;
 }
 
 export interface ApprovalHistoryDto {
