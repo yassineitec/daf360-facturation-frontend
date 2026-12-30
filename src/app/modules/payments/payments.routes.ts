@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@khalilrebhiitec/daf360';
+import { PROVISION_READ_PERMISSIONS } from './recouvrement-provisions/provision.logic';
 
 /**
  * Le parent `recouvrement` (app.routes.ts) laisse entrer FACT_VIEW_PAYMENT, FACT_MANAGE_PAYMENT
@@ -53,7 +54,17 @@ export const PAYMENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./recouvrement-receipts/recouvrement-receipts.component').then(m => m.RecouvrementReceiptsComponent),
   },
-  // Après `reconciliation`, `queue`, `approvals` et `receipts` : `:id` capterait le segment sinon.
+  // Provisions des créances (F.06 phase 2, WP2F.2) : lecture = `ProvisionController.READ` (Finance
+  // Manager, Country Director, KPI, export comptable, paramétrage) ; recalcul / revue et demandes de
+  // taux sont gardés bouton par bouton.
+  {
+    path: 'provisions',
+    canActivate: [permissionGuard],
+    data: { permissions: PROVISION_READ_PERMISSIONS },
+    loadComponent: () =>
+      import('./recouvrement-provisions/recouvrement-provisions.component').then(m => m.RecouvrementProvisionsComponent),
+  },
+  // Après `reconciliation`, `queue`, `approvals`, `receipts` et `provisions` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
   // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {

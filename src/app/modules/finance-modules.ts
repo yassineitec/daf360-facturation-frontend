@@ -179,6 +179,16 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         labelKey: 'FACTURATION.layout.NAV.RECOVERY_RECEIPTS',
         permissions: ['FACT_VALIDATE_MANUAL_RECEIPT'],
       },
+      // F.06 phase 2, WP2F.2 — identiques à PROVISION_READ_PERMISSIONS (provision.logic.ts).
+      {
+        id: 'recouvrement-provisions',
+        route: 'recouvrement/provisions',
+        icon: 'savings',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_PROVISIONS',
+        permissions: ['FACT_REVIEW_PROVISION', 'FACT_VIEW_RECOUVREMENT_KPI', 'FACT_APPROVE_CONTENTIOUS_CD',
+                      'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_EXPORT_ACCOUNTING'],
+      },
     ],
   },
   {

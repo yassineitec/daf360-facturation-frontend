@@ -1,0 +1,235 @@
+<!-- Taux de provision d'une entité (F.06 phase 2, WP2F.2) : taux en vigueur, demande en attente,
+     éditeur de demande, historique. Composants de la lib et jetons de couleur uniquement. -->
+<div class="flex flex-col gap-4">
+
+  @if (loading()) {
+    <div class="flex items-center gap-2 text-on-surface-variant">
+      <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+      {{ 'RECOUVREMENT.PROVISION_RATES.LOADING' | translate }}
+    </div>
+  } @else if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  } @else if (rates(); as r) {
+
+    <!-- ── Taux en vigueur ───────────────────────────────────────────────── -->
+    <daf-section-card>
+      <div class="flex flex-col gap-4 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PROVISION_RATES.CURRENT' | translate }}</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                  [class]="r.pendingAccountantValidation ? 'bg-warning/10 text-warning' : 'bg-teal/10 text-teal'">
+              <span class="material-symbols-outlined text-[14px]">{{ r.pendingAccountantValidation ? 'hourglass_top' : 'verified' }}</span>
+              {{ (r.pendingAccountantValidation ? 'RECOUVREMENT.PROVISION_RATES.FLAG_PENDING' : 'RECOUVREMENT.PROVISION_RATES.FLAG_VALIDATED') | translate }}
+            </span>
+            @if (updatedLabel()) {
+              <span class="text-[12px] text-on-surface-variant">{{ updatedLabel() }}</span>
+            }
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:0.75rem">
+          @for (row of rateRows(); track row.code) {
+            <div class="flex flex-col gap-1 rounded-xl border border-surface-container px-4 py-3" style="flex:1 1 110px">
+              <span class="text-[12px] text-on-surface-variant">{{ row.label }}</span>
+              <span class="text-title-sm font-extrabold text-on-surface">{{ row.rate }}</span>
+            </div>
+          }
+        </div>
+        <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.PROVISION_RATES.BUCKETS_HINT' | translate }}</p>
+
+        @if (actions().canRequest && !editorOpen()) {
+          <div>
+            <daf-button
+              [options]="{ variant: 'secondary', size: 'sm', iconStart: 'edit',
+                           label: 'RECOUVREMENT.PROVISION_RATES.REQUEST_CHANGE' | translate }"
+              (onClick)="openEditor()" />
+          </div>
+        }
+      </div>
+    </daf-section-card>
+
+    <!-- ── Demande en attente ─────────────────────────────────────────────── -->
+    @if (pendingView(); as p) {
+      <daf-section-card>
+        <div class="flex flex-col gap-3 p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PROVISION_RATES.PENDING_TITLE' | translate }}</h3>
+            <span class="text-[12px] text-on-surface-variant">{{ p.requested }}</span>
+          </div>
+          <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.PROVISION_RATES.PENDING_HINT' | translate }}</p>
+          <ng-container *ngTemplateOutlet="requestBody; context: { $implicit: p }" />
+
+          @if (actions().ownRequest) {
+            <p class="rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">
+              {{ 'RECOUVREMENT.PROVISION_RATES.FOUR_EYES' | translate }}
+            </p>
+          }
+          @if (actions().canDecide || actions().canCancel) {
+            <div class="flex flex-wrap justify-end gap-2 border-t border-outline-variant/30 pt-3">
+              @if (actions().canCancel) {
+                <daf-button
+                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'undo',
+                               label: 'RECOUVREMENT.CASE.CANCEL_REQUEST.BUTTON' | translate }"
+                  (onClick)="cancelRequest(p.raw)" />
+              }
+              @if (actions().canDecide) {
+                <daf-button
+                  [options]="{ variant: 'danger', size: 'sm', iconStart: 'block',
+                               label: 'RECOUVREMENT.APPROVALS.REJECT' | translate }"
+                  (onClick)="decide(p.raw, 'reject')" />
+                <daf-button
+                  [options]="{ variant: 'teal', size: 'sm', iconStart: 'task_alt',
+                               label: 'RECOUVREMENT.APPROVALS.APPROVE' | translate }"
+                  (onClick)="decide(p.raw, 'approve')" />
+              }
+            </div>
+          }
+        </div>
+      </daf-section-card>
+    }
+
+    <!-- ── Éditeur d'une demande ──────────────────────────────────────────── -->
+    @if (editorOpen()) {
+      <daf-section-card>
+        <div class="flex flex-col gap-4 p-5">
+          <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PROVISION_RATES.EDITOR_TITLE' | translate }}</h3>
+          <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.PROVISION_RATES.EDITOR_HINT' | translate }}</p>
+          <div style="display:flex; flex-wrap:wrap; gap:0.75rem">
+            @for (code of codes; track code) {
+              <div style="flex:1 1 130px; max-width:180px">
+                <daf-form-field
+                  [options]="{ type: 'number', fullWidth: true, align: 'end', suffixText: '%', required: true,
+                               label: bucketLabel(code), error: errorCode() === code ? ' ' : undefined }"
+                  [value]="draft()[code]"
+                  (valueChange)="setDraft(code, $event)" />
+              </div>
+            }
+          </div>
+          <daf-toggle
+            [checked]="draftFlag()"
+            (checkedChange)="draftFlag.set($event); editorError.set(null)"
+            [options]="{ label: ('RECOUVREMENT.PROVISION_RATES.FLAG_TOGGLE' | translate),
+                         hint: ('RECOUVREMENT.PROVISION_RATES.FLAG_TOGGLE_HINT' | translate) }" />
+          <daf-form-field
+            [options]="{ type: 'textarea', fullWidth: true, rows: 3, required: true, maxLength: textMax,
+                         label: ('RECOUVREMENT.PROVISION_RATES.RATIONALE' | translate) }"
+            [value]="rationale()"
+            (valueChange)="rationale.set($any($event) ?? ''); editorError.set(null)" />
+          <p class="text-[12px]" [class]="rationaleLength() >= rationaleMin ? 'text-teal' : 'text-on-surface-variant'">
+            {{ 'RECOUVREMENT.CASE.RATIONALE_COUNTER' | translate: { n: rationaleLength(), min: rationaleMin } }}
+          </p>
+          @if (editorError()) {
+            <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+              <span class="material-symbols-outlined text-base">error</span>
+              {{ editorError() }}
+            </div>
+          }
+          <div class="flex flex-wrap justify-end gap-2">
+            <daf-button
+              [options]="{ variant: 'ghost', size: 'sm', disabled: saving(), label: 'PAYMENTS.COMMON.CANCEL' | translate }"
+              (onClick)="editorOpen.set(false)" />
+            <daf-button
+              [options]="{ variant: 'primary', size: 'sm', iconStart: 'send', loading: saving(), disabled: saving(),
+                           label: 'RECOUVREMENT.PROVISION_RATES.SEND_REQUEST' | translate }"
+              (onClick)="submit()" />
+          </div>
+        </div>
+      </daf-section-card>
+    }
+
+    <!-- ── Historique des demandes ────────────────────────────────────────── -->
+    @if (actions().canSeeHistory) {
+      <section class="flex flex-col gap-3">
+        <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PROVISION_RATES.HISTORY' | translate }}</h3>
+        @if (history().forbidden) {
+          <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+            {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
+          </p>
+        } @else if (history().failed) {
+          <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ 'RECOUVREMENT.CASE.LOAD_SECTION_ERROR' | translate }}</p>
+        } @else {
+          @for (h of historyViews(); track h.id) {
+            <daf-section-card>
+              <div class="flex flex-col gap-3 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="h.chip">
+                    {{ ('RECOUVREMENT.REQUEST_STATUS.' + h.status) | translate }}
+                  </span>
+                  <span class="text-[12px] text-on-surface-variant">{{ h.requested }}</span>
+                </div>
+                <ng-container *ngTemplateOutlet="requestBody; context: { $implicit: h }" />
+                @if (h.decided || h.note) {
+                  <div class="flex flex-col gap-1 border-t border-outline-variant/30 pt-3 text-body-sm">
+                    @if (h.decided) { <span class="text-on-surface">{{ h.decided }}</span> }
+                    @if (h.note) { <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ h.note }} »</span> }
+                  </div>
+                }
+              </div>
+            </daf-section-card>
+          } @empty {
+            <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+              {{ 'RECOUVREMENT.PROVISION_RATES.HISTORY_EMPTY' | translate }}
+            </p>
+          }
+        }
+      </section>
+    }
+  }
+</div>
+
+<!-- ══ Corps d'une demande : tranches (avant → proposé, changements surlignés), drapeau, justification. ══ -->
+<ng-template #requestBody let-q>
+  <div class="flex flex-col gap-3">
+    <div style="display:flex; flex-wrap:wrap; gap:0.5rem">
+      @for (row of q.rows; track row.code) {
+        <div class="flex flex-col gap-0.5 rounded-xl px-3 py-2" style="flex:1 1 110px"
+             [class]="row.changed ? 'bg-primary/10' : 'bg-surface-container/60'">
+          <span class="text-[11px] text-on-surface-variant">{{ row.label }}</span>
+          <span class="text-body-sm" [class]="row.changed ? 'font-bold text-primary' : 'text-on-surface'">
+            @if (row.changed) { {{ row.before }} → {{ row.after }} } @else { {{ row.after }} }
+          </span>
+        </div>
+      }
+    </div>
+    @if (q.flagChanged) {
+      <span class="text-body-sm text-on-surface">
+        {{ 'RECOUVREMENT.PROVISION_RATES.FLAG_CHANGE' | translate: { before: q.flagBefore, after: q.flagAfter } }}
+      </span>
+    }
+    @if (q.rationale) {
+      <div class="flex flex-col gap-1">
+        <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+          {{ 'RECOUVREMENT.CASE.RATIONALE' | translate }}
+        </p>
+        <p class="whitespace-pre-line text-body-md text-on-surface">{{ q.rationale }}</p>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<!-- ══ Modale de décision du Country Director : note facultative (approbation) ou obligatoire (refus). ══ -->
+<ng-template #decisionTpl>
+  @if (decision(); as d) {
+    <div class="flex flex-col gap-4">
+      <p class="text-body-sm text-on-surface-variant">
+        {{ (d.action === 'reject' ? 'RECOUVREMENT.PROVISION_RATES.REJECT_TEXT' : 'RECOUVREMENT.PROVISION_RATES.APPROVE_TEXT') | translate }}
+      </p>
+      <daf-form-field
+        [options]="{ type: 'textarea', fullWidth: true, rows: 4, maxLength: textMax,
+                     required: d.action === 'reject',
+                     label: ((d.action === 'reject' ? 'RECOUVREMENT.APPROVALS.NOTE_REQUIRED' : 'RECOUVREMENT.APPROVALS.NOTE_OPTIONAL') | translate) }"
+        [value]="decisionNote()"
+        (valueChange)="decisionNote.set($any($event) ?? ''); decisionError.set(null)" />
+      @if (decisionError()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-base">error</span>
+          {{ decisionError() }}
+        </div>
+      }
+    </div>
+  }
+</ng-template>
