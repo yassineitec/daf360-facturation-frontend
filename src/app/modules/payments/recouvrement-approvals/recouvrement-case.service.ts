@@ -9,6 +9,7 @@ import {
   SectionResult, WriteOffRequestDto,
 } from './recouvrement-case.model';
 import { approvalHistoryParams } from './recouvrement-approvals.logic';
+import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
 
 /**
  * Dossier de recouvrement d'une facture (F.06 WP1F.2 / WP1F.4) : litiges, demandes de contentieux
@@ -121,6 +122,30 @@ export class RecouvrementCaseService {
   /** Tous les événements de relance de la facture, quel que soit leur statut, le plus récent d'abord. */
   dunningEvents(invoiceId: number): Observable<DunningEventHistoryDto[]> {
     return this.http.get<DunningEventHistoryDto[]>(`${this.rec}/invoices/${invoiceId}/dunning-events`);
+  }
+
+  // ── Saut d'étape (F.06 phase 2, WP2.3) ────────────────────────────────────
+
+  /** Demandes de saut d'étape de la facture, la plus récente d'abord. */
+  overrideHistory(invoiceId: number): Observable<DunningOverrideRequestDto[]> {
+    return this.http.get<DunningOverrideRequestDto[]>(`${this.rec}/invoices/${invoiceId}/override-requests`);
+  }
+
+  /** Approbation (FACT_APPROVE_DUNNING_OVERRIDE, jamais le demandeur) : l'étape est sautée, la suivante proposée. */
+  approveOverride(id: number, note: string | null): Observable<DunningOverrideRequestDto> {
+    return this.http.post<DunningOverrideRequestDto>(`${this.rec}/override-requests/${id}/approve`,
+      { note } satisfies ApprovalDecisionRequest);
+  }
+
+  /** Refus : note obligatoire ; le palier reste. */
+  rejectOverride(id: number, note: string): Observable<DunningOverrideRequestDto> {
+    return this.http.post<DunningOverrideRequestDto>(`${this.rec}/override-requests/${id}/reject`,
+      { note } satisfies ApprovalDecisionRequest);
+  }
+
+  /** Annulation par le demandeur, tant que la demande est en attente. */
+  cancelOverride(id: number): Observable<DunningOverrideRequestDto> {
+    return this.http.post<DunningOverrideRequestDto>(`${this.rec}/override-requests/${id}/cancel`, {});
   }
 
   // ── Paramètres (bornes d'ancienneté) ──────────────────────────────────────

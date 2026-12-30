@@ -82,7 +82,8 @@ export const routes: Routes = [
                               'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
                               'FACT_VALIDATE_MANUAL_RECEIPT',
                               'FACT_REVIEW_PROVISION', 'FACT_VIEW_RECOUVREMENT_KPI', 'FACT_EXPORT_ACCOUNTING',
-                              'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_MANAGE_PAYMENT_PLAN'] },
+                              'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_MANAGE_PAYMENT_PLAN',
+                              'FACT_APPROVE_DUNNING_OVERRIDE'] },
         loadChildren: () =>
           import('./modules/payments/payments.routes').then(m => m.PAYMENTS_ROUTES),
       },

@@ -122,6 +122,27 @@ describe('RecouvrementCaseService', () => {
     req.flush({ contentious: [], writeOffs: [] });
   });
 
+  it('override requests: history, approve / reject with a note, cancel (phase 2)', () => {
+    service.overrideHistory(5).subscribe();
+    const hist = http.expectOne(r => r.url.endsWith('/recouvrement/invoices/5/override-requests'));
+    expect(hist.request.method).toBe('GET');
+    hist.flush([]);
+
+    service.approveOverride(3, null).subscribe();
+    const approve = http.expectOne(r => r.url.endsWith('/recouvrement/override-requests/3/approve'));
+    expect(approve.request.method).toBe('POST');
+    expect(approve.request.body).toEqual({ note: null });
+    approve.flush({});
+
+    service.rejectOverride(3, 'Motif fictif').subscribe();
+    const reject = http.expectOne(r => r.url.endsWith('/recouvrement/override-requests/3/reject'));
+    expect(reject.request.body).toEqual({ note: 'Motif fictif' });
+    reject.flush({});
+
+    service.cancelOverride(3).subscribe();
+    http.expectOne(r => r.url.endsWith('/recouvrement/override-requests/3/cancel') && r.method === 'POST').flush({});
+  });
+
   it('settings GETs /recouvrement/settings?paysId=', () => {
     service.settings(63).subscribe();
     const req = http.expectOne(r => r.url.endsWith('/recouvrement/settings'));

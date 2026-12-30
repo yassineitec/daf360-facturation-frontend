@@ -13,7 +13,7 @@ import type { DrawerConfig, SelectOption, TableColumn, TableConfig, TableRow } f
 import { RecouvrementDunningService } from './recouvrement-dunning.service';
 import {
   DUNNING_LOG_ACTIONS, DunningActionResult, DunningEventDetail, DunningLang, DunningLogAction,
-  DunningQueueRow,
+  DunningQueueRow, OverrideEligibilityDto,
 } from './recouvrement-dunning.model';
 import {
   agingBucketLabel, agingBucketRank, canSend, decrementCount, isContentiousStep,
@@ -31,6 +31,10 @@ import { TableSort, searchTableRows, sortTableRows, tableTools, toTableSort, del
 import { formatDate, retardVariant } from '../payments-display';
 import { RecouvrementBellComponent } from '../recouvrement-notifications/recouvrement-bell.component';
 import { ownerRolesLabel } from '../role-tokens';
+import {
+  OVERRIDE_REF_MAX, overrideEligibilityView, overrideFormError, overrideRequestActions, tierView,
+} from '../recouvrement-escalation/escalation.logic';
+import { RATIONALE_MIN, TEXT_MAX } from '../recouvrement-approvals/recouvrement-case.logic';
 
 /**
  * La file entière tient en une requête : le serveur la construit de toute façon en mémoire
@@ -241,6 +245,9 @@ export class RecouvrementQueueComponent implements OnInit {
       { key: 'invoice',  label: t('RECOUVREMENT.QUEUE.TABLE.INVOICE'),  type: 'custom', sortable: true,
         sortAccessor: r => (r['_raw'] as DunningQueueRow).invoiceNumber ?? '' },
       { key: 'client',   label: t('RECOUVREMENT.QUEUE.TABLE.CLIENT'),   type: 'text',   sortable: true },
+      // F.06 phase 2 (WP2.4) : palier d'escalade du client (A gros encours / B / C petit encours).
+      { key: 'tier',     label: t('RECOUVREMENT.QUEUE.TABLE.TIER'),     type: 'badge',  sortable: true,
+        sortAccessor: r => tierView((r['_raw'] as DunningQueueRow).tier)?.rank ?? null },
       { key: 'amount',   label: t('RECOUVREMENT.QUEUE.TABLE.AMOUNT'),   type: 'custom', sortable: true,
         sortAccessor: r => (r['_raw'] as DunningQueueRow).amountDue ?? null },
       { key: 'bucket',   label: t('RECOUVREMENT.QUEUE.TABLE.BUCKET'),   type: 'text',   sortable: true,
@@ -285,6 +292,7 @@ export class RecouvrementQueueComponent implements OnInit {
       } satisfies BadgeCell,
       invoice:  r.invoiceNumber ?? '—',
       client:   r.clientName || '—',
+      tier:     this.tierCell(r.tier),
       _amount:  this.currency.transform(r.amountDue, native || undefined, 'stock'),
       _amountNative: native && native.toUpperCase() !== target.toUpperCase() && r.amountDue != null
         ? `${r.amountDue.toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${native}`
@@ -293,6 +301,14 @@ export class RecouvrementQueueComponent implements OnInit {
       owner:    ownerRolesLabel(r.ownerRoles, k => this.translate.instant(k)) || '—',
       _raw: r,
     };
+  }
+
+  /** Pastille du palier client ; « — » quand le serveur ne l'a pas calculé. */
+  private tierCell(tier: string | null | undefined): BadgeCell {
+    const v = tierView(tier);
+    return v
+      ? { label: this.translate.instant(v.key), options: { variant: v.variant, size: 'sm' } }
+      : { label: '—', options: { variant: 'neutral', size: 'sm' } };
   }
 
   readonly tableConfig = computed<TableConfig>(() => {
@@ -370,6 +386,88 @@ export class RecouvrementQueueComponent implements OnInit {
     this.displaySvc.selectedCurrency();
     return d ? this.currency.transform(d.row.amountDue, d.row.currency ?? undefined, 'stock') : '';
   });
+  /** Palier client de la proposition ouverte (pastille + explication). */
+  readonly detailTier = computed(() => tierView(this.detail()?.row.tier));
+
+  // ── Saut d'étape (F.06 phase 2, WP2F.4) ────────────────────────────────────
+  readonly eligibility        = signal<OverrideEligibilityDto | null>(null);
+  readonly eligibilityLoading = signal(false);
+  readonly eligibilityFailed  = signal(false);
+  readonly overrideOpen       = signal(false);
+  readonly overrideRationale  = signal('');
+  readonly overrideRef        = signal('');
+  readonly overrideError      = signal<string | null>(null);
+  readonly overrideField      = signal<'rationale' | 'communicationRef' | null>(null);
+  readonly overrideBusy       = signal(false);
+  readonly rationaleMin = RATIONALE_MIN;
+  readonly textMax      = TEXT_MAX;
+  readonly refMax       = OVERRIDE_REF_MAX;
+  readonly overrideRationaleLength = computed(() => this.overrideRationale().trim().length);
+
+  readonly eligibilityView = computed(() => {
+    const lang = this.translate.currentLang();
+    return overrideEligibilityView(this.eligibility(), iso => formatDate(iso, lang));
+  });
+
+  readonly overrideActions = computed(() => {
+    this.userStore.permissions();
+    return overrideRequestActions(this.eligibility(), c => this.userStore.hasPermission(c));
+  });
+
+  private loadEligibility(eventId: number): void {
+    this.eligibilityLoading.set(true);
+    this.eligibilityFailed.set(false);
+    this.svc.overrideEligibility(eventId).subscribe({
+      next: e => {
+        if (this.detail()?.row.id !== eventId) return;
+        this.eligibility.set(e);
+        this.eligibilityLoading.set(false);
+      },
+      error: () => {
+        if (this.detail()?.row.id !== eventId) return;
+        this.eligibility.set(null);
+        this.eligibilityFailed.set(true);
+        this.eligibilityLoading.set(false);
+      },
+    });
+  }
+
+  openOverride(): void {
+    if (!this.overrideActions().canRequest) return;
+    this.overrideRationale.set('');
+    this.overrideRef.set('');
+    this.overrideError.set(null);
+    this.overrideField.set(null);
+    this.overrideOpen.set(true);
+  }
+
+  /** Demande de saut d'étape au Country Director ; la proposition reste dans la file jusqu'à sa décision. */
+  submitOverride(): void {
+    const d = this.detail();
+    if (!d || this.overrideBusy()) return;
+    const err = overrideFormError(this.overrideRationale(), this.overrideRef());
+    if (err) {
+      this.overrideField.set(err.field);
+      this.overrideError.set(this.translate.instant(err.key, { min: RATIONALE_MIN, max: err.field === 'rationale' ? TEXT_MAX : OVERRIDE_REF_MAX }));
+      return;
+    }
+    this.overrideBusy.set(true);
+    this.svc.requestOverride(d.row.id, {
+      rationale: this.overrideRationale().trim(), communicationRef: this.overrideRef().trim(),
+    }).subscribe({
+      next: () => {
+        this.overrideBusy.set(false);
+        this.overrideOpen.set(false);
+        this.toast.success(this.translate.instant('RECOUVREMENT.OVERRIDE.REQUESTED'));
+        this.loadEligibility(d.row.id);
+      },
+      error: e => {
+        this.overrideBusy.set(false);
+        this.overrideField.set(null);
+        this.overrideError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.OVERRIDE.ERRORS.SAVE'));
+      },
+    });
+  }
 
   readonly drawerConfig = computed<DrawerConfig>(() => {
     this.translate.currentLang();
@@ -400,6 +498,10 @@ export class RecouvrementQueueComponent implements OnInit {
     this.logEvidence.set('');
     this.logError.set(null);
     this.logAction.set('CALL_LOGGED');
+    this.eligibility.set(null);
+    this.eligibilityFailed.set(false);
+    this.overrideOpen.set(false);
+    this.overrideError.set(null);
     if (syncUrl) this.setEventParam(eventId);
     this.svc.detail(eventId).subscribe({
       next: d => {
@@ -410,6 +512,7 @@ export class RecouvrementQueueComponent implements OnInit {
         this.draftLang.set((d.language ?? '').toUpperCase() === 'EN' ? 'EN' : 'FR');
         this.detailLoading.set(false);
         this.openingId = null;
+        this.loadEligibility(eventId);
       },
       error: err => {
         if (this.openingId !== eventId) return;

@@ -10588,7 +10588,8 @@
         "CLIENT": "Client",
         "AMOUNT": "Amount due",
         "BUCKET": "Bucket",
-        "OWNER": "Owner role"
+        "OWNER": "Owner role",
+        "TIER": "Client tier"
       },
       "MAIL_MODE": {
         "DISABLED": "Test mode: no e-mail will leave (sending disabled).",
@@ -10634,7 +10635,9 @@
         "EVIDENCE": "Evidence reference",
         "BUTTON": "Log",
         "SUCCESS": "Action logged.",
-        "ERROR": "Could not log the action."
+        "ERROR": "Could not log the action.",
+        "ACTION_CLIENT_RESPONSE": "Client response",
+        "CLIENT_RESPONSE_HINT": "Logging the client's response handles the proposal and resets the “no response” delay of the step skip."
       },
       "CONTENTIOUS": {
         "TEXT": "This step does not remind the client: it proposes moving the receivable to litigation, after approvals.",
@@ -10775,7 +10778,7 @@
         "NOTE_REQUIRED": "A note explaining the rejection is required."
       },
       "TITLE": "Collection approvals",
-      "SUBTITLE": "Contentious and write-off requests awaiting your decision.",
+      "SUBTITLE": "Contentious, write-off and step-skip requests awaiting your decision.",
       "LOADING": "Loading requests…",
       "LOAD_ERROR": "The approval inbox could not be loaded.",
       "ACTION_ERROR": "The decision could not be saved.",
@@ -10803,7 +10806,11 @@
         "APPROVE_WRITE_OFF": "Approve the write-off",
         "REJECT_WRITE_OFF": "Reject the write-off",
         "APPROVE_TEXT": "Your approval is recorded under your name, with the date. You cannot approve your own request.",
-        "REJECT_TEXT": "Rejecting closes the request. Explain the reason to the requester."
+        "REJECT_TEXT": "Rejecting closes the request. Explain the reason to the requester.",
+        "APPROVE_OVERRIDE": "Approve the step skip",
+        "REJECT_OVERRIDE": "Reject the step skip",
+        "OVERRIDE_APPROVE_TEXT": "The current step is marked “skipped” and the next step is proposed right away to its owner.",
+        "OVERRIDE_REJECT_TEXT": "The current step remains to be handled."
       },
       "SUCCESS": {
         "APPROVED": "Approval recorded.",
@@ -10816,7 +10823,10 @@
       "HISTORY_ERROR": "Unable to load the decision history.",
       "TYPE_CONTENTIOUS": "Contentious",
       "TYPE_WRITE_OFF": "Write-off",
-      "DECIDED_AT": "Decided on {{at}}"
+      "DECIDED_AT": "Decided on {{at}}",
+      "OVERRIDES": "Dunning step skips",
+      "EMPTY_OVERRIDES": "No step-skip request awaiting your decision.",
+      "APPROVE_OVERRIDE": "Approve the skip"
     },
     "RECEIPTS": {
       "CHANNEL": {
@@ -10919,21 +10929,24 @@
       "STATUS": {
         "PROPOSED": "Proposed",
         "DONE": "Done",
-        "SUPERSEDED": "Superseded"
+        "SUPERSEDED": "Superseded",
+        "OVERRIDDEN": "Step skipped"
       },
       "ACTION": {
         "EMAIL_SENT": "E-mail sent",
         "CALL_LOGGED": "Phone call",
         "MEETING_LOGGED": "Meeting",
         "LETTER_SENT": "Letter sent",
-        "OTHER": "Other action"
+        "OTHER": "Other action",
+        "CLIENT_RESPONSE": "Client response"
       },
       "CHANNEL": {
         "EMAIL": "e-mail",
         "CALL": "phone",
         "MEETING": "meeting",
         "LETTER": "letter",
-        "OTHER": "other"
+        "OTHER": "other",
+        "CLIENT": "client"
       },
       "OUTCOME": {
         "SENT": "E-mail sent",
@@ -11154,6 +11167,48 @@
       "COL_NEXT": "Next instalment",
       "COL_PROGRESS": "Instalments",
       "COL_CREATED": "Recorded"
+    },
+    "TIER": {
+      "A": "Tier A",
+      "B": "Tier B",
+      "C": "Tier C",
+      "A_HINT": "High backlog: escalation delayed per the entity settings.",
+      "B_HINT": "Mid backlog: standard dunning schedule.",
+      "C_HINT": "Low backlog: escalation brought forward per the entity settings."
+    },
+    "OVERRIDE": {
+      "TITLE": "Step skip",
+      "CHECKING": "Checking eligibility…",
+      "UNAVAILABLE": "Step-skip eligibility unavailable.",
+      "ELIGIBLE": "Client unresponsive for {{n}} working day(s) (threshold: {{required}}): you can ask the Country Director to skip this step.",
+      "REASON": {
+        "TOO_EARLY": "Client unresponsive for {{n}} working day(s): {{required}} are needed to request a step skip.",
+        "NO_DUNNING_ACTION": "No dunning action has been carried out yet: the client cannot be considered unresponsive.",
+        "CLIENT_RESPONDED": "A client response was logged on {{at}}, since the last dunning action.",
+        "PENDING_REQUEST": "A step-skip request is already pending (no. {{id}}).",
+        "LAST_STEP": "The contentious step is the last one: it cannot be skipped.",
+        "NOT_PROPOSED": "This proposal no longer needs handling.",
+        "UNKNOWN": "Step skip not possible ({{code}})."
+      },
+      "REQUEST": "Request a step skip",
+      "FORM_HINT": "The Country Director decides (four eyes). If approved, this step is marked “skipped” and the next step is proposed right away.",
+      "RATIONALE": "Rationale",
+      "COMMUNICATION_REF": "Unanswered communication",
+      "COMMUNICATION_REF_PH": "Reference or link (email, letter, call…)",
+      "SEND": "Send the request",
+      "REQUESTED": "Request sent to the Country Director.",
+      "SILENCE": "Client unresponsive for {{n}} working day(s) — last action on {{at}}",
+      "SKIP_STEP": "Skip “{{step}}”",
+      "HISTORY": "Step-skip requests",
+      "APPROVED_BY_AT": "Approved by {{by}} on {{at}}: step skipped",
+      "REJECTED_BY_AT": "Rejected by {{by}} on {{at}}",
+      "FOUR_EYES": "This is your own request: another Country Director must decide.",
+      "ERRORS": {
+        "RATIONALE_MIN": "A rationale of at least {{min}} characters is required.",
+        "REF_REQUIRED": "The reference or link of the unanswered communication is required.",
+        "REF_MAX": "At most {{max}} characters.",
+        "SAVE": "The request could not be sent."
+      }
     }
   }
 }

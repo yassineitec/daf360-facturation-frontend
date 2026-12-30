@@ -5,8 +5,11 @@ import type { DunningEventHistoryDto, ReceivableSummaryDto } from '../recouvreme
  * (F.06, endpoints `…/dunning-events` et `…/receivable`), testées sans DOM.
  */
 
-const KNOWN_STATUS  = new Set(['PROPOSED', 'DONE', 'SUPERSEDED']);
-const KNOWN_ACTIONS = new Set(['EMAIL_SENT', 'CALL_LOGGED', 'MEETING_LOGGED', 'LETTER_SENT', 'OTHER']);
+const KNOWN_STATUS  = new Set(['PROPOSED', 'DONE', 'SUPERSEDED', 'OVERRIDDEN']);
+/** Actions affichables ; CLIENT_RESPONSE (phase 2) = réponse du client consignée. */
+const KNOWN_ACTIONS = new Set(['EMAIL_SENT', 'CALL_LOGGED', 'MEETING_LOGGED', 'LETTER_SENT', 'OTHER', 'CLIENT_RESPONSE']);
+/** Actions qui valent « relance menée » — une réponse du client n'en est pas une. */
+const REMINDER_ACTIONS = new Set(['EMAIL_SENT', 'CALL_LOGGED', 'MEETING_LOGGED', 'LETTER_SENT', 'OTHER']);
 const KNOWN_OUTCOME = new Set(['SENT', 'SUNK', 'DISABLED', 'FAILED', 'NOT_SENT_STUB', 'NO_RECIPIENT']);
 
 /** Pastille du statut d'un événement : proposée (à traiter), traitée, remplacée. */
@@ -16,6 +19,8 @@ export function dunningStatusView(status: string | null | undefined): { key: str
     case 'PROPOSED':   return { key: 'RECOUVREMENT.TIMELINE.STATUS.PROPOSED',   chip: 'bg-info/10 text-info',     icon: 'pending_actions' };
     case 'DONE':       return { key: 'RECOUVREMENT.TIMELINE.STATUS.DONE',       chip: 'bg-teal/10 text-teal',     icon: 'task_alt' };
     case 'SUPERSEDED': return { key: 'RECOUVREMENT.TIMELINE.STATUS.SUPERSEDED', chip: 'bg-surface-container text-on-surface-variant', icon: 'history' };
+    // Phase 2 (WP2.3) : étape sautée sur approbation du Country Director (client sans réponse).
+    case 'OVERRIDDEN': return { key: 'RECOUVREMENT.TIMELINE.STATUS.OVERRIDDEN', chip: 'bg-warning/10 text-warning', icon: 'skip_next' };
     default:           return { key: '', chip: 'bg-surface-container text-on-surface-variant', icon: 'help' };
   }
 }
@@ -59,7 +64,8 @@ export function receivableAgingLabel(r: Pick<ReceivableSummaryDto, 'agingBucket'
 const DELIVERED_OUTCOMES = new Set(['SENT', 'SUNK']);
 
 /**
- * Événement de la file réellement mené : traité (DONE), daté, avec une action connue. Un courriel
+ * Événement de la file réellement mené : traité (DONE), daté, avec une action de relance (une réponse
+ * du client, CLIENT_RESPONSE, n'est pas une relance envoyée). Un courriel
  * dont l'envoi a échoué ou n'est pas parti (FAILED, DISABLED, NOT_SENT_STUB, NO_RECIPIENT) ne compte
  * pas ; une issue absente (événement antérieur à son suivi) compte.
  */
@@ -68,7 +74,7 @@ export function isActionedDunningEvent(
 ): boolean {
   if ((e.status ?? '').toUpperCase() !== 'DONE' || !e.actedAt) return false;
   const action = (e.action ?? '').toUpperCase();
-  if (!KNOWN_ACTIONS.has(action)) return false;
+  if (!REMINDER_ACTIONS.has(action)) return false;
   if (action === 'EMAIL_SENT' && e.mailOutcome) return DELIVERED_OUTCOMES.has(e.mailOutcome.toUpperCase());
   return true;
 }

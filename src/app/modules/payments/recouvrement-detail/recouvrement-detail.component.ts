@@ -66,6 +66,8 @@ import {
 } from '../recouvrement-plans/payment-plan.logic';
 import type { InstalmentDraft } from '../recouvrement-plans/payment-plan.logic';
 import { formatNativeAmount } from '../recouvrement-format';
+import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
+import { communicationHref, overrideDecisionActions } from '../recouvrement-escalation/escalation.logic';
 import { ReceiptService } from '../recouvrement-receipts/receipt.service';
 import {
   channelDetailParts, channelLabelKey, countedPayments, receiptStatusBadge, sumCountedPayments,
@@ -190,6 +192,8 @@ export class RecouvrementDetailComponent implements OnInit {
   readonly dunningEvents = signal<SectionResult<DunningEventHistoryDto[]>>(emptySection([]));
   /** Plans de paiement de la facture (F.06 phase 2, WP2F.3), le plus récent d'abord. */
   readonly plans = signal<SectionResult<PaymentPlanDto[]>>(emptySection([]));
+  /** Demandes de saut d'étape de la facture (F.06 phase 2, WP2F.4), la plus récente d'abord. */
+  readonly overrideRequests = signal<SectionResult<DunningOverrideRequestDto[]>>(emptySection([]));
   /** Événements dont le courriel envoyé est déplié. */
   readonly openMails = signal<ReadonlySet<number>>(new Set());
   /** Bornes d'ancienneté de l'entité ; `null` tant qu'inconnues ou si `/settings` est refusé. */
@@ -718,6 +722,43 @@ export class RecouvrementDetailComponent implements OnInit {
     });
   }
 
+  /**
+   * Demandes de saut d'étape (F.06 phase 2, WP2F.4) : palier, jours ouvrés sans réponse, justification,
+   * référence de la communication, décision du Country Director ; le demandeur annule la sienne tant
+   * qu'elle est en attente.
+   */
+  readonly overrideCards = computed(() => {
+    const lang = this.translate.currentLang();
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
+    const labels = this.stepLabels();
+    this.userStore.permissions();
+    return this.overrideRequests().data.map(r => {
+      const actions = overrideDecisionActions(r, this.me(), c => this.userStore.hasPermission(c));
+      const by = (name: string | null, id: number | null) => name?.trim() || (id != null ? this.userLabel(id) : '—');
+      return {
+        id:        r.id,
+        status:    r.status,
+        chip:      this.chipClass(REQUEST_BADGE[r.status] ?? 'neutral'),
+        step:      stepCodeLabel(r.stepCode, labels, lang),
+        silence:   t('RECOUVREMENT.OVERRIDE.SILENCE', { n: r.unresponsiveWorkingDays ?? 0, at: formatDate(r.lastActionAt, lang) }),
+        rationale: r.rationale ?? '',
+        ref:       r.communicationRef ?? '',
+        href:      communicationHref(r.communicationRef),
+        requested: t('RECOUVREMENT.CASE.REQUESTED_BY_AT', { by: by(r.requestedByName, r.requestedBy), at: formatDate(r.requestedAt, lang) }),
+        decided:   r.decidedAt
+          ? t(r.status === 'REJECTED' ? 'RECOUVREMENT.OVERRIDE.REJECTED_BY_AT' : 'RECOUVREMENT.OVERRIDE.APPROVED_BY_AT',
+              { by: by(r.decidedByName, r.decidedBy), at: formatDate(r.decidedAt, lang) })
+          : r.cancelledAt ? t('RECOUVREMENT.CASE.CANCELLED_AT', { at: formatDate(r.cancelledAt, lang) }) : '',
+        note:      r.decisionNote ?? '',
+        canCancel: actions.canCancel,
+      };
+    });
+  });
+
+  cancelOverride(id: number): void {
+    this.confirmCancel(() => this.caseSvc.cancelOverride(id));
+  }
+
   /** La file de relance, à la proposition de cette facture si elle est encore ouverte. */
   openQueue(): void {
     const proposed = this.dunningEvents().data.find(e => (e.status ?? '').toUpperCase() === 'PROPOSED');
@@ -1211,6 +1252,7 @@ export class RecouvrementDetailComponent implements OnInit {
       receivable:  asOptionalSection(this.caseSvc.receivable(this.invoiceId)),
       events:      asSection(this.caseSvc.dunningEvents(this.invoiceId), [] as DunningEventHistoryDto[]),
       plans:       asSection(this.planSvc.history(this.invoiceId), [] as PaymentPlanDto[]),
+      overrides:   asSection(this.caseSvc.overrideHistory(this.invoiceId), [] as DunningOverrideRequestDto[]),
     });
   }
 
@@ -1221,6 +1263,7 @@ export class RecouvrementDetailComponent implements OnInit {
     receivable: SectionResult<ReceivableSummaryDto | null>;
     events: SectionResult<DunningEventHistoryDto[]>;
     plans: SectionResult<PaymentPlanDto[]>;
+    overrides: SectionResult<DunningOverrideRequestDto[]>;
   }): void {
     this.disputes.set(kase.disputes);
     this.contentious.set(kase.contentious);
@@ -1228,6 +1271,7 @@ export class RecouvrementDetailComponent implements OnInit {
     this.receivable.set(kase.receivable);
     this.dunningEvents.set(kase.events);
     this.plans.set(kase.plans);
+    this.overrideRequests.set(kase.overrides);
   }
 
   /** Bornes de l'entité (`/recouvrement/settings`, FACT_VIEW_PAYMENT) ; refusé → pas de tranche. */

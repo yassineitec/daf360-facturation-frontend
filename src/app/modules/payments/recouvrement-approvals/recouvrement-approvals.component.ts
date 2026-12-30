@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError, of } from 'rxjs';
 import {
   ButtonComponent, FormFieldComponent, ModalService, PageComponent, PageHeaderComponent,
   PaginationComponent, SectionCardComponent, TabsComponent,
@@ -26,17 +26,24 @@ import { UserStore } from '../../../core/user.store';
 import { ToastService } from '../../../core/toast.service';
 import { PermissionDirective } from '../../../shared/permission.directive';
 import { formatDate } from '../payments-display';
+import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
+import { stepCodeLabel } from '../recouvrement-queue/recouvrement-queue.logic';
+import { communicationHref, overrideDecisionActions, stepLabelsForPays } from '../recouvrement-escalation/escalation.logic';
+import { ReminderRuleService } from '../reminder-rule.service';
+import type { ReminderRule } from '../reminder-rule.model';
 
 /** Ouvrir la fiche d'une facture (route `:id`, payments.routes.ts). */
 const DETAIL_PERMISSIONS = [
   'FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE',
   'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+  'FACT_APPROVE_DUNNING_OVERRIDE',
 ];
 
 type Decision =
   | { kind: 'contentious'; action: 'approve'; side: ContentiousSide; request: ContentiousRequestDto }
   | { kind: 'contentious'; action: 'reject'; request: ContentiousRequestDto }
-  | { kind: 'writeOff'; action: 'approve' | 'reject'; request: WriteOffRequestDto };
+  | { kind: 'writeOff'; action: 'approve' | 'reject'; request: WriteOffRequestDto }
+  | { kind: 'override'; action: 'approve' | 'reject'; request: DunningOverrideRequestDto };
 
 const CHIP_CLASS: Record<string, string> = {
   success: 'bg-success/10 text-success',
@@ -84,6 +91,11 @@ export class RecouvrementApprovalsComponent implements OnInit {
   readonly error     = signal<string | null>(null);
   readonly contentious = signal<ContentiousRequestDto[]>([]);
   readonly writeOffs   = signal<WriteOffRequestDto[]>([]);
+  /** Phase 2 (WP2F.4) : demandes de saut d'étape (FACT_APPROVE_DUNNING_OVERRIDE). */
+  readonly overrides   = signal<DunningOverrideRequestDto[]>([]);
+  /** Règles de relance (libellés des paliers) — lues si FACT_VIEW_PAYMENT, sinon codes lisibles. */
+  private readonly rules = signal<ReminderRule[]>([]);
+  private readonly ruleSvc = inject(ReminderRuleService);
 
   readonly activeTab = signal<'pending' | 'history'>('pending');
 
@@ -113,7 +125,7 @@ export class RecouvrementApprovalsComponent implements OnInit {
     this.translate.currentLang();
     return [
       { id: 'pending', label: this.translate.instant('RECOUVREMENT.APPROVALS.TABS.PENDING'),
-        count: (this.contentious().length + this.writeOffs().length) || null },
+        count: (this.contentious().length + this.writeOffs().length + this.overrides().length) || null },
       { id: 'history', label: this.translate.instant('RECOUVREMENT.APPROVALS.TABS.HISTORY') },
     ];
   });
@@ -131,6 +143,10 @@ export class RecouvrementApprovalsComponent implements OnInit {
   ngOnInit(): void {
     this.loadedPaysKey = this.headerPaysList() ?? '';
     this.load();
+    // Libellés des paliers des sauts d'étape ; refusé (sans FACT_VIEW_PAYMENT) → codes rendus lisibles.
+    if (this.userStore.hasPermission('FACT_APPROVE_DUNNING_OVERRIDE')) {
+      this.ruleSvc.list().pipe(catchError(() => of([] as ReminderRule[]))).subscribe(r => this.rules.set(r ?? []));
+    }
   }
 
   load(): void {
@@ -143,6 +159,7 @@ export class RecouvrementApprovalsComponent implements OnInit {
         const writeOffs = keepInScope(inbox?.writeOffs ?? [], scope);
         this.contentious.set(contentious);
         this.writeOffs.set(writeOffs);
+        this.overrides.set(keepInScope(inbox?.overrides ?? [], scope));
         this.loading.set(false);
         this.firstLoad.set(false);
         if (this.activeTab() === 'history') this.loadHistory();
@@ -225,6 +242,7 @@ export class RecouvrementApprovalsComponent implements OnInit {
 
   readonly contentiousCards = computed(() => this.contentious().map(r => this.contentiousCard(r, true)));
   readonly writeOffCards    = computed(() => this.writeOffs().map(r => this.writeOffCard(r)));
+  readonly overrideCards    = computed(() => this.overrides().map(r => this.overrideCard(r)));
   /** Une carte par décision, contentieux et pertes mêlés dans l'ordre du serveur (plus récente d'abord). */
   readonly historyCards = computed(() => {
     const lang = this.translate.currentLang();
@@ -296,6 +314,33 @@ export class RecouvrementApprovalsComponent implements OnInit {
     };
   }
 
+  /** Une demande de saut d'étape : palier, jours ouvrés sans réponse, justification, référence. */
+  private overrideCard(r: DunningOverrideRequestDto) {
+    const lang = this.translate.currentLang();
+    this.userStore.permissions();
+    const actions = overrideDecisionActions(r, this.userStore.user()?.userId ?? null, c => this.userStore.hasPermission(c));
+    return {
+      raw: r,
+      id: r.id,
+      invoiceId: r.invoiceId,
+      invoice: r.invoiceNumber ?? `#${r.invoiceId}`,
+      status: r.status,
+      chip: this.chipClass(REQUEST_BADGE[r.status] ?? 'neutral'),
+      step: stepCodeLabel(r.stepCode, stepLabelsForPays(this.rules(), r.paysId), lang),
+      silence: this.translate.instant('RECOUVREMENT.OVERRIDE.SILENCE', {
+        n: r.unresponsiveWorkingDays ?? 0, at: formatDate(r.lastActionAt, lang) }),
+      rationale: r.rationale ?? '',
+      ref: r.communicationRef ?? '',
+      href: communicationHref(r.communicationRef),
+      requested: this.translate.instant('RECOUVREMENT.CASE.REQUESTED_BY_AT', {
+        by: r.requestedByName ?? (r.requestedBy != null ? `#${r.requestedBy}` : '—'),
+        at: formatDate(r.requestedAt, lang),
+      }),
+      canDecide: actions.canDecide,
+      ownRequest: actions.ownRequest,
+    };
+  }
+
   chipClass(variant: BadgeVariant | string): string {
     return CHIP_CLASS[variant] ?? CHIP_CLASS['neutral'];
   }
@@ -325,11 +370,20 @@ export class RecouvrementApprovalsComponent implements OnInit {
   rejectWriteOff(r: WriteOffRequestDto): void {
     this.openDecision({ kind: 'writeOff', action: 'reject', request: r });
   }
+  approveOverride(r: DunningOverrideRequestDto): void {
+    this.openDecision({ kind: 'override', action: 'approve', request: r });
+  }
+  rejectOverride(r: DunningOverrideRequestDto): void {
+    this.openDecision({ kind: 'override', action: 'reject', request: r });
+  }
 
   /** Clé du titre de la modale de décision. */
   decisionTitleKey(d: Decision): string {
     if (d.kind === 'contentious' && d.action === 'approve') return `RECOUVREMENT.APPROVALS.CONFIRM.APPROVE_${d.side}`;
     if (d.kind === 'contentious') return 'RECOUVREMENT.APPROVALS.CONFIRM.REJECT_CONTENTIOUS';
+    if (d.kind === 'override') {
+      return d.action === 'approve' ? 'RECOUVREMENT.APPROVALS.CONFIRM.APPROVE_OVERRIDE' : 'RECOUVREMENT.APPROVALS.CONFIRM.REJECT_OVERRIDE';
+    }
     return d.action === 'approve' ? 'RECOUVREMENT.APPROVALS.CONFIRM.APPROVE_WRITE_OFF' : 'RECOUVREMENT.APPROVALS.CONFIRM.REJECT_WRITE_OFF';
   }
 
@@ -371,9 +425,13 @@ export class RecouvrementApprovalsComponent implements OnInit {
       ? (d.action === 'approve'
           ? this.svc.approveContentious(d.request.id, d.side, note || null)
           : this.svc.rejectContentious(d.request.id, note))
-      : (d.action === 'approve'
-          ? this.svc.approveWriteOff(d.request.id, note || null)
-          : this.svc.rejectWriteOff(d.request.id, note));
+      : d.kind === 'override'
+        ? (d.action === 'approve'
+            ? this.svc.approveOverride(d.request.id, note || null)
+            : this.svc.rejectOverride(d.request.id, note))
+        : (d.action === 'approve'
+            ? this.svc.approveWriteOff(d.request.id, note || null)
+            : this.svc.rejectWriteOff(d.request.id, note));
     this.decisionBusy.set(true);
     call.subscribe({
       next: () => {

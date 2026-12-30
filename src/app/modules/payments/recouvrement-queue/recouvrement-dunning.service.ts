@@ -3,8 +3,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
-  DunningActionResult, DunningDraft, DunningEventDetail, DunningPreviewRequest,
-  DunningQueueFilter, DunningQueueRow, LogDunningActionRequest, PageResponse, SendDunningRequest,
+  CreateOverrideRequest, DunningActionResult, DunningDraft, DunningEventDetail, DunningOverrideRequestDto,
+  DunningPreviewRequest, DunningQueueFilter, DunningQueueRow, LogDunningActionRequest, OverrideEligibilityDto,
+  PageResponse, SendDunningRequest,
 } from './recouvrement-dunning.model';
 
 /**
@@ -52,6 +53,18 @@ export class RecouvrementDunningService {
   /** Aperçu d'un brouillon (autre langue, ou texte édité) — rien n'est envoyé ni enregistré. */
   preview(req: DunningPreviewRequest): Observable<DunningDraft> {
     return this.http.post<DunningDraft>(`${this.base}/templates/preview`, req);
+  }
+
+  // ── Saut d'étape (F.06 phase 2, WP2.3) ────────────────────────────────────
+
+  /** Le saut d'étape peut-il être demandé sur cette proposition (client sans réponse depuis N jours ouvrés) ? */
+  overrideEligibility(eventId: number): Observable<OverrideEligibilityDto> {
+    return this.http.get<OverrideEligibilityDto>(`${this.base}/${eventId}/override-eligibility`);
+  }
+
+  /** Demande de saut d'étape, adressée au Country Director (FACT_ACT_DUNNING). */
+  requestOverride(eventId: number, req: CreateOverrideRequest): Observable<DunningOverrideRequestDto> {
+    return this.http.post<DunningOverrideRequestDto>(`${this.base}/${eventId}/override-requests`, req);
   }
 }
 

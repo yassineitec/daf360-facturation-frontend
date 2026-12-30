@@ -58,6 +58,76 @@
           <ng-container *ngTemplateOutlet="writeOffCard; context: { $implicit: w, actionable: true }" />
         }
       </section>
+
+      <!-- ── Sauts d'étape de relance (F.06 phase 2, WP2F.4) ───────────── -->
+      <ng-container *appHasPermission="'FACT_APPROVE_DUNNING_OVERRIDE'">
+        <section class="flex flex-col gap-3">
+          <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.APPROVALS.OVERRIDES' | translate }}</h2>
+          @if (!overrideCards().length) {
+            <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+              {{ 'RECOUVREMENT.APPROVALS.EMPTY_OVERRIDES' | translate }}
+            </p>
+          }
+          @for (o of overrideCards(); track o.id) {
+            <daf-section-card>
+              <div class="flex flex-col gap-3 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (canOpenDetail()) {
+                      <a href="" class="font-semibold text-teal hover:underline"
+                         (click)="$event.preventDefault(); openInvoice(o.invoiceId)">{{ o.invoice }}</a>
+                    } @else {
+                      <span class="font-semibold">{{ o.invoice }}</span>
+                    }
+                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="o.chip">
+                      {{ ('RECOUVREMENT.REQUEST_STATUS.' + o.status) | translate }}
+                    </span>
+                    <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                      <span class="material-symbols-outlined text-[13px]">skip_next</span>
+                      {{ 'RECOUVREMENT.OVERRIDE.SKIP_STEP' | translate: { step: o.step } }}
+                    </span>
+                  </div>
+                  <span class="text-[12px] text-on-surface-variant">{{ o.requested }}</span>
+                </div>
+                <p class="text-body-sm text-on-surface">{{ o.silence }}</p>
+                <div class="flex flex-col gap-1">
+                  <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                    {{ 'RECOUVREMENT.CASE.RATIONALE' | translate }}
+                  </p>
+                  <p class="whitespace-pre-line text-body-md text-on-surface">{{ o.rationale }}</p>
+                </div>
+                @if (o.ref) {
+                  <div class="flex flex-col gap-1">
+                    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+                      {{ 'RECOUVREMENT.OVERRIDE.COMMUNICATION_REF' | translate }}
+                    </p>
+                    @if (o.href) {
+                      <a class="break-all text-body-sm font-semibold text-teal hover:underline" [href]="o.href"
+                         target="_blank" rel="noopener noreferrer">{{ o.ref }}</a>
+                    } @else {
+                      <p class="whitespace-pre-line text-body-sm text-on-surface">{{ o.ref }}</p>
+                    }
+                  </div>
+                }
+                @if (o.canDecide) {
+                  <div class="flex flex-wrap justify-end gap-2 border-t border-outline-variant/30 pt-3">
+                    <daf-button
+                      [options]="{ variant: 'danger', size: 'sm', iconStart: 'block',
+                                   label: 'RECOUVREMENT.APPROVALS.REJECT' | translate }"
+                      (onClick)="rejectOverride(o.raw)" />
+                    <daf-button
+                      [options]="{ variant: 'teal', size: 'sm', iconStart: 'task_alt',
+                                   label: 'RECOUVREMENT.APPROVALS.APPROVE_OVERRIDE' | translate }"
+                      (onClick)="approveOverride(o.raw)" />
+                  </div>
+                } @else if (o.ownRequest) {
+                  <p class="rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">{{ 'RECOUVREMENT.OVERRIDE.FOUR_EYES' | translate }}</p>
+                }
+              </div>
+            </daf-section-card>
+          }
+        </section>
+      </ng-container>
     }
 
     @if (activeTab() === 'history') {
@@ -278,6 +348,11 @@
       <p class="text-body-sm text-on-surface-variant">
         {{ (d.action === 'reject' ? 'RECOUVREMENT.APPROVALS.CONFIRM.REJECT_TEXT' : 'RECOUVREMENT.APPROVALS.CONFIRM.APPROVE_TEXT') | translate }}
       </p>
+      @if (d.kind === 'override') {
+        <p class="text-body-sm text-on-surface-variant">
+          {{ (d.action === 'reject' ? 'RECOUVREMENT.APPROVALS.CONFIRM.OVERRIDE_REJECT_TEXT' : 'RECOUVREMENT.APPROVALS.CONFIRM.OVERRIDE_APPROVE_TEXT') | translate }}
+        </p>
+      }
       <daf-form-field
         [options]="{ type: 'textarea', fullWidth: true, rows: 4, maxLength: textMax,
                      required: d.action === 'reject',

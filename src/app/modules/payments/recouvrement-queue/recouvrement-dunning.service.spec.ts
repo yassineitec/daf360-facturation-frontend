@@ -73,6 +73,27 @@ describe('RecouvrementDunningService', () => {
     req.flush({ eventId: 7, status: 'DONE', mailOutcome: null, message: 'Action consignée.' });
   });
 
+  it('log accepts CLIENT_RESPONSE (phase 2)', () => {
+    service.log(7, { action: 'CLIENT_RESPONSE', notes: 'Réponse fictive du client' }).subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/recouvrement/dunning/7/log'));
+    expect(req.request.body.action).toBe('CLIENT_RESPONSE');
+    req.flush({ eventId: 7, status: 'DONE', mailOutcome: null, message: 'ok' });
+  });
+
+  it('override eligibility GETs and override request POSTs rationale + communicationRef (phase 2)', () => {
+    service.overrideEligibility(7).subscribe();
+    const get = http.expectOne(r => r.url.endsWith('/recouvrement/dunning/7/override-eligibility'));
+    expect(get.request.method).toBe('GET');
+    get.flush({ dunningEventId: 7, eligible: true, reason: null, workingDays: 11, requiredDays: 10 });
+
+    const body = { rationale: 'Justification fictive de plus de vingt caractères', communicationRef: 'REF-TEST-1' };
+    service.requestOverride(7, body).subscribe();
+    const post = http.expectOne(r => r.url.endsWith('/recouvrement/dunning/7/override-requests'));
+    expect(post.request.method).toBe('POST');
+    expect(post.request.body).toEqual(body);
+    post.flush({ id: 1, status: 'PENDING' });
+  });
+
   it('preview POSTs to /dunning/templates/preview', () => {
     service.preview({ invoiceId: 5, stepCode: 'J_PLUS_7', language: 'EN' }).subscribe();
     const req = http.expectOne(r => r.url.endsWith('/recouvrement/dunning/templates/preview'));

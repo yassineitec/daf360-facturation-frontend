@@ -499,6 +499,59 @@
      palier, statut, proposé / traité le, par qui, quelle action, quel canal, issue de l'envoi,
      notes ; le courriel envoyé se déplie. ══ -->
 <ng-template #timelinePanel>
+  <!-- F.06 phase 2 (WP2F.4) : demandes de saut d'étape de la facture et décision du Country Director. -->
+  @if (overrideCards().length) {
+    <section class="flex flex-col gap-3">
+      <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.OVERRIDE.HISTORY' | translate }}</h3>
+      @for (o of overrideCards(); track o.id) {
+        <daf-section-card>
+          <div class="flex flex-col gap-3 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                  <span class="material-symbols-outlined text-[13px]">skip_next</span>
+                  {{ 'RECOUVREMENT.OVERRIDE.SKIP_STEP' | translate: { step: o.step } }}
+                </span>
+                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="o.chip">
+                  {{ ('RECOUVREMENT.REQUEST_STATUS.' + o.status) | translate }}
+                </span>
+              </div>
+              @if (o.canCancel) {
+                <daf-button
+                  [options]="{ variant: 'ghost', size: 'sm', iconStart: 'undo',
+                               label: 'RECOUVREMENT.CASE.CANCEL_REQUEST.BUTTON' | translate }"
+                  (onClick)="cancelOverride(o.id)" />
+              }
+            </div>
+            <div class="flex flex-col gap-1 text-body-sm text-on-surface">
+              <span>{{ o.silence }}</span>
+              <span class="text-[12px] text-on-surface-variant">{{ o.requested }}</span>
+            </div>
+            @if (o.rationale) {
+              <p class="whitespace-pre-line text-body-sm text-on-surface">« {{ o.rationale }} »</p>
+            }
+            @if (o.ref) {
+              <span class="text-[12px] text-on-surface-variant">
+                {{ 'RECOUVREMENT.OVERRIDE.COMMUNICATION_REF' | translate }} :
+                @if (o.href) {
+                  <a class="break-all font-semibold text-teal hover:underline" [href]="o.href" target="_blank" rel="noopener noreferrer">{{ o.ref }}</a>
+                } @else {
+                  {{ o.ref }}
+                }
+              </span>
+            }
+            @if (o.decided || o.note) {
+              <div class="flex flex-col gap-1 border-t border-outline-variant/30 pt-3 text-body-sm">
+                @if (o.decided) { <span class="font-semibold text-on-surface">{{ o.decided }}</span> }
+                @if (o.note) { <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ o.note }} »</span> }
+              </div>
+            }
+          </div>
+        </daf-section-card>
+      }
+    </section>
+  }
+
   @if (dunningEvents().forbidden) {
     <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
       {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}

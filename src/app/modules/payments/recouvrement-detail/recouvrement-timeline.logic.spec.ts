@@ -12,6 +12,8 @@ describe('recouvrement timeline logic', () => {
     expect(dunningStatusView('PROPOSED').key).toBe('RECOUVREMENT.TIMELINE.STATUS.PROPOSED');
     expect(dunningStatusView('done').chip).toContain('teal');
     expect(dunningStatusView('SUPERSEDED').key).toBe('RECOUVREMENT.TIMELINE.STATUS.SUPERSEDED');
+    // Phase 2 : étape sautée sur approbation du Country Director.
+    expect(dunningStatusView('OVERRIDDEN')).toMatchObject({ key: 'RECOUVREMENT.TIMELINE.STATUS.OVERRIDDEN', icon: 'skip_next' });
     expect(dunningStatusView('WHATEVER').key).toBe('');
   });
 
@@ -19,6 +21,7 @@ describe('recouvrement timeline logic', () => {
     expect(dunningActionKey('CALL_LOGGED')).toBe('RECOUVREMENT.TIMELINE.ACTION.CALL_LOGGED');
     expect(dunningActionKey(null)).toBeNull();
     expect(dunningActionKey('FAX')).toBeNull();
+    expect(dunningActionKey('CLIENT_RESPONSE')).toBe('RECOUVREMENT.TIMELINE.ACTION.CLIENT_RESPONSE');
     expect(mailOutcomeKey('SUNK')).toBe('RECOUVREMENT.TIMELINE.OUTCOME.SUNK');
     expect(mailOutcomeKey('')).toBeNull();
   });
@@ -56,6 +59,8 @@ describe('recouvrement timeline logic', () => {
       expect(isActionedDunningEvent(ev({ action: null }))).toBe(false);
       expect(isActionedDunningEvent(ev({ mailOutcome: 'FAILED' }))).toBe(false);
       expect(isActionedDunningEvent(ev({ mailOutcome: 'DISABLED' }))).toBe(false);
+      // Une réponse du client (phase 2) n'est pas une relance envoyée.
+      expect(isActionedDunningEvent(ev({ action: 'CLIENT_RESPONSE', mailOutcome: null }))).toBe(false);
     });
 
     it('legacy only, queue only, none', () => {

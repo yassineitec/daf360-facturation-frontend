@@ -169,7 +169,8 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         icon: 'approval',
         tone: 'teal',
         labelKey: 'FACTURATION.layout.NAV.RECOVERY_APPROVALS',
-        permissions: ['FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF'],
+        permissions: ['FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+                      'FACT_APPROVE_DUNNING_OVERRIDE'],
       },
       {
         id: 'recouvrement-receipts',

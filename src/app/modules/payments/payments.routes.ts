@@ -11,9 +11,13 @@ import { PLAN_READ_PERMISSIONS } from './recouvrement-plans/payment-plan.logic';
  */
 const PAYMENT_SCREENS = { permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'] };
 
-/** Approbateurs du recouvrement (F.06 WP1F.4) — l'une des trois suffit. */
+/**
+ * Approbateurs du recouvrement (F.06 WP1F.4) — l'une suffit. Phase 2 (WP2F.4) : + le Country
+ * Director qui décide des sauts d'étape (`/approvals/inbox` l'accepte aussi).
+ */
 export const APPROVAL_PERMISSIONS = [
   'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+  'FACT_APPROVE_DUNNING_OVERRIDE',
 ];
 
 export const PAYMENTS_ROUTES: Routes = [

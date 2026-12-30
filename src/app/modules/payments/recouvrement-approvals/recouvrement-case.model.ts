@@ -1,3 +1,5 @@
+import type { DunningOverrideRequestDto } from '../recouvrement-queue/recouvrement-dunning.model';
+
 /**
  * Dossier de recouvrement d'une facture (F.06 WP1F.2 / WP1F.4) — les DTO du service facturation,
  * noms de champs identiques aux records Java :
@@ -93,6 +95,8 @@ export interface WriteOffRequestDto {
 export interface ApprovalInboxDto {
   contentious: ContentiousRequestDto[];
   writeOffs:   WriteOffRequestDto[];
+  /** Phase 2 (WP2.3) : demandes de saut d'étape (FACT_APPROVE_DUNNING_OVERRIDE) ; absent en phase 1. */
+  overrides?:  DunningOverrideRequestDto[];
 }
 
 export interface CreateContentiousRequest { rationale: string; dunningEventId?: number | null; }
@@ -146,8 +150,8 @@ export interface ReceivableSummaryDto {
   contentiousAt:    string | null;
 }
 
-/** PROPOSED | DONE | SUPERSEDED */
-export type DunningEventStatus = 'PROPOSED' | 'DONE' | 'SUPERSEDED' | string;
+/** PROPOSED | DONE | SUPERSEDED | OVERRIDDEN (phase 2 : étape sautée sur approbation du Country Director) */
+export type DunningEventStatus = 'PROPOSED' | 'DONE' | 'SUPERSEDED' | 'OVERRIDDEN' | string;
 
 /** `GET /recouvrement/invoices/{id}/dunning-events` — le plus récent d'abord. */
 export interface DunningEventHistoryDto {

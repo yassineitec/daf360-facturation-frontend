@@ -10570,7 +10570,8 @@
         "CLIENT": "Client",
         "AMOUNT": "Reste dû",
         "BUCKET": "Tranche",
-        "OWNER": "Rôle responsable"
+        "OWNER": "Rôle responsable",
+        "TIER": "Palier client"
       },
       "MAIL_MODE": {
         "DISABLED": "Mode test : aucun e-mail ne partira (envoi désactivé).",
@@ -10616,7 +10617,9 @@
         "EVIDENCE": "Référence de la pièce",
         "BUTTON": "Consigner",
         "SUCCESS": "Action consignée.",
-        "ERROR": "Impossible de consigner l'action."
+        "ERROR": "Impossible de consigner l'action.",
+        "ACTION_CLIENT_RESPONSE": "Réponse du client",
+        "CLIENT_RESPONSE_HINT": "Consigner la réponse du client traite la proposition et remet à zéro le délai « sans réponse » du saut d'étape."
       },
       "CONTENTIOUS": {
         "TEXT": "Ce palier ne relance pas le client : il propose de passer la créance en contentieux, après approbations.",
@@ -10757,7 +10760,7 @@
         "NOTE_REQUIRED": "Une note expliquant le refus est obligatoire."
       },
       "TITLE": "Approbations du recouvrement",
-      "SUBTITLE": "Demandes de contentieux et de passage en perte qui attendent votre décision.",
+      "SUBTITLE": "Demandes de contentieux, de passage en perte et de saut d'étape qui attendent votre décision.",
       "LOADING": "Chargement des demandes…",
       "LOAD_ERROR": "Impossible de charger la boîte d'approbation.",
       "ACTION_ERROR": "La décision n'a pas pu être enregistrée.",
@@ -10785,7 +10788,11 @@
         "APPROVE_WRITE_OFF": "Approuver le passage en perte",
         "REJECT_WRITE_OFF": "Refuser le passage en perte",
         "APPROVE_TEXT": "Votre approbation est enregistrée à votre nom, avec la date. Vous ne pouvez pas approuver votre propre demande.",
-        "REJECT_TEXT": "Le refus clôt la demande. Expliquez-en la raison au demandeur."
+        "REJECT_TEXT": "Le refus clôt la demande. Expliquez-en la raison au demandeur.",
+        "APPROVE_OVERRIDE": "Approuver le saut d'étape",
+        "REJECT_OVERRIDE": "Refuser le saut d'étape",
+        "OVERRIDE_APPROVE_TEXT": "L'étape en cours est marquée « sautée » et l'étape suivante est proposée immédiatement à son responsable.",
+        "OVERRIDE_REJECT_TEXT": "L'étape en cours reste à traiter."
       },
       "SUCCESS": {
         "APPROVED": "Approbation enregistrée.",
@@ -10798,7 +10805,10 @@
       "HISTORY_ERROR": "Impossible de charger l'historique des décisions.",
       "TYPE_CONTENTIOUS": "Contentieux",
       "TYPE_WRITE_OFF": "Passage en perte",
-      "DECIDED_AT": "Décision du {{at}}"
+      "DECIDED_AT": "Décision du {{at}}",
+      "OVERRIDES": "Sauts d'étape de relance",
+      "EMPTY_OVERRIDES": "Aucune demande de saut d'étape en attente de votre décision.",
+      "APPROVE_OVERRIDE": "Approuver le saut"
     },
     "RECEIPTS": {
       "CHANNEL": {
@@ -10901,21 +10911,24 @@
       "STATUS": {
         "PROPOSED": "Proposée",
         "DONE": "Traitée",
-        "SUPERSEDED": "Remplacée"
+        "SUPERSEDED": "Remplacée",
+        "OVERRIDDEN": "Étape sautée"
       },
       "ACTION": {
         "EMAIL_SENT": "Courriel envoyé",
         "CALL_LOGGED": "Appel téléphonique",
         "MEETING_LOGGED": "Réunion",
         "LETTER_SENT": "Courrier envoyé",
-        "OTHER": "Autre action"
+        "OTHER": "Autre action",
+        "CLIENT_RESPONSE": "Réponse du client"
       },
       "CHANNEL": {
         "EMAIL": "e-mail",
         "CALL": "téléphone",
         "MEETING": "réunion",
         "LETTER": "courrier",
-        "OTHER": "autre"
+        "OTHER": "autre",
+        "CLIENT": "client"
       },
       "OUTCOME": {
         "SENT": "E-mail parti",
@@ -11136,6 +11149,48 @@
       "COL_NEXT": "Prochaine échéance",
       "COL_PROGRESS": "Échéances",
       "COL_CREATED": "Consigné"
+    },
+    "TIER": {
+      "A": "Palier A",
+      "B": "Palier B",
+      "C": "Palier C",
+      "A_HINT": "Encours élevé : escalade décalée selon les paramètres de l'entité.",
+      "B_HINT": "Encours intermédiaire : calendrier de relance standard.",
+      "C_HINT": "Encours faible : escalade avancée selon les paramètres de l'entité."
+    },
+    "OVERRIDE": {
+      "TITLE": "Saut d'étape",
+      "CHECKING": "Vérification de l'éligibilité…",
+      "UNAVAILABLE": "Éligibilité au saut d'étape indisponible.",
+      "ELIGIBLE": "Client sans réponse depuis {{n}} jour(s) ouvré(s) (seuil : {{required}}) : vous pouvez demander au Country Director de sauter cette étape.",
+      "REASON": {
+        "TOO_EARLY": "Client sans réponse depuis {{n}} jour(s) ouvré(s) : {{required}} sont nécessaires pour demander un saut d'étape.",
+        "NO_DUNNING_ACTION": "Aucune action de relance n'a encore été menée : le client ne peut pas être considéré sans réponse.",
+        "CLIENT_RESPONDED": "Une réponse du client a été consignée le {{at}}, depuis la dernière action de relance.",
+        "PENDING_REQUEST": "Une demande de saut d'étape est déjà en attente (n° {{id}}).",
+        "LAST_STEP": "Le palier contentieux est le dernier : il ne peut pas être sauté.",
+        "NOT_PROPOSED": "Cette proposition n'est plus à traiter.",
+        "UNKNOWN": "Saut d'étape impossible ({{code}})."
+      },
+      "REQUEST": "Demander un saut d'étape",
+      "FORM_HINT": "Le Country Director décide (quatre yeux). S'il approuve, cette étape est marquée « sautée » et l'étape suivante est proposée tout de suite.",
+      "RATIONALE": "Justification",
+      "COMMUNICATION_REF": "Communication restée sans réponse",
+      "COMMUNICATION_REF_PH": "Référence ou lien (courriel, courrier, appel…)",
+      "SEND": "Envoyer la demande",
+      "REQUESTED": "Demande envoyée au Country Director.",
+      "SILENCE": "Client sans réponse depuis {{n}} jour(s) ouvré(s) — dernière action le {{at}}",
+      "SKIP_STEP": "Sauter « {{step}} »",
+      "HISTORY": "Demandes de saut d'étape",
+      "APPROVED_BY_AT": "Approuvée par {{by}} le {{at}} : étape sautée",
+      "REJECTED_BY_AT": "Refusée par {{by}} le {{at}}",
+      "FOUR_EYES": "C'est votre propre demande : un autre Country Director doit décider.",
+      "ERRORS": {
+        "RATIONALE_MIN": "Une justification d'au moins {{min}} caractères est obligatoire.",
+        "REF_REQUIRED": "La référence ou le lien de la communication restée sans réponse est obligatoire.",
+        "REF_MAX": "{{max}} caractères au plus.",
+        "SAVE": "La demande n'a pas pu être envoyée."
+      }
     }
   }
 }

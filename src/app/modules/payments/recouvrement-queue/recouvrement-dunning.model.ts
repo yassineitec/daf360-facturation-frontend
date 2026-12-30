@@ -31,7 +31,15 @@ export interface DunningQueueRow {
   /** Rôles propriétaires du palier, séparés par des virgules (libellés RH). */
   ownerRoles: string | null;
   ownerUserId: number | null;
+  /**
+   * Palier d'escalade du client dans l'entité (F.06 phase 2, WP2.4) : A (gros encours), B, C
+   * (petit encours) ; `null` si non calculé ; absent sur un serveur de phase 1.
+   */
+  tier?: ClientTier | string | null;
 }
+
+/** Palier d'escalade d'un client (EscalationTier). */
+export type ClientTier = 'A' | 'B' | 'C';
 
 /** Ce que le serveur suggère de faire de cette proposition. */
 export type DunningSuggestedAction = 'SEND_EMAIL' | 'LOG_ACTION' | 'REQUEST_CONTENTIOUS';
@@ -83,8 +91,12 @@ export interface SendDunningRequest {
   notes?: string | null;
 }
 
-export type DunningLogAction = 'CALL_LOGGED' | 'MEETING_LOGGED' | 'LETTER_SENT' | 'OTHER';
-export const DUNNING_LOG_ACTIONS: DunningLogAction[] = ['CALL_LOGGED', 'MEETING_LOGGED', 'LETTER_SENT', 'OTHER'];
+/**
+ * Actions consignables. CLIENT_RESPONSE (phase 2, WP2.3) : réponse du client — elle traite la
+ * proposition (DONE, canal CLIENT) et remet à zéro le délai « sans réponse » du saut d'étape.
+ */
+export type DunningLogAction = 'CALL_LOGGED' | 'MEETING_LOGGED' | 'LETTER_SENT' | 'OTHER' | 'CLIENT_RESPONSE';
+export const DUNNING_LOG_ACTIONS: DunningLogAction[] = ['CALL_LOGGED', 'MEETING_LOGGED', 'LETTER_SENT', 'OTHER', 'CLIENT_RESPONSE'];
 
 export interface LogDunningActionRequest {
   action: DunningLogAction;
@@ -120,3 +132,57 @@ export interface DunningQueueFilter {
 }
 
 export type DunningLang = 'FR' | 'EN';
+
+// ── Saut d'étape de relance (F.06 phase 2, WP2.3 — `override/*Dto` côté serveur) ─────────
+
+/**
+ * Motif de non-éligibilité (`DunningOverrideService`) : NOT_PROPOSED | LAST_STEP | NO_DUNNING_ACTION |
+ * CLIENT_RESPONDED | TOO_EARLY | PENDING_REQUEST ; `null` si éligible.
+ */
+export type OverrideIneligibility =
+  'NOT_PROPOSED' | 'LAST_STEP' | 'NO_DUNNING_ACTION' | 'CLIENT_RESPONDED' | 'TOO_EARLY' | 'PENDING_REQUEST';
+
+/** `GET /recouvrement/dunning/{eventId}/override-eligibility`. */
+export interface OverrideEligibilityDto {
+  dunningEventId:       number;
+  eligible:             boolean;
+  reason:               OverrideIneligibility | string | null;
+  /** Jours ouvrés écoulés depuis la dernière action de relance (0 sans action). */
+  workingDays:          number;
+  /** Seuil de l'entité (`override_unresponsive_working_days`). */
+  requiredDays:         number;
+  lastActionAt:         string | null;
+  lastClientResponseAt: string | null;
+  pendingRequestId:     number | null;
+}
+
+/** `POST /recouvrement/dunning/{eventId}/override-requests` — justification (≥ 20 car.) et référence, obligatoires. */
+export interface CreateOverrideRequest {
+  rationale:        string;
+  communicationRef: string;
+}
+
+/** Une demande de saut d'étape (PENDING | APPROVED | REJECTED | CANCELLED). */
+export interface DunningOverrideRequestDto {
+  id:                      number;
+  dunningEventId:          number;
+  invoiceId:               number;
+  invoiceNumber:           string | null;
+  paysId:                  number | null;
+  stepCode:                string;
+  status:                  string;
+  rationale:               string | null;
+  communicationRef:        string | null;
+  unresponsiveWorkingDays: number;
+  lastActionAt:            string | null;
+  requestedBy:             number | null;
+  requestedByName:         string | null;
+  requestedAt:             string | null;
+  decidedBy:               number | null;
+  decidedByName:           string | null;
+  decidedAt:               string | null;
+  decisionNote:            string | null;
+  cancelledAt:             string | null;
+  /** La proposition du palier suivant créée à l'approbation. */
+  nextEventId:             number | null;
+}
