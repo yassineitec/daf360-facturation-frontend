@@ -44,7 +44,7 @@ import type {
   SectionResult, WriteOffRequestDto,
 } from '../recouvrement-approvals/recouvrement-case.model';
 import {
-  dunningActionKey, dunningStatusView, eventStepLabel, hasMail, mailOutcomeKey, receivableAgingLabel,
+  dunningActionKey, dunningStatusView, eventStepLabel, hasMail, latestReminderSentAt, mailOutcomeKey, receivableAgingLabel,
 } from './recouvrement-timeline.logic';
 import {
   REMINDER_STATE_RANK, REMINDERS_SUMMARY_KEY, isReminderPending, isReminderSent, reminderRowState, remindersSummary,
@@ -500,11 +500,15 @@ export class RecouvrementDetailComponent implements OnInit {
     return out;
   });
 
-  /** Dernier courriel réellement envoyé — une proposition de la file ou un palier dépassé n'en sont pas. */
+  /**
+   * Dernière relance envoyée : la plus récente entre l'ancien circuit (courriel réellement envoyé —
+   * une proposition de la file ou un palier dépassé n'en sont pas) et la file de relance (événement
+   * traité : courriel envoyé, y compris en mode test, appel, courrier… — voir latestReminderSentAt).
+   */
   private readonly lastSentAt = computed<string | null>(() => {
     const sent = this.reminders().filter(r => isReminderSent(r) && r.sentAt);
-    if (!sent.length) return null;
-    return sent.reduce((a, b) => (a.sentAt! > b.sentAt! ? a : b)).sentAt;
+    const legacy = sent.length ? sent.reduce((a, b) => (a.sentAt! > b.sentAt! ? a : b)).sentAt : null;
+    return latestReminderSentAt(legacy, this.dunningEvents().data);
   });
 
   // ═══ Indicateurs ══════════════════════════════════════════════════════════

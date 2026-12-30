@@ -54,3 +54,42 @@ export function receivableAgingLabel(r: Pick<ReceivableSummaryDto, 'agingBucket'
   const en = (lang ?? '').toLowerCase().startsWith('en');
   return (en ? r.agingLabelEn || r.agingLabelFr : r.agingLabelFr || r.agingLabelEn) || r.agingBucket;
 }
+
+/** Issues d'envoi qui valent « envoyé » à l'affichage (SUNK = mode test, comme la chronologie). */
+const DELIVERED_OUTCOMES = new Set(['SENT', 'SUNK']);
+
+/**
+ * Événement de la file réellement mené : traité (DONE), daté, avec une action connue. Un courriel
+ * dont l'envoi a échoué ou n'est pas parti (FAILED, DISABLED, NOT_SENT_STUB, NO_RECIPIENT) ne compte
+ * pas ; une issue absente (événement antérieur à son suivi) compte.
+ */
+export function isActionedDunningEvent(
+  e: Pick<DunningEventHistoryDto, 'status' | 'action' | 'actedAt' | 'mailOutcome'>,
+): boolean {
+  if ((e.status ?? '').toUpperCase() !== 'DONE' || !e.actedAt) return false;
+  const action = (e.action ?? '').toUpperCase();
+  if (!KNOWN_ACTIONS.has(action)) return false;
+  if (action === 'EMAIL_SENT' && e.mailOutcome) return DELIVERED_OUTCOMES.has(e.mailOutcome.toUpperCase());
+  return true;
+}
+
+function toTime(iso: string | null | undefined): number {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isNaN(t) ? -Infinity : t;
+}
+
+/**
+ * « Dernière relance envoyée » de la fiche : la plus récente entre la dernière relance envoyée par
+ * l'ancien circuit (`payment_reminders`, déjà calculée par l'appelant) et le dernier événement de la
+ * file de relance réellement mené ({@link isActionedDunningEvent}). `null` si aucune.
+ */
+export function latestReminderSentAt(
+  legacySentAt: string | null | undefined,
+  events: readonly Pick<DunningEventHistoryDto, 'status' | 'action' | 'actedAt' | 'mailOutcome'>[] | null | undefined,
+): string | null {
+  let best: string | null = legacySentAt || null;
+  for (const e of events ?? []) {
+    if (isActionedDunningEvent(e) && toTime(e.actedAt) > toTime(best)) best = e.actedAt;
+  }
+  return best;
+}

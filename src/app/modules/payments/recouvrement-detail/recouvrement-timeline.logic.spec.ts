@@ -1,6 +1,10 @@
+import type { DunningEventHistoryDto } from '../recouvrement-approvals/recouvrement-case.model';
 import {
-  dunningActionKey, dunningStatusView, eventStepLabel, hasMail, mailOutcomeKey, receivableAgingLabel,
+  dunningActionKey, dunningStatusView, eventStepLabel, hasMail, isActionedDunningEvent, latestReminderSentAt,
+  mailOutcomeKey, receivableAgingLabel,
 } from './recouvrement-timeline.logic';
+
+type DunningEventPick = Pick<DunningEventHistoryDto, 'status' | 'action' | 'actedAt' | 'mailOutcome'>;
 
 /** Chronologie de relance et créance de la fiche — données fictives. */
 describe('recouvrement timeline logic', () => {
@@ -35,5 +39,40 @@ describe('recouvrement timeline logic', () => {
     expect(receivableAgingLabel(rec, 'en')).toBe('31–60 d');
     expect(receivableAgingLabel({ ...rec, agingBucket: null }, 'fr')).toBeNull();
     expect(receivableAgingLabel(null, 'fr')).toBeNull();
+  });
+  describe('last reminder sent (legacy reminders + dunning queue)', () => {
+    const ev = (o: Partial<{ status: string; action: string | null; actedAt: string | null; mailOutcome: string | null }>) =>
+      ({ status: 'DONE', action: 'EMAIL_SENT', actedAt: '2026-12-10T09:00:00Z', mailOutcome: 'SENT', ...o } as DunningEventPick);
+
+    it('counts only DONE events with a known action, a date and a delivered mail', () => {
+      expect(isActionedDunningEvent(ev({}))).toBe(true);
+      expect(isActionedDunningEvent(ev({ mailOutcome: 'SUNK' }))).toBe(true);        // mode test = envoyé à l'affichage
+      expect(isActionedDunningEvent(ev({ mailOutcome: null }))).toBe(true);
+      expect(isActionedDunningEvent(ev({ action: 'CALL_LOGGED', mailOutcome: null }))).toBe(true);
+      expect(isActionedDunningEvent(ev({ action: 'LETTER_SENT', mailOutcome: null }))).toBe(true);
+      expect(isActionedDunningEvent(ev({ status: 'PROPOSED' }))).toBe(false);
+      expect(isActionedDunningEvent(ev({ status: 'SUPERSEDED' }))).toBe(false);
+      expect(isActionedDunningEvent(ev({ actedAt: null }))).toBe(false);
+      expect(isActionedDunningEvent(ev({ action: null }))).toBe(false);
+      expect(isActionedDunningEvent(ev({ mailOutcome: 'FAILED' }))).toBe(false);
+      expect(isActionedDunningEvent(ev({ mailOutcome: 'DISABLED' }))).toBe(false);
+    });
+
+    it('legacy only, queue only, none', () => {
+      expect(latestReminderSentAt('2026-11-01T08:00:00Z', [])).toBe('2026-11-01T08:00:00Z');
+      expect(latestReminderSentAt(null, [ev({ mailOutcome: 'SUNK' })])).toBe('2026-12-10T09:00:00Z');
+      expect(latestReminderSentAt(null, [ev({ status: 'PROPOSED' })])).toBeNull();
+      expect(latestReminderSentAt(undefined, null)).toBeNull();
+    });
+
+    it('keeps the most recent of both sources, whatever the offset format', () => {
+      const events = [
+        ev({ actedAt: '2026-12-05T10:00:00+01:00' }),
+        ev({ actedAt: '2026-12-12T10:00:00+01:00', action: 'CALL_LOGGED', mailOutcome: null }),
+        ev({ actedAt: '2026-12-20T10:00:00Z', mailOutcome: 'FAILED' }),          // pas parti : ignoré
+      ];
+      expect(latestReminderSentAt('2026-12-01T08:00:00', events)).toBe('2026-12-12T10:00:00+01:00');
+      expect(latestReminderSentAt('2026-12-15T08:00:00Z', events)).toBe('2026-12-15T08:00:00Z');
+    });
   });
 });

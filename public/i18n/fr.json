@@ -7818,7 +7818,7 @@
         "TITLE": "Ancienneté des créances",
         "TOTAL": "{{amount}} sur {{n}} facture(s)",
         "UNAVAILABLE": "Distribution par tranche indisponible.",
-        "HINT": "Reste dû des créances non soldées, calculé sur le net à payer (après déductions : retenues…), moins les règlements validés et les pertes ; factures en litige et au contentieux comprises. La tuile « Encours à recouvrer » part du TTC et exclut les factures en litige : les deux totaux peuvent donc différer.",
+        "HINT": "Montants sur le net à payer (après déductions : retenues…), moins les règlements validés et les pertes ; factures en litige et au contentieux comprises.",
         "STATUSES": "Statut des créances"
       }
     },

@@ -7818,7 +7818,7 @@
         "TITLE": "Receivables aging",
         "TOTAL": "{{amount}} across {{n}} invoice(s)",
         "UNAVAILABLE": "Aging distribution unavailable.",
-        "HINT": "Amount due on unsettled receivables, based on the net payable (after deductions such as withholdings), less validated payments and write-offs; disputed and contentious invoices included. The “Outstanding receivables” tile starts from the gross (incl. VAT) total and excludes disputed invoices, so the two totals may differ.",
+        "HINT": "Amounts on the net payable (after deductions such as withholdings), less validated payments and write-offs; disputed and contentious invoices included.",
         "STATUSES": "Receivable status"
       }
     },

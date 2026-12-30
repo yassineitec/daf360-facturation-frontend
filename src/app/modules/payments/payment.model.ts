@@ -84,8 +84,8 @@ export interface AgingFilter {
   tranche?:    string | null;
   /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier. */
   reminder?:   string | null;
-  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) — liste seulement,
-   *  l'export Excel ne le prend pas en compte. */
+  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) — appliqué par
+   *  la liste et par l'export Excel (même nom, même sens). */
   receivableStatus?: string | null;
   page?:       number;
   size?:       number;

@@ -489,8 +489,6 @@ export class PaymentsDashboardComponent implements OnInit {
       search:      this.searchText().trim() || null,
       sort:        sortParam(this.sort()),
       ...this.extraFilters(),
-      // Liste seulement : l'export Excel ne filtre pas sur le statut de la créance (serveur).
-      receivableStatus: asReceivableFilter(this.filterReceivableStatus()),
     };
     this.svc.getAgingRows(filter).subscribe({
       next: res => {
@@ -550,12 +548,17 @@ export class PaymentsDashboardComponent implements OnInit {
   }
 
   /** Statut, type de client, tranche, relance — mêmes valeurs pour la liste et l'export. */
-  private extraFilters(): { statut: string | null; clientType: string | null; tranche: string | null; reminder: string | null } {
+  /** Filtres du panneau, envoyés à l'identique à la liste et à l'export Excel. */
+  private extraFilters(): {
+    statut: string | null; clientType: string | null; tranche: string | null; reminder: string | null;
+    receivableStatus: string | null;
+  } {
     return {
       statut:     this.filterStatut() || null,
       clientType: this.filterClientType() || null,
       tranche:    this.filterTranche() || null,
       reminder:   this.filterReminder() || null,
+      receivableStatus: asReceivableFilter(this.filterReceivableStatus()),
     };
   }
 
