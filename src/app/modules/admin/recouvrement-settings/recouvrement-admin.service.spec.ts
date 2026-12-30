@@ -33,6 +33,22 @@ describe('RecouvrementAdminService', () => {
     post.flush({ paysId: 7, receivables: 3 });
   });
 
+  it('escalation settings GET / PUT /settings/{paysId}/escalation (phase 2)', () => {
+    service.escalation(53).subscribe();
+    const get = http.expectOne(r => r.url.endsWith('/api/fact/recouvrement/settings/53/escalation') && r.method === 'GET');
+    get.flush({});
+
+    const req = {
+      tierAThresholdEur: 500000, tierCThresholdEur: 100000, tierADeltaDays: 15, tierAMinOffsetDays: 30,
+      tierBDeltaDays: 0, tierCDeltaDays: -7, weekendDays: ['FRIDAY', 'SATURDAY'],
+      overrideUnresponsiveWorkingDays: 10, paymentPlanGraceDays: 3,
+    };
+    service.updateEscalation(53, req).subscribe();
+    const put = http.expectOne(r => r.url.endsWith('/api/fact/recouvrement/settings/53/escalation') && r.method === 'PUT');
+    expect(put.request.body).toEqual(req);
+    put.flush({});
+  });
+
   it('templates list / save / preview', () => {
     service.templates(7).subscribe();
     const get = http.expectOne(r => r.url.endsWith('/api/fact/recouvrement/dunning/templates') && r.method === 'GET');

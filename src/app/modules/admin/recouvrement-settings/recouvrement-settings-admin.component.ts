@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  ButtonComponent, FieldMessageComponent, FormFieldComponent, ModalService, SectionCardComponent,
+  ButtonComponent, CheckboxComponent, FieldMessageComponent, FormFieldComponent, ModalService, SectionCardComponent,
   SelectComponent, SelectOption,
 } from '@khalilrebhiitec/daf360';
 import { HeaderPaysService } from '../../../core/header-pays.service';
@@ -13,6 +13,11 @@ import { RecouvrementAdminService } from './recouvrement-admin.service';
 import {
   bucketPreview, checkBounds, nextBoundSuggestion, normalizeLanguage, parseThreshold,
 } from './recouvrement-settings.logic';
+import {
+  MAX_DELTA_DAYS, MAX_GRACE_DAYS, MAX_OVERRIDE_DAYS, WEEK_DAYS, checkEscalation, escalationFormOf, toggleWeekDay,
+} from './escalation-settings.logic';
+import type { EscalationField, EscalationForm, EscalationSettingsDto } from './escalation-settings.logic';
+import { ProvisionRatesComponent } from '../../payments/recouvrement-provisions/provision-rates.component';
 
 /**
  * Paramètres de recouvrement par entité — onglet « Recouvrement » de l'administration finance
@@ -27,8 +32,8 @@ import {
 @Component({
   selector: 'app-recouvrement-settings-admin',
   imports: [
-    TranslatePipe, ButtonComponent, FieldMessageComponent, FormFieldComponent,
-    SectionCardComponent, SelectComponent,
+    TranslatePipe, ButtonComponent, CheckboxComponent, FieldMessageComponent, FormFieldComponent,
+    SectionCardComponent, SelectComponent, ProvisionRatesComponent,
   ],
   host: { class: 'block' },
   templateUrl: './recouvrement-settings-admin.component.html',
@@ -113,6 +118,7 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
 
   /** Charge l'entité dans le formulaire (abandonne les modifications non enregistrées). */
   select(paysId: number | null): void {
+    if (paysId !== this.selectedPaysId() || this.escalation()?.paysId !== paysId) this.loadEscalation(paysId);
     this.selectedPaysId.set(paysId);
     const c = this.current();
     this.bounds.set(c ? [...(c.agingBounds ?? [])] : []);
@@ -187,6 +193,114 @@ export class RecouvrementSettingsAdminComponent implements OnInit {
       error: e => {
         this.saving.set(false);
         this.saveError.set(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ERRORS.SAVE'));
+      },
+    });
+  }
+
+  // ═══ Escalade, calendrier et plans de paiement (F.06 phase 2, WP2F.5 — V195) ═══
+  // Facteurs MCR, période d'observation et seuil de dérive : FB2, quand le backend B3 les expose.
+
+  readonly escalation  = signal<EscalationSettingsDto | null>(null);
+  readonly escLoading  = signal(false);
+  readonly escError    = signal<string | null>(null);
+  readonly escForm     = signal<EscalationForm | null>(null);
+  readonly escDirty    = signal(false);
+  readonly escSaving   = signal(false);
+  readonly escSaveError = signal<string | null>(null);
+  readonly weekDays    = WEEK_DAYS;
+  readonly maxDelta    = MAX_DELTA_DAYS;
+  readonly maxOverride = MAX_OVERRIDE_DAYS;
+  readonly maxGrace    = MAX_GRACE_DAYS;
+
+  /** Le formulaire revérifié à chaque frappe (mêmes règles que le serveur). */
+  readonly escCheck = computed(() => {
+    const f = this.escForm();
+    return f ? checkEscalation(f) : null;
+  });
+
+  readonly escUpdatedLabel = computed(() => {
+    const e = this.escalation();
+    if (!e) return '';
+    if (e.defaults) return this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.DEFAULTS');
+    return e.updatedAt
+      ? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.UPDATED_AT', { at: formatDate(e.updatedAt, this.translate.currentLang()) })
+      : '';
+  });
+
+  /** L'erreur d'un champ (texte vide = état d'erreur sans message, celui-ci s'affiche sous le formulaire). */
+  escFieldError(field: EscalationField): string | undefined {
+    return this.escCheck()?.field === field ? ' ' : undefined;
+  }
+
+  private loadEscalation(paysId: number | null): void {
+    this.escalation.set(null);
+    this.escForm.set(null);
+    this.escDirty.set(false);
+    this.escSaveError.set(null);
+    this.escError.set(null);
+    if (paysId == null) return;
+    this.escLoading.set(true);
+    this.svc.escalation(paysId).subscribe({
+      next: e => {
+        if (paysId !== this.selectedPaysId()) return;
+        this.escalation.set(e);
+        this.escForm.set(escalationFormOf(e));
+        this.escLoading.set(false);
+      },
+      error: err => {
+        if (paysId !== this.selectedPaysId()) return;
+        this.escLoading.set(false);
+        this.escError.set(err?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.LOAD'));
+      },
+    });
+  }
+
+  setEsc(field: Exclude<EscalationField, 'weekendDays'>, value: unknown): void {
+    this.escForm.update(f => (f ? { ...f, [field]: value as string | number | null } : f));
+    this.escDirty.set(true);
+    this.escSaveError.set(null);
+  }
+
+  toggleWeekend(day: string): void {
+    this.escForm.update(f => (f ? { ...f, weekendDays: toggleWeekDay(f.weekendDays, day) } : f));
+    this.escDirty.set(true);
+    this.escSaveError.set(null);
+  }
+
+  isWeekend(day: string): boolean {
+    return this.escForm()?.weekendDays.includes(day) ?? false;
+  }
+
+  resetEsc(): void {
+    const e = this.escalation();
+    if (e) this.escForm.set(escalationFormOf(e));
+    this.escDirty.set(false);
+    this.escSaveError.set(null);
+  }
+
+  saveEsc(): void {
+    const paysId = this.selectedPaysId();
+    const check = this.escCheck();
+    if (paysId == null || !check || this.escSaving()) return;
+    if (check.errorKey || !check.request) {
+      this.escSaveError.set(this.translate.instant(check.errorKey ?? 'ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.SAVE',
+        { max: MAX_DELTA_DAYS, maxOverride: MAX_OVERRIDE_DAYS, maxGrace: MAX_GRACE_DAYS }));
+      return;
+    }
+    this.escSaving.set(true);
+    this.escSaveError.set(null);
+    this.svc.updateEscalation(paysId, check.request).subscribe({
+      next: saved => {
+        this.escSaving.set(false);
+        if (paysId !== this.selectedPaysId()) return;
+        this.escalation.set(saved);
+        this.escForm.set(escalationFormOf(saved));
+        this.escDirty.set(false);
+        this.toast.success(this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.SAVED'));
+      },
+      error: e => {
+        this.escSaving.set(false);
+        this.escSaveError.set(e?.error?.message ?? this.translate.instant('ADMIN.RECOUVREMENT_SETTINGS.ESCALATION.ERRORS.SAVE'));
       },
     });
   }

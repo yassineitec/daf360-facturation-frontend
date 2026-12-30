@@ -10139,6 +10139,51 @@
         "BOUNDS_INCREASING": "Bound {{n}}: bounds must be strictly increasing.",
         "BOUNDS_TOO_MANY": "Too many bounds.",
         "THRESHOLD": "The threshold must be a positive amount or zero."
+      },
+      "PROVISION_RATES": "Provision rates",
+      "PROVISION_RATES_HINT": "The rates of the 7 buckets and the external accountant's validation flag. Any change is a request, applied only after the Country Director's approval (also visible in Collections › Provisions).",
+      "ESCALATION": {
+        "TITLE": "Escalation, calendar and payment plans",
+        "INTRO": "Client backlog tiers (A / B / C) and escalation offsets, the entity's non-working days, the “no response” delay before a step skip and the grace period of plan instalments.",
+        "TIERS": "Backlog tiers (EUR equivalent)",
+        "TIERS_HINT": "Client backlog = amount due of its open receivables in the entity, at the month-end rate. Tier A from threshold A, tier C below threshold C, tier B in between (and when an exchange rate is missing).",
+        "TIER_A_THRESHOLD": "Tier A threshold (backlog ≥)",
+        "TIER_C_THRESHOLD": "Tier C threshold (backlog <)",
+        "DELTAS": "Escalation offset per tier",
+        "DELTAS_HINT": "In days, positive (later) or negative (earlier), at most {{max}}. Applied to each step date by the dunning run; the displayed schedule is not rewritten.",
+        "TIER_A_DELTA": "Tier A offset",
+        "TIER_A_MIN_OFFSET": "Tier A: from the step at",
+        "TIER_A_MIN_OFFSET_HINT": "The tier A offset only applies to steps whose base offset reaches this number of days.",
+        "TIER_B_DELTA": "Tier B offset",
+        "TIER_C_DELTA": "Tier C offset",
+        "TIER_C_DELTA_HINT": "Never before the invoice due date.",
+        "WEEKEND": "Non-working days",
+        "WEEKEND_HINT": "Used to count the “no response” working days (public holidays are not taken into account). At least one working day must remain.",
+        "DAYS": {
+          "MONDAY": "Monday",
+          "TUESDAY": "Tuesday",
+          "WEDNESDAY": "Wednesday",
+          "THURSDAY": "Thursday",
+          "FRIDAY": "Friday",
+          "SATURDAY": "Saturday",
+          "SUNDAY": "Sunday"
+        },
+        "OVERRIDE_DAYS": "Working days without response before a step skip",
+        "OVERRIDE_DAYS_HINT": "Counted after the last dunning action, with no client response logged (1 to 365).",
+        "GRACE_DAYS": "Payment plan grace period",
+        "GRACE_DAYS_HINT": "Days after an instalment's due date before it is declared missed (0 to 365). Frozen when each plan is created.",
+        "SAVED": "Escalation settings saved.",
+        "ERRORS": {
+          "LOAD": "Could not load the escalation settings.",
+          "SAVE": "Could not save the escalation settings.",
+          "THRESHOLD": "Threshold: a positive amount or zero.",
+          "THRESHOLD_ORDER": "Threshold C must be lower than or equal to threshold A.",
+          "DELTA": "Offset: a whole number of days, at most {{max}} in absolute value.",
+          "MIN_OFFSET": "Tier A minimum step: a whole number of days, positive or zero.",
+          "WEEKEND": "Non-working days: at least one working day must remain.",
+          "OVERRIDE_DAYS": "Working days without response: a whole number from 1 to {{maxOverride}}.",
+          "GRACE_DAYS": "Grace period: a whole number from 0 to {{maxGrace}}."
+        }
       }
     }
   },

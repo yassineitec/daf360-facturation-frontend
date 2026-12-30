@@ -10121,6 +10121,51 @@
         "BOUNDS_INCREASING": "Borne {{n}} : les bornes doivent être strictement croissantes.",
         "BOUNDS_TOO_MANY": "Trop de bornes.",
         "THRESHOLD": "Le seuil doit être un montant positif ou nul."
+      },
+      "PROVISION_RATES": "Taux de provision",
+      "PROVISION_RATES_HINT": "Les taux des 7 tranches et le drapeau de validation par l'expert-comptable. Toute modification est une demande, appliquée seulement après l'approbation du Country Director (aussi visible dans Recouvrement › Provisions).",
+      "ESCALATION": {
+        "TITLE": "Escalade, calendrier et plans de paiement",
+        "INTRO": "Paliers d'encours des clients (A / B / C) et décalage de l'escalade, jours non ouvrés de l'entité, délai « sans réponse » avant un saut d'étape et délai de grâce des échéances de plan.",
+        "TIERS": "Paliers d'encours (équivalent EUR)",
+        "TIERS_HINT": "Encours d'un client = reste dû de ses créances ouvertes dans l'entité, au taux de fin de mois. Palier A à partir du seuil A, palier C sous le seuil C, palier B entre les deux (et quand un taux de change manque).",
+        "TIER_A_THRESHOLD": "Seuil du palier A (encours ≥)",
+        "TIER_C_THRESHOLD": "Seuil du palier C (encours <)",
+        "DELTAS": "Décalage de l'escalade par palier",
+        "DELTAS_HINT": "En jours, positifs (plus tard) ou négatifs (plus tôt), {{max}} au plus. Appliqués à la date de chaque étape lors du passage de relance ; l'échéancier affiché n'est pas réécrit.",
+        "TIER_A_DELTA": "Décalage du palier A",
+        "TIER_A_MIN_OFFSET": "Palier A : à partir de l'étape à",
+        "TIER_A_MIN_OFFSET_HINT": "Le décalage A ne s'applique qu'aux étapes dont le décalage de base atteint ce nombre de jours.",
+        "TIER_B_DELTA": "Décalage du palier B",
+        "TIER_C_DELTA": "Décalage du palier C",
+        "TIER_C_DELTA_HINT": "Jamais avant l'échéance de la facture.",
+        "WEEKEND": "Jours non ouvrés",
+        "WEEKEND_HINT": "Servent à compter les jours ouvrés « sans réponse » (les jours fériés ne sont pas pris en compte). Au moins un jour ouvré doit rester.",
+        "DAYS": {
+          "MONDAY": "Lundi",
+          "TUESDAY": "Mardi",
+          "WEDNESDAY": "Mercredi",
+          "THURSDAY": "Jeudi",
+          "FRIDAY": "Vendredi",
+          "SATURDAY": "Samedi",
+          "SUNDAY": "Dimanche"
+        },
+        "OVERRIDE_DAYS": "Jours ouvrés sans réponse avant un saut d'étape",
+        "OVERRIDE_DAYS_HINT": "Comptés après la dernière action de relance, sans réponse du client consignée (1 à 365).",
+        "GRACE_DAYS": "Délai de grâce des plans de paiement",
+        "GRACE_DAYS_HINT": "Jours après la date d'une échéance avant qu'elle soit déclarée manquée (0 à 365). Figé à la création de chaque plan.",
+        "SAVED": "Paramètres d'escalade enregistrés.",
+        "ERRORS": {
+          "LOAD": "Impossible de charger les paramètres d'escalade.",
+          "SAVE": "Impossible d'enregistrer les paramètres d'escalade.",
+          "THRESHOLD": "Seuil : un montant positif ou nul.",
+          "THRESHOLD_ORDER": "Le seuil C doit être inférieur ou égal au seuil A.",
+          "DELTA": "Décalage : un nombre entier de jours, {{max}} au plus en valeur absolue.",
+          "MIN_OFFSET": "Étape minimale du palier A : un nombre entier de jours positif ou nul.",
+          "WEEKEND": "Jours non ouvrés : au moins un jour ouvré doit rester.",
+          "OVERRIDE_DAYS": "Jours ouvrés sans réponse : un entier de 1 à {{maxOverride}}.",
+          "GRACE_DAYS": "Délai de grâce : un entier de 0 à {{maxGrace}}."
+        }
       }
     }
   },

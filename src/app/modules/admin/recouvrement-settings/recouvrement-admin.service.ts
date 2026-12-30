@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import type { RecouvrementSettingsDto } from '../../payments/recouvrement-approvals/recouvrement-case.model';
+import type { EscalationSettingsDto, UpdateEscalationSettingsRequest } from './escalation-settings.logic';
 
 /** `PUT /recouvrement/settings/{paysId}` — remplacement complet, validé par le serveur. */
 export interface UpdateRecouvrementSettingsRequest {
@@ -69,6 +70,19 @@ export class RecouvrementAdminService {
 
   update(paysId: number, req: UpdateRecouvrementSettingsRequest): Observable<RecouvrementSettingsDto> {
     return this.http.put<RecouvrementSettingsDto>(`${this.rec}/settings/${paysId}`, req);
+  }
+
+  /**
+   * Paramètres d'escalade de l'entité (F.06 phase 2, V195) : paliers d'encours, calendrier, délai
+   * « sans réponse » du saut d'étape, délai de grâce des plans de paiement.
+   */
+  escalation(paysId: number): Observable<EscalationSettingsDto> {
+    return this.http.get<EscalationSettingsDto>(`${this.rec}/settings/${paysId}/escalation`);
+  }
+
+  /** Remplacement complet (FACT_MANAGE_RECOUVREMENT_SETTINGS), validé par le serveur. */
+  updateEscalation(paysId: number, req: UpdateEscalationSettingsRequest): Observable<EscalationSettingsDto> {
+    return this.http.put<EscalationSettingsDto>(`${this.rec}/settings/${paysId}/escalation`, req);
   }
 
   /** Recalcule les créances (statut, tranche) de l'entité ; renvoie le nombre traité. */
