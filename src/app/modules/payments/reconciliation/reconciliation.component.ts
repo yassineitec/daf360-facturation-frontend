@@ -20,6 +20,8 @@ import type { HistoryEntry } from '../../../shared/history/history-table.compone
 import { ExportService } from '../../../core/export.service';
 import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
 import { importLinkedAccount } from '../bank-accounts/bank-account.logic';
+import { importMatchingView } from './match.logic';
+import { formatPercent } from '../recouvrement-format';
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -105,6 +107,18 @@ export class ReconciliationComponent implements OnInit {
 
   /** Compte bancaire rattaché à un relevé listé (F.06 phase 3) : libellé + stratégie, `null` sans compte. */
   readonly linkedAccount = importLinkedAccount;
+
+  /**
+   * Stratégie et tolérance APPLIQUÉES au relevé sélectionné (WP3.2) : celles du compte, sinon score
+   * probabiliste et tolérance de l'entité. En tête des transactions ; une ligne n'a sa propre pastille
+   * que si sa proposition a été faite sous une autre stratégie.
+   */
+  readonly selectedMatching = computed(() => importMatchingView(this.selectedImport()));
+
+  /** « 0,5 % » dans la langue de l'écran ; `—` sans valeur. */
+  tolerance(pct: number | null | undefined): string {
+    return formatPercent(pct ?? null, this.translate.currentLang());
+  }
 
   /**
    * Le drapeau de la navbar : les relevés et les non-rapprochés sont ceux de son pays

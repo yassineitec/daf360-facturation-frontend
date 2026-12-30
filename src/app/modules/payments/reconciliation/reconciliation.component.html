@@ -111,6 +111,7 @@
     <div class="right-panel">
       <div class="panel-card transactions-panel" data-guide="recon-transactions">
         <div class="tx-panel-header">
+          <div class="tx-heading">
           <h2 class="panel-title">
             @if (selectedImport()) {
               {{ 'PAYMENTS.RECON.TX_TITLE' | translate: { filename: selectedImport()!.filename } }}
@@ -119,6 +120,25 @@
               {{ 'PAYMENTS.RECON.TX_TITLE_PLAIN' | translate }}
             }
           </h2>
+          <!-- Stratégie et tolérance appliquées au relevé (F.06 phase 3, WP3.2). -->
+          @if (selectedMatching(); as m) {
+            <div class="tx-matching">
+              @if (m.accountLabel) {
+                <span class="tx-matching-account">
+                  <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ m.accountLabel }}
+                </span>
+              } @else {
+                <span class="tx-matching-account muted">{{ 'PAYMENTS.RECON.IMPORT_MATCH.NO_ACCOUNT' | translate }}</span>
+              }
+              <app-bank-strategy-badge [strategy]="m.strategy" />
+              @if (m.tolerancePct != null) {
+                <span class="tx-matching-tol" [title]="'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_TITLE' | translate">
+                  {{ 'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE' | translate: { value: tolerance(m.tolerancePct) } }}
+                </span>
+              }
+            </div>
+          }
+          </div>
           @if (selectedImportId() && !loadingTx()) {
             <div style="display:flex; align-items:center; gap:0.5rem">
               <app-excel-export-button [title]="'PAYMENTS.RECON.EXPORT_EXCEL' | translate"
@@ -138,6 +158,7 @@
         } @else {
           <app-transaction-table
             [transactions]="transactions()"
+            [importStrategy]="selectedMatching()?.strategy ?? null"
             (refreshNeeded)="onRefreshNeeded()" />
         }
       </div>

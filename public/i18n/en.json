@@ -7952,6 +7952,93 @@
           "commentaire": "Comment",
           "statutTransaction": "Status"
         }
+      },
+      "MATCH": {
+        "CONFIDENCE": "Confidence",
+        "CONFIDENCE_TITLE": "Confidence score {{value}}/100 — {{band}}",
+        "SCORE": "Score",
+        "BAND": {
+          "HIGH": "high",
+          "MEDIUM": "medium",
+          "LOW": "low"
+        },
+        "AMBIGUOUS": "Ambiguous",
+        "AMBIGUOUS_TITLE": "Several possible invoices: choose one before confirming.",
+        "AMBIGUOUS_BANNER": "Ambiguous proposal: several invoices match almost equally. None is preselected — choose the right one before confirming.",
+        "CANDIDATES": "Candidate invoices",
+        "CANDIDATES_COUNT": "{{count}} candidate(s)",
+        "CANDIDATES_HINT": "The best 3, the proposed one first; remaining due at proposal time. Nothing is pre-ticked on an ambiguous proposal.",
+        "NO_CANDIDATE": "No candidate invoice: find the invoice with “Search another invoice…”.",
+        "PROPOSED_TAG": "Proposed",
+        "AMOUNT_DUE": "Remaining due",
+        "REASONS_FOR": "Why {{invoice}}?",
+        "NO_REASONS": "No reason provided.",
+        "STRATEGY_APPLIED": "Strategy applied",
+        "STRATEGY_DIFFERS": "Proposal made under another strategy than the statement's (account changed since the import).",
+        "SEARCH_OTHER": "Search another invoice…",
+        "NEVER_AUTO": "Nothing is matched without your confirmation: the receipt is created only when you click “Confirm”.",
+        "DEBIT_HINT": "Debit",
+        "SELECT": {
+          "NOT_OPEN": "This line has already been processed.",
+          "DEBIT": "Debit transaction: it is never matched to a client invoice.",
+          "CHOOSE": "Choose the invoice to match.",
+          "CHOOSE_AMBIGUOUS": "Ambiguous proposal: choose the invoice among the candidates.",
+          "CURRENCY": "Invoice in another currency than the transaction: the match would be refused."
+        }
+      },
+      "REFUSAL": {
+        "OTHER_ENTITY": "Invoice of another entity",
+        "CURRENCY": "Currency differs from the invoice",
+        "DEBIT": "Debit transaction",
+        "ALREADY_PROCESSED": "Line already processed",
+        "INVOICE_REQUIRED": "Invoice required",
+        "SOURCE_DOCUMENT": "Supporting document required",
+        "ACCOUNT_CURRENCY": "Bank account currency",
+        "MANUAL_ONLY": "Manual-entry account",
+        "FOUR_EYES": "Four-eyes rule",
+        "FORBIDDEN": "Action not allowed",
+        "REFRESHED": "The transaction list has been refreshed."
+      },
+      "MT103_SOURCE": {
+        "INSTR_ID": "InstrId — sender's reference (MT103 :20:)",
+        "END_TO_END_ID": "EndToEndId (CAMT.053)",
+        "CREDITOR_REF": "Creditor reference (CAMT.053)",
+        "ACCT_SVCR_REF": "Bank's reference (AcctSvcrRef)",
+        "OFX_REFNUM": "REFNUM (OFX)",
+        "MANUAL": "Manual entry",
+        "UNKNOWN": "Field {{code}}"
+      },
+      "TX": {
+        "MT103": "MT103 reference",
+        "MT103_TITLE": "MT103 reference — source: {{source}}",
+        "UETR": "UETR (SWIFT gpi)",
+        "BANK_REF": "Bank reference",
+        "PAYER": "Payer",
+        "REMITTANCE": "Remittance information",
+        "DESCRIPTION": "Description",
+        "TRANSFER": "Transfer",
+        "PROPOSAL": "Proposal",
+        "MANUAL": "Manual entry",
+        "ENTERED_BY": "Entered by",
+        "YOU": "you",
+        "SOURCE_DOC": "Supporting document",
+        "VALIDATED_BY": "Validated by",
+        "VALIDATED_VALUE": "{{name}}, on {{date}}",
+        "FOUR_EYES_HINT": "You entered this transaction: another Finance Officer must confirm it (four-eyes rule).",
+        "RECEIPT": "Receipt",
+        "RECEIPT_CREATED": "Receipt #{{id}} created by the confirmation.",
+        "ATTACH": "Attach the supporting document",
+        "ATTACH_TITLE": "Supporting document — receipt #{{id}}",
+        "ATTACH_HINT": "The file is stored with the receipt (it replaces the free reference there); the typed reference stays on the bank line and in the activity log.",
+        "SOURCE_DOC_REMINDER": "Document referenced at entry: {{ref}}",
+        "EXPAND": "Show details",
+        "COLLAPSE": "Hide details",
+        "READ_ONLY": "Read only: matching, rejecting or booking an advance requires the FACT_MANAGE_PAYMENT permission."
+      },
+      "IMPORT_MATCH": {
+        "NO_ACCOUNT": "Statement without bank account",
+        "TOLERANCE": "Tolerance {{value}} of the remaining due",
+        "TOLERANCE_TITLE": "Amount gap allowed between the transaction and the invoice's remaining due: the account's, otherwise the entity's (0.5% by default)."
       }
     },
     "STATUT": {
@@ -7972,14 +8059,17 @@
         "AMOUNT": "Amount",
         "STATUS": "Status",
         "PROPOSED_INVOICE": "Proposed invoice",
-        "ACTIONS": "Actions"
+        "ACTIONS": "Actions",
+        "PAYER": "Payer · remittance"
       },
       "BTN": {
         "CONFIRM": "Confirm",
         "PARTIAL": "Partial",
         "REJECT": "Reject",
         "MATCH": "Match",
-        "ACOMPTE": "Advance"
+        "ACOMPTE": "Advance",
+        "CHOOSE": "Choose…",
+        "DOCUMENT": "Document"
       }
     },
     "IMPORT": {
@@ -8015,7 +8105,10 @@
       "UNKNOWN_CLIENT": "Unknown client",
       "CONFIDENCE": "Confidence",
       "CONFIRM_BTN": "Confirm",
-      "ERROR": "Error during confirmation."
+      "ERROR": "Error during confirmation.",
+      "TEXT_PLAIN": "You are about to reconcile this {{amount}} transfer ({{date}}) with invoice {{invoice}} from {{client}}.",
+      "DONE": "Reconciliation confirmed",
+      "DONE_RECEIPT": "Receipt #{{id}} created. Upload the supporting document of the entry to file it with the receipt."
     },
     "MANUAL_MATCH": {
       "TITLE": "Manual reconciliation",

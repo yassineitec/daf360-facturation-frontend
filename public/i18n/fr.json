@@ -7952,6 +7952,93 @@
           "commentaire": "Commentaire",
           "statutTransaction": "Statut"
         }
+      },
+      "MATCH": {
+        "CONFIDENCE": "Confiance",
+        "CONFIDENCE_TITLE": "Indice de confiance {{value}}/100 — {{band}}",
+        "SCORE": "Score",
+        "BAND": {
+          "HIGH": "élevée",
+          "MEDIUM": "moyenne",
+          "LOW": "faible"
+        },
+        "AMBIGUOUS": "Ambigu",
+        "AMBIGUOUS_TITLE": "Plusieurs factures possibles : à choisir avant de confirmer.",
+        "AMBIGUOUS_BANNER": "Proposition ambiguë : plusieurs factures correspondent presque autant. Aucune n'est présélectionnée — choisissez celle qui correspond avant de confirmer.",
+        "CANDIDATES": "Factures candidates",
+        "CANDIDATES_COUNT": "{{count}} candidate(s)",
+        "CANDIDATES_HINT": "Les 3 meilleures, la proposée en tête ; reste dû au moment de la proposition. Rien n'est coché d'office sur une proposition ambiguë.",
+        "NO_CANDIDATE": "Aucune facture candidate : cherchez la facture avec « Rechercher une autre facture… ».",
+        "PROPOSED_TAG": "Proposée",
+        "AMOUNT_DUE": "Reste dû",
+        "REASONS_FOR": "Pourquoi {{invoice}} ?",
+        "NO_REASONS": "Aucune raison transmise.",
+        "STRATEGY_APPLIED": "Stratégie appliquée",
+        "STRATEGY_DIFFERS": "Proposition faite sous une autre stratégie que celle du relevé (compte modifié depuis l'import).",
+        "SEARCH_OTHER": "Rechercher une autre facture…",
+        "NEVER_AUTO": "Rien n'est rapproché sans votre confirmation : l'encaissement n'est créé qu'au clic sur « Confirmer ».",
+        "DEBIT_HINT": "Débit",
+        "SELECT": {
+          "NOT_OPEN": "Cette ligne a déjà été traitée.",
+          "DEBIT": "Opération au débit : elle ne se rapproche jamais d'une facture client.",
+          "CHOOSE": "Choisissez la facture à rapprocher.",
+          "CHOOSE_AMBIGUOUS": "Proposition ambiguë : choisissez la facture parmi les candidates.",
+          "CURRENCY": "Facture dans une autre devise que l'opération : le rapprochement serait refusé."
+        }
+      },
+      "REFUSAL": {
+        "OTHER_ENTITY": "Facture d'une autre entité",
+        "CURRENCY": "Devise différente de celle de la facture",
+        "DEBIT": "Opération au débit",
+        "ALREADY_PROCESSED": "Ligne déjà traitée",
+        "INVOICE_REQUIRED": "Facture à choisir",
+        "SOURCE_DOCUMENT": "Pièce justificative obligatoire",
+        "ACCOUNT_CURRENCY": "Devise du compte bancaire",
+        "MANUAL_ONLY": "Compte en saisie manuelle",
+        "FOUR_EYES": "Règle des quatre yeux",
+        "FORBIDDEN": "Action non autorisée",
+        "REFRESHED": "La liste des transactions a été actualisée."
+      },
+      "MT103_SOURCE": {
+        "INSTR_ID": "InstrId — référence de l'émetteur (MT103 :20:)",
+        "END_TO_END_ID": "EndToEndId (CAMT.053)",
+        "CREDITOR_REF": "Référence créancier (CAMT.053)",
+        "ACCT_SVCR_REF": "Référence de la banque (AcctSvcrRef)",
+        "OFX_REFNUM": "REFNUM (OFX)",
+        "MANUAL": "Saisie manuelle",
+        "UNKNOWN": "Champ {{code}}"
+      },
+      "TX": {
+        "MT103": "Référence MT103",
+        "MT103_TITLE": "Référence MT103 — source : {{source}}",
+        "UETR": "UETR (SWIFT gpi)",
+        "BANK_REF": "Référence bancaire",
+        "PAYER": "Donneur d'ordre",
+        "REMITTANCE": "Motif du virement",
+        "DESCRIPTION": "Libellé",
+        "TRANSFER": "Virement",
+        "PROPOSAL": "Proposition",
+        "MANUAL": "Saisie manuelle",
+        "ENTERED_BY": "Saisie par",
+        "YOU": "vous",
+        "SOURCE_DOC": "Pièce justificative",
+        "VALIDATED_BY": "Validée par",
+        "VALIDATED_VALUE": "{{name}}, le {{date}}",
+        "FOUR_EYES_HINT": "Vous avez saisi cette opération : sa confirmation revient à un autre Finance Officer (règle des quatre yeux).",
+        "RECEIPT": "Encaissement",
+        "RECEIPT_CREATED": "Encaissement n° {{id}} créé par la confirmation.",
+        "ATTACH": "Joindre la pièce justificative",
+        "ATTACH_TITLE": "Pièce justificative — encaissement n° {{id}}",
+        "ATTACH_HINT": "Le fichier est rangé avec l'encaissement (il y remplace la référence libre) ; la référence saisie reste sur la ligne bancaire et dans l'activité.",
+        "SOURCE_DOC_REMINDER": "Pièce référencée à la saisie : {{ref}}",
+        "EXPAND": "Afficher le détail",
+        "COLLAPSE": "Masquer le détail",
+        "READ_ONLY": "Consultation seule : rapprocher, rejeter ou enregistrer un acompte demande la permission FACT_MANAGE_PAYMENT."
+      },
+      "IMPORT_MATCH": {
+        "NO_ACCOUNT": "Relevé sans compte bancaire",
+        "TOLERANCE": "Tolérance {{value}} du reste dû",
+        "TOLERANCE_TITLE": "Écart de montant admis entre l'opération et le reste dû de la facture : celui du compte, sinon celui de l'entité (0,5 % par défaut)."
       }
     },
     "STATUT": {
@@ -7972,14 +8059,17 @@
         "AMOUNT": "Montant",
         "STATUS": "Statut",
         "PROPOSED_INVOICE": "Facture proposée",
-        "ACTIONS": "Actions"
+        "ACTIONS": "Actions",
+        "PAYER": "Donneur d'ordre · motif"
       },
       "BTN": {
         "CONFIRM": "Confirmer",
         "PARTIAL": "Partiel",
         "REJECT": "Rejeter",
         "MATCH": "Rapprocher",
-        "ACOMPTE": "Acompte"
+        "ACOMPTE": "Acompte",
+        "CHOOSE": "Choisir…",
+        "DOCUMENT": "Pièce"
       }
     },
     "IMPORT": {
@@ -8015,7 +8105,10 @@
       "UNKNOWN_CLIENT": "Client inconnu",
       "CONFIDENCE": "Confiance",
       "CONFIRM_BTN": "Confirmer",
-      "ERROR": "Erreur lors de la confirmation."
+      "ERROR": "Erreur lors de la confirmation.",
+      "TEXT_PLAIN": "Vous allez rapprocher ce virement de {{amount}} ({{date}}) avec la facture {{invoice}} de {{client}}.",
+      "DONE": "Rapprochement confirmé",
+      "DONE_RECEIPT": "Encaissement n° {{id}} créé. Déposez la pièce justificative de la saisie pour l'archiver avec l'encaissement."
     },
     "MANUAL_MATCH": {
       "TITLE": "Rapprochement manuel",

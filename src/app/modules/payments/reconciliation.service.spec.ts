@@ -53,3 +53,94 @@ describe('ReconciliationService.importFile', () => {
     again.flush({});
   });
 });
+
+/** Catalogue des raisons (F.06 phase 3, P3-F1b) : lu une fois, gardé ; un échec est retenté. */
+describe('ReconciliationService.matchReasons (cache)', () => {
+  let service: ReconciliationService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [
+        { provide: HeaderPaysService, useValue: { paysList: signal<string | undefined>('53') } },
+        { provide: ClientService, useValue: { getMyPays: () => of(53) } },
+      ],
+    });
+    service = TestBed.inject(ReconciliationService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const url = (r: { url: string }) => r.url.endsWith('/api/fact/bank-reconciliation/match-reasons');
+
+  it('reads the catalogue once and serves every later caller from the cache', () => {
+    const got: unknown[] = [];
+    service.matchReasons().subscribe(l => got.push(l));
+    service.matchReasons().subscribe(l => got.push(l));
+    const req = http.expectOne(url);
+    expect(req.request.method).toBe('GET');
+    req.flush([{ code: 'AMOUNT_EXACT', labelFr: 'Montant = reste dû', labelEn: 'Amount = remaining due' }]);
+    service.matchReasons().subscribe(l => got.push(l));
+    http.expectNone(url);
+    expect(got).toHaveLength(3);
+    expect((got[2] as { code: string }[])[0].code).toBe('AMOUNT_EXACT');
+  });
+
+  it('answers an empty list on failure and retries on the next call', () => {
+    let first: unknown = null;
+    service.matchReasons().subscribe(l => (first = l));
+    http.expectOne(url).flush('boom', { status: 500, statusText: 'Server Error' });
+    expect(first).toEqual([]);
+
+    let second: unknown = null;
+    service.matchReasons().subscribe(l => (second = l));
+    http.expectOne(url).flush([{ code: 'NO_CANDIDATE', labelFr: 'Aucune facture', labelEn: 'No invoice' }]);
+    expect((second as { code: string }[])[0].code).toBe('NO_CANDIDATE');
+  });
+});
+
+/** Confirmation et saisie manuelle : formes envoyées (F.06 phase 3, P3-F1b). Données fictives. */
+describe('ReconciliationService — confirm and manual entry', () => {
+  let service: ReconciliationService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule],
+      providers: [
+        { provide: HeaderPaysService, useValue: { paysList: signal<string | undefined>('53') } },
+        { provide: ClientService, useValue: { getMyPays: () => of(53) } },
+      ],
+    });
+    service = TestBed.inject(ReconciliationService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('confirms with the chosen invoice and returns the confirmed line (receipt id)', () => {
+    let paymentId: number | null | undefined;
+    service.confirmMatch(7, 502).subscribe(t => (paymentId = t.paymentId));
+    const req = http.expectOne(r => r.url.endsWith('/api/fact/bank-reconciliation/transactions/7/confirm'));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ invoiceId: 502 });
+    req.flush({ id: 7, paymentId: 900 });
+    expect(paymentId).toBe(900);
+  });
+
+  it('sends the account, the source document, the MT103 reference and the payer of a manual entry', () => {
+    service.createManualTransaction({
+      transactionDate: '2026-12-15', amount: 1500, currency: 'EGP', bankAccountId: 4,
+      sourceDocumentRef: 'AVIS-TEST-0001', mt103Reference: 'MT103-TEST-0001', counterpartyName: 'Payeur Test',
+    }).subscribe();
+    const req = http.expectOne(r => r.url.endsWith('/api/fact/bank-reconciliation/transactions/manual'));
+    expect(req.request.params.get('paysId')).toBe('53');
+    expect(req.request.body).toEqual({
+      transactionDate: '2026-12-15', amount: 1500, currency: 'EGP', bankAccountId: 4,
+      sourceDocumentRef: 'AVIS-TEST-0001', mt103Reference: 'MT103-TEST-0001', counterpartyName: 'Payeur Test',
+    });
+    req.flush({ id: 8, importId: 30 });
+  });
+});
