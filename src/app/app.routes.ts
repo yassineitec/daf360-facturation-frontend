@@ -127,8 +127,11 @@ export const routes: Routes = [
         path: 'admin',
         canActivate: [permissionGuard],
         // + FACT_MANAGE_RECOUVREMENT_SETTINGS : l'onglet « Recouvrement » (F.06 WP1F.6).
+        // + FACT_MANAGE_BANK_ACCOUNTS : l'onglet « Comptes bancaires » (F.06 phase 3, WP3.5). Pas
+        //   FACT_VIEW_PAYMENT : il ouvrirait l'administration (Listes, Taux) à tous les lecteurs des
+        //   paiements ; ceux-là lisent les comptes dans le choix du compte à l'import des relevés.
         data: { permissions: ['FACT_SUPER_ADMIN', 'FACT_ADMIN_COST', 'FACT_MANAGE_FX_RATES', 'FACT_ADMIN_ST_MATRIX',
-                              'FACT_MANAGE_RECOUVREMENT_SETTINGS'] },
+                              'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_MANAGE_BANK_ACCOUNTS'] },
         loadChildren: () =>
           import('./modules/admin/admin.routes').then(m => m.ADMIN_ROUTES),
       },

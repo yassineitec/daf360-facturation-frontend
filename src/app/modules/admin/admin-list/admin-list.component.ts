@@ -15,6 +15,9 @@ import { WipEmailTemplatesAdminComponent } from '../wip-email-templates/wip-emai
 import { DocumentTemplatesAdminComponent } from '../document-templates/document-templates-admin.component';
 import { AuditTrailAdminComponent } from '../audit-trail/audit-trail-admin.component';
 import { RecouvrementSettingsAdminComponent } from '../recouvrement-settings/recouvrement-settings-admin.component';
+import { BankAccountsAdminComponent } from '../bank-accounts/bank-accounts-admin.component';
+import { bankAccountsAccess } from '../../payments/bank-accounts/bank-account.logic';
+import { ActivatedRoute } from '@angular/router';
 import { CostConfigComponent } from '../../cost/tabs/cost-config.component';
 import { flagDataUri } from '../../../shared/country-flags';
 import {
@@ -40,7 +43,8 @@ import { TableSort, delegatedSort, searchTableRows, sortTableRows, tableTools, t
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 type AdminTab = 'lists' | 'fx' | 'permissions' | 'document-templates'
               | 'cost-config' | 'reminders' | 'cost-reminders' | 'wip-email-templates'
-              | 'entity-currency' | 'audit' | 'help-faq' | 'st-matrix' | 'recouvrement-settings';
+              | 'entity-currency' | 'audit' | 'help-faq' | 'st-matrix' | 'recouvrement-settings'
+              | 'bank-accounts';
 
 const PAGE_SIZE = 10;
 
@@ -121,7 +125,7 @@ const ADMIN_GUIDE: GuideStep[] = [
     SelectComponent, PaysFlagSelectComponent, PageComponent, PageHeaderComponent,
     FactRolesAdminComponent, ReminderRulesAdminComponent, CostReminderRulesAdminComponent,
     DocumentTemplatesAdminComponent,
-    AuditTrailAdminComponent, RecouvrementSettingsAdminComponent,
+    AuditTrailAdminComponent, RecouvrementSettingsAdminComponent, BankAccountsAdminComponent,
     WipEmailTemplatesAdminComponent,
     CostConfigComponent,
     StMatrixComponent,
@@ -142,6 +146,7 @@ export class AdminListComponent implements OnInit {
   private readonly modal        = inject(ModalService);
   private readonly translate    = inject(TranslateService);
   private readonly userStore    = inject(UserStore);
+  private readonly route        = inject(ActivatedRoute);
 
   @ViewChild('valueFormTpl') valueFormTpl!: TemplateRef<unknown>;
   @ViewChild('entityFormTpl') entityFormTpl!: TemplateRef<unknown>;
@@ -564,6 +569,11 @@ export class AdminListComponent implements OnInit {
     if (this.userStore.hasPermission('FACT_MANAGE_RECOUVREMENT_SETTINGS')) {
       items.push({ id: 'recouvrement-settings', label: t('ADMIN.TABS.RECOUVREMENT_SETTINGS'), icon: 'request_quote' });
     }
+    // Comptes bancaires par entité (F.06 phase 3, WP3.5) : lecture FACT_VIEW_PAYMENT ou
+    // FACT_MANAGE_BANK_ACCOUNTS (onglet en lecture seule sans la seconde), écriture la seconde.
+    if (bankAccountsAccess(code => this.userStore.hasPermission(code)).canRead) {
+      items.push({ id: 'bank-accounts', label: t('ADMIN.TABS.BANK_ACCOUNTS'), icon: 'account_balance' });
+    }
     if (this.userStore.hasPermission('FACT_SUPER_ADMIN')) {
       items.push({ id: 'permissions',         label: t('ADMIN.TABS.PERMISSIONS'),         icon: 'admin_panel_settings' });
       items.push({ id: 'document-templates',  label: t('ADMIN.TABS.DOCUMENT_TEMPLATES'),  icon: 'description' });
@@ -891,6 +901,12 @@ export class AdminListComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // Lien direct vers un onglet (`?tab=bank-accounts` depuis le rapprochement bancaire) : seulement
+    // un onglet que les droits affichent, sinon l'onglet mémorisé reste.
+    const askedTab = this.route.snapshot.queryParamMap.get('tab');
+    if (askedTab && askedTab !== this.activeTab() && this.mainTabs().some(t => t.id === askedTab)) {
+      this.onTabChange(askedTab);
+    }
     this.isLoading.set(true);
     forkJoin({
       myPays:     this.clientSvc.getMyPays(),

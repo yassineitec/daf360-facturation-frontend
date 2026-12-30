@@ -261,6 +261,13 @@
       </div>
     }
 
+    <!-- ── COMPTES BANCAIRES TAB (par entité, stratégie de rapprochement — F.06 phase 3, WP3.5) ── -->
+    @if (activeTab() === 'bank-accounts') {
+      <div class="tab-content" data-guide="admin-panel">
+        <app-bank-accounts-admin />
+      </div>
+    }
+
     <!-- ── RELANCES FOURNISSEURS TAB (échéancier de paiement fournisseur configurable) ── -->
     @if (activeTab() === 'cost-reminders') {
       <div class="tab-content" data-guide="admin-panel">
