@@ -46,6 +46,35 @@ export function stepLabel(row: Pick<DunningQueueRow, 'stepCode' | 'stepLabelFr' 
   return (en ? row.stepLabelEn || row.stepLabelFr : row.stepLabelFr || row.stepLabelEn) || row.stepCode;
 }
 
+/** Libellés de palier connus par code (tirés des événements ou des règles que l'écran a déjà lus). */
+export type StepLabels = Record<string, Pick<DunningQueueRow, 'stepLabelFr' | 'stepLabelEn'>>;
+
+/** Les libellés portés par des lignes / événements, indexés par code (le premier vu l'emporte). */
+export function stepLabelsFrom(rows: readonly Pick<DunningQueueRow, 'stepCode' | 'stepLabelFr' | 'stepLabelEn'>[]): StepLabels {
+  const out: StepLabels = {};
+  for (const r of rows) {
+    if (r.stepCode && !out[r.stepCode] && (r.stepLabelFr || r.stepLabelEn)) {
+      out[r.stepCode] = { stepLabelFr: r.stepLabelFr, stepLabelEn: r.stepLabelEn };
+    }
+  }
+  return out;
+}
+
+/**
+ * Libellé d'un code de palier seul (plan de paiement, demande de saut d'étape) : le libellé connu
+ * dans la langue de l'écran, sinon le code rendu lisible (`LETTRE_FORMELLE` → « Lettre formelle »).
+ */
+export function stepCodeLabel(code: string | null | undefined, labels: StepLabels, lang: string | null | undefined): string {
+  const c = (code ?? '').trim();
+  if (!c) return '—';
+  const known = labels[c];
+  if (known && (known.stepLabelFr || known.stepLabelEn)) {
+    return stepLabel({ stepCode: c, stepLabelFr: known.stepLabelFr, stepLabelEn: known.stepLabelEn }, lang);
+  }
+  const words = c.replace(/_+/g, ' ').trim().toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /**
  * Libellé d'un code de tranche, comme `AgingBuckets.label` côté serveur :
  * `NOT_DUE` → « Non échue » ; `1-30` → « 1 à 30 j » ; `361+` → « Plus de 360 j ».

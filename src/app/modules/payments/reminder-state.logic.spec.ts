@@ -55,6 +55,15 @@ describe('remindersSummary', () => {
   it('maps every summary to an i18n key; only "suspended" uses the suspended label', () => {
     expect(REMINDERS_SUMMARY_KEY.suspended).toBe('PAYMENTS.DETAIL.REMINDERS.SUSPENDED');
     expect(REMINDERS_SUMMARY_KEY.queue).toBe('RECOUVREMENT.REMINDER_STATE.SUMMARY_QUEUE');
-    expect(new Set(Object.values(REMINDERS_SUMMARY_KEY)).size).toBe(4);
+    expect(REMINDERS_SUMMARY_KEY.plan).toBe('RECOUVREMENT.PLAN.SUMMARY_SUSPENDED');
+    expect(new Set(Object.values(REMINDERS_SUMMARY_KEY)).size).toBe(5);
+  });
+
+  // F.06 phase 2 (WP2F.3) : un plan ACTIVE suspend la relance, quelles que soient les lignes.
+  it('an active payment plan wins over pending, suspended and queue rows', () => {
+    expect(remindersSummary([r({})], { planActive: true })).toBe('plan');
+    expect(remindersSummary([r({ isSuspended: true })], { planActive: true })).toBe('plan');
+    expect(remindersSummary([], { planActive: true })).toBe('plan');
+    expect(remindersSummary([r({})], { planActive: false })).toBe('active');
   });
 });

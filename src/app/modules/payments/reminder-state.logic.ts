@@ -61,12 +61,18 @@ export const HANDLED_STATE_VIEW: Record<'proposal' | 'stepPassed', { labelKey: s
  * - `queue`     : sinon, les lignes non envoyées ont été prises en charge par la file de relance
  *                 (`PROPOSAL_CREATED` / `STEP_PASSED`) — ni actives ni suspendues ;
  * - `none`      : rien à venir (liste vide, ou tout a été envoyé par l'ancien circuit).
+ *
+ * F.06 phase 2 (WP2F.3) : un plan de paiement ACTIVE prime sur tout le reste (`plan`) — le serveur ne
+ * propose plus aucune relance pour la facture tant que le plan est honoré, même si des lignes de
+ * l'échéancier restent « à venir » (elles ne sont pas réécrites).
  */
-export type RemindersSummary = 'active' | 'suspended' | 'queue' | 'none';
+export type RemindersSummary = 'plan' | 'active' | 'suspended' | 'queue' | 'none';
 
 export function remindersSummary(
   rows: readonly Pick<ReminderDto, 'isSent' | 'isSuspended' | 'handledBy'>[],
+  options: { planActive?: boolean } = {},
 ): RemindersSummary {
+  if (options.planActive) return 'plan';
   const states = rows.map(reminderRowState);
   if (states.includes('pending'))   return 'active';
   if (states.includes('suspended')) return 'suspended';
@@ -76,6 +82,7 @@ export function remindersSummary(
 
 /** Clé i18n du résumé (« Actives », « Suspendues », « Gérées par la file de relance », …). */
 export const REMINDERS_SUMMARY_KEY: Record<RemindersSummary, string> = {
+  plan:      'RECOUVREMENT.PLAN.SUMMARY_SUSPENDED',
   active:    'PAYMENTS.DETAIL.REMINDERS.ACTIVE',
   suspended: 'PAYMENTS.DETAIL.REMINDERS.SUSPENDED',
   queue:     'RECOUVREMENT.REMINDER_STATE.SUMMARY_QUEUE',

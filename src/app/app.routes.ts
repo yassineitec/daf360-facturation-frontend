@@ -77,11 +77,12 @@ export const routes: Routes = [
         // + la boîte d'approbation (F.06 WP1F.4) : approbateurs contentieux RH / CD et perte.
         // + la file de validation des encaissements (F.06 WP1F.3) : Finance Manager.
         // + les provisions (F.06 phase 2, WP2F.2) : lecture de `ProvisionController.READ`.
+        // + les plans de paiement (WP2F.3) : FACT_MANAGE_PAYMENT_PLAN.
         data: { permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE',
                               'FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
                               'FACT_VALIDATE_MANUAL_RECEIPT',
                               'FACT_REVIEW_PROVISION', 'FACT_VIEW_RECOUVREMENT_KPI', 'FACT_EXPORT_ACCOUNTING',
-                              'FACT_MANAGE_RECOUVREMENT_SETTINGS'] },
+                              'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_MANAGE_PAYMENT_PLAN'] },
         loadChildren: () =>
           import('./modules/payments/payments.routes').then(m => m.PAYMENTS_ROUTES),
       },

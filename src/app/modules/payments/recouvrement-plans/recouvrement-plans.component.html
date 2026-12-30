@@ -1,0 +1,85 @@
+<!-- Plans de paiement des entités (F.06 phase 2, WP2F.3) — lecture seule, même habillage que la file
+     de relance : daf-page, en-tête, puces de statut, recherche, tableau de la lib. -->
+<daf-page [loading]="firstLoad()" [loadingLabel]="'RECOUVREMENT.PLANS_LIST.LOADING' | translate">
+
+  <daf-page-header
+    [title]="'RECOUVREMENT.PLANS_LIST.TITLE' | translate"
+    [subtitle]="'RECOUVREMENT.PLANS_LIST.SUBTITLE' | translate">
+    <ng-container pageActions>
+      <daf-button
+        [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.REFRESH' | translate,
+                     iconStart: 'refresh', loading: loading() }"
+        (onClick)="load()" />
+    </ng-container>
+  </daf-page-header>
+
+  <section class="flex flex-wrap items-center gap-2" [attr.aria-label]="'RECOUVREMENT.PLANS_LIST.FILTER' | translate">
+    <button type="button"
+            class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-label-md transition-colors cursor-pointer"
+            [class]="!filter() ? 'border-teal bg-teal/10 text-teal font-semibold' : 'border-surface-container bg-white text-on-surface-variant hover:bg-surface-container/60'"
+            [attr.aria-pressed]="!filter()"
+            (click)="filter.set('')">
+      {{ 'RECOUVREMENT.PLANS_LIST.ALL' | translate }}
+      <span class="rounded-full bg-surface-container px-2 text-[12px] font-bold">{{ plans().length }}</span>
+    </button>
+    @for (chip of chips(); track chip.code) {
+      <button type="button"
+              class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-label-md transition-colors cursor-pointer"
+              [class]="filter() === chip.code ? 'border-teal bg-teal/10 text-teal font-semibold' : 'border-surface-container bg-white text-on-surface-variant hover:bg-surface-container/60'"
+              [attr.aria-pressed]="filter() === chip.code"
+              (click)="toggleFilter(chip.code)">
+        {{ chip.label }}
+        <span class="rounded-full bg-surface-container px-2 text-[12px] font-bold">{{ chip.count }}</span>
+      </button>
+    }
+  </section>
+
+  <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.PLANS_LIST.HINT' | translate }}</p>
+
+  <daf-search-toolbar
+    [placeholder]="'RECOUVREMENT.PLANS_LIST.SEARCH_PH' | translate"
+    [value]="search()"
+    [debounce]="200"
+    (valueChange)="search.set($event)"
+    [table]="table" />
+
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  <daf-data-table #table
+    [columns]="columns()"
+    [rows]="filteredRows()"
+    [config]="tableConfig()">
+
+    <ng-template dafCell="invoice" let-row>
+      @if (canOpenDetail()) {
+        <a href="" class="font-semibold text-teal hover:underline"
+           (click)="$event.preventDefault(); openInvoice(row['_invoiceId'])">{{ row['invoice'] }}</a>
+      } @else {
+        <span class="font-semibold">{{ row['invoice'] }}</span>
+      }
+    </ng-template>
+
+    <ng-template dafCell="status" let-row>
+      <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="row['_statusChip']">
+        <span class="material-symbols-outlined text-[14px]">{{ row['_statusIcon'] }}</span>
+        {{ row['_statusLabel'] }}
+      </span>
+    </ng-template>
+
+    <ng-template dafCell="next" let-row>
+      @if (row['_next']) {
+        <span [class]="row['_nextChip'] ? 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ' + row['_nextChip'] : ''">
+          {{ row['_next'] }}
+        </span>
+      } @else {
+        <span class="text-on-surface-variant">—</span>
+      }
+    </ng-template>
+  </daf-data-table>
+
+</daf-page>

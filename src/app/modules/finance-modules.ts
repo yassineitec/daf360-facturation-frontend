@@ -189,6 +189,15 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
         permissions: ['FACT_REVIEW_PROVISION', 'FACT_VIEW_RECOUVREMENT_KPI', 'FACT_APPROVE_CONTENTIOUS_CD',
                       'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_EXPORT_ACCOUNTING'],
       },
+      // F.06 phase 2, WP2F.3 — identiques à PLAN_READ_PERMISSIONS (payment-plan.logic.ts).
+      {
+        id: 'recouvrement-plans',
+        route: 'recouvrement/plans',
+        icon: 'event_repeat',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_PLANS',
+        permissions: ['FACT_VIEW_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE', 'FACT_MANAGE_PAYMENT_PLAN'],
+      },
     ],
   },
   {

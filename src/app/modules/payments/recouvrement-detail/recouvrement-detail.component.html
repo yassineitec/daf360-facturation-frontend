@@ -20,6 +20,21 @@
     </div>
   }
 
+  <!-- F.06 phase 2 (WP2F.3) — un plan de paiement ACTIVE suspend la relance de la facture. -->
+  @if (planSuspended()) {
+    <div class="flex items-start gap-3 rounded-xl bg-info/10 px-4 py-3 text-body-sm text-on-surface" role="status">
+      <span class="material-symbols-outlined text-headline-md text-info">event_repeat</span>
+      <div class="flex flex-col gap-1">
+        <span class="font-bold">{{ 'RECOUVREMENT.PLAN.BANNER_TITLE' | translate }}</span>
+        <span>{{ 'RECOUVREMENT.PLAN.BANNER_TEXT' | translate: { days: activePlan()?.graceDays ?? 0 } }}</span>
+        @if (activeTab() !== 'plan') {
+          <a href="" class="w-fit font-semibold text-teal hover:underline"
+             (click)="$event.preventDefault(); activeTab.set('plan')">{{ 'RECOUVREMENT.PLAN.SEE_PLAN' | translate }}</a>
+        }
+      </div>
+    </div>
+  }
+
   <!-- F.06 WP1F.2 — mode réduit : la fiche facture est refusée (403) à ce profil (file de relance
        seule). Restent le dossier de contentieux / perte et ses demandes. -->
   @if (invoiceForbidden()) {
@@ -36,6 +51,10 @@
       </div>
       <ng-container *ngTemplateOutlet="caseActions" />
       <ng-container *ngTemplateOutlet="approvalsPanel" />
+      @if (!plans().forbidden) {
+        <h3 class="mt-2 text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PLAN.TAB' | translate }}</h3>
+        <ng-container *ngTemplateOutlet="planPanel" />
+      }
       @if (!dunningEvents().forbidden) {
         <h3 class="mt-2 text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.TIMELINE.TITLE' | translate }}</h3>
         <ng-container *ngTemplateOutlet="timelinePanel" />
@@ -236,6 +255,12 @@
 
           <!-- ── Échéancier de relances ───────────────────────────────── -->
           @if (activeTab() === 'reminders') {
+            @if (planSuspended()) {
+              <p class="flex items-start gap-2 rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">
+                <span class="material-symbols-outlined text-base text-info">event_repeat</span>
+                <span>{{ 'RECOUVREMENT.PLAN.REMINDERS_HINT' | translate }}</span>
+              </p>
+            }
             <daf-search-toolbar
               [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
               [value]="reminderSearch()" [debounce]="200"
@@ -408,6 +433,11 @@
                 }
               </div>
             }
+          }
+
+          <!-- ── Plan de paiement (F.06 phase 2, WP2F.3) ─────────────── -->
+          @if (activeTab() === 'plan') {
+            <ng-container *ngTemplateOutlet="planPanel" />
           }
 
           <!-- ── Chronologie de relance (F.06) ────────────────────────── -->
@@ -804,6 +834,271 @@
       <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
         <span class="material-symbols-outlined text-base">error</span>
         {{ formError() }}
+      </div>
+    }
+  </div>
+</ng-template>
+
+<!-- ══ Panneau « Plan de paiement » (F.06 phase 2, WP2F.3) : création (FACT_MANAGE_PAYMENT_PLAN), plan
+     actif avec ses échéances et l'affectation des encaissements, puis l'historique des plans. ══ -->
+<ng-template #planPanel>
+  <div class="flex flex-col gap-4">
+    @if (plans().forbidden) {
+      <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+        {{ 'RECOUVREMENT.CASE.FORBIDDEN_SECTION' | translate }}
+      </p>
+    } @else if (plans().failed) {
+      <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ 'RECOUVREMENT.CASE.LOAD_SECTION_ERROR' | translate }}</p>
+    } @else {
+      @if (planActions().canCreate && !planEditorOpen()) {
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-container/60 px-4 py-3">
+          <p class="text-body-sm text-on-surface-variant" style="flex:1 1 260px">{{ 'RECOUVREMENT.PLAN.CREATE_HINT' | translate }}</p>
+          <daf-button
+            [options]="{ variant: 'primary', size: 'sm', iconStart: 'add', label: 'RECOUVREMENT.PLAN.CREATE' | translate }"
+            (onClick)="openPlanEditor()" />
+        </div>
+      }
+
+      @if (planEditorOpen()) {
+        <ng-container *ngTemplateOutlet="planEditor" />
+      }
+
+      @if (activePlanView(); as p) {
+        <ng-container *ngTemplateOutlet="planCard; context: { $implicit: p }" />
+      } @else if (!planEditorOpen() && !planViews().length) {
+        <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
+          {{ 'RECOUVREMENT.PLAN.EMPTY' | translate }}
+        </p>
+      }
+
+      @if (pastPlanViews().length) {
+        <h3 class="mt-2 text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PLAN.HISTORY' | translate }}</h3>
+        @for (p of pastPlanViews(); track p.id) {
+          <ng-container *ngTemplateOutlet="planCard; context: { $implicit: p }" />
+        }
+      }
+    }
+  </div>
+</ng-template>
+
+<!-- ══ Un plan : statut, montants, échéances (statut et part affectée), délai de grâce, fin et reprise. ══ -->
+<ng-template #planCard let-p>
+  <daf-section-card>
+    <div class="flex flex-col gap-4 p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="p.statusChip">
+            <span class="material-symbols-outlined text-[14px]">{{ p.statusIcon }}</span>
+            {{ p.statusKey ? (p.statusKey | translate) : p.status }}
+          </span>
+          <span class="text-[12px] text-on-surface-variant">{{ p.progress }}</span>
+        </div>
+        <span class="text-[12px] text-on-surface-variant">{{ p.created }}</span>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:1.5rem">
+        <div class="flex flex-col gap-1">
+          <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.TOTAL' | translate }}</p>
+          <p class="text-title-sm font-extrabold text-on-surface">{{ p.total }}</p>
+        </div>
+        <div class="flex flex-col gap-1">
+          <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.ALLOCATED' | translate }}</p>
+          <p class="text-title-sm font-extrabold text-teal">{{ p.allocated }}</p>
+        </div>
+        <div class="flex flex-col gap-1">
+          <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.REMAINING' | translate }}</p>
+          <p class="text-title-sm font-extrabold text-warning">{{ p.remaining }}</p>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto">
+        <table class="w-full text-body-md">
+          <thead>
+            <tr class="text-left text-[11px] uppercase tracking-widest text-on-surface-variant">
+              <th class="py-2 pr-3">#</th>
+              <th class="py-2 pr-3">{{ 'RECOUVREMENT.PLAN.COL_DUE' | translate }}</th>
+              <th class="py-2 pr-3" style="text-align:right">{{ 'RECOUVREMENT.PLAN.COL_AMOUNT' | translate }}</th>
+              <th class="py-2 pr-3" style="text-align:right">{{ 'RECOUVREMENT.PLAN.COL_PAID' | translate }}</th>
+              <th class="py-2 pr-3">{{ 'RECOUVREMENT.PLAN.COL_STATUS' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (i of p.instalments; track i.id) {
+              <tr class="border-t border-outline-variant/30">
+                <td class="py-2 pr-3 font-semibold text-on-surface-variant">{{ i.seq }}</td>
+                <td class="py-2 pr-3">{{ i.due }}</td>
+                <td class="py-2 pr-3 font-bold" style="text-align:right">{{ i.amount }}</td>
+                <td class="py-2 pr-3" style="text-align:right">{{ i.paid || '—' }}</td>
+                <td class="py-2 pr-3">
+                  <div class="flex flex-col items-start gap-0.5">
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="i.chip">
+                      <span class="material-symbols-outlined text-[13px]">{{ i.icon }}</span>
+                      {{ i.statusKey | translate }}
+                    </span>
+                    @if (i.when) { <span class="text-[11px] text-on-surface-variant">{{ i.when }}</span> }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex flex-col gap-1 text-body-sm text-on-surface">
+        @if (p.active) {
+          <span>{{ 'RECOUVREMENT.PLAN.GRACE' | translate: { days: p.graceDays } }}</span>
+          @if (p.step) {
+            <span class="text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.STEP_AT_CREATION' | translate: { step: p.step } }}</span>
+          }
+        }
+        @if (p.ended) { <span class="font-semibold">{{ p.ended }}</span> }
+        @if (p.cancelReason) {
+          <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ p.cancelReason }} »</span>
+        }
+        @if (p.resumed) { <span class="text-on-surface-variant">{{ p.resumed }}</span> }
+        @if (p.notes) {
+          <span class="whitespace-pre-line text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.NOTES_LABEL' | translate }} {{ p.notes }}</span>
+        }
+      </div>
+
+      @if (p.active) {
+        <!-- Les paiements ne se « cochent » pas ici : un encaissement enregistré (puis validé) est
+             affecté par le serveur aux échéances, dans l'ordre. -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 pt-3">
+          <p class="text-[12px] text-on-surface-variant" style="flex:1 1 260px">{{ 'RECOUVREMENT.PLAN.ALLOCATION_HINT' | translate }}</p>
+          <div class="flex flex-wrap gap-2">
+            @if (canRecordPayment()) {
+              <daf-button
+                [options]="{ variant: 'secondary', size: 'sm', iconStart: 'payments',
+                             label: 'PAYMENTS.DETAIL.ACTIONS.RECORD_PAYMENT' | translate }"
+                (onClick)="openPaymentModal()" />
+            }
+            @if (planActions().canCancel) {
+              <daf-button
+                [options]="{ variant: 'danger', size: 'sm', iconStart: 'block', disabled: planBusy(),
+                             label: 'RECOUVREMENT.PLAN.CANCEL' | translate }"
+                (onClick)="openPlanCancel(p.raw)" />
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </daf-section-card>
+</ng-template>
+
+<!-- ══ Éditeur d'un plan : échéances (date, montant), total courant contre le reste dû, note. ══ -->
+<ng-template #planEditor>
+  <daf-section-card>
+    <div class="flex flex-col gap-4 p-5">
+      <div class="flex flex-col gap-1">
+        <h3 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PLAN.EDITOR_TITLE' | translate }}</h3>
+        <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.EDITOR_HINT' | translate: { max: maxInstalments } }}</p>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        @for (row of planRows(); track $index) {
+          <div class="flex flex-wrap items-end gap-2">
+            <span class="mb-3 text-body-sm font-bold text-on-surface-variant" style="flex:0 0 2rem">{{ $index + 1 }}</span>
+            <div style="flex:1 1 170px; max-width:220px">
+              <daf-form-field
+                [options]="{ type: 'date', fullWidth: true, required: true,
+                             label: ('RECOUVREMENT.PLAN.COL_DUE' | translate),
+                             error: planFieldError($index, 'dueDate') }"
+                [value]="row.dueDate"
+                (valueChange)="setPlanRow($index, 'dueDate', $event)" />
+            </div>
+            <div style="flex:1 1 170px; max-width:240px">
+              <daf-form-field
+                [options]="{ type: 'number', fullWidth: true, required: true, align: 'end', suffixText: planCurrency() ?? '',
+                             label: ('RECOUVREMENT.PLAN.COL_AMOUNT' | translate),
+                             error: planFieldError($index, 'amount') }"
+                [value]="row.amount"
+                (valueChange)="setPlanRow($index, 'amount', $event)" />
+            </div>
+            <button type="button"
+                    class="mb-2 inline-flex items-center rounded-full p-1 text-on-surface-variant hover:bg-danger/10 hover:text-danger"
+                    [attr.aria-label]="'RECOUVREMENT.PLAN.REMOVE_ROW' | translate"
+                    [title]="'RECOUVREMENT.PLAN.REMOVE_ROW' | translate"
+                    [disabled]="planRows().length <= 1"
+                    (click)="removePlanRow($index)">
+              <span class="material-symbols-outlined text-[18px]">close</span>
+            </button>
+          </div>
+        }
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', iconStart: 'add', disabled: planRows().length >= maxInstalments,
+                       label: 'RECOUVREMENT.PLAN.ADD_ROW' | translate }"
+          (onClick)="addPlanRow()" />
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', iconStart: 'splitscreen',
+                       label: ('RECOUVREMENT.PLAN.SPLIT' | translate: { n: planRows().length }) }"
+          (onClick)="splitPlanEvenly()" />
+      </div>
+
+      <!-- Total courant contre le reste dû, à l'arrondi de la devise (TND 3 décimales, les autres 2). -->
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm">
+        <span>{{ 'RECOUVREMENT.PLAN.DUE' | translate }} <b>{{ planTotals().due }}</b></span>
+        <span>{{ 'RECOUVREMENT.PLAN.RUNNING_TOTAL' | translate }} <b>{{ planTotals().total }}</b></span>
+        @if (planTotals().balanced) {
+          <span class="inline-flex items-center gap-1 rounded-full bg-teal/10 px-2 py-0.5 text-[11px] font-bold text-teal">
+            <span class="material-symbols-outlined text-[14px]">check_circle</span>
+            {{ 'RECOUVREMENT.PLAN.BALANCED' | translate }}
+          </span>
+        } @else {
+          <span class="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-bold text-warning">
+            <span class="material-symbols-outlined text-[14px]">warning</span>
+            {{ (planTotals().over ? 'RECOUVREMENT.PLAN.OVER' : 'RECOUVREMENT.PLAN.UNDER') | translate: { amount: planTotals().difference } }}
+          </span>
+        }
+      </div>
+
+      @if (planCheck().errorKey && planCheck().index == null && planCheck().errorKey !== 'RECOUVREMENT.PLAN.ERRORS.TOTAL_MISMATCH') {
+        <p class="text-body-sm text-warning" role="status">{{ planCheck().errorKey! | translate: { max: maxInstalments } }}</p>
+      }
+
+      <daf-form-field
+        [options]="{ type: 'textarea', fullWidth: true, rows: 2, maxLength: 2000,
+                     label: ('RECOUVREMENT.PLAN.NOTES' | translate), placeholder: ('PAYMENTS.COMMON.OPTIONAL' | translate) }"
+        [value]="planNotes()"
+        (valueChange)="planNotes.set($any($event) ?? ''); planError.set(null)" />
+
+      @if (planError()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-base">error</span>
+          {{ planError() }}
+        </div>
+      }
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <daf-button
+          [options]="{ variant: 'ghost', size: 'sm', disabled: planBusy(), label: 'PAYMENTS.COMMON.CANCEL' | translate }"
+          (onClick)="planEditorOpen.set(false)" />
+        <daf-button
+          [options]="{ variant: 'primary', size: 'sm', iconStart: 'save', loading: planBusy(),
+                       disabled: planBusy() || !!planCheck().errorKey,
+                       label: 'RECOUVREMENT.PLAN.SAVE' | translate }"
+          (onClick)="submitPlan()" />
+      </div>
+    </div>
+  </daf-section-card>
+</ng-template>
+
+<!-- ══ Modale d'annulation d'un plan : motif obligatoire ; la relance reprend au palier courant. ══ -->
+<ng-template #planCancelTpl>
+  <div class="flex flex-col gap-4">
+    <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.PLAN.CANCEL_TEXT' | translate }}</p>
+    <daf-form-field
+      [options]="{ type: 'textarea', fullWidth: true, rows: 4, maxLength: textMax, required: true,
+                   label: ('RECOUVREMENT.PLAN.CANCEL_REASON' | translate) }"
+      [value]="planCancelReason()"
+      (valueChange)="planCancelReason.set($any($event) ?? ''); planCancelError.set(null)" />
+    @if (planCancelError()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-base">error</span>
+        {{ planCancelError() }}
       </div>
     }
   </div>

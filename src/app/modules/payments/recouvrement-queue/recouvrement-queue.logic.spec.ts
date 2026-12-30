@@ -1,6 +1,6 @@
 import {
   agingBucketLabel, agingBucketRank, canSend, decrementCount, isContentiousStep,
-  mailModeBannerKey, sendOutcomeKind, stepLabel, stepRank, withoutEvent,
+  mailModeBannerKey, sendOutcomeKind, stepCodeLabel, stepLabel, stepLabelsFrom, stepRank, withoutEvent,
 } from './recouvrement-queue.logic';
 
 describe('recouvrement queue logic', () => {
@@ -69,5 +69,25 @@ describe('recouvrement queue logic', () => {
     expect(decrementCount({ J_PLUS_7: 2, J_PLUS_30: 0 }, 'J_PLUS_7')).toEqual({ J_PLUS_7: 1, J_PLUS_30: 0 });
     expect(decrementCount({ J_PLUS_30: 0 }, 'J_PLUS_30')).toEqual({ J_PLUS_30: 0 });
     expect(decrementCount({}, 'X')).toEqual({});
+  });
+});
+
+/** F.06 phase 2 : libellé d'un code de palier seul (plan de paiement, saut d'étape). */
+describe('step code labels', () => {
+  const labels = stepLabelsFrom([
+    { stepCode: 'LETTRE_FORMELLE', stepLabelFr: 'Lettre formelle', stepLabelEn: 'Formal letter' },
+    { stepCode: 'LETTRE_FORMELLE', stepLabelFr: 'Autre libellé', stepLabelEn: null },
+    { stepCode: 'SANS_LIBELLE', stepLabelFr: null, stepLabelEn: null },
+  ]);
+
+  it('stepLabelsFrom keeps the first labelled row per code', () => {
+    expect(labels).toEqual({ LETTRE_FORMELLE: { stepLabelFr: 'Lettre formelle', stepLabelEn: 'Formal letter' } });
+  });
+
+  it('stepCodeLabel: known label in the screen language, else the readable code', () => {
+    expect(stepCodeLabel('LETTRE_FORMELLE', labels, 'fr')).toBe('Lettre formelle');
+    expect(stepCodeLabel('LETTRE_FORMELLE', labels, 'en')).toBe('Formal letter');
+    expect(stepCodeLabel('APPEL_DIRECT', labels, 'fr')).toBe('Appel direct');
+    expect(stepCodeLabel(null, labels, 'fr')).toBe('—');
   });
 });

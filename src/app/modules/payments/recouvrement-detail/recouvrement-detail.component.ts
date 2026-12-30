@@ -57,7 +57,15 @@ import {
   receivableLabelKey, remainingDue, round3,
 } from '../recouvrement-approvals/recouvrement-case.logic';
 import type { ApprovalStep } from '../recouvrement-approvals/recouvrement-case.logic';
-import { agingBucketLabel } from '../recouvrement-queue/recouvrement-queue.logic';
+import { agingBucketLabel, stepCodeLabel, stepLabelsFrom } from '../recouvrement-queue/recouvrement-queue.logic';
+import { PaymentPlanService } from '../recouvrement-plans/payment-plan.service';
+import type { PaymentPlanDto } from '../recouvrement-plans/payment-plan.model';
+import {
+  MAX_INSTALMENTS, activePlan, addMonthsIso, cancelReasonError, checkPlanDraft, instalmentErrorField,
+  instalmentStatusView, isoOfDate, nextInstalment, paidCount, planActions, planNotesError, planStatusView, splitEvenly,
+} from '../recouvrement-plans/payment-plan.logic';
+import type { InstalmentDraft } from '../recouvrement-plans/payment-plan.logic';
+import { formatNativeAmount } from '../recouvrement-format';
 import { ReceiptService } from '../recouvrement-receipts/receipt.service';
 import {
   channelDetailParts, channelLabelKey, countedPayments, receiptStatusBadge, sumCountedPayments,
@@ -180,6 +188,8 @@ export class RecouvrementDetailComponent implements OnInit {
   readonly receivable = signal<SectionResult<ReceivableSummaryDto | null>>(emptySection(null));
   /** Chronologie de relance (`…/dunning-events`), la plus récente d'abord. */
   readonly dunningEvents = signal<SectionResult<DunningEventHistoryDto[]>>(emptySection([]));
+  /** Plans de paiement de la facture (F.06 phase 2, WP2F.3), le plus récent d'abord. */
+  readonly plans = signal<SectionResult<PaymentPlanDto[]>>(emptySection([]));
   /** Événements dont le courriel envoyé est déplié. */
   readonly openMails = signal<ReadonlySet<number>>(new Set());
   /** Bornes d'ancienneté de l'entité ; `null` tant qu'inconnues ou si `/settings` est refusé. */
@@ -472,7 +482,7 @@ export class RecouvrementDetailComponent implements OnInit {
       { label: 'PAYMENTS.DETAIL.INFO.CURRENCY',   value: inv.devise },
       {
         label: 'PAYMENTS.DETAIL.INFO.REMINDERS_STATE',
-        value: this.translate.instant(REMINDERS_SUMMARY_KEY[remindersSummary(this.reminders())]),
+        value: this.translate.instant(REMINDERS_SUMMARY_KEY[remindersSummary(this.reminders(), { planActive: this.planSuspended() })]),
       },
       {
         label: 'PAYMENTS.DETAIL.INFO.LAST_SENT',
@@ -575,6 +585,9 @@ export class RecouvrementDetailComponent implements OnInit {
       // rendu, donc le libellé ne se décale pas quand les listes arrivent.
       { id: 'reminders', label: this.translate.instant('PAYMENTS.DETAIL.TABS.REMINDERS'), count: this.reminders().length || null },
       { id: 'payments',  label: this.translate.instant('PAYMENTS.DETAIL.TABS.PAYMENTS'),  count: this.payments().length  || null },
+      // F.06 phase 2 (WP2F.3) : plan de paiement — échéances, affectation des encaissements, historique.
+      { id: 'plan',      label: this.translate.instant('RECOUVREMENT.PLAN.TAB'),
+        count: this.plans().data.length || null },
       // F.06 : la chronologie de relance — propositions, envois, actions consignées, qui et quand.
       { id: 'dunning',   label: this.translate.instant('RECOUVREMENT.TIMELINE.TAB'),
         count: this.dunningEvents().data.length || null },
@@ -725,6 +738,235 @@ export class RecouvrementDetailComponent implements OnInit {
     return id === this.me()
       ? this.translate.instant('RECOUVREMENT.CASE.YOU')
       : this.translate.instant('RECOUVREMENT.CASE.USER_ID', { id });
+  }
+
+  // ── Plan de paiement (F.06 phase 2, WP2F.3) ──────────────────────────────
+
+  private readonly planSvc = inject(PaymentPlanService);
+
+  /** Le plan ACTIVE : tant qu'il est honoré, le serveur ne propose aucune relance pour la facture. */
+  readonly activePlan    = computed(() => activePlan(this.plans().data));
+  readonly planSuspended = computed(() => this.activePlan() != null);
+
+  /** Devise du plan : celle de la créance (serveur), sinon celle de la facture. */
+  readonly planCurrency = computed(() => this.receivable().data?.currency ?? this.invoice()?.devise ?? null);
+
+  /** Créer / annuler un plan : FACT_MANAGE_PAYMENT_PLAN, et l'état de la créance le permet. */
+  readonly planActions = computed(() => {
+    this.userStore.permissions();
+    return planActions({
+      plans: this.plans().data, receivableStatus: this.receivableStatus(), amountDue: this.amountDue(),
+      has: c => this.userStore.hasPermission(c),
+    });
+  });
+
+  /**
+   * « Enregistrer un encaissement » depuis le plan : le geste existant de la carte (FACT_MANAGE_INVOICING).
+   * Le serveur affecte ensuite lui-même l'encaissement VALIDÉ aux échéances, dans l'ordre.
+   */
+  readonly canRecordPayment = computed(() => {
+    this.userStore.permissions();
+    return !!this.invoice() && this.userStore.hasPermission('FACT_MANAGE_INVOICING') && this.outstanding() > 0;
+  });
+
+  /** Libellés des paliers connus par la chronologie (le plan ne porte que les codes). */
+  private readonly stepLabels = computed(() => stepLabelsFrom(this.dunningEvents().data));
+
+  readonly planViews = computed(() => {
+    const lang = this.translate.currentLang();
+    const t = (k: string, p?: Record<string, unknown>) => this.translate.instant(k, p);
+    const labels = this.stepLabels();
+    return this.plans().data.map(p => {
+      const status = planStatusView(p.status);
+      const currency = p.currency ?? this.planCurrency();
+      const fmt = (n: number | null | undefined) => formatNativeAmount(n, currency, lang);
+      const instalments = [...(p.instalments ?? [])].sort((a, b) => a.seq - b.seq);
+      return {
+        id:         p.id,
+        raw:        p,
+        active:     (p.status ?? '').toUpperCase() === 'ACTIVE',
+        status:     p.status,
+        statusKey:  status.key,
+        statusChip: status.chip,
+        statusIcon: status.icon,
+        total:      fmt(p.totalAmount),
+        allocated:  fmt(p.allocatedAmount),
+        remaining:  fmt(p.remainingAmount),
+        progress:   t('RECOUVREMENT.PLAN.PROGRESS', { paid: paidCount(instalments), total: instalments.length }),
+        created:    t('RECOUVREMENT.PLAN.CREATED_BY_AT', {
+          by: p.createdByName?.trim() || (p.createdBy != null ? this.userLabel(p.createdBy) : '—'),
+          at: formatDate(p.createdAt, lang) }),
+        graceDays:  p.graceDays ?? 0,
+        step:       p.stepAtCreation ? stepCodeLabel(p.stepAtCreation, labels, lang) : '',
+        notes:      p.notes?.trim() ?? '',
+        ended:      p.completedAt ? t('RECOUVREMENT.PLAN.COMPLETED_AT', { at: formatDate(p.completedAt, lang) })
+                  : p.brokenAt    ? t('RECOUVREMENT.PLAN.BROKEN_AT',    { at: formatDate(p.brokenAt, lang) })
+                  : p.cancelledAt ? t('RECOUVREMENT.PLAN.CANCELLED_AT', { at: formatDate(p.cancelledAt, lang) })
+                  : '',
+        cancelReason: p.cancelReason?.trim() ?? '',
+        resumed:    p.resumedOn
+          ? (p.resumeStepCode
+              ? t('RECOUVREMENT.PLAN.RESUMED_STEP', { step: stepCodeLabel(p.resumeStepCode, labels, lang), at: formatDate(p.resumedOn, lang) })
+              : t('RECOUVREMENT.PLAN.RESUMED_NONE', { at: formatDate(p.resumedOn, lang) }))
+          : '',
+        instalments: instalments.map(i => {
+          const v = instalmentStatusView(i);
+          return {
+            id: i.id, seq: i.seq, due: formatDate(i.dueDate, lang), amount: fmt(i.amount),
+            paid: (i.paidAmount ?? 0) > 0 ? fmt(i.paidAmount) : '',
+            statusKey: v.key, chip: v.chip, icon: v.icon,
+            when: i.paidAt ? t('RECOUVREMENT.PLAN.PAID_AT', { at: formatDate(i.paidAt, lang) })
+                : i.missedAt ? t('RECOUVREMENT.PLAN.MISSED_AT', { at: formatDate(i.missedAt, lang) }) : '',
+          };
+        }),
+      };
+    });
+  });
+
+  // ── Éditeur de plan ──────────────────────────────────────────────────────
+  readonly planEditorOpen = signal(false);
+  readonly planRows       = signal<InstalmentDraft[]>([]);
+  readonly planNotes      = signal('');
+  readonly planError      = signal<string | null>(null);
+  readonly planBusy       = signal(false);
+  readonly maxInstalments = MAX_INSTALMENTS;
+  /** Jour de saisie, `AAAA-MM-JJ` : plancher des dates d'échéance. */
+  readonly planToday = isoOfDate(new Date());
+
+  /** Le plan saisi, revérifié à chaque frappe : erreurs de ligne, total courant, écart au reste dû. */
+  readonly planCheck = computed(() => checkPlanDraft(this.planRows(), this.amountDue(), this.planCurrency(), this.planToday));
+
+  readonly planTotals = computed(() => {
+    const check = this.planCheck();
+    const lang = this.translate.currentLang();
+    const currency = this.planCurrency();
+    return {
+      due:        formatNativeAmount(this.amountDue(), currency, lang),
+      total:      formatNativeAmount(check.total, currency, lang),
+      difference: check.difference != null ? formatNativeAmount(Math.abs(check.difference), currency, lang) : '—',
+      balanced:   check.balanced,
+      over:       check.difference != null && check.difference < 0,
+    };
+  });
+
+  readonly activePlanView = computed(() => this.planViews().find(v => v.active) ?? null);
+  readonly pastPlanViews  = computed(() => this.planViews().filter(v => !v.active));
+
+  /** L'erreur d'un champ d'une ligne, traduite (ou `undefined` : pas d'erreur sur ce champ). */
+  planFieldError(index: number, field: keyof InstalmentDraft): string | undefined {
+    const key = this.planCheck().rowErrors[index];
+    return key && instalmentErrorField(key) === field ? this.translate.instant(key) : undefined;
+  }
+
+  openPlanEditor(): void {
+    if (!this.planActions().canCreate) return;
+    this.planRows.set([nextInstalment([], this.amountDue(), this.planCurrency(), this.planToday)]);
+    this.planNotes.set('');
+    this.planError.set(null);
+    this.planBusy.set(false);
+    this.planEditorOpen.set(true);
+    this.activeTab.set('plan');
+  }
+
+  addPlanRow(): void {
+    if (this.planRows().length >= MAX_INSTALMENTS) return;
+    this.planRows.update(rows => [...rows, nextInstalment(rows, this.amountDue(), this.planCurrency(), this.planToday)]);
+    this.planError.set(null);
+  }
+
+  removePlanRow(index: number): void {
+    this.planRows.update(rows => rows.filter((_, i) => i !== index));
+    this.planError.set(null);
+  }
+
+  setPlanRow(index: number, field: keyof InstalmentDraft, value: unknown): void {
+    this.planRows.update(rows => rows.map((r, i) => (i === index
+      ? { ...r, [field]: field === 'dueDate' ? String(value ?? '') : (value as string | number | null) }
+      : r)));
+    this.planError.set(null);
+  }
+
+  /** Répartit le reste dû également sur le nombre d'échéances saisi, mensuellement à partir de la 1re date. */
+  splitPlanEvenly(): void {
+    const due = this.amountDue();
+    if (due == null || due <= 0) return;
+    const rows = this.planRows();
+    const first = rows[0]?.dueDate && rows[0].dueDate >= this.planToday ? rows[0].dueDate : addMonthsIso(this.planToday, 1);
+    this.planRows.set(splitEvenly(due, Math.max(1, rows.length), this.planCurrency(), first));
+    this.planError.set(null);
+  }
+
+  submitPlan(): void {
+    if (this.planBusy()) return;
+    const check = this.planCheck();
+    const notesErr = planNotesError(this.planNotes());
+    if (check.errorKey || !check.instalments || notesErr) {
+      const key = check.errorKey ?? notesErr ?? 'RECOUVREMENT.PLAN.ERRORS.TOTAL_MISMATCH';
+      this.planError.set(this.translate.instant(key, { n: (check.index ?? 0) + 1, max: MAX_INSTALMENTS }));
+      return;
+    }
+    this.planBusy.set(true);
+    this.planSvc.create(this.invoiceId, {
+      instalments: check.instalments, notes: this.planNotes().trim() || null,
+    }).subscribe({
+      next: () => {
+        this.planBusy.set(false);
+        this.planEditorOpen.set(false);
+        this.toast.success(this.translate.instant('RECOUVREMENT.PLAN.CREATED'));
+        this.refresh();
+      },
+      error: e => {
+        this.planBusy.set(false);
+        this.planError.set(e?.error?.message ?? this.translate.instant('RECOUVREMENT.PLAN.ERRORS.SAVE'));
+      },
+    });
+  }
+
+  // ── Annulation du plan (motif obligatoire) ───────────────────────────────
+  private readonly planCancelTpl = viewChild.required<TemplateRef<unknown>>('planCancelTpl');
+  readonly planCancelReason = signal('');
+  readonly planCancelError  = signal<string | null>(null);
+
+  openPlanCancel(plan: PaymentPlanDto): void {
+    if (!this.planActions().canCancel) return;
+    this.planCancelReason.set('');
+    this.planCancelError.set(null);
+    const t = (k: string) => this.translate.instant(k);
+    this.modals.open({
+      title: t('RECOUVREMENT.PLAN.CANCEL_TITLE'),
+      icon: 'block',
+      size: 'md',
+      body: this.planCancelTpl(),
+      closeOnBackdrop: false,
+      buttons: [
+        { label: t('RECOUVREMENT.CASE.CANCEL_REQUEST.KEEP'), variant: 'secondary', action: r => r.close() },
+        { label: t('RECOUVREMENT.PLAN.CANCEL_CONFIRM'), variant: 'primary', icon: 'block',
+          action: r => this.submitPlanCancel(plan.id, () => r.close()) },
+      ],
+    });
+  }
+
+  private submitPlanCancel(planId: number, close: () => void): void {
+    if (this.planBusy()) return;
+    const reason = this.planCancelReason().trim();
+    const err = cancelReasonError(reason);
+    if (err) {
+      this.planCancelError.set(this.translate.instant(err, { max: TEXT_MAX }));
+      return;
+    }
+    this.planBusy.set(true);
+    this.planSvc.cancel(planId, reason).subscribe({
+      next: () => {
+        this.planBusy.set(false);
+        close();
+        this.toast.success(this.translate.instant('RECOUVREMENT.PLAN.CANCELLED'));
+        this.refresh();
+      },
+      error: e => {
+        this.planBusy.set(false);
+        this.planCancelError.set(e?.error?.message ?? this.translate.instant('PAYMENTS.DETAIL.ACTION_ERROR'));
+      },
+    });
   }
 
   // ── Échéancier de relances ────────────────────────────────────────────────
@@ -968,6 +1210,7 @@ export class RecouvrementDetailComponent implements OnInit {
       writeOffs:   asSection(this.caseSvc.writeOffHistory(this.invoiceId), [] as WriteOffRequestDto[]),
       receivable:  asOptionalSection(this.caseSvc.receivable(this.invoiceId)),
       events:      asSection(this.caseSvc.dunningEvents(this.invoiceId), [] as DunningEventHistoryDto[]),
+      plans:       asSection(this.planSvc.history(this.invoiceId), [] as PaymentPlanDto[]),
     });
   }
 
@@ -977,12 +1220,14 @@ export class RecouvrementDetailComponent implements OnInit {
     writeOffs: SectionResult<WriteOffRequestDto[]>;
     receivable: SectionResult<ReceivableSummaryDto | null>;
     events: SectionResult<DunningEventHistoryDto[]>;
+    plans: SectionResult<PaymentPlanDto[]>;
   }): void {
     this.disputes.set(kase.disputes);
     this.contentious.set(kase.contentious);
     this.writeOffs.set(kase.writeOffs);
     this.receivable.set(kase.receivable);
     this.dunningEvents.set(kase.events);
+    this.plans.set(kase.plans);
   }
 
   /** Bornes de l'entité (`/recouvrement/settings`, FACT_VIEW_PAYMENT) ; refusé → pas de tranche. */

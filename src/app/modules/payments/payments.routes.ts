@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { permissionGuard } from '@khalilrebhiitec/daf360';
 import { PROVISION_READ_PERMISSIONS } from './recouvrement-provisions/provision.logic';
+import { PLAN_READ_PERMISSIONS } from './recouvrement-plans/payment-plan.logic';
 
 /**
  * Le parent `recouvrement` (app.routes.ts) laisse entrer FACT_VIEW_PAYMENT, FACT_MANAGE_PAYMENT
@@ -64,16 +65,26 @@ export const PAYMENTS_ROUTES: Routes = [
     loadComponent: () =>
       import('./recouvrement-provisions/recouvrement-provisions.component').then(m => m.RecouvrementProvisionsComponent),
   },
-  // Après `reconciliation`, `queue`, `approvals`, `receipts` et `provisions` : `:id` capterait le segment sinon.
+  // Plans de paiement des entités (F.06 phase 2, WP2F.3) — lecture `PaymentPlanController.READ` ; les plans
+  // se consignent / s'annulent sur la fiche de la facture (FACT_MANAGE_PAYMENT_PLAN).
+  {
+    path: 'plans',
+    canActivate: [permissionGuard],
+    data: { permissions: PLAN_READ_PERMISSIONS },
+    loadComponent: () =>
+      import('./recouvrement-plans/recouvrement-plans.component').then(m => m.RecouvrementPlansComponent),
+  },
+  // Après `reconciliation`, `queue`, `approvals`, `receipts`, `provisions` et `plans` : `:id` capterait le segment sinon.
   // F.06 WP1F.2 : la fiche s'ouvre aussi depuis la file (« Demander le contentieux ») pour un
   // profil qui ne voit que sa file — la page passe alors en mode réduit, section par section.
   {
     path: ':id',
     canActivate: [permissionGuard],
     // Les approbateurs l'ouvrent aussi depuis leur boîte (mode réduit sans FACT_VIEW_INVOICING).
-    // Et le Finance Manager depuis sa file de validation (F.06 WP1F.3).
+    // Et le Finance Manager depuis sa file de validation (F.06 WP1F.3), ou pour consigner un plan de
+    // paiement (F.06 phase 2, WP2F.3 — sans FACT_VIEW_INVOICING, la fiche s'ouvre en mode réduit).
     data: { permissions: [...PAYMENT_SCREENS.permissions, 'FACT_VIEW_RECOUVREMENT_QUEUE', ...APPROVAL_PERMISSIONS,
-                          'FACT_VALIDATE_MANUAL_RECEIPT'] },
+                          'FACT_VALIDATE_MANUAL_RECEIPT', 'FACT_MANAGE_PAYMENT_PLAN'] },
     loadComponent: () =>
       import('./recouvrement-detail/recouvrement-detail.component').then(m => m.RecouvrementDetailComponent),
   },
