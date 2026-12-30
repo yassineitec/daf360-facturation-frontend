@@ -260,8 +260,10 @@ describe('match.logic — server refusals', () => {
     expect(refusalView(problem(422, 'RG_BANK_MATCH_OTHER_ENTITY', 'Autre entité.'), 'x').refresh).toBe(false);
   });
 
-  it('titles a four-eyes refusal (code not fixed yet) and a missing right, shows the detail of any other', () => {
-    expect(refusalView(problem(422, 'RG_BANK_MANUAL_FOUR_EYES', 'Un autre FO doit confirmer.'), 'x').titleKey).toBe('PAYMENTS.RECON.REFUSAL.FOUR_EYES');
+  it('titles the four-eyes refusal (RG_BANK_MANUAL_FOUR_EYES, or any FOUR_EYES / SELF code) and a missing right, shows the detail of any other', () => {
+    expect(REFUSAL_TITLES['RG_BANK_MANUAL_FOUR_EYES']).toBe('PAYMENTS.RECON.REFUSAL.FOUR_EYES');
+    expect(refusalView(problem(422, 'RG_BANK_MANUAL_FOUR_EYES', 'Un autre FO doit confirmer.'), 'x'))
+      .toMatchObject({ titleKey: 'PAYMENTS.RECON.REFUSAL.FOUR_EYES', detail: 'Un autre FO doit confirmer.', refresh: false });
     expect(refusalView(problem(422, 'RG_BANK_TX_SELF_CONFIRMATION', 'Pas vous.'), 'x').titleKey).toBe('PAYMENTS.RECON.REFUSAL.FOUR_EYES');
     expect(refusalView(problem(403, null, null), 'Accès refusé.')).toMatchObject({ titleKey: 'PAYMENTS.RECON.REFUSAL.FORBIDDEN', detail: 'Accès refusé.' });
     expect(refusalView(problem(422, 'RG_OTHER', 'Autre refus.'), 'x')).toMatchObject({ titleKey: null, detail: 'Autre refus.' });

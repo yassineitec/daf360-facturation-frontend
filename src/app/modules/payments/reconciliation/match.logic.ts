@@ -324,6 +324,8 @@ export const REFUSAL_TITLES: Readonly<Record<string, string>> = {
   RG_BANK_MANUAL_SOURCE_DOCUMENT:  'PAYMENTS.RECON.REFUSAL.SOURCE_DOCUMENT',
   RG_BANK_IMPORT_CURRENCY_MISMATCH: 'PAYMENTS.RECON.REFUSAL.ACCOUNT_CURRENCY',
   RG_BANK_ACCOUNT_MANUAL_ONLY:     'PAYMENTS.RECON.REFUSAL.MANUAL_ONLY',
+  /** Quatre yeux (backend 233bc1b4) : l'auteur d'une saisie manuelle ne la confirme pas (ni partiel, ni acompte). */
+  RG_BANK_MANUAL_FOUR_EYES:        'PAYMENTS.RECON.REFUSAL.FOUR_EYES',
 };
 
 export interface RefusalView {
@@ -337,9 +339,9 @@ export interface RefusalView {
 }
 
 /**
- * Refus d'une action de rapprochement. La règle « confirmateur ≠ auteur de la saisie » (quatre yeux) est
- * annoncée côté serveur sans code arrêté : un code contenant FOUR_EYES ou SELF prend le titre « quatre
- * yeux » ; dans tous les cas le texte du serveur s'affiche.
+ * Refus d'une action de rapprochement. Quatre yeux : RG_BANK_MANUAL_FOUR_EYES (et, par prudence, tout code
+ * contenant FOUR_EYES ou SELF) prend le titre « quatre yeux » ; dans tous les cas le texte du serveur
+ * s'affiche.
  */
 export function refusalView(err: unknown, fallback: string): RefusalView {
   const rule = serverRule(err);
