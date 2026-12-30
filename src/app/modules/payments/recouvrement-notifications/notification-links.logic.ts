@@ -46,6 +46,30 @@ export function notificationTypeView(type: string | null | undefined): { key: st
     : { key: 'RECOUVREMENT.NOTIFICATIONS.TYPE.OTHER', icon: 'notifications' };
 }
 
+/** Texte du serveur d'une notification, dans la langue de l'écran. */
+export interface NotificationText {
+  title:   string | null;
+  message: string | null;
+}
+
+/**
+ * Titre et message dans la langue de l'écran (F.06 phase 3, V213) : en anglais, `titleEn` / `messageEn`
+ * quand ils existent, sinon le texte français — champ par champ, car une ligne antérieure à V213 n'a pas
+ * d'anglais. En français, le texte français (l'anglais seulement s'il manquait). Texte vide = `null`.
+ */
+export function notificationText(
+  n: Pick<RecouvrementNotification, 'title' | 'message'> & { titleEn?: string | null; messageEn?: string | null },
+  lang: string | null | undefined,
+): NotificationText {
+  const en = (lang ?? '').toLowerCase().startsWith('en');
+  const pick = (english: string | null | undefined, french: string | null | undefined): string | null => {
+    const e = (english ?? '').trim();
+    const f = (french ?? '').trim();
+    return (en ? e || f : f || e) || null;
+  };
+  return { title: pick(n.titleEn, n.title), message: pick(n.messageEn, n.message) };
+}
+
 /** Écran du tableau de bord (balance âgée) — garde de la route `''` (payments.routes.ts). */
 const DASHBOARD_PERMISSIONS = ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'];
 /** Carte MCR. */

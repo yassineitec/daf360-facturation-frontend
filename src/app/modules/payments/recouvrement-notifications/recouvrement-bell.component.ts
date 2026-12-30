@@ -7,7 +7,7 @@ import { DOCUMENT } from '@angular/common';
 import { filter } from 'rxjs';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { RecouvrementNotification, RecouvrementNotificationsService } from './recouvrement-notifications.service';
-import { notificationDeepLink, notificationTypeView } from './notification-links.logic';
+import { notificationDeepLink, notificationText, notificationTypeView } from './notification-links.logic';
 import { FinancePaths } from '../../../core/finance-paths';
 import { UserStore } from '../../../core/user.store';
 
@@ -81,15 +81,16 @@ export function badgeText(count: number): string {
             <p class="px-3 py-4 text-[13px] text-on-surface-variant">{{ 'RECOUVREMENT.NOTIFICATIONS.EMPTY' | translate }}</p>
           } @else {
             @for (row of rows(); track row.n.id) {
-              <!-- Libellé du type traduit (FR / EN) ; le texte du serveur dessous ; lien profond par la cible. -->
-              <button type="button" (click)="openItem(row.n)" [attr.title]="row.n.title || null"
+              <!-- Libellé du type traduit (FR / EN) ; le texte du serveur dessous, dans la langue de l'écran
+                   (anglais V213, sinon français) ; lien profond par la cible. -->
+              <button type="button" (click)="openItem(row.n)" [attr.title]="row.text.title || null"
                       class="flex w-full items-start gap-2 px-3 py-2 text-start transition-colors hover:bg-surface-container/60 cursor-pointer">
                 <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" [class]="row.n.isRead ? 'bg-transparent' : 'bg-teal'"></span>
                 <span class="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-on-surface-variant" aria-hidden="true">{{ row.icon }}</span>
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="truncate text-[13px]" [class]="row.n.isRead ? 'text-on-surface-variant' : 'font-semibold text-on-surface'">{{ row.labelKey | translate }}</span>
-                  @if (row.n.message || row.n.title) {
-                    <span class="line-clamp-2 text-[12px] text-on-surface-variant">{{ row.n.message || row.n.title }}</span>
+                  @if (row.text.message || row.text.title) {
+                    <span class="line-clamp-2 text-[12px] text-on-surface-variant">{{ row.text.message || row.text.title }}</span>
                   }
                   <span class="text-[11px] text-outline">{{ timeOf(row.n) }}</span>
                 </span>
@@ -148,12 +149,17 @@ export class RecouvrementBellComponent implements OnInit {
   readonly busy    = signal(false);
   readonly items   = signal<RecouvrementNotification[]>([]);
 
-  /** Chaque ligne avec son libellé traduit, son icône et l'existence d'un lien profond (F.06 WP2F.8). */
+  /**
+   * Chaque ligne avec son libellé traduit, son icône, l'existence d'un lien profond (F.06 WP2F.8) et le texte du
+   * serveur dans la langue de l'écran (F.06 phase 3 : titleEn / messageEn, repli français pour les lignes
+   * anciennes).
+   */
   readonly rows = computed(() => {
     this.userStore.permissions();
+    const lang = this.translate.currentLang();
     return this.items().map(n => {
       const view = notificationTypeView(n.type);
-      return { n, labelKey: view.key, icon: view.icon, linked: this.linkOf(n) != null };
+      return { n, labelKey: view.key, icon: view.icon, linked: this.linkOf(n) != null, text: notificationText(n, lang) };
     });
   });
 

@@ -1,5 +1,33 @@
-import { NOTIFICATION_TYPES, notificationDeepLink, notificationTypeView } from './notification-links.logic';
+import { NOTIFICATION_TYPES, notificationDeepLink, notificationText, notificationTypeView } from './notification-links.logic';
 import type { DeepLinkContext } from './notification-links.logic';
+
+/** Textes fictifs d'une notification (FR toujours, EN depuis V213). */
+function texts(title: string | null, message: string | null, titleEn?: string | null, messageEn?: string | null) {
+  return { title, message, titleEn, messageEn };
+}
+
+describe('notification text language (F.06 phase 3, V213)', () => {
+  it('English UI: titleEn / messageEn when present', () => {
+    expect(notificationText(texts('Échéance demain', 'Facture fictive à échéance', 'Due tomorrow', 'Fake invoice due'), 'en'))
+      .toEqual({ title: 'Due tomorrow', message: 'Fake invoice due' });
+  });
+
+  it('English UI, row older than V213 (no English text): French fallback, field by field', () => {
+    expect(notificationText(texts('Échéance demain', 'Facture fictive à échéance', null, null), 'en'))
+      .toEqual({ title: 'Échéance demain', message: 'Facture fictive à échéance' });
+    expect(notificationText(texts('Échéance demain', 'Facture fictive à échéance'), 'en-GB'))
+      .toEqual({ title: 'Échéance demain', message: 'Facture fictive à échéance' });
+    expect(notificationText(texts('Échéance demain', 'Facture fictive à échéance', 'Due tomorrow', '   '), 'en'))
+      .toEqual({ title: 'Due tomorrow', message: 'Facture fictive à échéance' });
+  });
+
+  it('French UI: always the French text, English only if French is missing; blanks read as null', () => {
+    expect(notificationText(texts('Échéance demain', 'Facture fictive', 'Due tomorrow', 'Fake invoice'), 'fr'))
+      .toEqual({ title: 'Échéance demain', message: 'Facture fictive' });
+    expect(notificationText(texts(null, '', 'Due tomorrow', null), 'fr')).toEqual({ title: 'Due tomorrow', message: null });
+    expect(notificationText(texts(null, null), null)).toEqual({ title: null, message: null });
+  });
+});
 
 /** Notification fictive : seuls type, cible, facture et route enregistrée comptent ici. */
 function notif(type: string, targetType: string | null, targetId: string | null, invoiceId: number | null = 77,

@@ -37,6 +37,12 @@ export interface RecouvrementNotification {
   isRead: boolean;
   readAt: string | null;
   createdAt: string | null;
+  /**
+   * Titre et message en anglais (V213, F.06 phase 3) ; `null` sur une ligne antérieure — `title` et `message`
+   * restent le texte français. Voir `notificationText`.
+   */
+  titleEn?: string | null;
+  messageEn?: string | null;
 }
 
 /** Préfixe des liens enregistrés par le serveur : le point de montage du remote sous le shell. */
