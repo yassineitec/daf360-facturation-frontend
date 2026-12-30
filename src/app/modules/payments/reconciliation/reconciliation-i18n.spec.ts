@@ -85,4 +85,13 @@ describe('reconciliation i18n (FR + EN) — P3-F1b', () => {
     expect(params(at(fr, 'PAYMENTS.CONFIRM.TEXT_PLAIN') as string)).toEqual(['amount', 'client', 'date', 'invoice']);
     expect(at(fr, 'PAYMENTS.CONFIRM.TEXT_PLAIN') as string).not.toMatch(/<[a-z]/i);
   });
+
+  it('every text of the statements list and the selected statement header exists (strategy, tolerance)', () => {
+    expectBoth([
+      ...['NO_ACCOUNT', 'NO_ACCOUNT_SHORT', 'TOLERANCE', 'TOLERANCE_SHORT', 'TOLERANCE_TITLE']
+        .map(k => `PAYMENTS.RECON.IMPORT_MATCH.${k}`),
+      'PAYMENTS.BANK_ACCOUNTS.PICKER.LINKED',
+    ]);
+    expect(params(at(fr, 'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_SHORT') as string)).toEqual(['value']);
+  });
 });

@@ -86,12 +86,24 @@
                     </span>
                     <span class="imp-date">{{ formatDate(imp.importDate) }}</span>
                   </div>
-                  <!-- Compte bancaire du relevé (F.06 phase 3) : libellé + stratégie, tels que le DTO les porte. -->
-                  @if (linkedAccount(imp); as acc) {
-                    <div class="imp-account" [title]="'PAYMENTS.BANK_ACCOUNTS.PICKER.LINKED' | translate: { label: acc.label }">
-                      <span class="material-symbols-outlined imp-account-icon" aria-hidden="true">account_balance</span>
-                      <span class="imp-account-label">{{ acc.label }}</span>
-                      <app-bank-strategy-badge [strategy]="acc.strategy" />
+                  <!-- Compte bancaire du relevé, stratégie et tolérance APPLIQUÉES (F.06 phase 3, WP3.1 / WP3.2) :
+                       celles du compte, sinon score probabiliste et tolérance de l'entité. -->
+                  @if (matching(imp); as m) {
+                    <div class="imp-account">
+                      @if (m.accountLabel) {
+                        <span class="imp-account-ref" [title]="'PAYMENTS.BANK_ACCOUNTS.PICKER.LINKED' | translate: { label: m.accountLabel }">
+                          <span class="material-symbols-outlined imp-account-icon" aria-hidden="true">account_balance</span>
+                          <span class="imp-account-label">{{ m.accountLabel }}</span>
+                        </span>
+                      } @else {
+                        <span class="imp-account-label imp-no-account">{{ 'PAYMENTS.RECON.IMPORT_MATCH.NO_ACCOUNT_SHORT' | translate }}</span>
+                      }
+                      <app-bank-strategy-badge [strategy]="m.strategy" />
+                      @if (m.tolerancePct != null) {
+                        <span class="imp-tol" [title]="'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_TITLE' | translate">
+                          {{ 'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_SHORT' | translate: { value: tolerance(m.tolerancePct) } }}
+                        </span>
+                      }
                     </div>
                   }
                 </div>

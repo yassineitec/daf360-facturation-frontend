@@ -199,7 +199,26 @@
   min-width: 0;
 }
 
+.imp-account-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .imp-account-icon { font-size: 14px; color: #64748b; }
+
+.imp-no-account { color: #64748b; font-style: italic; }
+
+/* Tolérance de montant appliquée au relevé (% du reste dû). */
+.imp-tol {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+  cursor: help;
+}
 
 .imp-account-label {
   font-size: 0.75rem;

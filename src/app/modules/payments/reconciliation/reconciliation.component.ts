@@ -19,7 +19,6 @@ import { ReconciliationHistoryComponent } from './reconciliation-history.compone
 import type { HistoryEntry } from '../../../shared/history/history-table.component';
 import { ExportService } from '../../../core/export.service';
 import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
-import { importLinkedAccount } from '../bank-accounts/bank-account.logic';
 import { importMatchingView } from './match.logic';
 import { formatPercent } from '../recouvrement-format';
 
@@ -105,8 +104,11 @@ export class ReconciliationComponent implements OnInit {
     this.imports().find(i => i.id === this.selectedImportId()) ?? null
   );
 
-  /** Compte bancaire rattaché à un relevé listé (F.06 phase 3) : libellé + stratégie, `null` sans compte. */
-  readonly linkedAccount = importLinkedAccount;
+  /**
+   * Un relevé listé : compte (libellé, sinon « sans compte »), stratégie et tolérance APPLIQUÉES (WP3.2 —
+   * `effectiveStrategy` / `effectiveTolerancePct` ; serveur plus ancien : la stratégie du compte seule).
+   */
+  readonly matching = importMatchingView;
 
   /**
    * Stratégie et tolérance APPLIQUÉES au relevé sélectionné (WP3.2) : celles du compte, sinon score

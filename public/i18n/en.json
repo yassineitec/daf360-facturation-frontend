@@ -8038,7 +8038,9 @@
       "IMPORT_MATCH": {
         "NO_ACCOUNT": "Statement without bank account",
         "TOLERANCE": "Tolerance {{value}} of the remaining due",
-        "TOLERANCE_TITLE": "Amount gap allowed between the transaction and the invoice's remaining due: the account's, otherwise the entity's (0.5% by default)."
+        "TOLERANCE_TITLE": "Amount gap allowed between the transaction and the invoice's remaining due: the account's, otherwise the entity's (0.5% by default).",
+        "NO_ACCOUNT_SHORT": "No account",
+        "TOLERANCE_SHORT": "± {{value}}"
       }
     },
     "STATUT": {

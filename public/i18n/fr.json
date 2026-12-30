@@ -8038,7 +8038,9 @@
       "IMPORT_MATCH": {
         "NO_ACCOUNT": "Relevé sans compte bancaire",
         "TOLERANCE": "Tolérance {{value}} du reste dû",
-        "TOLERANCE_TITLE": "Écart de montant admis entre l'opération et le reste dû de la facture : celui du compte, sinon celui de l'entité (0,5 % par défaut)."
+        "TOLERANCE_TITLE": "Écart de montant admis entre l'opération et le reste dû de la facture : celui du compte, sinon celui de l'entité (0,5 % par défaut).",
+        "NO_ACCOUNT_SHORT": "Sans compte",
+        "TOLERANCE_SHORT": "± {{value}}"
       }
     },
     "STATUT": {
