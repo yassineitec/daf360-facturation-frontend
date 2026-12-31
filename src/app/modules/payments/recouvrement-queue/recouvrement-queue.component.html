@@ -1,0 +1,326 @@
+<daf-page [loading]="firstLoad()" [loadingLabel]="'RECOUVREMENT.QUEUE.LOADING' | translate">
+
+  <daf-page-header
+    [title]="'RECOUVREMENT.QUEUE.TITLE' | translate"
+    [subtitle]="'RECOUVREMENT.QUEUE.SUBTITLE' | translate">
+    <!-- Racine statique : voir payments-dashboard (§10f). La cloche est aussi au pied de la
+         barre latérale (bureau) ; ici elle reste atteignable sur mobile, où la barre devient
+         celle du bas, sans pied. Masquée à partir de `sm` pour ne pas doubler. -->
+    <ng-container pageActions>
+      <app-recouvrement-bell class="sm:hidden" variant="icon" />
+      <daf-button
+        [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.REFRESH' | translate,
+                     iconStart: 'refresh', loading: loading() }"
+        (onClick)="load()" />
+    </ng-container>
+  </daf-page-header>
+
+  <!-- Compteurs par palier : un clic filtre la liste, un second clic retire le filtre. -->
+  <section class="flex flex-wrap items-center gap-2" [attr.aria-label]="'RECOUVREMENT.QUEUE.COUNTERS' | translate">
+    <button type="button"
+            class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-label-md transition-colors cursor-pointer"
+            [class]="!filterStep() ? 'border-teal bg-teal/10 text-teal font-semibold' : 'border-surface-container bg-white text-on-surface-variant hover:bg-surface-container/60'"
+            [attr.aria-pressed]="!filterStep()"
+            (click)="filterStep.set(''); currentPage.set(0)">
+      {{ 'RECOUVREMENT.QUEUE.ALL_STEPS' | translate }}
+      <span class="rounded-full bg-surface-container px-2 text-[12px] font-bold">{{ totalCount() }}</span>
+    </button>
+    @for (chip of stepChips(); track chip.code) {
+      <button type="button"
+              class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-label-md transition-colors cursor-pointer"
+              [class]="filterStep() === chip.code ? 'border-teal bg-teal/10 text-teal font-semibold' : 'border-surface-container bg-white text-on-surface-variant hover:bg-surface-container/60'"
+              [attr.aria-pressed]="filterStep() === chip.code"
+              (click)="toggleStep(chip.code)">
+        {{ chip.label }}
+        <span class="rounded-full px-2 text-[12px] font-bold"
+              [class]="chip.code === 'CONTENTIEUX' ? 'bg-danger/10 text-danger' : 'bg-surface-container'">{{ chip.count }}</span>
+      </button>
+    }
+  </section>
+
+  <daf-search-toolbar
+    [placeholder]="'RECOUVREMENT.QUEUE.SEARCH_PH' | translate"
+    [value]="searchText()"
+    [debounce]="200"
+    (valueChange)="onSearchTextChange($event)"
+    [filterFields]="filterFields()"
+    [filterConfig]="filterConfig()"
+    (filterApply)="applyFilters($event)"
+    [table]="table" />
+
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  <daf-data-table #table
+    [columns]="columns()"
+    [rows]="pageRows()"
+    [config]="tableConfig()"
+    (rowClick)="onRowClick($event)"
+    (sortChange)="onSortChange($event)"
+    (resetClick)="onSortChange(null)">
+
+    <!-- Numéro de facture : lien vers la fiche de recouvrement pour qui peut l'ouvrir. -->
+    <ng-template dafCell="invoice" let-row>
+      @if (canOpenDetail()) {
+        <a href="" class="font-semibold text-teal hover:underline"
+           (click)="$event.preventDefault(); openInvoice(row['_raw'].invoiceId, $event)">{{ row['invoice'] }}</a>
+      } @else {
+        <span class="font-semibold">{{ row['invoice'] }}</span>
+      }
+    </ng-template>
+
+    <ng-template dafCell="amount" let-row>
+      <div class="flex flex-col items-start leading-snug">
+        <span class="font-bold text-on-surface">{{ row['_amount'] }}</span>
+        @if (row['_amountNative']) {
+          <span class="text-[11px] text-on-surface-variant">{{ row['_amountNative'] }}</span>
+        }
+      </div>
+    </ng-template>
+  </daf-data-table>
+
+  <daf-pagination
+    [currentPage]="currentPage()"
+    [totalPages]="totalPages()"
+    [totalElements]="totalElements()"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[10, 20, 50, 100]"
+    [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+    [summaryLabel]="'COMMON.PAGINATION.SUMMARY' | translate"
+    [firstPageLabel]="'COMMON.PAGINATION.FIRST' | translate"
+    [lastPageLabel]="'COMMON.PAGINATION.LAST' | translate"
+    (pageChange)="goToPage($event)"
+    (pageSizeChange)="onPageSize($event)" />
+
+</daf-page>
+
+<!-- ══ Panneau de la proposition ══ -->
+<daf-drawer [open]="drawerOpen()" (openChange)="onDrawerOpenChange($event)" [config]="drawerConfig()">
+  @if (drawerOpen()) {
+    @if (detailLoading()) {
+      <div class="flex items-center gap-2 p-4 text-on-surface-variant">
+        <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+        {{ 'RECOUVREMENT.QUEUE.PANEL.LOADING' | translate }}
+      </div>
+    } @else if (detailError()) {
+      <div class="m-4 flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+        <span class="material-symbols-outlined text-[18px]">error</span>
+        {{ detailError() }}
+      </div>
+    } @else if (detail(); as d) {
+      <div class="flex flex-col gap-4 p-1">
+
+        <!-- Mode de courriel, venu de l'API : hors LIVE, aucun courriel ne quitte l'environnement. -->
+        @if (mailBannerKey(); as key) {
+          <div class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm text-warning" role="status">
+            <span class="material-symbols-outlined text-[18px]">science</span>
+            <span class="font-semibold">{{ key | translate }}</span>
+          </div>
+        }
+
+        <!-- Résumé -->
+        <div class="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-surface-container p-4 text-sm">
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.STEP' | translate }}</span>
+          <span class="font-semibold">{{ detailStepLabel() }}</span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.INVOICE' | translate }}</span>
+          <span>
+            @if (canOpenDetail()) {
+              <a href="" class="font-semibold text-teal hover:underline"
+                 (click)="$event.preventDefault(); openInvoice(d.row.invoiceId)">{{ d.row.invoiceNumber ?? '—' }}</a>
+            } @else {
+              <span class="font-semibold">{{ d.row.invoiceNumber ?? '—' }}</span>
+            }
+          </span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.CLIENT' | translate }}</span>
+          <span>{{ d.row.clientName || '—' }}</span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.TIER' | translate }}</span>
+          <span>
+            @if (detailTier(); as tv) {
+              <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="tv.chip"
+                    [attr.title]="tv.hintKey | translate">{{ tv.key | translate }}</span>
+              <span class="mt-0.5 block text-[11px] text-on-surface-variant">{{ tv.hintKey | translate }}</span>
+            } @else {
+              —
+            }
+          </span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.AMOUNT' | translate }}</span>
+          <span class="font-bold">{{ detailAmount() }}</span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.DAYS_LATE' | translate }}</span>
+          <span>{{ (d.row.daysSinceDue ?? 0) > 0 ? ('PAYMENTS.DASHBOARD.DAYS' | translate: { n: d.row.daysSinceDue }) : '—' }}</span>
+          <span class="text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.TABLE.OWNER' | translate }}</span>
+          <span>{{ detailOwner() || '—' }}</span>
+        </div>
+
+        @if (isContentious()) {
+          <!-- J+120 : pas de courriel client ; la demande de contentieux se fait sur la fiche. -->
+          <div class="flex flex-col gap-3 rounded-xl border border-danger/30 bg-danger/5 p-4">
+            <p class="text-sm text-on-surface">{{ 'RECOUVREMENT.QUEUE.CONTENTIOUS.TEXT' | translate }}</p>
+            <div>
+              <daf-button *appHasPermission="'FACT_ACT_DUNNING'"
+                [options]="{ variant: 'danger', label: 'RECOUVREMENT.QUEUE.CONTENTIOUS.REQUEST' | translate,
+                             iconStart: 'gavel' }"
+                (onClick)="requestContentious()" />
+            </div>
+          </div>
+        } @else if (canSend()) {
+          <!-- Brouillon rendu, modifiable avant l'envoi. -->
+          <section class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-title-sm font-semibold">{{ 'RECOUVREMENT.QUEUE.PANEL.DRAFT' | translate }}</h3>
+              <div class="flex items-center gap-1" role="group" [attr.aria-label]="'RECOUVREMENT.QUEUE.PANEL.LANGUAGE' | translate">
+                <span class="mr-1 text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.PANEL.LANGUAGE' | translate }}</span>
+                @for (l of ['FR', 'EN']; track l) {
+                  <button type="button"
+                          class="rounded-full px-3 py-1 text-[12px] font-bold transition-colors cursor-pointer"
+                          [class]="draftLang() === l ? 'bg-teal text-white' : 'bg-surface-container text-on-surface-variant hover:bg-surface-container/60'"
+                          [attr.aria-pressed]="draftLang() === l"
+                          [disabled]="previewLoading() || busy()"
+                          (click)="changeLanguage($any(l))">{{ l }}</button>
+                }
+              </div>
+            </div>
+            <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.PANEL.LANGUAGE_HINT' | translate }}</p>
+
+            <div>
+              <span class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.PANEL.RECIPIENTS' | translate }}</span>
+              @if (d.recipients.length) {
+                <ul class="mt-1 flex flex-wrap gap-1">
+                  @for (r of d.recipients; track r) {
+                    <li class="rounded-full bg-surface-container px-2 py-0.5 text-[12px]">{{ r }}</li>
+                  }
+                </ul>
+              } @else {
+                <p class="mt-1 text-sm text-danger">{{ 'RECOUVREMENT.QUEUE.PANEL.NO_RECIPIENT' | translate }}</p>
+              }
+            </div>
+
+            <daf-form-field
+              [options]="{ label: ('RECOUVREMENT.QUEUE.PANEL.SUBJECT' | translate), required: true,
+                           maxLength: 500, fullWidth: true, disabled: previewLoading() }"
+              [value]="draftSubject()"
+              (valueChange)="draftSubject.set($any($event) ?? '')" />
+            <daf-form-field
+              [options]="{ type: 'textarea', label: ('RECOUVREMENT.QUEUE.PANEL.BODY' | translate), required: true,
+                           rows: 12, fullWidth: true, disabled: previewLoading() }"
+              [value]="draftBody()"
+              (valueChange)="draftBody.set($any($event) ?? '')" />
+            <daf-form-field
+              [options]="{ type: 'textarea', label: ('RECOUVREMENT.QUEUE.PANEL.NOTES' | translate),
+                           placeholder: ('PAYMENTS.COMMON.OPTIONAL' | translate), rows: 2, maxLength: 2000, fullWidth: true }"
+              [value]="sendNotes()"
+              (valueChange)="sendNotes.set($any($event) ?? '')" />
+            <div class="flex justify-end">
+              <daf-button *appHasPermission="'FACT_ACT_DUNNING'"
+                [options]="{ variant: 'teal', label: 'RECOUVREMENT.QUEUE.SEND.BUTTON' | translate,
+                             iconStart: 'send', disabled: sendDisabled(), loading: busy() }"
+                (onClick)="confirmSend()" />
+            </div>
+          </section>
+        } @else {
+          <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-sm text-on-surface-variant">
+            {{ 'RECOUVREMENT.QUEUE.PANEL.NO_CLIENT_DRAFT' | translate }}
+          </p>
+        }
+
+        <!-- Saut d'étape (F.06 phase 2, WP2F.4) : client sans réponse depuis N jours ouvrés après la
+             dernière action → demande au Country Director (justification + référence de la
+             communication restée sans réponse). Le constat vient du serveur. -->
+        <section class="flex flex-col gap-3 border-t border-surface-container pt-4">
+          <h3 class="text-title-sm font-semibold">{{ 'RECOUVREMENT.OVERRIDE.TITLE' | translate }}</h3>
+          @if (eligibilityLoading()) {
+            <p class="flex items-center gap-2 text-sm text-on-surface-variant">
+              <span class="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
+              {{ 'RECOUVREMENT.OVERRIDE.CHECKING' | translate }}
+            </p>
+          } @else if (eligibilityFailed()) {
+            <p class="text-sm text-on-surface-variant">{{ 'RECOUVREMENT.OVERRIDE.UNAVAILABLE' | translate }}</p>
+          } @else if (eligibilityView(); as ev) {
+            <p class="flex items-start gap-2 rounded-xl px-4 py-2 text-sm"
+               [class]="ev.eligible ? 'bg-warning/10 text-on-surface' : 'bg-surface-container/60 text-on-surface-variant'">
+              <span class="material-symbols-outlined text-[18px]" [class]="ev.eligible ? 'text-warning' : ''">
+                {{ ev.eligible ? 'hourglass_disabled' : 'info' }}
+              </span>
+              <span>{{ ev.key | translate: ev.params }}</span>
+            </p>
+            @if (overrideActions().showButton && !overrideOpen()) {
+              <div>
+                <daf-button
+                  [options]="{ variant: 'secondary', iconStart: 'skip_next', disabled: !overrideActions().canRequest,
+                               label: 'RECOUVREMENT.OVERRIDE.REQUEST' | translate }"
+                  (onClick)="openOverride()" />
+              </div>
+            }
+            @if (overrideOpen()) {
+              <div class="flex flex-col gap-3 rounded-xl border border-surface-container p-4">
+                <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.OVERRIDE.FORM_HINT' | translate }}</p>
+                <daf-form-field
+                  [options]="{ type: 'textarea', label: ('RECOUVREMENT.OVERRIDE.RATIONALE' | translate), required: true,
+                               rows: 3, maxLength: textMax, fullWidth: true,
+                               error: overrideField() === 'rationale' ? (overrideError() ?? undefined) : undefined }"
+                  [value]="overrideRationale()"
+                  (valueChange)="overrideRationale.set($any($event) ?? ''); overrideError.set(null)" />
+                <p class="text-[12px]" [class]="overrideRationaleLength() >= rationaleMin ? 'text-teal' : 'text-on-surface-variant'">
+                  {{ 'RECOUVREMENT.CASE.RATIONALE_COUNTER' | translate: { n: overrideRationaleLength(), min: rationaleMin } }}
+                </p>
+                <daf-form-field
+                  [options]="{ label: ('RECOUVREMENT.OVERRIDE.COMMUNICATION_REF' | translate), required: true,
+                               placeholder: ('RECOUVREMENT.OVERRIDE.COMMUNICATION_REF_PH' | translate),
+                               maxLength: refMax, fullWidth: true,
+                               error: overrideField() === 'communicationRef' ? (overrideError() ?? undefined) : undefined }"
+                  [value]="overrideRef()"
+                  (valueChange)="overrideRef.set($any($event) ?? ''); overrideError.set(null)" />
+                @if (overrideError() && !overrideField()) {
+                  <p class="rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{{ overrideError() }}</p>
+                }
+                <div class="flex justify-end gap-2">
+                  <daf-button
+                    [options]="{ variant: 'ghost', label: 'PAYMENTS.COMMON.CANCEL' | translate, disabled: overrideBusy() }"
+                    (onClick)="overrideOpen.set(false)" />
+                  <daf-button
+                    [options]="{ variant: 'primary', iconStart: 'send', loading: overrideBusy(), disabled: overrideBusy(),
+                                 label: 'RECOUVREMENT.OVERRIDE.SEND' | translate }"
+                    (onClick)="submitOverride()" />
+                </div>
+              </div>
+            }
+          }
+        </section>
+
+        <!-- Action menée hors plateforme : appel, réunion, courrier, autre. -->
+        <ng-container *appHasPermission="'FACT_ACT_DUNNING'">
+          <section class="flex flex-col gap-3 border-t border-surface-container pt-4">
+            <h3 class="text-title-sm font-semibold">{{ 'RECOUVREMENT.QUEUE.LOG.TITLE' | translate }}</h3>
+            <daf-select
+              [options]="logActionOptions()"
+              [config]="{ label: ('RECOUVREMENT.QUEUE.LOG.ACTION' | translate), required: true }"
+              [selected]="[logAction()]"
+              (selectedChange)="onLogActionChange($event)" />
+            @if (logAction() === 'CLIENT_RESPONSE') {
+              <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.QUEUE.LOG.CLIENT_RESPONSE_HINT' | translate }}</p>
+            }
+            <daf-form-field
+              [options]="{ type: 'textarea', label: ('RECOUVREMENT.QUEUE.LOG.NOTES' | translate), required: true,
+                           rows: 3, maxLength: 2000, fullWidth: true, error: logError() ?? undefined }"
+              [value]="logNotes()"
+              (valueChange)="logNotes.set($any($event) ?? ''); logError.set(null)" />
+            <daf-form-field
+              [options]="{ label: ('RECOUVREMENT.QUEUE.LOG.EVIDENCE' | translate),
+                           placeholder: ('PAYMENTS.COMMON.OPTIONAL' | translate), maxLength: 200, fullWidth: true }"
+              [value]="logEvidence()"
+              (valueChange)="logEvidence.set($any($event) ?? '')" />
+            <div class="flex justify-end">
+              <daf-button
+                [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.LOG.BUTTON' | translate,
+                             iconStart: 'edit_note', disabled: logDisabled(), loading: busy() }"
+                (onClick)="submitLog()" />
+            </div>
+          </section>
+        </ng-container>
+      </div>
+    }
+  }
+</daf-drawer>

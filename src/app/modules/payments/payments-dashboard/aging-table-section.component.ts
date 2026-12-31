@@ -8,6 +8,7 @@ import { AgingRow } from '../payment.model';
 import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { formatDate, initials, partiallyPaid, reminderLabel, retardVariant } from '../payments-display';
 import { TableSort, delegatedSort, tableTools, toTableSort } from '../../../shared/table-tools';
+import { agingReceivableBadge } from './aging-distribution.logic';
 import { RowActionsMenuComponent, rowMenuColumn } from '../../../shared/row-actions-menu.component';
 
 /**
@@ -93,6 +94,8 @@ export class AgingTableSectionComponent {
       { key: 'due',        label: t('PAYMENTS.DASHBOARD.TABLE.DUE'),             type: 'text',   sortable: true },
       { key: 'daysLate',   label: t('PAYMENTS.DASHBOARD.TABLE.DAYS_LATE'),       type: 'badge',  sortable: true },
       { key: 'reminder',   label: t('PAYMENTS.DASHBOARD.TABLE.REMINDER_STATUS'), type: 'custom', sortable: true },
+      // Statut de la créance (F.06) : pas de clé de tri côté serveur, colonne non triable.
+      { key: 'receivable', label: t('RECOUVREMENT.CASE.RECEIVABLE_STATUS'),       type: 'badge',  sortable: false },
       rowMenuColumn(),
     ];
     // Toutes triables, par le serveur (`manualSort`) : la liste est paginée côté serveur,
@@ -105,6 +108,7 @@ export class AgingTableSectionComponent {
 
     return this.agingRows().map(row => {
       const reminder = reminderLabel(row, lang);
+      const rb = agingReceivableBadge(row.receivableStatus);
       return {
         id: row.invoiceId,
         client: {
@@ -120,6 +124,10 @@ export class AgingTableSectionComponent {
           label:   row.joursRetard > 0 ? this.translate.instant('PAYMENTS.DASHBOARD.DAYS', { n: row.joursRetard }) : '—',
           options: { variant: row.joursRetard > 0 ? retardVariant(row.joursRetard) : 'neutral', dot: true, size: 'sm' },
         } satisfies BadgeCell,
+        receivable: rb
+          ? { label: this.translate.instant(rb.labelKey),
+              options: { variant: rb.variant, icon: rb.icon, size: 'sm' } } satisfies BadgeCell
+          : '—',
 
         // Rendered by the projected cells above.
         _outstanding: this.currency.transform(row.montantRestant, row.devise, 'stock'),

@@ -1,0 +1,263 @@
+<!-- Provisions des créances (F.06 phase 2, WP2F.2). Même habillage que la file de relance et la boîte
+     d'approbation : daf-page, en-tête, onglets soulignés, cartes et tableaux de la lib. -->
+<daf-page [loading]="firstLoad()" [loadingLabel]="'RECOUVREMENT.PROVISIONS.LOADING' | translate">
+
+  <daf-page-header
+    [title]="'RECOUVREMENT.PROVISIONS.TITLE' | translate"
+    [subtitle]="'RECOUVREMENT.PROVISIONS.SUBTITLE' | translate">
+    <ng-container pageActions>
+      <!-- Export comptable de la période choisie (F.06 WP2F.6) — FACT_EXPORT_ACCOUNTING. -->
+      @if (canExport()) {
+        <daf-button
+          [options]="{ variant: 'secondary', label: 'RECOUVREMENT.PROVISIONS.EXPORT' | translate, iconStart: 'download',
+                       loading: exporting(), disabled: exporting() || !snapshot(),
+                       title: (snapshot() ? '' : ('RECOUVREMENT.PROVISIONS.EXPORT_NONE' | translate)) }"
+          (onClick)="exportProvisions()" />
+      }
+      <daf-button
+        [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.REFRESH' | translate,
+                     iconStart: 'refresh', loading: snapshotLoading() }"
+        (onClick)="refresh()" />
+    </ng-container>
+  </daf-page-header>
+
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  <!-- Entité et période -->
+  <div class="flex flex-wrap items-end gap-3">
+    <div style="flex:0 1 320px; min-width:220px">
+      <daf-select
+        [options]="entityOptions()"
+        [selected]="paysId() != null ? [paysId() + ''] : []"
+        (selectedChange)="onEntityChange($event)"
+        [config]="{ label: ('RECOUVREMENT.PROVISIONS.ENTITY' | translate), searchable: true, fullWidth: true,
+                    placeholder: ('RECOUVREMENT.PROVISIONS.ENTITY_PLACEHOLDER' | translate) }" />
+    </div>
+    @if (activeTab() === 'review') {
+      <div style="flex:0 1 280px; min-width:200px">
+        <daf-select
+          [options]="periodSelectOptions()"
+          [selected]="period() ? [period()] : []"
+          (selectedChange)="onPeriodChange($event)"
+          [config]="{ label: ('RECOUVREMENT.PROVISIONS.PERIOD' | translate), fullWidth: true }" />
+      </div>
+    }
+  </div>
+
+  <daf-tabs #tabsRef
+    variant="underline"
+    [tabs]="tabs()"
+    [(active)]="activeTab"
+    [tabsLabel]="'RECOUVREMENT.PROVISIONS.TABS_ARIA' | translate"
+    idPrefix="recouvrement-provisions" />
+
+  <div role="tabpanel" class="flex flex-col gap-6"
+       [id]="tabsRef.panelId(activeTab())"
+       [attr.aria-labelledby]="tabsRef.tabId(activeTab())">
+
+    @if (activeTab() === 'rates') {
+      <app-provision-rates [paysId]="paysId()" />
+    }
+
+    @if (activeTab() === 'review') {
+      @if (snapshotError()) {
+        <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger" role="alert">{{ snapshotError() }}</p>
+      }
+
+      @if (snapshotMissing()) {
+        <!-- Aucune proposition pour cette période : le Finance Manager peut la calculer. -->
+        <daf-section-card>
+          <div class="flex flex-col items-start gap-3 p-6">
+            <p class="text-body-md text-on-surface">{{ 'RECOUVREMENT.PROVISIONS.MISSING' | translate }}</p>
+            @if (actions().canRun) {
+              <daf-button
+                [options]="{ variant: 'primary', iconStart: 'calculate', loading: busy(), disabled: busy(),
+                             label: 'RECOUVREMENT.PROVISIONS.RUN_FIRST' | translate }"
+                (onClick)="confirmRun()" />
+            } @else {
+              <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.PROVISIONS.MISSING_NO_PERMISSION' | translate }}</p>
+            }
+          </div>
+        </daf-section-card>
+      }
+
+      @if (snapshot(); as s) {
+        <!-- ── En-tête de la proposition ─────────────────────────────── -->
+        <daf-section-card>
+          <div class="flex flex-col gap-4 p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-title-sm font-extrabold text-on-surface">{{ runPeriodLabel() }}</span>
+                <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="statusView().chip">
+                  <span class="material-symbols-outlined text-[14px]">{{ statusView().icon }}</span>
+                  {{ statusView().key ? (statusView().key | translate) : s.run.status }}
+                </span>
+                @if (headerFacts()?.pendingValidation) {
+                  <span class="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 py-0.5 text-[11px] font-bold text-warning">
+                    <span class="material-symbols-outlined text-[14px]">hourglass_top</span>
+                    {{ 'RECOUVREMENT.PROVISIONS.RATES_PENDING_VALIDATION' | translate }}
+                  </span>
+                }
+                @if (headerFacts()?.approximate) {
+                  <span class="inline-flex items-center gap-1 rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-bold text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[14px]">currency_exchange</span>
+                    {{ 'RECOUVREMENT.PROVISIONS.APPROXIMATE' | translate }}
+                  </span>
+                }
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                @if (actions().canRun) {
+                  <daf-button
+                    [options]="{ variant: 'secondary', size: 'sm', iconStart: 'calculate', loading: busy(), disabled: busy(),
+                                 label: 'RECOUVREMENT.PROVISIONS.RUN' | translate }"
+                    (onClick)="confirmRun()" />
+                }
+                @if (actions().canReview) {
+                  <daf-button
+                    [options]="{ variant: 'teal', size: 'sm', iconStart: 'verified', disabled: busy(),
+                                 label: 'RECOUVREMENT.PROVISIONS.REVIEW' | translate }"
+                    (onClick)="openReview()" />
+                }
+              </div>
+            </div>
+
+            @if (headerFacts(); as f) {
+              <div class="flex flex-col gap-1 text-body-sm text-on-surface">
+                <span class="text-on-surface-variant">{{ f.computed }}</span>
+                @if (f.reviewed) {
+                  <span class="font-semibold">{{ f.reviewed }}</span>
+                }
+                @if (f.note) {
+                  <span class="whitespace-pre-line text-[12px] italic text-on-surface-variant">« {{ f.note }} »</span>
+                }
+                @if (actions().frozen) {
+                  <span class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.PROVISIONS.FROZEN_HINT' | translate }}</span>
+                }
+              </div>
+            }
+          </div>
+        </daf-section-card>
+
+        <div style="display:flex; flex-wrap:wrap; gap:1.5rem; align-items:stretch">
+          @for (k of kpis(); track k.label) {
+            <daf-metric-card
+              style="flex:1 1 200px; min-height:110px; display:flex; flex-direction:column"
+              [label]="k.label | translate"
+              [value]="k.value"
+              [delta]="null"
+              [options]="k.options" />
+          }
+        </div>
+
+        <!-- ── Totaux par tranche ────────────────────────────────────── -->
+        <section class="flex flex-col gap-2">
+          <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PROVISIONS.TOTALS' | translate }}</h2>
+          <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.PROVISIONS.BUCKETS_HINT' | translate }}</p>
+          <daf-data-table
+            [columns]="totalColumns()"
+            [rows]="totalRows()"
+            [config]="totalConfig()"
+            (rowClick)="onTotalClick($event)">
+            <ng-template dafCell="bucket" let-row>
+              <span class="inline-flex items-center gap-2">
+                <span class="font-semibold" [class]="row['_special'] ? 'text-secondary' : 'text-on-surface'">{{ row['_label'] }}</span>
+                @if (row['_selected']) {
+                  <span class="inline-flex items-center gap-1 rounded-full bg-teal/10 px-2 py-0.5 text-[11px] font-bold text-teal">
+                    <span class="material-symbols-outlined text-[13px]">filter_alt</span>
+                    {{ 'RECOUVREMENT.PROVISIONS.FILTERED' | translate }}
+                  </span>
+                }
+              </span>
+            </ng-template>
+          </daf-data-table>
+        </section>
+
+        <!-- ── Lignes par créance (lecture seule) ─────────────────────── -->
+        <section class="flex flex-col gap-3">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.PROVISIONS.LINES' | translate }}</h2>
+            <div style="flex:0 1 260px; min-width:200px">
+              <daf-select
+                [options]="bucketFilterOptions()"
+                [selected]="[bucket()]"
+                (selectedChange)="onBucketFilter($event)"
+                [config]="{ label: ('RECOUVREMENT.PROVISIONS.COL.BUCKET' | translate), fullWidth: true }" />
+            </div>
+          </div>
+          <p class="flex items-start gap-2 rounded-xl bg-info/10 px-4 py-2 text-body-sm text-on-surface">
+            <span class="material-symbols-outlined text-base text-info">lock</span>
+            <span>{{ 'RECOUVREMENT.PROVISIONS.READ_ONLY_HINT' | translate }}</span>
+          </p>
+
+          <daf-data-table
+            [columns]="lineColumns()"
+            [rows]="lineRows()"
+            [config]="lineConfig()">
+            <ng-template dafCell="invoice" let-row>
+              @if (canOpenDetail()) {
+                <a href="" class="font-semibold text-teal hover:underline"
+                   (click)="$event.preventDefault(); openInvoice(row['_invoiceId'])">{{ row['invoice'] }}</a>
+              } @else {
+                <span class="font-semibold">{{ row['invoice'] }}</span>
+              }
+            </ng-template>
+            <ng-template dafCell="bucket" let-row>
+              <div class="flex flex-col leading-snug">
+                <span>{{ row['_bucket'] }}</span>
+                @if (row['_age']) {
+                  <span class="text-[11px] text-on-surface-variant">{{ row['_age'] }}</span>
+                }
+              </div>
+            </ng-template>
+            <ng-template dafCell="provision" let-row>
+              <div class="flex flex-col items-end leading-snug">
+                <span class="font-bold text-on-surface">{{ row['_provision'] }}</span>
+                @if (row['_provisionEntity']) {
+                  <span class="text-[11px] text-on-surface-variant">{{ row['_provisionEntity'] }}</span>
+                }
+              </div>
+            </ng-template>
+          </daf-data-table>
+
+          @if (totalLines() > 0) {
+            <daf-pagination
+              [currentPage]="page()"
+              [totalPages]="totalPages()"
+              [totalElements]="totalLines()"
+              [pageSize]="size()"
+              [pageSizeOptions]="pageSizes"
+              [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+              [summaryLabel]="'COMMON.PAGINATION.SUMMARY' | translate"
+              [firstPageLabel]="'COMMON.PAGINATION.FIRST' | translate"
+              [lastPageLabel]="'COMMON.PAGINATION.LAST' | translate"
+              (pageChange)="onPage($event)"
+              (pageSizeChange)="onPageSize($event)" />
+          }
+        </section>
+      }
+    }
+  </div>
+</daf-page>
+
+<!-- ══ Modale de revue : note facultative ; la période se fige. ══ -->
+<ng-template #reviewTpl>
+  <div class="flex flex-col gap-4">
+    <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.PROVISIONS.REVIEW_TEXT' | translate }}</p>
+    <daf-form-field
+      [options]="{ type: 'textarea', fullWidth: true, rows: 4, maxLength: textMax,
+                   label: ('RECOUVREMENT.APPROVALS.NOTE_OPTIONAL' | translate) }"
+      [value]="reviewNote()"
+      (valueChange)="reviewNote.set($any($event) ?? ''); reviewError.set(null)" />
+    @if (reviewError()) {
+      <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+        <span class="material-symbols-outlined text-base">error</span>
+        {{ reviewError() }}
+      </div>
+    }
+  </div>
+</ng-template>

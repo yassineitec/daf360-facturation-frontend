@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { PaymentsDashboardStats, AgingRow, AgingFilter, PageResponse } from './payment.model';
+import { PaymentsDashboardStats, AgingRow, AgingFilter, AgingDistribution, PageResponse } from './payment.model';
 
 @Injectable({ providedIn: 'root' })
 export class PaymentService {
@@ -47,6 +47,18 @@ export class PaymentService {
     if (filter.clientType)  params = params.set('clientType',  filter.clientType);
     if (filter.tranche)     params = params.set('tranche',     filter.tranche);
     if (filter.reminder)    params = params.set('reminder',    filter.reminder);
+    if (filter.receivableStatus) params = params.set('receivableStatus', filter.receivableStatus);
     return this.http.get<PageResponse<AgingRow>>(`${this.base}/payments/aging`, { params });
+  }
+
+  /**
+   * Distribution par tranche de l'entité (F.06 WP1F.5) — UN pays, comme les tuiles ; sans
+   * `paysId`, celui de l'utilisateur. Montants dans `currency` (sinon devise de l'entité).
+   */
+  getAgingDistribution(paysId?: number | null, currency?: string | null): Observable<AgingDistribution> {
+    let params = new HttpParams();
+    if (paysId) params = params.set('paysId', String(paysId));
+    if (currency) params = params.set('currency', currency);
+    return this.http.get<AgingDistribution>(`${this.base}/recouvrement/aging`, { params });
   }
 }

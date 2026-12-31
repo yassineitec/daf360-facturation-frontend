@@ -60,6 +60,9 @@ export interface AgingRow {
   statut:             string;
   /** Émission (création si non émise), « YYYY-MM-DD » : le TTC se convertit au taux de ce mois. */
   dateEmission?:      string | null;
+  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) ; absent sur
+   *  un backend antérieur au recouvrement ou quand la créance n'existe pas encore. */
+  receivableStatus?:  string | null;
 }
 
 export interface AgingFilter {
@@ -76,14 +79,40 @@ export interface AgingFilter {
   statut?:     string | null;
   /** THIRD_PARTY / INTER_COMPANY. */
   clientType?: string | null;
-  /** Tranche de retard : NOT_DUE, D1_30, D31_60, D61_90, D90_PLUS. */
+  /** Tranche de retard : code de l'entité (`NOT_DUE`, `1-30`, `361+`… — GET /recouvrement/aging),
+   *  ou ancien code (D1_30, D31_60, D61_90, D90_PLUS), toujours accepté par le serveur. */
   tranche?:    string | null;
   /** Dernière relance envoyée : `__NONE__` = jamais relancée, sinon code du palier. */
   reminder?:   string | null;
+  /** Statut de la créance (OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF) — appliqué par
+   *  la liste et par l'export Excel (même nom, même sens). */
+  receivableStatus?: string | null;
   page?:       number;
   size?:       number;
   /** `colonne,asc|desc` — clé de colonne du tableau, traduite côté serveur (PaymentDashboardService.AGING_SORT_COLUMNS). */
   sort?:       string | null;
+}
+
+/** Une raison de rapprochement (`MatchReasonDto`, F.06 phase 3 WP3.2) : code stable + libellés FR / EN. */
+export interface MatchReasonDto {
+  code:    string;
+  labelFr: string | null;
+  labelEn: string | null;
+}
+
+/**
+ * Une facture candidate d'une transaction (`MatchCandidateDto`, WP3.2) : score 0-100 et raisons, reste dû /
+ * devise / échéance AU MOMENT de la proposition ; numéro et client lus à l'affichage.
+ */
+export interface MatchCandidateDto {
+  invoiceId:     number;
+  invoiceNumber: string | null;
+  clientName:    string | null;
+  score:         number | null;
+  reasons:       MatchReasonDto[] | null;
+  amountDue:     number | null;
+  currency:      string | null;
+  dueDate:       string | null;
 }
 
 export interface BankTransaction {
@@ -103,6 +132,47 @@ export interface BankTransaction {
   remainingAmount:       number | null;
   isPartialMatch:        boolean;
   isAcompte:             boolean;
+  confirmedBy?:          number | null;
+  confirmedAt?:          string | null;
+  // ── F.06 phase 3, WP3.2 (tous facultatifs : un serveur plus ancien ne les envoie pas) ──
+  /** Référence structurée du virement (CAMT InstrId / EndToEndId / CdtrRefInf / AcctSvcrRef, OFX REFNUM, saisie). */
+  mt103Reference?:       string | null;
+  /** Son champ d'origine : INSTR_ID, END_TO_END_ID, CREDITOR_REF, ACCT_SVCR_REF, OFX_REFNUM, MANUAL. */
+  mt103ReferenceSource?: string | null;
+  /** SWIFT gpi UETR. */
+  uetr?:                 string | null;
+  /** Donneur d'ordre (crédit) / bénéficiaire (débit). */
+  counterpartyName?:     string | null;
+  /** Motif du virement (CAMT RmtInf/Ustrd). */
+  remittanceInfo?:       string | null;
+  /** Pièce justificative d'une saisie manuelle. */
+  sourceDocumentRef?:    string | null;
+  /** Auteur d'une saisie manuelle (id utilisateur) ; `null` pour une ligne de relevé importé. */
+  enteredBy?:            number | null;
+  /** Stratégie appliquée à la proposition. */
+  matchStrategy?:        string | null;
+  /** Raisons de la proposition — ou de son absence. */
+  matchReasons?:         MatchReasonDto[] | null;
+  /** Plusieurs factures possibles : `candidates` les montre toutes, le Finance Officer choisit. */
+  ambiguous?:            boolean | null;
+  /** Les meilleures candidates (au plus 3), la proposée en tête. */
+  candidates?:           MatchCandidateDto[] | null;
+  /** Encaissement créé par la confirmation (pièce : POST /recouvrement/receipts/{paymentId}/document). */
+  paymentId?:            number | null;
+}
+
+/** `CreateManualTransactionRequest` — saisie manuelle d'une opération (WP3.2 : compte, pièce, MT103, donneur d'ordre). */
+export interface CreateManualTransactionRequest {
+  transactionDate:    string;
+  amount:             number;
+  currency?:          string;
+  reference?:         string;
+  description?:       string;
+  /** Compte de l'opération (même entité, actif) ; MANUAL_ONLY → `sourceDocumentRef` obligatoire (422). */
+  bankAccountId?:     number;
+  sourceDocumentRef?: string;
+  mt103Reference?:    string;
+  counterpartyName?:  string;
 }
 
 export interface ImportSummary {
@@ -113,11 +183,44 @@ export interface ImportSummary {
   transactionCount: number;
   matchedCount:     number;
   unmatchedCount:   number;
+  /** Compte bancaire du relevé (F.06 phase 3, WP3.1) ; `null` = relevé non rattaché. Pas de masque d'identifiant ici. */
+  bankAccountId?:       number | null;
+  bankAccountLabel?:    string | null;
+  /** SWIFT_AUTO_MATCH | DOMESTIC_PROBABILISTIC | MANUAL_ONLY. */
+  bankAccountStrategy?: string | null;
+  /** Stratégie APPLIQUÉE (WP3.2) : celle du compte, sinon DOMESTIC_PROBABILISTIC (relevé sans compte). */
+  effectiveStrategy?:     string | null;
+  /** Tolérance de montant appliquée, en % du reste dû : celle du compte, sinon celle de l'entité (défaut 0,5). */
+  effectiveTolerancePct?: number | null;
 }
 
 export interface AgingBucket {
   count:   number;
   montant: number;
+}
+
+/** Nombre de lignes et montant cumulé dans une devise, sans conversion (`CurrencyAmountDto`). */
+export interface CurrencyAmount {
+  currency: string;
+  count:    number;
+  amount:   number;
+}
+
+/**
+ * Une tranche d'ancienneté des non-rapprochés (`UnmatchedAgingBucketDto`, WP3.2 — exigence v2.1), en jours
+ * depuis la date de l'opération, bornes incluses.
+ */
+export interface UnmatchedAgingBucket {
+  /** « 0-7 », « 8-30 », « 31-60 », « 61-90 », « 90+ ». */
+  code:       string;
+  minDays:    number;
+  /** `null` pour la dernière tranche. */
+  maxDays:    number | null;
+  count:      number;
+  /** Total converti dans la devise du résumé (taux moyen du mois de chaque opération). */
+  montant:    number;
+  /** Lignes et montant dans LEUR devise d'origine. */
+  byCurrency: CurrencyAmount[] | null;
 }
 
 export interface UnmatchedSummaryDto {
@@ -129,6 +232,14 @@ export interface UnmatchedSummaryDto {
   bucket90plus:         AgingBucket;
   /** Au moins un taux provisoire dans les montants : « ≈ ». */
   fxApproximate?:       boolean;
+  // ── WP3.2 (absents d'un serveur plus ancien : les 4 tranches historiques s'affichent alors) ──
+  /** Date de calcul des âges. */
+  asOf?:                string | null;
+  totalCount?:          number | null;
+  /** Âge en jours de la plus ancienne ligne (`null` sans ligne). */
+  oldestDays?:          number | null;
+  /** 0-7 / 8-30 / 31-60 / 61-90 / 90+ jours. */
+  agingBuckets?:        UnmatchedAgingBucket[] | null;
 }
 
 export const MATCH_STATUT_CONFIG: Record<string, { label: string; bg: string; color: string; border: string }> = {
@@ -143,3 +254,32 @@ export const MATCH_STATUT_CONFIG: Record<string, { label: string; bg: string; co
 // `agingRowColor()` lived here and returned raw hex for a hand-rolled row tint that
 // the aging table painted onto a wrapper div inside every one of its seven cells.
 // Aging severity is now a badge variant — see `retardVariant` in `payments-display.ts`.
+
+/**
+ * `GET /recouvrement/aging?paysId=&currency=` (F.06 WP1.7) — créances non soldées d'UNE entité
+ * par tranche d'ancienneté, dans l'ordre de l'entité : NOT_DUE, chaque borne, la tranche ouverte.
+ */
+export interface AgingDistributionBucket {
+  /** Code stable (`NOT_DUE`, `1-30`, `361+`) — accepté tel quel par le filtre `tranche`. */
+  code:    string;
+  labelFr: string | null;
+  labelEn: string | null;
+  minDays: number | null;
+  maxDays: number | null;
+  count:   number;
+  /** Dans `devise`. */
+  amount:  number;
+}
+
+export interface AgingDistribution {
+  paysId:        number | null;
+  devise:        string;
+  /** Au moins un montant converti à un taux approché (ou ignoré faute de taux) : « ≈ ». */
+  fxApproximate: boolean;
+  bounds:        number[];
+  buckets:       AgingDistributionBucket[];
+  /** Créances non PAID par statut : OPEN, PARTIALLY_PAID, DISPUTED, CONTENTIOUS, WRITTEN_OFF. */
+  statusCounts:  Record<string, number>;
+  totalCount:    number;
+  totalAmount:   number;
+}

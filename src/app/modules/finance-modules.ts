@@ -143,6 +143,90 @@ export const FINANCE_MODULES: FinanceModuleDef[] = [
     tone: 'teal',
     labelKey: 'FACTURATION.layout.NAV.RECOVERY',
     descKey: 'HOME.MODULES.RECOVERY.DESC',
+    // Le premier enfant est l'écran que le parent ouvrait (voir `invoicing`). Permissions
+    // explicites : les enfants vivent sous un `loadChildren` (voir le champ `permissions`),
+    // identiques à celles de `payments.routes.ts`.
+    children: [
+      {
+        id: 'recouvrement-dashboard',
+        route: 'recouvrement',
+        icon: 'assignment_late',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_DASHBOARD',
+        permissions: ['FACT_VIEW_PAYMENT', 'FACT_MANAGE_PAYMENT'],
+      },
+      {
+        id: 'recouvrement-queue',
+        route: 'recouvrement/queue',
+        icon: 'forward_to_inbox',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_QUEUE',
+        permissions: ['FACT_VIEW_RECOUVREMENT_QUEUE'],
+      },
+      {
+        id: 'recouvrement-approvals',
+        route: 'recouvrement/approvals',
+        icon: 'approval',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_APPROVALS',
+        permissions: ['FACT_APPROVE_CONTENTIOUS_RH', 'FACT_APPROVE_CONTENTIOUS_CD', 'FACT_APPROVE_WRITE_OFF',
+                      'FACT_APPROVE_DUNNING_OVERRIDE'],
+      },
+      {
+        id: 'recouvrement-receipts',
+        route: 'recouvrement/receipts',
+        icon: 'price_check',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_RECEIPTS',
+        permissions: ['FACT_VALIDATE_MANUAL_RECEIPT'],
+      },
+      // F.06 phase 2, WP2F.2 — identiques à PROVISION_READ_PERMISSIONS (provision.logic.ts).
+      {
+        id: 'recouvrement-provisions',
+        route: 'recouvrement/provisions',
+        icon: 'savings',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_PROVISIONS',
+        permissions: ['FACT_REVIEW_PROVISION', 'FACT_VIEW_RECOUVREMENT_KPI', 'FACT_APPROVE_CONTENTIOUS_CD',
+                      'FACT_MANAGE_RECOUVREMENT_SETTINGS', 'FACT_EXPORT_ACCOUNTING'],
+      },
+      // F.06 phase 2, WP2F.3 — identiques à PLAN_READ_PERMISSIONS (payment-plan.logic.ts).
+      {
+        id: 'recouvrement-plans',
+        route: 'recouvrement/plans',
+        icon: 'event_repeat',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_PLANS',
+        permissions: ['FACT_VIEW_PAYMENT', 'FACT_VIEW_RECOUVREMENT_QUEUE', 'FACT_MANAGE_PAYMENT_PLAN'],
+      },
+      // F.06 phase 2, WP2F.6 — identiques à KPI_SCREEN_PERMISSIONS (kpi.logic.ts).
+      {
+        id: 'recouvrement-kpi',
+        route: 'recouvrement/kpi',
+        icon: 'monitoring',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_KPI',
+        permissions: ['FACT_VIEW_RECOUVREMENT_KPI', 'FACT_EXPORT_ACCOUNTING'],
+      },
+      // F.06 phase 2, WP2F.7 — import de reprise, administration (IMPORT_PERMISSION, import.logic.ts).
+      {
+        id: 'recouvrement-import',
+        route: 'recouvrement/import',
+        icon: 'upload_file',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_IMPORT',
+        permissions: ['FACT_MANAGE_RECOUVREMENT_SETTINGS'],
+      },
+      // F.06 phase 3, WP3.5 — instantanés de réévaluation de change (FX_READ_PERMISSION, fx-revaluation.logic.ts).
+      {
+        id: 'recouvrement-fx',
+        route: 'recouvrement/fx-revaluation',
+        icon: 'currency_exchange',
+        tone: 'teal',
+        labelKey: 'FACTURATION.layout.NAV.RECOVERY_FX',
+        permissions: ['FACT_VIEW_FX_SNAPSHOT'],
+      },
+    ],
   },
   {
     id: 'cost',

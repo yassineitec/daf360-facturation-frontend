@@ -1,0 +1,210 @@
+<!-- Import de reprise du recouvrement (F.06 phase 2, WP2F.7) — administration. Même habillage que les
+     provisions : daf-page, en-tête, cartes et tableaux de la lib. -->
+<daf-page [loading]="firstLoad()" [loadingLabel]="'RECOUVREMENT.IMPORT.LOADING' | translate">
+
+  <daf-page-header
+    [title]="'RECOUVREMENT.IMPORT.TITLE' | translate"
+    [subtitle]="'RECOUVREMENT.IMPORT.SUBTITLE' | translate">
+    <ng-container pageActions>
+      <daf-button
+        [options]="{ variant: 'secondary', iconStart: 'download', loading: templateBusy(), disabled: templateBusy(),
+                     label: 'RECOUVREMENT.IMPORT.TEMPLATE' | translate }"
+        (onClick)="downloadTemplate()" />
+    </ng-container>
+  </daf-page-header>
+
+  <div class="flex items-start gap-3 rounded-xl bg-surface-container px-5 py-4 text-body-sm text-on-surface-variant">
+    <span class="material-symbols-outlined text-headline-lg">info</span>
+    <div class="flex flex-col gap-1">
+      <p>{{ 'RECOUVREMENT.IMPORT.INTRO' | translate }}</p>
+      <p>{{ 'RECOUVREMENT.IMPORT.INTRO_SAFE' | translate }}</p>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger" role="alert">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  <!-- ── 1. Fichier et paramètres ──────────────────────────────────────────── -->
+  <daf-section-card>
+    <div class="flex flex-col gap-5 p-5">
+      <div class="flex flex-wrap items-end gap-4">
+        <div style="flex:0 1 300px; min-width:220px">
+          <daf-select
+            [options]="entityOptions()"
+            [selected]="paysId() != null ? [paysId() + ''] : []"
+            (selectedChange)="onEntityChange($event)"
+            [config]="{ label: ('RECOUVREMENT.IMPORT.ENTITY' | translate), searchable: true, fullWidth: true, required: true,
+                        disabled: state().phase === 'committing' }" />
+        </div>
+        <daf-chip-group [options]="typeOptions()" [config]="{ multiple: false, label: ('RECOUVREMENT.IMPORT.TYPE_LABEL' | translate) }"
+                        [selected]="[type()]" (selectedChange)="onType($event)" />
+        <div style="flex:0 1 200px; min-width:170px">
+          <daf-form-field
+            [options]="{ type: 'date', fullWidth: true, required: true, disabled: state().phase === 'committing',
+                         label: ('RECOUVREMENT.IMPORT.CUTOVER' | translate),
+                         hint: ('RECOUVREMENT.IMPORT.CUTOVER_HINT' | translate),
+                         error: cutoverError() ? (cutoverError()! | translate) : undefined }"
+            [value]="cutover()"
+            (valueChange)="onCutover($event)" />
+        </div>
+      </div>
+      <p class="text-[12px] text-on-surface-variant">
+        {{ (type() === 'HISTORY' ? 'RECOUVREMENT.IMPORT.TYPE_HINT.HISTORY' : 'RECOUVREMENT.IMPORT.TYPE_HINT.RECEIVABLES') | translate }}
+      </p>
+
+      <daf-file-upload [config]="fileConfig()" [files]="files()" (filesChange)="onFiles($event)" />
+      @if (fileError(); as key) {
+        <p class="text-body-sm text-danger" role="alert">{{ key | translate: { max: 10 } }}</p>
+      }
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/30 pt-4">
+        <p class="text-[12px] text-on-surface-variant" style="flex:1 1 280px">{{ 'RECOUVREMENT.IMPORT.DRY_RUN_HINT' | translate }}</p>
+        <daf-button
+          [options]="{ variant: 'primary', iconStart: 'fact_check', loading: state().phase === 'dry-running',
+                       disabled: !canDryRun(), label: 'RECOUVREMENT.IMPORT.DRY_RUN' | translate }"
+          (onClick)="runDryRun()" />
+      </div>
+      @if (dryRunMessage()) {
+        <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger" role="alert">{{ dryRunMessage() }}</p>
+      }
+    </div>
+  </daf-section-card>
+
+  <!-- ── 2. Résultat : dry run du fichier courant, ou consultation d'un lot ── -->
+  @if (result(); as r) {
+    <daf-section-card>
+      <div class="flex flex-col gap-4 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-title-sm font-semibold text-on-surface">
+              {{ (resultMode() === 'consult' ? 'RECOUVREMENT.IMPORT.RESULT_CONSULT' : 'RECOUVREMENT.IMPORT.RESULT') | translate: { id: r.id } }}
+            </h2>
+            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="resultStatus().chip" role="status">
+              <span class="material-symbols-outlined text-[14px]">{{ resultStatus().icon }}</span>
+              {{ resultStatus().key ? (resultStatus().key | translate) : r.status }}
+            </span>
+          </div>
+          <span class="text-[12px] text-on-surface-variant">{{ resultFacts() }}</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          @for (c of counts(); track c.key) {
+            <div class="flex flex-col gap-1 rounded-xl bg-surface-container px-3 py-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">{{ ('RECOUVREMENT.IMPORT.COUNT.' + c.key) | translate }}</span>
+              <span class="text-body-md font-extrabold" [class]="c.danger ? 'text-danger' : 'text-on-surface'">{{ c.value }}</span>
+            </div>
+          }
+        </div>
+
+        @if (summary().length) {
+          <div class="flex flex-col gap-2">
+            <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">{{ 'RECOUVREMENT.IMPORT.PLAN' | translate }}</p>
+            <div class="flex flex-wrap gap-2">
+              @for (e of summary(); track e.key) {
+                <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-[12px] font-semibold text-primary">
+                  {{ e.labelKey ? (e.labelKey | translate) : e.key }} · {{ e.count }}
+                </span>
+              }
+            </div>
+          </div>
+        }
+
+        @if (r.errorMessage) {
+          <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger">{{ r.errorMessage }}</p>
+        }
+
+        <!-- Validation : seulement après un dry run DRY_RUN_OK du MÊME fichier (machine d'état). -->
+        @if (canCommit() && resultIsCurrent()) {
+          <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-teal/10 px-4 py-3">
+            <p class="text-body-sm text-on-surface" style="flex:1 1 280px">
+              {{ 'RECOUVREMENT.IMPORT.READY' | translate: { rows: r.validRows, skipped: r.duplicateExistingCount } }}
+            </p>
+            <daf-button
+              [options]="{ variant: 'teal', iconStart: 'publish', label: 'RECOUVREMENT.IMPORT.COMMIT' | translate }"
+              (onClick)="confirmCommit()" />
+          </div>
+        } @else if (state().phase === 'committing' && resultIsCurrent()) {
+          <p class="flex items-center gap-2 text-body-sm text-on-surface-variant">
+            <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+            {{ 'RECOUVREMENT.IMPORT.COMMITTING' | translate }}
+          </p>
+        } @else if (resultMode() === 'dry-run' && state().phase === 'dry-run-failed') {
+          <p class="rounded-xl bg-warning/10 px-4 py-3 text-body-sm text-warning">{{ 'RECOUVREMENT.IMPORT.FIX_AND_RETRY' | translate }}</p>
+        } @else if (resultMode() === 'consult' && r.status === 'DRY_RUN_OK') {
+          <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.IMPORT.CONSULT_HINT' | translate }}</p>
+        }
+
+        @if (commitMessage(); as m) {
+          <p class="rounded-xl px-4 py-3 text-body-sm" role="status"
+             [class]="m.tone === 'success' ? 'bg-success/10 text-success' : m.tone === 'info' ? 'bg-info/10 text-on-surface' : 'bg-danger/10 text-danger'">
+            {{ m.text }}
+          </p>
+        }
+
+        <!-- Rejets puis doublons (ligne, colonne, motif FR / EN, message du serveur). -->
+        <div class="flex flex-col gap-2">
+          <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+            {{ 'RECOUVREMENT.IMPORT.ISSUES' | translate: { n: issueTotal() } }}
+          </p>
+          <daf-data-table [columns]="issueColumns()" [rows]="issueRows()" [config]="issueConfig()">
+            <ng-template dafCell="kind" let-row>
+              <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="row['_chip']">
+                <span class="material-symbols-outlined text-[13px]">{{ row['_icon'] }}</span>
+                {{ row['_kind'] }}
+              </span>
+            </ng-template>
+            <ng-template dafCell="reason" let-row>
+              <div class="flex flex-col leading-snug">
+                <span class="text-on-surface">{{ row['_reason'] }}</span>
+                @if (row['_detail']) {
+                  <span class="text-[11px] text-on-surface-variant">{{ row['_detail'] }}</span>
+                }
+              </div>
+            </ng-template>
+          </daf-data-table>
+          @if (issueTotal() > issueSize()) {
+            <daf-pagination
+              [currentPage]="issuePage()"
+              [totalPages]="issuePages()"
+              [totalElements]="issueTotal()"
+              [pageSize]="issueSize()"
+              [pageSizeOptions]="issuePageSizes"
+              [perPageLabel]="'COMMON.PAGINATION.PER_PAGE' | translate"
+              [summaryLabel]="'COMMON.PAGINATION.SUMMARY' | translate"
+              [firstPageLabel]="'COMMON.PAGINATION.FIRST' | translate"
+              [lastPageLabel]="'COMMON.PAGINATION.LAST' | translate"
+              (pageChange)="onIssuePage($event)"
+              (pageSizeChange)="onIssueSize($event)" />
+          }
+        </div>
+      </div>
+    </daf-section-card>
+  }
+
+  <!-- ── 3. Lots de l'entité ───────────────────────────────────────────────── -->
+  <section class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-title-sm font-semibold text-on-surface">{{ 'RECOUVREMENT.IMPORT.BATCHES' | translate }}</h2>
+      <daf-button
+        [options]="{ variant: 'ghost', size: 'sm', iconStart: 'refresh', loading: batchesLoading(),
+                     label: 'RECOUVREMENT.QUEUE.REFRESH' | translate }"
+        (onClick)="loadBatches()" />
+    </div>
+    <p class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.IMPORT.BATCHES_HINT' | translate }}</p>
+    @if (batchesError()) {
+      <p class="rounded-xl bg-danger/10 px-4 py-3 text-body-sm text-danger" role="alert">{{ batchesError() }}</p>
+    }
+    <daf-data-table [columns]="batchColumns()" [rows]="batchRows()" [config]="batchConfig()" (rowClick)="openBatch($event)">
+      <ng-template dafCell="status" let-row>
+        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="row['_chip']">
+          <span class="material-symbols-outlined text-[13px]">{{ row['_icon'] }}</span>
+          {{ row['_status'] }}
+        </span>
+      </ng-template>
+    </daf-data-table>
+  </section>
+</daf-page>

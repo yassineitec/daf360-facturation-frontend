@@ -1,0 +1,241 @@
+<!-- Administration › Comptes bancaires (F.06 phase 3, WP3.5) — même habillage que les autres onglets :
+     bandeau d'explication, sélecteur d'entité, tableau, pop-up d'édition. L'identifiant n'apparaît
+     jamais que sous la forme masquée rendue par l'API. -->
+<div class="flex flex-col gap-6">
+
+  <div class="flex items-start gap-3 rounded-xl bg-surface-container px-5 py-4 text-body-sm text-on-surface-variant">
+    <span class="material-symbols-outlined text-headline-lg">info</span>
+    <div class="flex flex-col gap-2">
+      <p>{{ 'ADMIN.BANK_ACCOUNTS.INTRO' | translate }}</p>
+      @if (!access().canManage) {
+        <p class="font-semibold text-on-surface">{{ 'ADMIN.BANK_ACCOUNTS.READ_ONLY' | translate }}</p>
+      }
+    </div>
+  </div>
+
+  <!-- Clé de chiffrement des identifiants (GET …/encryption). -->
+  @switch (encryption()) {
+    @case ('missing') {
+      <div class="flex items-start gap-3 rounded-xl bg-warning/10 px-5 py-4 text-body-sm text-on-surface" role="status">
+        <span class="material-symbols-outlined text-warning">key_off</span>
+        <div class="flex flex-col gap-1">
+          <p class="font-semibold">{{ 'ADMIN.BANK_ACCOUNTS.ENCRYPTION_MISSING_TITLE' | translate }}</p>
+          <p>{{ 'ADMIN.BANK_ACCOUNTS.ENCRYPTION_MISSING_TEXT' | translate }}</p>
+        </div>
+      </div>
+    }
+    @case ('available') {
+      <p class="flex items-center gap-2 text-[12px] text-on-surface-variant">
+        <span class="material-symbols-outlined text-[16px] text-success">lock</span>
+        {{ 'ADMIN.BANK_ACCOUNTS.ENCRYPTION_OK' | translate }}
+      </p>
+    }
+    @default {
+      <p class="flex items-center gap-2 text-[12px] text-on-surface-variant">
+        <span class="material-symbols-outlined text-[16px]">help</span>
+        {{ 'ADMIN.BANK_ACCOUNTS.ENCRYPTION_UNKNOWN' | translate }}
+      </p>
+    }
+  }
+
+  @if (error(); as err) {
+    <daf-field-message [error]="err" />
+  }
+
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div style="flex:0 1 360px; min-width:240px">
+      <daf-select
+        [options]="entityOptions()"
+        [selected]="paysId() != null ? [paysId() + ''] : []"
+        (selectedChange)="onEntityChange($event)"
+        [config]="{ label: ('ADMIN.BANK_ACCOUNTS.ENTITY' | translate),
+                    placeholder: ('ADMIN.BANK_ACCOUNTS.ENTITY_PLACEHOLDER' | translate),
+                    searchable: true, fullWidth: true, disabled: firstLoad() }" />
+    </div>
+    @if (access().canManage) {
+      <daf-button
+        [options]="{ variant: 'teal', size: 'sm', iconStart: 'add', disabled: paysId() == null,
+                     label: 'ADMIN.BANK_ACCOUNTS.ADD' | translate }"
+        (onClick)="openCreate()" />
+    }
+  </div>
+
+  <daf-data-table [columns]="columns()" [rows]="rows()" [config]="config()">
+
+    <ng-template dafCell="account" let-row>
+      <div class="flex flex-col leading-snug">
+        <span class="text-body-md font-bold text-on-surface">{{ row['_label'] }}</span>
+        @if (row['_bankName']) {
+          <span class="text-[11px] text-on-surface-variant">{{ row['_bankName'] }}</span>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template dafCell="identifier" let-row>
+      @if (row['_mask']) {
+        <div class="flex flex-col leading-snug">
+          <span class="font-mono text-body-sm text-on-surface">{{ row['_mask'] }}</span>
+          @if (row['_identifierType']) {
+            <span class="text-[11px] text-on-surface-variant">
+              {{ ('PAYMENTS.BANK_ACCOUNTS.IDENTIFIER_TYPE.' + row['_identifierType']) | translate }}
+            </span>
+          }
+        </div>
+      } @else {
+        <span class="text-[12px] text-outline">{{ 'ADMIN.BANK_ACCOUNTS.NO_IDENTIFIER' | translate }}</span>
+      }
+    </ng-template>
+
+    <ng-template dafCell="strategy" let-row>
+      <app-bank-strategy-badge [strategy]="row['_strategy']" />
+    </ng-template>
+
+    <ng-template dafCell="_actions" let-row>
+      <fact-row-actions [actions]="rowActions()" [row]="row" />
+    </ng-template>
+
+  </daf-data-table>
+
+  <!-- Tolérance de rapprochement de l'entité (F.06 phase 3, WP3.2 — P3-F1b) : celle des relevés sans compte et
+       des comptes sans tolérance propre ; lecture FACT_VIEW_PAYMENT / FACT_MANAGE_BANK_ACCOUNTS, écriture la seconde. -->
+  <app-bank-match-settings
+    [paysId]="paysId()"
+    [entityName]="entityName()"
+    (loaded)="entityTolerance.set($event?.defaultTolerancePct ?? null)" />
+
+  <!-- Les stratégies, dites une fois sous le tableau (aide courte, FR/EN). -->
+  <div class="flex flex-col gap-2 rounded-xl border border-outline-variant/40 px-5 py-4">
+    <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+      {{ 'ADMIN.BANK_ACCOUNTS.STRATEGIES_TITLE' | translate }}
+    </p>
+    <div class="flex flex-wrap gap-4">
+      @for (s of strategyOptions(); track s.value) {
+        <div style="flex:1 1 240px">
+          <app-bank-strategy-badge [strategy]="s.value" [showHint]="true" />
+        </div>
+      }
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ Pop-up de création / modification ══ — ModalService projette ce template ; les boutons sont
+     ceux du pied de la modale (voir `openFormModal`). -->
+<ng-template #formTpl>
+  <div class="flex flex-col gap-5 p-1">
+
+    @if (formError(); as err) {
+      <daf-field-message [error]="err" />
+    }
+
+    <div class="flex flex-wrap gap-4">
+      <div style="flex:1 1 260px">
+        <daf-form-field
+          [value]="form().label"
+          (valueChange)="setField('label', $event)"
+          [options]="{ label: ('ADMIN.BANK_ACCOUNTS.FIELD_LABEL' | translate), required: true, maxLength: limits.labelMax,
+                       fullWidth: true, hint: ('ADMIN.BANK_ACCOUNTS.FIELD_LABEL_HINT' | translate),
+                       error: fieldError('label') }" />
+      </div>
+      <div style="flex:1 1 220px">
+        <daf-form-field
+          [value]="form().bankName"
+          (valueChange)="setField('bankName', $event)"
+          [options]="{ label: ('ADMIN.BANK_ACCOUNTS.FIELD_BANK_NAME' | translate), maxLength: limits.bankNameMax,
+                       fullWidth: true, error: fieldError('bankName') }" />
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-4">
+      <div style="flex:0 1 200px; min-width:160px">
+        <daf-select
+          [options]="currencyOptions()"
+          [selected]="form().currency ? [form().currency] : []"
+          (selectedChange)="setField('currency', $event[$event.length - 1])"
+          [config]="{ label: ('ADMIN.BANK_ACCOUNTS.FIELD_CURRENCY' | translate), required: true, searchable: true,
+                      fullWidth: true, error: fieldError('currency'),
+                      hint: (editing() ? ('ADMIN.BANK_ACCOUNTS.FIELD_CURRENCY_HINT_EDIT' | translate)
+                                       : ('ADMIN.BANK_ACCOUNTS.FIELD_CURRENCY_HINT' | translate)) }" />
+      </div>
+      <div style="flex:1 1 200px; max-width:260px">
+        <daf-form-field
+          [value]="form().tolerance"
+          (valueChange)="setField('tolerance', $event)"
+          [options]="{ type: 'number', label: ('ADMIN.BANK_ACCOUNTS.FIELD_TOLERANCE' | translate), align: 'end',
+                       suffixText: '%', fullWidth: true, error: fieldError('tolerance'),
+                       hint: ('ADMIN.BANK_ACCOUNTS.FIELD_TOLERANCE_HINT' | translate) }" />
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <div style="max-width:360px">
+        <daf-select
+          [options]="strategyOptions()"
+          [selected]="form().strategy ? [form().strategy] : []"
+          (selectedChange)="setField('strategy', $event[$event.length - 1])"
+          [config]="{ label: ('ADMIN.BANK_ACCOUNTS.FIELD_STRATEGY' | translate), required: true, fullWidth: true,
+                      placeholder: ('ADMIN.BANK_ACCOUNTS.FIELD_STRATEGY_PLACEHOLDER' | translate),
+                      error: fieldError('strategy') }" />
+      </div>
+      @if (formStrategy(); as s) {
+        <app-bank-strategy-badge [strategy]="s" [showHint]="true" />
+      }
+    </div>
+
+    <!-- Identifiant : saisi ICI seulement (jamais réaffiché ni conservé), enregistré chiffré. -->
+    <section class="flex flex-col gap-3 border-t border-outline-variant/30 pt-4">
+      <div class="flex flex-col gap-1">
+        <p class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
+          {{ 'ADMIN.BANK_ACCOUNTS.IDENTIFIER_SECTION' | translate }}
+        </p>
+        @if (keepMask(); as mask) {
+          <p class="text-body-sm text-on-surface-variant">
+            {{ 'ADMIN.BANK_ACCOUNTS.CURRENT_IDENTIFIER' | translate: { mask: mask } }}
+          </p>
+        }
+      </div>
+
+      @if (identifierDisabled()) {
+        <p class="flex items-start gap-2 rounded-xl bg-warning/10 px-4 py-2 text-body-sm text-on-surface" role="status">
+          <span class="material-symbols-outlined text-base text-warning">key_off</span>
+          <span>{{ 'ADMIN.BANK_ACCOUNTS.FIELD_IDENTIFIER_DISABLED' | translate }}</span>
+        </p>
+      }
+
+      <div class="flex flex-wrap items-start gap-4">
+        <div style="flex:0 1 220px; min-width:180px">
+          <daf-select
+            [options]="identifierTypeOptions()"
+            [selected]="[form().identifierType]"
+            (selectedChange)="setField('identifierType', $event[$event.length - 1])"
+            [config]="{ label: ('ADMIN.BANK_ACCOUNTS.FIELD_IDENTIFIER_TYPE' | translate), fullWidth: true,
+                        disabled: identifierDisabled(), error: fieldError('identifierType') }" />
+        </div>
+        <!-- Champ natif : `daf-form-field` n'expose pas `autocomplete`. Aucune valeur d'exemple. -->
+        <div class="flex flex-col gap-1.5" style="flex:1 1 280px">
+          <label [for]="identifierInputId" class="text-[10px] font-semibold uppercase tracking-wider text-outline">
+            {{ 'ADMIN.BANK_ACCOUNTS.FIELD_IDENTIFIER' | translate }}
+          </label>
+          <input type="text" name="bank-identifier-entry"
+                 autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"
+                 data-lpignore="true" data-1p-ignore="true" data-form-type="other"
+                 maxlength="80"
+                 [id]="identifierInputId"
+                 [class]="identifierInputClass()"
+                 [value]="identifier()"
+                 [disabled]="identifierDisabled()"
+                 [placeholder]="identifierPlaceholder()"
+                 [attr.aria-invalid]="formField() === 'identifier' ? true : null"
+                 [attr.aria-describedby]="identifierHintId"
+                 [factOnDestroy]="onFormDestroyed" [factOnDestroyKey]="formGen()"
+                 (input)="setIdentifier($any($event.target).value)" />
+          <p [id]="identifierHintId" class="text-[12px] leading-snug text-on-surface-variant">
+            {{ (editing()?.identifierMasked ? 'ADMIN.BANK_ACCOUNTS.FIELD_IDENTIFIER_HINT_EDIT' : 'ADMIN.BANK_ACCOUNTS.FIELD_IDENTIFIER_HINT')
+               | translate: limits }}
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</ng-template>

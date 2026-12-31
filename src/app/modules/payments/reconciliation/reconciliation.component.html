@@ -22,40 +22,19 @@
       <div class="panel-card" data-guide="recon-import">
         <div class="panel-title-row">
           <h2 class="panel-title">{{ 'PAYMENTS.RECON.NEW_IMPORT' | translate }}</h2>
-          <button class="btn-manual-entry" (click)="showManualModal.set(true)">{{ 'PAYMENTS.RECON.MANUAL_ENTRY_BTN' | translate }}</button>
+          <!-- Saisie manuelle : FACT_MANAGE_PAYMENT, comme le serveur (F.06 phase 3, P3-F1b). -->
+          <button *appHasPermission="'FACT_MANAGE_PAYMENT'" class="btn-manual-entry" (click)="openManualEntry(null)">{{ 'PAYMENTS.RECON.MANUAL_ENTRY_BTN' | translate }}</button>
         </div>
-        <app-import-dropzone (imported)="onImported($event)" />
+        <!-- Compte MANUAL_ONLY choisi : renvoi vers la saisie manuelle, ce compte présélectionné (F.06 phase 3). -->
+        <app-import-dropzone (imported)="onImported($event)" (manualEntryRequested)="openManualEntry($event)" />
       </div>
 
-      <!-- Unmatched summary card -->
-      @if (unmatchedSummary()) {
+      <!-- Non-rapprochés : tranches 0-7 / 8-30 / 31-60 / 61-90 / 90+ jours, détail par devise d'origine,
+           âge de la plus ancienne ligne (F.06 phase 3, WP3.2 — exigence v2.1). -->
+      @if (unmatchedSummary(); as summary) {
         <div class="panel-card summary-card" data-guide="recon-unmatched">
           <h2 class="panel-title">{{ 'PAYMENTS.RECON.UNMATCHED_TITLE' | translate }}</h2>
-          <div class="summary-total">
-            {{ unmatchedSummary()!.totalUnmatchedAmount | displayCurrency : unmatchedSummary()!.devise : undefined : !!unmatchedSummary()!.fxApproximate }}
-          </div>
-          <div class="aging-buckets">
-            <div class="bucket" style="background:#f8fafc">
-              <span class="bucket-label">{{ 'PAYMENTS.RECON.BUCKET.B0_30' | translate }}</span>
-              <span class="bucket-count">{{ unmatchedSummary()!.bucket0_30.count }}</span>
-              <span class="bucket-amount">{{ unmatchedSummary()!.bucket0_30.montant | displayCurrency : unmatchedSummary()!.devise : undefined : !!unmatchedSummary()!.fxApproximate }}</span>
-            </div>
-            <div class="bucket" style="background:#fef3c7">
-              <span class="bucket-label">{{ 'PAYMENTS.RECON.BUCKET.B31_60' | translate }}</span>
-              <span class="bucket-count">{{ unmatchedSummary()!.bucket31_60.count }}</span>
-              <span class="bucket-amount">{{ unmatchedSummary()!.bucket31_60.montant | displayCurrency : unmatchedSummary()!.devise : undefined : !!unmatchedSummary()!.fxApproximate }}</span>
-            </div>
-            <div class="bucket" style="background:#ffedd5">
-              <span class="bucket-label">{{ 'PAYMENTS.RECON.BUCKET.B61_90' | translate }}</span>
-              <span class="bucket-count">{{ unmatchedSummary()!.bucket61_90.count }}</span>
-              <span class="bucket-amount">{{ unmatchedSummary()!.bucket61_90.montant | displayCurrency : unmatchedSummary()!.devise : undefined : !!unmatchedSummary()!.fxApproximate }}</span>
-            </div>
-            <div class="bucket" style="background:#fee2e2">
-              <span class="bucket-label">{{ 'PAYMENTS.RECON.BUCKET.B90_PLUS' | translate }}</span>
-              <span class="bucket-count">{{ unmatchedSummary()!.bucket90plus.count }}</span>
-              <span class="bucket-amount">{{ unmatchedSummary()!.bucket90plus.montant | displayCurrency : unmatchedSummary()!.devise : undefined : !!unmatchedSummary()!.fxApproximate }}</span>
-            </div>
-          </div>
+          <app-unmatched-aging [summary]="summary" />
         </div>
       }
 
@@ -85,6 +64,26 @@
                     </span>
                     <span class="imp-date">{{ formatDate(imp.importDate) }}</span>
                   </div>
+                  <!-- Compte bancaire du relevé, stratégie et tolérance APPLIQUÉES (F.06 phase 3, WP3.1 / WP3.2) :
+                       celles du compte, sinon score probabiliste et tolérance de l'entité. -->
+                  @if (matching(imp); as m) {
+                    <div class="imp-account">
+                      @if (m.accountLabel) {
+                        <span class="imp-account-ref" [title]="'PAYMENTS.BANK_ACCOUNTS.PICKER.LINKED' | translate: { label: m.accountLabel }">
+                          <span class="material-symbols-outlined imp-account-icon" aria-hidden="true">account_balance</span>
+                          <span class="imp-account-label">{{ m.accountLabel }}</span>
+                        </span>
+                      } @else {
+                        <span class="imp-account-label imp-no-account">{{ 'PAYMENTS.RECON.IMPORT_MATCH.NO_ACCOUNT_SHORT' | translate }}</span>
+                      }
+                      <app-bank-strategy-badge [strategy]="m.strategy" />
+                      @if (m.tolerancePct != null) {
+                        <span class="imp-tol" [title]="'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_TITLE' | translate">
+                          {{ 'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_SHORT' | translate: { value: tolerance(m.tolerancePct) } }}
+                        </span>
+                      }
+                    </div>
+                  }
                 </div>
                 <div class="imp-counts">
                   <span class="count-matched">{{ imp.matchedCount }} ✓</span>
@@ -102,6 +101,7 @@
     <div class="right-panel">
       <div class="panel-card transactions-panel" data-guide="recon-transactions">
         <div class="tx-panel-header">
+          <div class="tx-heading">
           <h2 class="panel-title">
             @if (selectedImport()) {
               {{ 'PAYMENTS.RECON.TX_TITLE' | translate: { filename: selectedImport()!.filename } }}
@@ -110,6 +110,25 @@
               {{ 'PAYMENTS.RECON.TX_TITLE_PLAIN' | translate }}
             }
           </h2>
+          <!-- Stratégie et tolérance appliquées au relevé (F.06 phase 3, WP3.2). -->
+          @if (selectedMatching(); as m) {
+            <div class="tx-matching">
+              @if (m.accountLabel) {
+                <span class="tx-matching-account">
+                  <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>{{ m.accountLabel }}
+                </span>
+              } @else {
+                <span class="tx-matching-account muted">{{ 'PAYMENTS.RECON.IMPORT_MATCH.NO_ACCOUNT' | translate }}</span>
+              }
+              <app-bank-strategy-badge [strategy]="m.strategy" />
+              @if (m.tolerancePct != null) {
+                <span class="tx-matching-tol" [title]="'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE_TITLE' | translate">
+                  {{ 'PAYMENTS.RECON.IMPORT_MATCH.TOLERANCE' | translate: { value: tolerance(m.tolerancePct) } }}
+                </span>
+              }
+            </div>
+          }
+          </div>
           @if (selectedImportId() && !loadingTx()) {
             <div style="display:flex; align-items:center; gap:0.5rem">
               <app-excel-export-button [title]="'PAYMENTS.RECON.EXPORT_EXCEL' | translate"
@@ -129,6 +148,7 @@
         } @else {
           <app-transaction-table
             [transactions]="transactions()"
+            [importStrategy]="selectedMatching()?.strategy ?? null"
             (refreshNeeded)="onRefreshNeeded()" />
         }
       </div>
@@ -140,6 +160,7 @@
 
 @if (showManualModal()) {
   <app-manual-transaction-modal
+    [presetAccountId]="manualPresetAccountId()"
     (dismissed)="showManualModal.set(false)"
     (confirmed)="onManualCreated($event)" />
 }

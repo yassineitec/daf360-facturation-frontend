@@ -1,0 +1,125 @@
+<!-- File de validation des encaissements manuels (F.06 WP1F.3). Même habillage que la boîte
+     d'approbation : daf-page, en-tête, tableau de la lib. -->
+<daf-page [loading]="firstLoad()" [loadingLabel]="'RECOUVREMENT.RECEIPTS.INBOX.LOADING' | translate">
+
+  <daf-page-header
+    [title]="'RECOUVREMENT.RECEIPTS.INBOX.TITLE' | translate"
+    [subtitle]="'RECOUVREMENT.RECEIPTS.INBOX.SUBTITLE' | translate">
+    <ng-container pageActions>
+      <daf-button
+        [options]="{ variant: 'secondary', label: 'RECOUVREMENT.QUEUE.REFRESH' | translate,
+                     iconStart: 'refresh', loading: loading() }"
+        (onClick)="load()" />
+    </ng-container>
+  </daf-page-header>
+
+  @if (error()) {
+    <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-4 py-3 text-sm text-danger">
+      <span class="material-symbols-outlined text-[18px]">error</span>
+      {{ error() }}
+    </div>
+  }
+
+  <p class="text-body-sm text-on-surface-variant">{{ 'RECOUVREMENT.RECEIPTS.INBOX.FOUR_EYES' | translate }}</p>
+
+  <daf-search-toolbar
+    [placeholder]="'COMMON.TABLE.SEARCH_PLACEHOLDER' | translate"
+    [value]="search()" [debounce]="200"
+    (valueChange)="search.set($event)"
+    [table]="receiptTable" />
+
+  <daf-data-table #receiptTable
+    [columns]="columns()"
+    [rows]="filteredRows()"
+    [config]="tableConfig()">
+
+    <ng-template dafCell="invoice" let-row>
+      <div class="flex flex-col leading-snug">
+        @if (canOpenDetail()) {
+          <a href="" class="font-semibold text-teal hover:underline"
+             (click)="$event.preventDefault(); openInvoice(row['_source'].invoiceId)">{{ row['invoice'] }}</a>
+        } @else {
+          <span class="font-semibold">{{ row['invoice'] }}</span>
+        }
+        @if (row['client']) {
+          <span class="text-[11px] text-on-surface-variant">{{ row['client'] }}</span>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template dafCell="channel" let-row>
+      <div class="flex flex-col leading-snug">
+        <span>{{ row['channel'] }}</span>
+        @if (row['channelDetail']) {
+          <span class="font-mono text-[11px] text-on-surface-variant">{{ row['channelDetail'] }}</span>
+        }
+        @if (row['bankRef']) {
+          <span class="font-mono text-[11px] text-on-surface-variant">{{ row['bankRef'] }}</span>
+        }
+        @if (row['notes']) {
+          <span class="text-[11px] italic text-on-surface-variant">{{ row['notes'] }}</span>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template dafCell="recorded" let-row>
+      <div class="flex flex-col leading-snug">
+        <span [class]="row['own'] ? 'font-semibold text-on-surface' : ''">{{ row['recordedBy'] }}</span>
+        <span class="text-[11px] text-on-surface-variant">{{ row['recordedAt'] }}</span>
+      </div>
+    </ng-template>
+
+    <ng-template dafCell="document" let-row>
+      @if (row['hasDocument']) {
+        <a href="" class="inline-flex items-center gap-1 text-[12px] font-semibold text-teal hover:underline"
+           (click)="$event.preventDefault(); download(row['id'])">
+          <span class="material-symbols-outlined text-[16px]">attach_file</span>
+          {{ 'RECOUVREMENT.RECEIPTS.DOCUMENT' | translate }}
+        </a>
+      } @else if (row['sourceRef']) {
+        <span class="text-[12px] text-on-surface-variant">{{ row['sourceRef'] }}</span>
+      } @else {
+        <span class="text-[12px] text-on-surface-variant">{{ 'RECOUVREMENT.RECEIPTS.INBOX.NO_DOCUMENT' | translate }}</span>
+      }
+    </ng-template>
+
+    <!-- Valider est grisé sur ses propres saisies (quatre yeux) ; le serveur refuse aussi. -->
+    <ng-template dafCell="_decide" let-row>
+      <div class="flex justify-end gap-2">
+        <daf-button
+          [options]="{ variant: 'danger', size: 'sm', iconStart: 'block',
+                       label: 'RECOUVREMENT.RECEIPTS.INBOX.REJECT' | translate }"
+          (onClick)="reject(row['_source'])" />
+        <daf-button
+          [options]="{ variant: 'teal', size: 'sm', iconStart: 'task_alt', disabled: !row['canValidate'],
+                       title: row['own'] ? ('RECOUVREMENT.RECEIPTS.INBOX.OWN_RECEIPT' | translate) : '',
+                       label: 'RECOUVREMENT.RECEIPTS.INBOX.VALIDATE' | translate }"
+          (onClick)="validate(row['_source'])" />
+      </div>
+    </ng-template>
+
+  </daf-data-table>
+</daf-page>
+
+<!-- ══ Modale de décision : note facultative (validation) ou obligatoire (refus). ══ -->
+<ng-template #decisionTpl>
+  @if (decision(); as d) {
+    <div class="flex flex-col gap-4">
+      <p class="text-body-sm text-on-surface-variant">
+        {{ (d.action === 'reject' ? 'RECOUVREMENT.RECEIPTS.INBOX.CONFIRM.REJECT_TEXT' : 'RECOUVREMENT.RECEIPTS.INBOX.CONFIRM.VALIDATE_TEXT') | translate }}
+      </p>
+      <daf-form-field
+        [options]="{ type: 'textarea', fullWidth: true, rows: 4, maxLength: noteMax,
+                     required: d.action === 'reject',
+                     label: ((d.action === 'reject' ? 'RECOUVREMENT.RECEIPTS.INBOX.NOTE_REQUIRED' : 'RECOUVREMENT.RECEIPTS.INBOX.NOTE_OPTIONAL') | translate) }"
+        [value]="decisionNote()"
+        (valueChange)="decisionNote.set($any($event) ?? ''); decisionError.set(null)" />
+      @if (decisionError()) {
+        <div class="flex items-center gap-2 rounded-xl bg-danger/10 px-3 py-2 text-body-sm text-danger" role="alert">
+          <span class="material-symbols-outlined text-base">error</span>
+          {{ decisionError() }}
+        </div>
+      }
+    </div>
+  }
+</ng-template>

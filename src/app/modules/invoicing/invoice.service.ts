@@ -5,7 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   InvoiceListItem, InvoiceDetail, ReminderDto, InvoicePaymentDto,
   CreateDraftRequest, UpdateDraftRequest, ApproveDecisionRequest,
-  RecordPaymentRequest, DisputeRequest, CreditNoteRequest,
+  RecordPaymentRequest, RecordPaymentResponse, DisputeRequest, CreditNoteRequest,
   InvoiceFilter, PageResponse, PendingCarryForwardDto,
   InvoiceListSummary, InvoiceAffaireGroup,
 } from './invoice.model';
@@ -107,16 +107,17 @@ export class InvoiceService {
     return this.http.put<void>(`${this.base}/payments/${paymentId}`, dto);
   }
 
-  recordPayment(id: number, dto: RecordPaymentRequest): Observable<void> {
-    return this.http.post<void>(`${this.base}/invoices/${id}/payment`, dto);
+  recordPayment(id: number, dto: RecordPaymentRequest): Observable<RecordPaymentResponse | null> {
+    return this.http.post<RecordPaymentResponse | null>(`${this.base}/invoices/${id}/payment`, dto);
   }
 
   openDispute(id: number, dto: DisputeRequest): Observable<void> {
     return this.http.post<void>(`${this.base}/invoices/${id}/dispute`, dto);
   }
 
+  /** Le corps suit `ResolveDisputeRequest` (`resolutionNotes`) — `{ notes }` était ignoré par le serveur. */
   resolveDispute(id: number, notes: string | null): Observable<void> {
-    return this.http.post<void>(`${this.base}/invoices/${id}/dispute/resolve`, { notes });
+    return this.http.post<void>(`${this.base}/invoices/${id}/dispute/resolve`, { resolutionNotes: notes });
   }
 
   createCreditNote(id: number, dto: CreditNoteRequest): Observable<InvoiceDetail> {
