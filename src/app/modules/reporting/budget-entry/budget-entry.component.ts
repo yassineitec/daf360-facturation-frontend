@@ -26,7 +26,7 @@ import {
 const MONTH_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 /** Position du circuit pour chaque statut (étape en cours du stepper). */
-const STEP_INDEX: Record<BudgetStatus, number> = { DRAFT: 0, SUBMITTED: 1, CD_APPROVED: 2, APPROVED: 2 };
+const STEP_INDEX: Record<BudgetStatus, number> = { DRAFT: 0, SUBMITTED: 1, APPROVED: 1 };
 
 /** Une cellule saisie : le montant tel que tapé, sa devise, et sa valeur EUR. */
 interface TypedCell { amount: number; currency: string; eur: number; }
@@ -53,9 +53,9 @@ function emptyTyped(): TypedCells {
  * du menu, au taux moyen de chaque mois. Le montant tapé est gardé tel quel avec sa devise, à côté
  * de sa valeur EUR (calculée par le serveur). Équivalent CHF pour information, jamais enregistré.
  *
- * Circuit : brouillon → soumis (`FACT_MANAGE_PL_REPORT`) → approuvé CD (`FACT_ENDORSE_PL_REPORT`)
- * → approuvé Groupe (`FACT_ACCEPT_PL_REPORT`), par trois personnes différentes. La grille n'est
- * modifiable qu'en brouillon. Le serveur contrôle tout ; l'écran ne montre que ce qui est permis.
+ * Circuit : brouillon → soumis (`FACT_MANAGE_PL_REPORT`) → approuvé, définitif
+ * (`FACT_ENDORSE_PL_REPORT`), par une autre personne. Le Groupe (`FACT_ACCEPT_PL_REPORT`) est
+ * notifié de l'approbation. La grille n'est modifiable qu'en brouillon. Le serveur contrôle tout ; l'écran ne montre que ce qui est permis.
  */
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -198,7 +198,6 @@ export class BudgetEntryComponent implements OnInit {
   // ── Droits, étape par étape ──────────────────────────────────────────────
   readonly canManage = computed(() => this.userStore.hasPermission('FACT_MANAGE_PL_REPORT'));
   private readonly canEndorse = computed(() => this.userStore.hasPermission('FACT_ENDORSE_PL_REPORT'));
-  private readonly canAccept  = computed(() => this.userStore.hasPermission('FACT_ACCEPT_PL_REPORT'));
 
   readonly canEdit  = computed(() => this.status() === 'DRAFT' && this.canManage());
   /** Pas de taux pour la devise choisie : les montants seraient faux, donc pas de saisie. */
@@ -206,16 +205,15 @@ export class BudgetEntryComponent implements OnInit {
   readonly noChf    = computed(() => MONTH_INDEXES.every(m => !this.hasRate('CHF', m)));
   readonly editable = computed(() => this.canEdit() && !this.noRate());
   /** Le budget attend une approbation que ce rôle peut donner. */
-  readonly myTurn = computed(() =>
-    (this.status() === 'SUBMITTED' && this.canEndorse()) || (this.status() === 'CD_APPROVED' && this.canAccept()));
-  /** La même personne ne fait pas deux étapes. */
-  readonly alreadyActed = computed(() => {
+  readonly myTurn = computed(() => this.status() === 'SUBMITTED' && this.canEndorse());
+  /** On n'approuve pas un budget qu'on a soumis. */
+  readonly submittedByMe = computed(() => {
     const me = this.userStore.user()?.userId;
     const ref = this.budgetRef();
-    return !!ref && me != null && (ref.submittedBy === me || ref.approvedBy === me);
+    return !!ref && me != null && ref.submittedBy === me;
   });
 
-  // ── Circuit : saisie et soumission → Directeur de pays → Groupe ───────────
+  // ── Circuit : saisie et soumission → approbation ───────────
   readonly stepIndex = computed(() => STEP_INDEX[this.status() ?? 'DRAFT']);
 
   readonly stepperConfig = computed<StepperConfig>(() => {
@@ -234,16 +232,13 @@ export class BudgetEntryComponent implements OnInit {
     const r = this.budgetRef();
     if (!r) return [];
     const t = (k: string) => this.translate.instant('REPORTING.BUDGET.' + k) as string;
-    const approved = r.status === 'APPROVED';
     const step = (key: string, icon: string, done: boolean, by: string | null, at: string | null, waiting: string): StepperStep => ({
       title: t('STEPS.' + key), icon, completed: done,
       subtitle: done ? [by, at ? this.formatDate(at) : null].filter(Boolean).join(' · ') || t('STEPS.DONE') : waiting,
     });
-    const pending = t('PENDING');
     return [
       step('SUBMIT', 'edit_document', r.status !== 'DRAFT', r.submittedByName, r.submittedAt, t('STATUS.DRAFT')),
-      step('APPROVE_CD', 'approval', r.status === 'CD_APPROVED' || approved, r.approvedByName, r.cdApprovedAt, pending),
-      step('APPROVE_GROUP', 'verified', approved, r.groupApprovedByName, r.groupApprovedAt, pending),
+      step('APPROVE', 'verified', r.status === 'APPROVED', r.approvedByName, r.cdApprovedAt, t('PENDING')),
     ];
   });
 
@@ -493,11 +488,7 @@ export class BudgetEntryComponent implements OnInit {
   approve(): void {
     const ref = this.budgetRef();
     if (!ref) return;
-    if (ref.status === 'SUBMITTED') {
-      this.confirm('APPROVE_CD', () => this.run(this.budgetSvc.approveCd(ref.id), 'APPROVE_SUCCESS'));
-    } else if (ref.status === 'CD_APPROVED') {
-      this.confirm('APPROVE_GROUP', () => this.run(this.budgetSvc.approveGroup(ref.id), 'APPROVE_SUCCESS'));
-    }
+    this.confirm('APPROVE', () => this.run(this.budgetSvc.approveCd(ref.id), 'APPROVE_SUCCESS'));
   }
 
   private readonly reasonTpl = viewChild.required<TemplateRef<unknown>>('reasonTpl');
@@ -530,9 +521,7 @@ export class BudgetEntryComponent implements OnInit {
             const reason = this.reasonText().trim();
             if (!reason) return;
             r.close();
-            this.run(ref.status === 'SUBMITTED'
-              ? this.budgetSvc.returnCd(ref.id, reason)
-              : this.budgetSvc.returnGroup(ref.id, reason), 'RETURN_SUCCESS');
+            this.run(this.budgetSvc.returnCd(ref.id, reason), 'RETURN_SUCCESS');
           },
         },
       ],

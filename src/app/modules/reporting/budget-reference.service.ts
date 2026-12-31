@@ -51,18 +51,8 @@ export class BudgetReferenceService {
     return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/return-cd`, { reason });
   }
 
-  /** Budget approuvé par le CD → brouillon. `FACT_ACCEPT_PL_REPORT`. */
-  returnGroup(id: number, reason: string): Observable<BudgetReferenceDto> {
-    return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/return-group`, { reason });
-  }
-
-  /** `FACT_ENDORSE_PL_REPORT`, une autre personne que celle qui a soumis. */
+  /** Définitif. `FACT_ENDORSE_PL_REPORT`, une autre personne que celle qui a soumis. */
   approveCd(id: number): Observable<BudgetReferenceDto> {
     return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/approve-cd`, {});
-  }
-
-  /** Définitif. `FACT_ACCEPT_PL_REPORT`, une troisième personne. */
-  approveGroup(id: number): Observable<BudgetReferenceDto> {
-    return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references/${id}/approve-group`, {});
   }
 }

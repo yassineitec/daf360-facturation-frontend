@@ -81,11 +81,12 @@
   <!-- Charts (template 2026-12-29, lib 5.34.0) — both filter the page: a month bar = that month
        only (KPIs + donut), a donut slice = « Total coûts » and the « Coûts » bars on that cost
        category. Clicking again (or the chip) clears.
-       The class darkens the grey pills of the EBITDA % values (fixed, very light, in the lib). -->
+       Classes: darker grey pills for the EBITDA % values (fixed, very light, in the lib), and no
+       CA / costs amounts above the bars: they are in the tooltip, on hover. -->
   <section data-guide="reporting-charts" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
     <div class="lg:col-span-8 min-w-0">
       <daf-combo-chart
-        class="[&_span[style*='border-radius:_4px']]:brightness-85"
+        class="[&_span[style*='border-radius:_4px']]:brightness-85 [&_span[style*='letter-spacing:_normal']]:hidden"
         [periods]="firstLoad() ? null : chartPeriods()"
         [series]="chartSeries()"
         [combined]="chartCombined()"

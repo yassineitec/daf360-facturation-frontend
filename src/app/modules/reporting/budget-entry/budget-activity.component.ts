@@ -17,7 +17,7 @@ const CATEGORY_ORDER = ['CREATION', 'SAISIE', 'APPROBATIONS'];
 /**
  * Fil « Activité » d'un budget (panneau latéral de la saisie du budget) : création, chaque
  * enregistrement de la grille avec les cellules changées (ligne du catalogue — mois, avant →
- * après) et les approbations CD / Groupe.
+ * après) et les approbations.
  */
 @Component({
   selector: 'app-budget-activity',

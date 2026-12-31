@@ -1309,7 +1309,7 @@
           },
           "APPROVAL": {
             "Q": "Le budget doit-il être approuvé pour être utilisé ?",
-            "A": "Non : les rapports utilisent le dernier budget enregistré, approuvé ou non. Les approbations Directeur de pays et Groupe tracent sa validation."
+            "A": "Non : les rapports utilisent le dernier budget enregistré, approuvé ou non. L'approbation le verrouille définitivement et notifie le Groupe."
           },
           "READONLY": {
             "Q": "Je ne peux pas saisir dans la grille",
@@ -2163,7 +2163,7 @@
       "SAVE_TITLE": "Enregistrer",
       "SAVE_TEXT": "Enregistre les cases modifiées. Ensuite, « Soumettre » verrouille la grille et envoie le budget à l'approbation.",
       "APPROVALS_TITLE": "Approbations",
-      "APPROVALS_TEXT": "Soumission, Directeur de pays, puis Groupe : trois personnes différentes. Avant l'approbation du Groupe, le budget peut être renvoyé en brouillon avec un motif.",
+      "APPROVALS_TEXT": "Soumission, puis approbation par une autre personne, avec le droit « Endosser un rapport P&L » (Directeur de pays). L'approbation est définitive et le Groupe en est notifié. Avant l'approbation, le budget peut être renvoyé en brouillon avec un motif.",
       "END_TITLE": "Besoin d'aide ?",
       "END_TEXT": "Relancez ce guide à tout moment depuis « Aide & guides », en bas du menu, ou posez votre question à l'assistant."
     },
@@ -6923,21 +6923,19 @@
       "SAVE": "Enregistrer",
       "SAVE_SUCCESS": "Budget enregistré.",
       "SAVE_ERROR": "Erreur lors de l'enregistrement du budget.",
-      "APPROVE_CD": "Approuver (Directeur de pays)",
-      "APPROVE_GROUP": "Approuver (Groupe)",
+      "APPROVE": "Approuver",
       "SUBMIT": "Soumettre",
       "RETURN": "Renvoyer en brouillon",
       "RETURN_REASON": "Motif du renvoi",
-      "SUBMIT_CONFIRM": "Le budget ne sera plus modifiable. Une autre personne devra l'approuver (Directeur de pays), puis une troisième (Groupe).",
-      "APPROVE_CD_CONFIRM": "Vous approuvez ce budget comme Directeur de pays. Il reste ensuite l'approbation du Groupe.",
-      "APPROVE_GROUP_CONFIRM": "Approbation finale : ce budget ne pourra plus être modifié ni renvoyé.",
+      "SUBMIT_CONFIRM": "Le budget ne sera plus modifiable. Une autre personne devra l'approuver.",
+      "APPROVE_CONFIRM": "Approbation finale : ce budget ne pourra plus être modifié ni renvoyé. Le Groupe sera notifié.",
       "SUBMIT_SUCCESS": "Budget soumis.",
       "APPROVE_SUCCESS": "Budget approuvé.",
       "RETURN_SUCCESS": "Budget renvoyé en brouillon.",
       "RETURNED_BY": "Renvoyé par {{name}} le {{date}} :",
       "TO_CHECK": "À vérifier :",
       "PENDING": "En attente",
-      "OTHER_PERSON": "Vous avez déjà fait une étape de ce budget : une autre personne doit l'approuver.",
+      "OTHER_PERSON": "Vous avez soumis ce budget : une autre personne doit l'approuver.",
       "HINT": "Montants en {{currency}} (devise choisie dans le menu), coûts en négatif comme dans Excel. Les lignes grisées sont calculées.",
       "UNSAVED": "Modifications non enregistrées : enregistrez avant de soumettre.",
       "SIGN_ERROR": "Cases en rouge : les coûts et les lignes (-) doivent être négatifs, les lignes (+) et les FTE positifs.",
@@ -6951,8 +6949,7 @@
         "DONE": "terminé",
         "CURRENT": "étape en cours",
         "SUBMIT": "Saisie et soumission",
-        "APPROVE_CD": "Approbation Directeur de pays",
-        "APPROVE_GROUP": "Approbation Groupe"
+        "APPROVE": "Approbation"
       },
       "YEAR_TOTAL": "Cumul",
       "NO_RATE": "Aucun taux de change pour {{currency}} : la saisie est bloquée. Ajoutez ses taux mensuels, ou choisissez une autre devise dans le menu.",
@@ -7915,12 +7912,11 @@
       "MISSING": "Le budget {{year}} n'est pas saisi",
       "MISSING_DETAIL": "Le fichier sera généré sans budget : ses colonnes et ses onglets resteront vides, et « Infos générales » l'indiquera.",
       "APPROVED": "Budget {{year}} approuvé",
-      "APPROVED_DETAIL": "Approbation finale du Groupe : {{name}}, le {{date}}.",
+      "APPROVED_DETAIL": "Approuvé par {{name}}, le {{date}}.",
       "NOT_APPROVED": "Budget {{year}} non approuvé",
       "STATUS": {
         "DRAFT": "Brouillon : il n'est pas encore soumis. Le fichier indiquera qu'il n'est pas approuvé.",
-        "SUBMITTED": "Soumis : en attente du Directeur de pays. Le fichier indiquera qu'il n'est pas approuvé.",
-        "CD_APPROVED": "Approuvé par le Directeur de pays : en attente du Groupe. Le fichier indiquera qu'il n'est pas approuvé."
+        "SUBMITTED": "Soumis : en attente d'approbation. Le fichier indiquera qu'il n'est pas approuvé."
       },
       "OPEN": "Ouvrir le budget",
       "WITHOUT": "Exporter sans budget",

@@ -1309,7 +1309,7 @@
           },
           "APPROVAL": {
             "Q": "Must the budget be approved to be used?",
-            "A": "No: reports use the latest saved budget, approved or not. The Country Director and Group approvals record its validation."
+            "A": "No: reports use the latest saved budget, approved or not. The approval locks it for good and notifies the Group."
           },
           "READONLY": {
             "Q": "I can't type in the grid",
@@ -2163,7 +2163,7 @@
       "SAVE_TITLE": "Save",
       "SAVE_TEXT": "Saves the changed cells. « Submit » then locks the grid and sends the budget for approval.",
       "APPROVALS_TITLE": "Approvals",
-      "APPROVALS_TEXT": "Submission, Country Director, then Group: three different people. Before the Group approval, the budget can be sent back to draft with a reason.",
+      "APPROVALS_TEXT": "Submission, then approval by another person who holds the « Endorse a P&L report » right (Country Director). The approval is final and the Group is notified. Before it, the budget can be sent back to draft with a reason.",
       "END_TITLE": "Need help?",
       "END_TEXT": "Restart this guide at any time from « Help & guides » at the bottom of the menu, or ask the assistant."
     },
@@ -6923,21 +6923,19 @@
       "SAVE": "Save",
       "SAVE_SUCCESS": "Budget saved.",
       "SAVE_ERROR": "Error saving the budget.",
-      "APPROVE_CD": "Approve (Country Director)",
-      "APPROVE_GROUP": "Approve (Group)",
+      "APPROVE": "Approve",
       "SUBMIT": "Submit",
       "RETURN": "Send back to draft",
       "RETURN_REASON": "Reason",
-      "SUBMIT_CONFIRM": "The budget can no longer be edited. Another person must approve it (Country Director), then a third one (Group).",
-      "APPROVE_CD_CONFIRM": "You approve this budget as Country Director. The Group approval comes next.",
-      "APPROVE_GROUP_CONFIRM": "Final approval: this budget can no longer be edited or sent back.",
+      "SUBMIT_CONFIRM": "The budget can no longer be edited. Another person must approve it.",
+      "APPROVE_CONFIRM": "Final approval: this budget can no longer be edited or sent back. The Group will be notified.",
       "SUBMIT_SUCCESS": "Budget submitted.",
       "APPROVE_SUCCESS": "Budget approved.",
       "RETURN_SUCCESS": "Budget sent back to draft.",
       "RETURNED_BY": "Sent back by {{name}} on {{date}}:",
       "TO_CHECK": "To check:",
       "PENDING": "Pending",
-      "OTHER_PERSON": "You already did a step of this budget: another person must approve it.",
+      "OTHER_PERSON": "You submitted this budget: another person must approve it.",
       "HINT": "Amounts in {{currency}} (currency selected in the menu), costs negative as in Excel. Shaded rows are calculated.",
       "UNSAVED": "Unsaved changes: save before submitting.",
       "SIGN_ERROR": "Cells in red: costs and (-) rows must be negative, (+) rows and FTEs positive.",
@@ -6951,8 +6949,7 @@
         "DONE": "done",
         "CURRENT": "current step",
         "SUBMIT": "Entry and submission",
-        "APPROVE_CD": "Country Director approval",
-        "APPROVE_GROUP": "Group approval"
+        "APPROVE": "Approval"
       },
       "YEAR_TOTAL": "YTD",
       "NO_RATE": "No exchange rate for {{currency}}: entry is blocked. Add its monthly rates, or select another currency in the menu.",
@@ -7898,7 +7895,7 @@
         "RG_REPORT_ENDORSE": "Only a submitted report can be endorsed by the CD.",
         "RG_REPORT_ACCEPT": "Only a report endorsed by the CD can be accepted by the Group.",
         "RG_REPORT_SELF_APPROVAL": "You have already done a step of this report: someone else must approve it.",
-        "RG_BUDGET_SELF_APPROVAL": "You have already done a step of this budget: someone else must approve it.",
+        "RG_BUDGET_SELF_APPROVAL": "You submitted this budget: another person must approve it.",
         "RG_REPORT_REQUEST_AMENDMENT": "Changes can only be requested on a submitted or CD-endorsed report.",
         "RG_REPORT_REOPEN": "Only a report accepted by the Group can be reopened.",
         "RG_REPORT_NEW_VERSION": "A new version cannot be created: check the report status and give a reason.",
@@ -7944,12 +7941,11 @@
       "MISSING": "The {{year}} budget has not been entered",
       "MISSING_DETAIL": "The file will be generated without a budget: its budget columns and sheets stay empty, and « Infos générales » says so.",
       "APPROVED": "{{year}} budget approved",
-      "APPROVED_DETAIL": "Final Group approval: {{name}}, on {{date}}.",
+      "APPROVED_DETAIL": "Approved by {{name}}, on {{date}}.",
       "NOT_APPROVED": "{{year}} budget not approved",
       "STATUS": {
         "DRAFT": "Draft: not submitted yet. The file will say it is not approved.",
-        "SUBMITTED": "Submitted: waiting for the Country Director. The file will say it is not approved.",
-        "CD_APPROVED": "Approved by the Country Director: waiting for the Group. The file will say it is not approved."
+        "SUBMITTED": "Submitted: waiting for approval. The file will say it is not approved."
       },
       "OPEN": "Open the budget",
       "WITHOUT": "Export without a budget",

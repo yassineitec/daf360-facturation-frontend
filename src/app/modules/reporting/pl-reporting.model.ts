@@ -305,8 +305,8 @@ export interface BudgetLineDto {
   currency: string;
 }
 
-/** DRAFT (modifiable) → SUBMITTED → CD_APPROVED → APPROVED (définitif) ; renvoi = DRAFT. */
-export type BudgetStatus = 'DRAFT' | 'SUBMITTED' | 'CD_APPROVED' | 'APPROVED';
+/** DRAFT (modifiable) → SUBMITTED → APPROVED (définitif) ; renvoi = DRAFT. */
+export type BudgetStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED';
 
 /** Une cellule saisie, signe de l'onglet « Bud 26 EUR ». */
 export interface BudgetRowAmountDto {
@@ -337,7 +337,6 @@ export interface BudgetReferenceDto {
   loadedBy: number | null;
   loadedAt: string;
   approvedBy: number | null;
-  groupApprovedBy: number | null;
   approvalDate: string | null;
   previousVersionId: number | null;
   /** Par ligne du catalogue P&L, dérivé de `rows` par le serveur (liste des rapports). */
@@ -348,8 +347,6 @@ export interface BudgetReferenceDto {
   submittedAt: string | null;
   approvedByName: string | null;
   cdApprovedAt: string | null;
-  groupApprovedByName: string | null;
-  groupApprovedAt: string | null;
   returnedByName: string | null;
   returnedAt: string | null;
   returnReason: string | null;

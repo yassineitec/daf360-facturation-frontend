@@ -44,9 +44,9 @@ export class ExportBudgetStatusComponent {
                detail: this.translate.instant(K + 'MISSING_DETAIL') as string };
     }
     if (b.status === 'APPROVED') {
-      const date = b.groupApprovedAt ? new Date(b.groupApprovedAt).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR') : '—';
+      const date = b.cdApprovedAt ? new Date(b.cdApprovedAt).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR') : '—';
       return { box: 'bg-secondary/10 text-secondary', icon: 'verified', title: K + 'APPROVED',
-               detail: this.translate.instant(K + 'APPROVED_DETAIL', { name: b.groupApprovedByName ?? '—', date }) as string };
+               detail: this.translate.instant(K + 'APPROVED_DETAIL', { name: b.approvedByName ?? '—', date }) as string };
     }
     return { box: 'bg-tertiary/10 text-tertiary', icon: 'pending', title: K + 'NOT_APPROVED',
              detail: this.translate.instant(K + 'STATUS.' + b.status) as string };

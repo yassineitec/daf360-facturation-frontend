@@ -70,7 +70,7 @@
       </div>
     }
 
-    <!-- Circuit : soumission, Directeur de pays, Groupe — trois personnes différentes. -->
+    <!-- Circuit : soumission, puis approbation définitive par une autre personne. -->
     <div class="flex flex-col gap-4 rounded-xl border border-outline/10 bg-surface px-4 py-4" data-guide="budget-approvals">
       <daf-stepper orientation="horizontal" class="block"
         [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
@@ -89,12 +89,12 @@
           <daf-button
             [options]="{ variant: 'secondary', iconStart: 'undo', label: ('REPORTING.BUDGET.RETURN' | translate), disabled: saving() }"
             (onClick)="returnToDraft()" />
-          @if (alreadyActed()) {
+          @if (submittedByMe()) {
             <span class="text-label-md text-on-surface-variant">{{ 'REPORTING.BUDGET.OTHER_PERSON' | translate }}</span>
           } @else {
             <daf-button
               [options]="{ variant: 'primary', iconStart: 'verified', loading: saving(),
-                           label: ((ref.status === 'SUBMITTED' ? 'REPORTING.BUDGET.APPROVE_CD' : 'REPORTING.BUDGET.APPROVE_GROUP') | translate) }"
+                           label: ('REPORTING.BUDGET.APPROVE' | translate) }"
               (onClick)="approve()" />
           }
         }
