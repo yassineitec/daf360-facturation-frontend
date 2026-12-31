@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { BudgetCellSave, BudgetReferenceDto } from './pl-reporting.model';
+import { BudgetCellSave, BudgetImportDto, BudgetReferenceDto } from './pl-reporting.model';
 
 /**
  * Thin wrapper over `/api/fact/budget-references` — the yearly budget of a country
@@ -34,6 +34,22 @@ export class BudgetReferenceService {
   /** Find-or-create. `FACT_MANAGE_PL_REPORT`. */
   createOrGet(paysId: number, year: number): Observable<BudgetReferenceDto> {
     return this.http.post<BudgetReferenceDto>(`${this.base}/budget-references`, { paysId, year });
+  }
+
+  /** Modèle Excel à remplir, pré-rempli avec le budget enregistré. `FACT_MANAGE_PL_REPORT`. */
+  downloadTemplate(paysId: number, year: number, currency: string, lang: string): Observable<Blob> {
+    return this.http.get(`${this.base}/budget-references/template.xlsx`, {
+      params: { paysId, year, currency, lang }, responseType: 'blob',
+    });
+  }
+
+  /** Lit un fichier rempli ; n'enregistre rien. `FACT_MANAGE_PL_REPORT`. */
+  readImport(file: File, paysId: number, year: number, lang: string): Observable<BudgetImportDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<BudgetImportDto>(`${this.base}/budget-references/import/read`, form, {
+      params: { paysId, year, lang },
+    });
   }
 
   /** Cellules changées, brouillon uniquement. `FACT_MANAGE_PL_REPORT`. */

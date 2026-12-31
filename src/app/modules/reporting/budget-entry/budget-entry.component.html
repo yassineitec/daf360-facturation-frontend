@@ -51,9 +51,18 @@
       <span class="material-symbols-outlined text-[32px] text-on-surface-variant">request_quote</span>
       <p class="text-body-md text-on-surface-variant">{{ emptyStateText() }}</p>
       @if (canManage()) {
-        <daf-button
-          [options]="{ variant: 'primary', label: createButtonLabel(), iconStart: 'add', loading: saving() }"
-          (onClick)="createBudget()" />
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <daf-button
+            [options]="{ variant: 'primary', label: createButtonLabel(), iconStart: 'add', loading: saving() }"
+            (onClick)="createBudget()" />
+          <daf-button data-guide="budget-import"
+            [options]="{ variant: 'secondary', iconStart: 'upload_file', disabled: saving() || noRate(),
+                         label: ('REPORTING.BUDGET.IMPORT.BUTTON' | translate) }"
+            (onClick)="importOpen.set(true)" />
+        </div>
+        @if (noRate()) {
+          <p class="text-label-md text-danger">{{ 'REPORTING.BUDGET.NO_RATE' | translate: { currency: currency() } }}</p>
+        }
       }
     </div>
   }
@@ -76,6 +85,10 @@
         [steps]="steps()" [currentStep]="stepIndex()" [config]="stepperConfig()" />
       <div class="flex flex-wrap items-center justify-end gap-2">
         @if (canEdit()) {
+          <daf-button data-guide="budget-import"
+            [options]="{ variant: 'secondary', iconStart: 'upload_file', disabled: saving() || noRate(),
+                         label: ('REPORTING.BUDGET.IMPORT.BUTTON' | translate) }"
+            (onClick)="importOpen.set(true)" />
           <daf-button data-guide="budget-save"
             [options]="{ variant: 'secondary', iconStart: 'save', label: ('REPORTING.BUDGET.SAVE' | translate),
                          loading: saving(), disabled: !dirty() || hasErrors() }"
@@ -173,6 +186,14 @@
   }
 
 </daf-page>
+
+<!-- Import Excel : remplit la grille, l'utilisateur vérifie puis enregistre. -->
+@if (importOpen() && currentPays(); as p) {
+  <app-budget-import-modal
+    [paysId]="paysId()" [paysLabel]="p.label" [isoCode]="p.isoCode" [year]="year()" [currency]="currency()"
+    [current]="typed()" [saved]="saved()"
+    (applied)="onImported($event)" (closed)="importOpen.set(false)" />
+}
 
 <!-- Guide de la page, lancé par « Aide & guides » ou la bulle « Première visite ? ». -->
 <app-page-guide storageKey="reporting-budget" [steps]="guideSteps" />

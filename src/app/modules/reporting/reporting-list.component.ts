@@ -1572,6 +1572,7 @@ export class ReportingListComponent implements OnInit {
 
   /** Periods of the pays picked in the modal when it is not the page's one (fetched on change). */
   private readonly newPeriodOtherPeriods = signal<PlPeriodDto[]>([]);
+  private readonly newPeriodOtherReports = signal<PlReportDto[]>([]);
   readonly newPeriodTakenLoading = signal(false);
   private newPeriodFetchSeq = 0;
 
@@ -1579,12 +1580,23 @@ export class ReportingListComponent implements OnInit {
   private readonly newPeriodExisting = computed(() =>
     this.newPeriodPaysId() === this.paysId() ? this.periods() : this.newPeriodOtherPeriods());
 
-  /** Months already holding a period — greyed in the calendar, dot in the table badge's colour. */
+  /** Ids of the modal pays' periods that have a report (any version). */
+  private readonly newPeriodReported = computed(() => new Set(
+    (this.newPeriodPaysId() === this.paysId() ? this.reports() : this.newPeriodOtherReports())
+      .map(r => r.plPeriodId)));
+
+  /**
+   * Months that cannot be created — greyed in the calendar, dot in the table badge's colour.
+   * An OPEN month without any report stays pickable: the table hides it, and the server
+   * generates its report on the existing period (createFromMonth).
+   */
   readonly newPeriodTaken = computed<Record<string, MonthCalendarTaken>>(() => {
     this.translate.currentLang();
     const exists = this.translate.instant('REPORTING.NEW_PERIOD_EXISTS');
     const map: Record<string, MonthCalendarTaken> = {};
+    const reported = this.newPeriodReported();
     for (const p of this.newPeriodExisting()) {
+      if (p.status === 'OPEN' && !reported.has(p.id)) continue;
       map[this.periodAt(p)] = {
         title: `${exists} (${this.translate.instant(`REPORTING.PERIOD_STATUS.${p.status}`)})`,
         dot:   PERIOD_STATUS_DOT[p.status] ?? 'bg-outline',
@@ -1633,11 +1645,16 @@ export class ReportingListComponent implements OnInit {
       return;
     }
     this.newPeriodOtherPeriods.set([]);
+    this.newPeriodOtherReports.set([]);
     this.newPeriodTakenLoading.set(true);
-    this.periodSvc.getPeriods(paysId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => {
+    forkJoin({
+      periods: this.periodSvc.getPeriods(paysId),
+      reports: this.reportSvc.getReports(paysId),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ periods, reports }) => {
         if (seq !== this.newPeriodFetchSeq) return;
-        this.newPeriodOtherPeriods.set(list);
+        this.newPeriodOtherReports.set(reports);
+        this.newPeriodOtherPeriods.set(periods);
         this.newPeriodTakenLoading.set(false);
         this.dropTakenNewPeriodMonth();
       },

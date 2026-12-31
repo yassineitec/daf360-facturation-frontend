@@ -13,8 +13,8 @@ describe('budget-sheet', () => {
     return c;
   };
 
-  it('has the 35 rows of the sheet, in order', () => {
-    expect(BUDGET_SHEET_ROWS.map(r => r.excelRow)).toEqual(Array.from({ length: 35 }, (_, i) => i + 2));
+  it('has the 35 rows of the sheet, in order, plus the two recharges', () => {
+    expect(BUDGET_SHEET_ROWS.map(r => r.excelRow).filter(n => n <= 36)).toEqual(Array.from({ length: 35 }, (_, i) => i + 2));
   });
 
   it('gives the same results as the reference sheet', () => {
@@ -27,6 +27,15 @@ describe('budget-sheet', () => {
     expect(all['TOTAL_COSTS'][0]).toBe(-328750);
     expect(all['EBITDA'][0]).toBe(31250);
     expect(all['EBITDA_PCT'][0]).toBeCloseTo(0.0718390804, 9);
+  });
+
+  it('counts the recharges in the salary and total costs', () => {
+    const c = january();
+    c['SALARY_RECHARGES'][0] = -1000; c['OTHER_COST_RECHARGES'][0] = 250;
+    const all = withComputedRows(c);
+    expect(all['SALARY'][0]).toBe(-213000);
+    expect(all['TOTAL_COSTS'][0]).toBe(-329500);
+    expect(all['EBITDA'][0]).toBe(30500);
   });
 
   it('sums the year, averages the FTEs over the filled months, and leaves Bonds without a total', () => {

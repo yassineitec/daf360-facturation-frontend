@@ -10,6 +10,8 @@ import {
 } from '@khalilrebhiitec/daf360';
 import type { DrawerConfig, StepperConfig, StepperStep } from '@khalilrebhiitec/daf360';
 import { BudgetActivityComponent } from './budget-activity.component';
+import { BudgetImportModalComponent } from './budget-import-modal.component';
+import { TypedCell, TypedCells, applyImport, emptyTyped } from './budget-import';
 import { ClientService } from '../../clients/client.service';
 import { PaysRefDto, paysLabel } from '../../affaires/affaire.model';
 import { PaysFlagOption } from '../../../shared/pays-flag-select/pays-flag-select.component';
@@ -18,7 +20,7 @@ import { CurrencyRateService } from '../../../core/currency-rate.service';
 import { UserStore } from '../../../core/user.store';
 import { BudgetReferenceService } from '../budget-reference.service';
 import { plErrorMessage } from '../pl-error';
-import { BudgetCellSave, BudgetReferenceDto, BudgetStatus } from '../pl-reporting.model';
+import { BudgetCellSave, BudgetImportDto, BudgetReferenceDto, BudgetStatus } from '../pl-reporting.model';
 import {
   BUDGET_SHEET_ROWS, BudgetCells, BudgetSheetRowDef, hasWrongSign, withComputedRows, yearValue,
 } from './budget-sheet';
@@ -28,10 +30,6 @@ const MONTH_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 /** Position du circuit pour chaque statut (étape en cours du stepper). */
 const STEP_INDEX: Record<BudgetStatus, number> = { DRAFT: 0, SUBMITTED: 1, APPROVED: 1 };
 
-/** Une cellule saisie : le montant tel que tapé, sa devise, et sa valeur EUR. */
-interface TypedCell { amount: number; currency: string; eur: number; }
-type TypedCells = Record<string, (TypedCell | null)[]>;
-
 /** Une cellule prête à afficher, dans la devise choisie, et son équivalent CHF. */
 interface CellView { text: string; chf: string | null; }
 
@@ -39,12 +37,6 @@ interface RowView {
   def: BudgetSheetRowDef;
   cells: CellView[];
   year: CellView;
-}
-
-function emptyTyped(): TypedCells {
-  const out: TypedCells = {};
-  for (const r of BUDGET_SHEET_ROWS) if (!r.computed) out[r.code] = new Array<TypedCell | null>(12).fill(null);
-  return out;
 }
 
 /**
@@ -69,6 +61,7 @@ const GUIDE_STEPS: GuideStep[] = [
   step('FILTERS', 'filter_alt', 'budget-filters'),
   step('CREATE', 'add', 'budget-empty'),
   step('GRID', 'table_chart', 'budget-grid'),
+  step('IMPORT', 'upload_file', 'budget-import'),
   step('SAVE', 'save', 'budget-save'),
   step('APPROVALS', 'verified', 'budget-approvals'),
   step('END', 'help'),
@@ -79,7 +72,7 @@ const GUIDE_STEPS: GuideStep[] = [
   imports: [
     TranslatePipe, PageComponent, PageHeaderComponent, ButtonComponent,
     FormFieldComponent, SelectComponent, StepperComponent,
-    PageGuideComponent, DrawerComponent, BudgetActivityComponent,
+    PageGuideComponent, DrawerComponent, BudgetActivityComponent, BudgetImportModalComponent,
   ],
   host: { class: 'block' },
   templateUrl: './budget-entry.component.html',
@@ -256,8 +249,8 @@ export class BudgetEntryComponent implements OnInit {
   });
 
   // ── Grille ───────────────────────────────────────────────────────────────
-  private readonly saved = signal<TypedCells>(emptyTyped());
-  private readonly typed = signal<TypedCells>(emptyTyped());
+  readonly saved = signal<TypedCells>(emptyTyped());
+  readonly typed = signal<TypedCells>(emptyTyped());
 
   /** Cellules différentes de ce qui est enregistré. */
   private readonly changes = computed<BudgetCellSave[]>(() => {
@@ -472,6 +465,22 @@ export class BudgetEntryComponent implements OnInit {
     if (paysId) this.run(this.budgetSvc.createOrGet(paysId, this.year()), null);
   }
 
+  // ── Import Excel ─────────────────────────────────────────────────────────
+  readonly importOpen = signal(false);
+
+  /** Remplit la grille avec le fichier, sans enregistrer ; crée d'abord le brouillon s'il n'y en a pas. */
+  onImported(file: BudgetImportDto): void {
+    const fill = () => {
+      // Le budget a pu être créé et soumis par quelqu'un d'autre entre-temps.
+      if (!this.canEdit()) return;
+      this.typed.set(applyImport(this.typed(), this.saved(), file).cells);
+      this.successMessage.set(this.translate.instant('REPORTING.BUDGET.IMPORT.APPLIED'));
+    };
+    this.successMessage.set(null);
+    if (this.budgetRef()) fill();
+    else this.run(this.budgetSvc.createOrGet(this.paysId(), this.year()), null, fill);
+  }
+
   // ── Enregistrer, soumettre, approuver, renvoyer ──────────────────────────
   save(): void {
     const ref = this.budgetRef();
@@ -540,7 +549,7 @@ export class BudgetEntryComponent implements OnInit {
     });
   }
 
-  private run(call: Observable<BudgetReferenceDto>, successKey: string | null): void {
+  private run(call: Observable<BudgetReferenceDto>, successKey: string | null, then?: () => void): void {
     if (this.saving()) return;
     this.saving.set(true);
     this.error.set(null);
@@ -551,6 +560,7 @@ export class BudgetEntryComponent implements OnInit {
         if (ref.paysId !== this.paysId() || ref.year !== this.year()) return;
         this.show(ref);
         if (successKey) this.successMessage.set(this.translate.instant('REPORTING.BUDGET.' + successKey));
+        then?.();
       },
       error: (err: unknown) => {
         this.saving.set(false);

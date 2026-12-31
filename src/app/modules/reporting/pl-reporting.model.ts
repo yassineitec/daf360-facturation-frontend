@@ -328,6 +328,20 @@ export interface BudgetCellSave {
   currency: string;
 }
 
+/** Un fichier de budget lu par le serveur, sans rien enregistrer. */
+export interface BudgetImportDto {
+  /** Devise des montants ; nulle si elle n'a pas pu être lue. */
+  currency: string | null;
+  /** Cellules choisies dans le fichier ; `amount` nul = vide. Aucune s'il y a des erreurs. */
+  cells: { rowCode: string; month: number; amount: number | null; amountEur: number | null }[];
+  /** Cellules remplies hors des lignes et mois choisis : non reprises. */
+  ignored: number;
+  /** Faux si le fichier ne dit pas de quel pays il est. */
+  countryChecked: boolean;
+  /** `cell` : « Tunisia Budget 2027!K36 », nul si l'erreur concerne tout le fichier. */
+  errors: { cell: string | null; message: string }[];
+}
+
 export interface BudgetReferenceDto {
   id: number;
   paysId: number;

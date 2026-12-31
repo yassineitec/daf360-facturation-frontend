@@ -2,6 +2,9 @@
  * Les lignes du budget : exactement celles de l'onglet « Bud 26 EUR » du classeur P&L (mêmes
  * numéros, même ordre, mêmes formules ; libellés traduits). Les coûts sont négatifs, comme dans Excel.
  *
+ * Les deux lignes de refacturations viennent du fichier de budget du Groupe (Budget 2027) ; l'onglet ne
+ * les a pas, l'export les ajoute en dessous (37 et 38).
+ *
  * Miroir de `BudgetSheetRow` (facturation-service) pour les lignes saisies ; les lignes
  * calculées ne sont jamais envoyées au serveur.
  */
@@ -45,6 +48,7 @@ export const BUDGET_SHEET_ROWS: readonly BudgetSheetRowDef[] = [
   { excelRow: 20, code: 'SUBCONTRACTORS', kind: 'money', sign: 'negative' },
   { excelRow: 21, code: 'NET_REVENUE', kind: 'money', computed: true },
   { excelRow: 22, code: 'SALARY', kind: 'money', computed: true },
+  { excelRow: 37, code: 'SALARY_RECHARGES', indent: true, kind: 'money' },
   { excelRow: 23, code: 'PROD_SALARY', indent: true, kind: 'money', sign: 'negative' },
   { excelRow: 24, code: 'NONPROD_SALARY', indent: true, kind: 'money', sign: 'negative' },
   { excelRow: 25, code: 'HQ_COST', section: 'OTHER_COSTS', kind: 'money', computed: true },
@@ -54,6 +58,7 @@ export const BUDGET_SHEET_ROWS: readonly BudgetSheetRowDef[] = [
   { excelRow: 29, code: 'MARKETING', kind: 'money', sign: 'negative' },
   { excelRow: 30, code: 'INSURANCE', kind: 'money', sign: 'negative' },
   { excelRow: 31, code: 'TRAVEL', kind: 'money', sign: 'negative' },
+  { excelRow: 38, code: 'OTHER_COST_RECHARGES', kind: 'money' },
   { excelRow: 32, code: 'OTHER_COSTS', kind: 'money', sign: 'negative' },
   { excelRow: 33, code: 'TOTAL_COSTS', kind: 'money', computed: true },
   { excelRow: 34, code: 'EBITDA', kind: 'money', computed: true },
@@ -87,10 +92,10 @@ export function withComputedRows(cells: BudgetCells): BudgetCells {
   set('GROSS_REVENUE_1', sum(['INVOICED', 'WIP_PREVIOUS_YEARS', 'WIP']));
   set('GROSS_REVENUE_2', sum(['GROSS_REVENUE_1', 'INTERSEDE_IN', 'INTERSEDE_OUT', 'INTERCO_IN', 'INTERCO_OUT', 'NORMALIZATION']));
   set('NET_REVENUE',     sum(['GROSS_REVENUE_2', 'MATERIAL_ENERGY', 'SUBCONTRACTORS']));
-  set('SALARY',          sum(['PROD_SALARY', 'NONPROD_SALARY']));
+  set('SALARY',          sum(['SALARY_RECHARGES', 'PROD_SALARY', 'NONPROD_SALARY']));
   // « + 0 » : pas de « -0 » quand le chiffre d'affaires est nul.
   set('HQ_COST',         m => round3((out['GROSS_REVENUE_2'][m] ?? 0) * -0.05) + 0);
-  set('TOTAL_COSTS',     sum(['SALARY', 'HQ_COST', 'RENT', 'CONSULTING', 'IT', 'MARKETING', 'INSURANCE', 'TRAVEL', 'OTHER_COSTS']));
+  set('TOTAL_COSTS',     sum(['SALARY', 'HQ_COST', 'RENT', 'CONSULTING', 'IT', 'MARKETING', 'INSURANCE', 'TRAVEL', 'OTHER_COST_RECHARGES', 'OTHER_COSTS']));
   set('EBITDA',          sum(['NET_REVENUE', 'TOTAL_COSTS']));
   set('EBITDA_PCT',      m => ratio(out['EBITDA'][m], out['GROSS_REVENUE_2'][m]));
   return out;
