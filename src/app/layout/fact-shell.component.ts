@@ -19,12 +19,11 @@ import { HelpChatComponent } from '../shared/guide/help-chat.component';
 // 1–3 characters drawn in the circle — the radial menu shows `glyph` when there is no
 // `icon`. Shared with the sidebar's currency row.
 import { CURRENCY_GLYPHS, CurrencySwitchComponent } from './currency-switch.component';
-import { RecouvrementBellComponent } from '../modules/payments/recouvrement-notifications/recouvrement-bell.component';
 
 @Component({
   selector: 'app-fact-shell',
   standalone: true,
-  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, HelpChatComponent, CurrencySwitchComponent, TranslatePipe, ButtonComponent, CustomIconsDirective, RecouvrementBellComponent],
+  imports: [RouterOutlet, SideNavComponent, CountryPickerComponent, RadialMenuComponent, HelpCenterComponent, HelpChatComponent, CurrencySwitchComponent, TranslatePipe, ButtonComponent, CustomIconsDirective],
   templateUrl: './fact-shell.component.html',
   styleUrl: './fact-shell.component.scss',
 })

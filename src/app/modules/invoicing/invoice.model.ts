@@ -1,4 +1,3 @@
-import type { ReceiptChannelDetails, ReceiptFields } from '../payments/recouvrement-receipts/receipt.model';
 import { PageResponse } from '../affaires/affaire.model';
 
 export type { PageResponse };
@@ -140,20 +139,10 @@ export interface ReminderDto {
   isSent:           boolean;
   isSuspended:      boolean;
   suspensionReason: string | null;
-  /** Objet écrit sur la ligne : courriel envoyé, ou marqueur du recouvrement (F.06). */
-  emailSubject?:    string | null;
-  /**
-   * Ce qui a traité la ligne (F.06 phase 1) : `PROPOSAL_CREATED` (devenue une proposition de la
-   * file de relance), `STEP_PASSED` (palier dépassé), `SENT` (envoyée, ancien circuit) ;
-   * `null` tant qu'elle est en attente. Voir `reminderRowState()`.
-   */
-  handledBy?:       'PROPOSAL_CREATED' | 'STEP_PASSED' | 'SENT' | string | null;
 }
 
 /** `GET /invoices/{id}/payments` → `PaymentResponseDto`. */
-/** Champs WP1.6 (canal, pièce, statut de validation) : voir `ReceiptFields`. Un encaissement
- *  PENDING_VALIDATION ou REJECTED ne compte dans aucun total (`isCountedPayment`). */
-export interface InvoicePaymentDto extends ReceiptFields {
+export interface InvoicePaymentDto {
   id:            number;
   invoiceId:     number;
   paymentDate:   string;
@@ -258,24 +247,12 @@ export interface ApproveDecisionRequest {
   comment?: string | null;
 }
 
-/** Détails de canal F.06 WP1.6 facultatifs (`ReceiptChannelDetails`) ; absents = canal déduit du mode. */
-export interface RecordPaymentRequest extends ReceiptChannelDetails {
+export interface RecordPaymentRequest {
   paymentDate:    string;
   amountLocal:    number;
   paymentMethod:  string;
   bankReference?: string | null;
   notes?:         string | null;
-}
-
-/**
- * Réponse de `POST /invoices/{id}/payment` (InvoiceResponseDto) — seuls les champs lus par l'écran.
- * `recordedPaymentId` / `recordedPaymentValidationStatus` : backend recouvrement round 2 ; absents
- * (ou null) sur un backend plus ancien.
- */
-export interface RecordPaymentResponse {
-  id?: number;
-  recordedPaymentId?: number | null;
-  recordedPaymentValidationStatus?: 'VALIDATED' | 'PENDING_VALIDATION' | string | null;
 }
 
 export interface DisputeRequest { reason: string; }

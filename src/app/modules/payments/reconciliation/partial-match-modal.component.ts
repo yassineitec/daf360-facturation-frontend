@@ -1,9 +1,7 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
-import { TranslateService } from '@ngx-translate/core';
 import { ReconciliationService } from '../reconciliation.service';
-import { refusalMessage } from './match.logic';
 import { CurrencyContextService } from '../../../core/currency-context.service';
 import { BankTransaction } from '../payment.model';
 import { InvoiceListItem } from '../../invoicing/invoice.model';
@@ -167,7 +165,6 @@ import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 })
 export class PartialMatchModalComponent {
   private readonly svc    = inject(ReconciliationService);
-  private readonly translate = inject(TranslateService);
   private readonly currencyContext = inject(CurrencyContextService);
   private readonly search$ = new Subject<string>();
 
@@ -237,7 +234,7 @@ export class PartialMatchModalComponent {
       next:  () => { this.saving.set(false); this.confirmed.emit(); },
       error: err => {
         this.saving.set(false);
-        this.serverError.set(refusalMessage(err, this.translate.instant('PAYMENTS.PARTIAL.ERROR'), k => this.translate.instant(k)));
+        this.serverError.set(err?.error?.message ?? 'Erreur lors du rapprochement partiel.');
       },
     });
   }

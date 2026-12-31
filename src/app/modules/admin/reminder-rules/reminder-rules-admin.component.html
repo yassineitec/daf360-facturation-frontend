@@ -8,11 +8,7 @@
        modifier un palier change le comportement de toutes les factures ouvertes. -->
   <div class="flex items-start gap-3 rounded-xl bg-surface-container px-5 py-4 text-body-sm text-on-surface-variant">
     <span class="material-symbols-outlined text-headline-lg">info</span>
-    <div class="flex flex-col gap-2">
-      <p>{{ 'ADMIN.REMINDERS.INTRO' | translate }}</p>
-      <!-- F.06 : aucune relance client automatique. -->
-      <p class="font-semibold text-on-surface">{{ 'ADMIN.REMINDERS.NO_CLIENT_NOTE' | translate }}</p>
-    </div>
+    <p>{{ 'ADMIN.REMINDERS.INTRO' | translate }}</p>
   </div>
 
   @if (error(); as err) {
@@ -65,12 +61,18 @@
 
     <ng-template dafCell="audience" let-row>
       <div class="flex flex-wrap items-center gap-1">
-        <!-- Les jetons @AFFAIRE_RESPONSABLE(S) par leur libellé, les rôles de l'annuaire tels quels. -->
-        @for (r of row['_roleLabels']; track $index) {
+        @for (r of row['_roles']; track r) {
           <span class="inline-flex items-center rounded-full bg-surface-container px-2 py-0.5
                        text-[11px] font-bold text-on-surface-variant">{{ r }}</span>
         } @empty {
           <span class="text-[11px] text-outline">—</span>
+        }
+        @if (row['_notifyClient']) {
+          <span class="inline-flex items-center gap-1 rounded-full bg-teal/10 px-2 py-0.5
+                       text-[11px] font-bold text-teal">
+            <span class="material-symbols-outlined text-[14px]">mail</span>
+            {{ 'ADMIN.REMINDERS.CLIENT' | translate }}
+          </span>
         }
         <!-- Un rôle configuré qui n'existe dans aucun `users_ref` : le palier n'a pas de
              destinataire interne et rien d'autre ne le dirait. -->
@@ -179,11 +181,12 @@
         hint: ('ADMIN.REMINDERS.ROLES_HINT' | translate)
       }" />
 
-    <!-- F.06 : l'ancien « Envoyer aussi au client » est retiré — note en lecture seule. -->
-    <div class="flex items-start gap-2 rounded-xl bg-info/10 px-4 py-3 text-body-sm text-on-surface">
-      <span class="material-symbols-outlined text-base text-info">mark_email_unread</span>
-      <span>{{ 'ADMIN.REMINDERS.NO_CLIENT_NOTE' | translate }}</span>
-    </div>
+    <daf-toggle
+      [(checked)]="notifyClient"
+      [options]="{
+        label: ('ADMIN.REMINDERS.FIELD_NOTIFY_CLIENT' | translate),
+        hint: ('ADMIN.REMINDERS.NOTIFY_CLIENT_HINT' | translate)
+      }" />
 
     <daf-form-field
       [value]="emailSubject()"
@@ -226,146 +229,5 @@
         hint: ('ADMIN.REMINDERS.ACTIVE_HINT' | translate)
       }" />
 
-  </div>
-</ng-template>
-
-<!-- ══ Modèles de relance client du palier (F.06 WP1F.6) — une langue à la fois, de l'entité ou
-     du groupe ; jetons insérables ; aperçu rendu pour une facture (rien n'est envoyé). ══ -->
-<ng-template #templatesTpl>
-  <div class="flex flex-col gap-5 p-1">
-    @if (!tplHasClientTemplate()) {
-      <div class="flex items-start gap-2 rounded-xl bg-surface-container px-4 py-3 text-body-sm text-on-surface-variant">
-        <span class="material-symbols-outlined text-base">block</span>
-        <span>{{ 'ADMIN.REMINDERS.TEMPLATES.NO_CLIENT_STEP' | translate }}</span>
-      </div>
-    } @else {
-      <p class="text-body-sm text-on-surface-variant">{{ 'ADMIN.REMINDERS.TEMPLATES.INTRO' | translate }}</p>
-
-      <div class="flex flex-wrap items-end gap-3">
-        <div style="flex:1 1 260px; max-width:380px">
-          <daf-select
-            [options]="tplScopeOptions()"
-            [selected]="[tplScope()]"
-            (selectedChange)="onTplScope($event)"
-            [config]="{ label: ('ADMIN.REMINDERS.TEMPLATES.SCOPE' | translate), searchable: true, fullWidth: true }" />
-        </div>
-        <div class="flex items-center gap-1" role="group" [attr.aria-label]="'ADMIN.REMINDERS.TEMPLATES.LANGUAGE' | translate">
-          @for (l of languages; track l) {
-            <daf-button
-              [options]="{ variant: tplLang() === l ? 'primary' : 'secondary', size: 'sm',
-                           label: ('ADMIN.REMINDERS.TEMPLATES.LANG_' + l) | translate }"
-              (onClick)="onTplLang(l)" />
-          }
-        </div>
-      </div>
-
-      @if (tplLoading()) {
-        <div class="flex items-center gap-2 text-on-surface-variant">
-          <span class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
-          {{ 'ADMIN.REMINDERS.TEMPLATES.LOADING' | translate }}
-        </div>
-      } @else {
-        <!-- Ce qui s'applique aujourd'hui pour ce palier, cette langue, ce périmètre. -->
-        @if (tplResolved(); as r) {
-          <p class="text-[12px] text-on-surface-variant">
-            @switch (r.source) {
-              @case ('ENTITY') { {{ 'ADMIN.REMINDERS.TEMPLATES.SOURCE_ENTITY' | translate }} }
-              @case ('GROUP')  { {{ 'ADMIN.REMINDERS.TEMPLATES.SOURCE_GROUP' | translate }} }
-              @default         { {{ 'ADMIN.REMINDERS.TEMPLATES.SOURCE_NONE' | translate }} }
-            }
-            @if (tplInherited()) { — {{ 'ADMIN.REMINDERS.TEMPLATES.INHERITED' | translate }} }
-          </p>
-        }
-        @if (!tplEditable()) {
-          <div class="flex items-start gap-2 rounded-xl bg-surface-container px-4 py-3 text-body-sm text-on-surface-variant">
-            <span class="material-symbols-outlined text-base">lock</span>
-            <span>{{ 'ADMIN.REMINDERS.TEMPLATES.GROUP_READ_ONLY' | translate }}</span>
-          </div>
-        }
-
-        @if (tplError(); as err) {
-          <daf-field-message [error]="err" />
-        }
-
-        <daf-form-field
-          [value]="tplSubject()"
-          (valueChange)="setTplSubject($event)"
-          [options]="{ label: ('ADMIN.REMINDERS.TEMPLATES.SUBJECT' | translate), required: true, fullWidth: true,
-                       maxLength: subjectMax, disabled: !tplEditable() }" />
-        <daf-form-field
-          [value]="tplBody()"
-          (valueChange)="setTplBody($event)"
-          [options]="{ label: ('ADMIN.REMINDERS.TEMPLATES.BODY' | translate), type: 'textarea', rows: 10, required: true,
-                       fullWidth: true, disabled: !tplEditable() }" />
-
-        <div class="flex flex-col gap-1">
-          <span class="text-[12px] font-semibold text-on-surface-variant">{{ 'ADMIN.REMINDERS.TEMPLATES.TOKENS_LABEL' | translate }}</span>
-          <div class="flex flex-wrap items-center gap-1">
-            @for (t of tokens; track t) {
-              <button type="button"
-                      class="inline-flex items-center rounded-full bg-surface-container px-2 py-0.5
-                             font-mono text-[11px] font-bold text-on-surface-variant
-                             hover:bg-primary/10 hover:text-primary disabled:opacity-50"
-                      [disabled]="!tplEditable()"
-                      [title]="(tokenKey(t) ?? '') | translate"
-                      (click)="insertTemplateToken(t)">{{ t }}</button>
-            }
-          </div>
-        </div>
-
-        <daf-toggle
-          [checked]="tplActive()"
-          (checkedChange)="tplActive.set($event); tplDirty.set(true)"
-          [options]="{ label: ('ADMIN.REMINDERS.TEMPLATES.ACTIVE' | translate),
-                       hint: ('ADMIN.REMINDERS.TEMPLATES.ACTIVE_HINT' | translate), disabled: !tplEditable() }" />
-
-        @if (tplEditable()) {
-          <div class="flex justify-end">
-            <daf-button
-              [options]="{ variant: 'primary', size: 'sm', iconStart: 'save', loading: tplSaving(), disabled: tplSaving(),
-                           label: 'ADMIN.REMINDERS.TEMPLATES.SAVE' | translate }"
-              (onClick)="saveTemplate()" />
-          </div>
-        }
-
-        <!-- Aperçu : le texte en cours rendu pour une facture — rien n'est envoyé ni enregistré. -->
-        <div class="flex flex-col gap-3 border-t border-outline-variant/30 pt-4">
-          <span class="text-label-caps font-extrabold uppercase tracking-widest text-on-surface-variant">
-            {{ 'ADMIN.REMINDERS.TEMPLATES.PREVIEW' | translate }}
-          </span>
-          <div class="flex flex-wrap items-end gap-2">
-            <div style="flex:0 1 220px">
-              <daf-form-field
-                [value]="previewInvoice()"
-                (valueChange)="previewInvoice.set($any($event)); previewError.set(null)"
-                [options]="{ type: 'number', fullWidth: true, label: ('ADMIN.REMINDERS.TEMPLATES.PREVIEW_INVOICE' | translate),
-                             hint: ('ADMIN.REMINDERS.TEMPLATES.PREVIEW_INVOICE_HINT' | translate) }" />
-            </div>
-            <daf-button
-              [options]="{ variant: 'secondary', size: 'sm', iconStart: 'visibility', loading: previewBusy(), disabled: previewBusy(),
-                           label: 'ADMIN.REMINDERS.TEMPLATES.PREVIEW_RUN' | translate }"
-              (onClick)="runPreview()" />
-          </div>
-          @if (previewError(); as err) {
-            <daf-field-message [error]="err" />
-          }
-          @if (previewResult(); as p) {
-            @if (p.available) {
-              <div class="flex flex-col gap-2 rounded-xl bg-surface-container/60 px-4 py-3">
-                <p class="text-body-sm font-semibold text-on-surface">{{ p.subject }}</p>
-                <p class="whitespace-pre-line text-body-sm text-on-surface">{{ p.body }}</p>
-                @if (p.language) {
-                  <p class="text-[11px] text-on-surface-variant">{{ 'ADMIN.REMINDERS.TEMPLATES.PREVIEW_LANG' | translate: { lang: p.language } }}</p>
-                }
-              </div>
-            } @else {
-              <p class="rounded-xl bg-surface-container/60 px-4 py-3 text-body-sm text-on-surface-variant">
-                {{ 'ADMIN.REMINDERS.TEMPLATES.PREVIEW_NONE' | translate }}
-              </p>
-            }
-          }
-        </div>
-      }
-    }
   </div>
 </ng-template>

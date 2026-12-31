@@ -811,18 +811,6 @@
             </daf-search-toolbar>
 
             <daf-data-table #paymentTable [columns]="paymentColumns()" [rows]="paymentRows()" [config]="paymentConfig()">
-              <!-- F.06 WP1F.3 : un encaissement en attente de validation ou rejeté ne compte pas. -->
-              <ng-template dafCell="montant" let-row>
-                <div class="flex flex-col items-end gap-1 leading-snug">
-                  <span [class]="row['_badge'] ? 'text-on-surface-variant line-through' : ''">{{ row['montant'] }}</span>
-                  @if (row['_badge']; as b) {
-                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold" [class]="b.chip">
-                      <span class="material-symbols-outlined text-[13px]">{{ b.icon }}</span>
-                      {{ b.labelKey | translate }}
-                    </span>
-                  }
-                </div>
-              </ng-template>
               <ng-template dafCell="_actions" let-row>
                 <fact-row-actions [actions]="paymentActions()" [row]="row" />
               </ng-template>

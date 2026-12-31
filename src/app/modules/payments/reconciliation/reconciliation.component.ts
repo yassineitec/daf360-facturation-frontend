@@ -10,6 +10,7 @@ import { TransactionTableComponent } from './transaction-table.component';
 import { ManualTransactionModalComponent } from './manual-transaction-modal.component';
 import { newestFirst } from '../../../shared/table-tools';
 import { PermissionDirective } from '../../../shared/permission.directive';
+import { DisplayCurrencyPipe } from '../../../shared/display-currency.pipe';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { ButtonComponent, DrawerComponent } from '@khalilrebhiitec/daf360';
@@ -17,10 +18,6 @@ import type { DrawerConfig } from '@khalilrebhiitec/daf360';
 import { ReconciliationHistoryComponent } from './reconciliation-history.component';
 import type { HistoryEntry } from '../../../shared/history/history-table.component';
 import { ExportService } from '../../../core/export.service';
-import { BankStrategyBadgeComponent } from '../bank-accounts/bank-strategy-badge.component';
-import { importMatchingView } from './match.logic';
-import { UnmatchedAgingComponent } from './unmatched-aging.component';
-import { formatPercent } from '../recouvrement-format';
 
 import { PageGuideComponent } from '../../../shared/guide/page-guide.component';
 import type { GuideStep } from '../../../shared/guide/page-guide.types';
@@ -43,7 +40,7 @@ const GUIDE_STEPS: GuideStep[] = [
 
 @Component({
   selector: 'app-reconciliation',
-  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent, BankStrategyBadgeComponent, UnmatchedAgingComponent],
+  imports: [ExcelExportButtonComponent, ImportDropzoneComponent, TransactionTableComponent, ManualTransactionModalComponent, PermissionDirective, DisplayCurrencyPipe, TranslatePipe, PageGuideComponent, ButtonComponent, DrawerComponent, ReconciliationHistoryComponent],
   // Conversion du P&L : chaque transaction (tableau et fenêtres de rapprochement, enfants de ce
   // composant) au taux moyen de son mois, les factures au mois d'émission ; la synthèse des
   // non-rapprochés est convertie par le serveur.
@@ -99,30 +96,10 @@ export class ReconciliationComponent implements OnInit {
   errorImports       = signal<string | null>(null);
   errorTx            = signal<string | null>(null);
   showManualModal    = signal(false);
-  /** Compte présélectionné de la saisie manuelle (MANUAL_ONLY choisi à l'import), `null` sinon. */
-  manualPresetAccountId = signal<number | null>(null);
 
   readonly selectedImport = computed(() =>
     this.imports().find(i => i.id === this.selectedImportId()) ?? null
   );
-
-  /**
-   * Un relevé listé : compte (libellé, sinon « sans compte »), stratégie et tolérance APPLIQUÉES (WP3.2 —
-   * `effectiveStrategy` / `effectiveTolerancePct` ; serveur plus ancien : la stratégie du compte seule).
-   */
-  readonly matching = importMatchingView;
-
-  /**
-   * Stratégie et tolérance APPLIQUÉES au relevé sélectionné (WP3.2) : celles du compte, sinon score
-   * probabiliste et tolérance de l'entité. En tête des transactions ; une ligne n'a sa propre pastille
-   * que si sa proposition a été faite sous une autre stratégie.
-   */
-  readonly selectedMatching = computed(() => importMatchingView(this.selectedImport()));
-
-  /** « 0,5 % » dans la langue de l'écran ; `—` sans valeur. */
-  tolerance(pct: number | null | undefined): string {
-    return formatPercent(pct ?? null, this.translate.currentLang());
-  }
 
   /**
    * Le drapeau de la navbar : les relevés et les non-rapprochés sont ceux de son pays
@@ -206,12 +183,6 @@ export class ReconciliationComponent implements OnInit {
       next:  s  => { if (currency === this.summaryCurrencyAsked) this.unmatchedSummary.set(s); },
       error: () => {},
     });
-  }
-
-  /** Saisie manuelle — `accountId` : le compte MANUAL_ONLY choisi à l'import (présélectionné), sinon aucun. */
-  openManualEntry(accountId: number | null): void {
-    this.manualPresetAccountId.set(accountId);
-    this.showManualModal.set(true);
   }
 
   onManualCreated(tx: BankTransaction): void {

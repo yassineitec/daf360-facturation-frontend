@@ -97,7 +97,47 @@
 
 .summary-card {}
 
-/* Tranches d'ancienneté : voir app-unmatched-aging (F.06 phase 3, WP3.2). */
+.summary-total {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 0.875rem;
+}
+
+.aging-buckets {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.bucket {
+  border-radius: 6px;
+  padding: 0.625rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  border: 1px solid rgba(0,0,0,0.06);
+}
+
+.bucket-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.bucket-count {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.bucket-amount {
+  font-size: 0.75rem;
+  color: #475569;
+  font-weight: 500;
+}
 
 // ── Import history ────────────────────────────────────────────────────────────
 
@@ -150,45 +190,6 @@
 
 .imp-date { font-size: 0.75rem; color: #64748b; }
 
-/* Compte bancaire du relevé (F.06 phase 3) : libellé tronqué + pastille de stratégie. */
-.imp-account {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-.imp-account-ref {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.imp-account-icon { font-size: 14px; color: #64748b; }
-
-.imp-no-account { color: #64748b; font-style: italic; }
-
-/* Tolérance de montant appliquée au relevé (% du reste dû). */
-.imp-tol {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #475569;
-  white-space: nowrap;
-  cursor: help;
-}
-
-.imp-account-label {
-  font-size: 0.75rem;
-  color: #334155;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
 .format-badge {
   padding: 0.125rem 0.5rem;
   border-radius: 20px;
@@ -220,44 +221,9 @@
 
 .tx-panel-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
   margin-bottom: 1rem;
-
-  .panel-title { margin-bottom: 0; }
-}
-
-.tx-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-/* Stratégie et tolérance appliquées au relevé sélectionné (F.06 phase 3, WP3.2). */
-.tx-matching {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.375rem 0.625rem;
-  font-size: 0.8rem;
-  color: #334155;
-}
-
-.tx-matching-account {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-
-  .material-symbols-outlined { font-size: 15px; color: #64748b; }
-  &.muted { color: #64748b; font-style: italic; }
-}
-
-.tx-matching-tol {
-  color: #475569;
-  cursor: help;
 }
 
 .btn-refresh {
